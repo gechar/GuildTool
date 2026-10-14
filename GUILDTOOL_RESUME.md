@@ -871,6 +871,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     données locales pas encore resynchronisées. Le déplacement vers l'archive garde l'id de l'event (vérifié sur un
     raid commu archivé).
 
+- 2026-10-15 : v2.22.3 (exe + zip publiés).
+  - Calendrier (appli et jeu) : commu archivé dont la compo était visible = ligne de gauche jaune terne (opacité .5).
+  - Compos (appli) : création d'une compo -> défilement seulement jusqu'à la nouvelle compo (rien si elle est visible),
+    plus jusqu'à la tuile « New comp » repoussée dessous.
+  - Craft (appli) : recettes décalées sous le titre de leur catégorie (début à 52 px au lieu de 36, fin sur l'axe).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

@@ -1739,7 +1739,15 @@ document.addEventListener("click", async e => {
     if (isCommuEvent(ev)) { Object.assign(comp, { commu: true, owner: ev.lid || myId() }); (ST.ccomps = ST.ccomps || {})[comp.id] = comp; }
     else getWeek().comps.push(comp);
     addState = null; commit(); render();
-    $("#comps").scrollTop = 1e6; return;
+    // défilement jusqu'à la nouvelle compo seulement (pas jusqu'à la tuile « New comp » repoussée dessous) :
+    // rien ne bouge si elle est déjà visible
+    const box = $("#comps"), ne = box.querySelector(`.comp[data-comp="${comp.id}"]`);
+    if (ne) {
+      const b = box.getBoundingClientRect(), r = ne.getBoundingClientRect();
+      if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom + 8, r.top - b.top);
+      else if (r.top < b.top) box.scrollTop -= b.top - r.top;
+    }
+    return;
   }
   // compos
   if ((el = t.closest("[data-evmenu]"))) {

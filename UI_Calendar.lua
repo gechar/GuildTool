@@ -18,7 +18,8 @@ function ns:EventColors(ev)
         or (ev.start or 0) < self:WeekStart(time())
     if commu then
         local c = done and YELLOW or ORANGE
-        return c, archived and 0 or 0.256, 1
+        -- archivé : sans fond ; ligne jaune plus terne si sa compo était visible
+        return c, archived and 0 or 0.256, (archived and done) and 0.5 or 1
     end
     if archived then return BLUE, 0.14, 0.55 end
     return done and GREEN or RED, 0.32, 1
