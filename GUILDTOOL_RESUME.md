@@ -805,13 +805,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     1 fois / min, verrou doc `hk_lock`) : events Main / Commu des lockouts passés (avant mercredi 5 h Paris,
     `lockoutStart`) déplacés dans leur salon d'archive (PATCH channelId), étiquette ajoutée aux events créés sur
     Discord ; events de référence (Event Class, copie des inscriptions) jamais touchés. `liveEvent` garde `softresId`.
-  - SoftRes : Raid-Helper donne `softresId` ; exe `remote.softres_raid` (https://softres.it/api/raid/<id>, champs lus
-    de façon tolérante : format des réservations pas encore vu), `_sync_softres` à chaque Sync (events de la veille à
-    J+3), export `softres` {event: {t, sid, r = [{n, d, dn, i}]}} -> `db.softresDB`.
   - Addon SoftRes.lua (avant Loot.lua) : CSV collé (`ns:SRParseCSV`, guillemets gérés ; `db.softres.csv` sans le texte),
-    event reconnu (`ns:SRMatchEvent` : même jour, heure passée ou groupe à 80 % de la compo, 80 % du groupe dans la
-    compo ou compte Discord inscrit), source la plus récente (`ns:SRSource`), perso rattaché (nom, sinon tag Discord
-    du roster, sinon inscription), `ns:SRItem` (un nom par réservation), `ns:SRCount`.
+    perso rattaché (nom, sinon tag Discord du roster, sinon inscription), `ns:SRItem` (un nom par réservation),
+    `ns:SRCount`. (Le lien softres automatique par event Raid-Helper a été retiré en 2.21.1 : les raids softres ne
+    seront pas liés aux events.)
   - /tlc : interrupteur « SoftRes » + case CSV (110 px, ne grandit pas, lue au collage) à gauche de « Reactions open »,
     source et heure en gris au-dessus ; colonne SR devant BIS (colonnes 128 px au lieu de 150, `columns()`/`colW()`) ;
     jets : un par réservation (RQ envoie `sr`, popup « Roll (n) », `lc.rollWait` compte les jets, meilleur jet gardé,
@@ -820,6 +817,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Calendrier en jeu : plus d'icônes de réaction au survol des events.
   - Appli : Ctrl+Z / Ctrl+Y des Settings marchent après un curseur / une couleur (seuls les champs texte gardent leur
     propre annulation, `typingIn`) ; curseur relâché = un seul pas d'annulation.
+
+- 2026-10-14 : v2.21.1 (exe + zip publiés).
+  - /tlc réparé : `f.stripes` n'était plus créé (erreurs Loot.lua:966 puis :927 dans OnUpdate). Test hors jeu ajouté :
+    scratchpad `test_tlc.py` (lupa, faux environnement WoW : création, rafraîchissement, SR, jets).
+  - Étiquette « [Main] » / « [Commu] » ajoutée par l'exe en tête de la description avant l'envoi (`_labeled`,
+    `rh_create` ; `rh_edit` selon le salon, `_chan_label`) ; le serveur la remet aussi (sans doublon).
+  - Fenêtre de création d'event : plus de « Titulaire » par défaut ; paramètres de la dernière ouverture repris
+    (`UI.evLast` : type, salon Main, titre, description, heure, ping, copie ; gardés à la fermeture, créé ou non).
+  - Retrait du lien softres automatique (exe `softres_raid`, `_sync_softres`, export `softres`, `sr` des events,
+    `softresId` de `liveEvent`, addon `SRMatchEvent` / `softresDB`) : seul le CSV collé reste.
+  - Archivage : déclenché par la lecture des events Raid-Helper sur le serveur (route `rhevents`, à chaque Sync d'un
+    membre, bouton ou Sync automatique) ; il faut que la fonction Edge soit redéployée.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

@@ -170,7 +170,7 @@ async function liveEvent(guildId: string, key: string, eventId: string, opts: { 
       const ev = opts.ev || await call(`${RH}/events/${eventId}`, { headers: { Authorization: key } });
       data = { id: String(ev.id || eventId), title: ev.title, displayTitle: ev.displayTitle, startTime: ev.startTime,
         channelId: ev.channelId, channelName: ev.channelName, leaderId: ev.leaderId, leaderName: ev.leaderName,
-        description: ev.description, softresId: ev.softresId,
+        description: ev.description,
         signUps: (ev.signUps || []).map((s: any) => ({ id: s.id, userId: s.userId, name: s.name, className: s.className,
           specName: s.specName, status: s.status, position: s.position })) };
     }

@@ -1,11 +1,7 @@
 -- GuildTool : réservations softres.it (colonne SR de /tlc)
--- Deux sources :
---  - CSV d'export softres.it collé dans /tlc (GuildToolDB.softres.csv) ;
---  - réservations du raid softres lié à l'event Raid-Helper, lues par l'exe (Import « softres », par event).
---    L'event est reconnu en jeu : même jour, et 80 % des joueurs du groupe dans sa compo (perso de la compo, ou
---    compte Discord inscrit à l'event) ; vérifié une fois l'heure de début passée ou le groupe à 80 % de la compo.
--- La plus récente des deux sert. Chaque réservation est rattachée au perso du groupe : nom du raider s'il est là,
--- sinon un perso du même compte Discord (tag du roster, inscription à l'event).
+-- Source : CSV d'export softres.it collé dans /tlc (GuildToolDB.softres.csv, réservations gardées sans le texte).
+-- Chaque réservation est rattachée au perso du groupe : nom du raider s'il est là, sinon un perso du même compte
+-- Discord (tag du roster, inscription à un event).
 local _, ns = ...
 
 local function first(n) return n and (n:match("^([^%-%s]+)") or n) or "" end
@@ -91,65 +87,13 @@ local function groupSet()
     return set, n
 end
 
--- event du raid en cours (avec réservations lues par l'exe), mis en cache 10 s
-function ns:SRMatchEvent()
-    local now = time()
-    local c = self.srMatch
-    if c and now - c.t < 10 then return c.ev end
-    local inGroup, gsize = groupSet()
-    local today, best, bestR = date("%Y%m%d", now), nil, nil
-    for eid, sr in pairs(self.db.softresDB or {}) do
-        local ev = self:EventById(eid)
-        if ev and ev.start and type(sr) == "table" and date("%Y%m%d", ev.start) == today then
-            -- persos de la compo (ou des compos) de l'event : capacité prévue
-            local names, cap = {}, 0
-            local week = self.db.weeks and self.db.weeks[tostring(self:WeekStart(ev.start))]
-            for _, comp in ipairs(week and week.comps or {}) do
-                if comp.event == eid then
-                    for _, n in pairs(comp.c or {}) do if type(n) == "string" and n ~= "" then cap = cap + 1 names[first(n)] = true end end
-                end
-            end
-            -- comptes Discord inscrits à l'event (pseudo Discord = tag du roster)
-            local tags, signed = {}, 0
-            for _, s in ipairs(ev.signups or {}) do
-                if s.st ~= "absence" then signed = signed + 1 end
-                if s.tag then tags[strlower(s.tag)] = true end
-                if s.ch then names[first(s.ch)] = names[first(s.ch)] or (cap == 0) end
-            end
-            if cap == 0 then cap = signed end
-            if cap > 0 and (now >= ev.start or gsize >= 0.8 * cap) then
-                local hit = 0
-                for n in pairs(inGroup) do
-                    local ro = self.db.roster and self.db.roster[n]
-                    if names[n] or (ro and ro.tag and tags[strlower(ro.tag)]) then hit = hit + 1 end
-                end
-                local ratio = hit / math.max(1, gsize)
-                if ratio >= 0.8 and (not bestR or ratio > bestR) then best, bestR = eid, ratio end
-            end
-        end
-    end
-    self.srMatch = { t = now, ev = best }
-    return best
-end
-
--- source utilisée : { list, label, t } (CSV collé ou event reconnu, le plus récent)
+-- source utilisée : { list, label (heure d'export du CSV), t }
 function ns:SRSource()
-    local s = self:SRState()
-    local csv = s.csv
-    local eid = self:SRMatchEvent()
-    local auto = eid and self.db.softresDB[eid]
-    if auto and (not csv or (auto.t or 0) > (csv.t or 0)) then
-        local list = {}
-        for _, r in ipairs(auto.r or {}) do
-            for _, id in ipairs(r.i or {}) do list[#list + 1] = { n = r.n, d = r.d, dn = r.dn, i = id } end
-        end
-        return { list = list, label = "softres.it " .. date("%d/%m %H:%M", auto.t or 0), t = auto.t, ev = eid }
-    end
-    if csv then
-        local d = csv.date and csv.date:match("^%d+%-(%d+%-%d+ %d+:%d+)")
-        local label = d and (d:sub(4, 5) .. "/" .. d:sub(1, 2) .. d:sub(6)) or date("%d/%m %H:%M", csv.t or 0)
-        return { list = csv.list or {}, label = "CSV " .. label, t = csv.t }
-    end
+    local csv = self:SRState().csv
+    if not csv then return nil end
+    local d = csv.date and csv.date:match("^%d+%-(%d+%-%d+ %d+:%d+)")
+    local label = d and (d:sub(4, 5) .. "/" .. d:sub(1, 2) .. d:sub(6)) or date("%d/%m %H:%M", csv.t or 0)
+    return { list = csv.list or {}, label = "CSV " .. label, t = csv.t }
 end
 
 -- perso du groupe d'une réservation : nom du raider s'il est là, sinon un perso du même compte Discord
@@ -178,7 +122,7 @@ function ns:SRItem(itemId)
     local src = self:SRSource()
     if not src then return {}, {} end
     local now = time()
-    local sk = (src.ev or "csv") .. ":" .. tostring(src.t)   -- source (event reconnu ou CSV) et sa date
+    local sk = "csv:" .. tostring(src.t)   -- CSV collé et sa date
     if not (self.srCache and self.srCache.src == sk and now - self.srCache.at < 5) then
         local inGroup = groupSet()
         local by = {}

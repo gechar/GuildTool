@@ -176,33 +176,7 @@ def normalize_event(e):
         "id": str(e.get("id")), "title": e.get("displayTitle") or e.get("title") or "Event",
         "start": int(e.get("startTime") or 0), "channel": e.get("channelName") or "", "chId": str(e.get("channelId") or ""),
         "leader": e.get("leaderName") or "", "lid": str(e.get("leaderId") or ""), "signups": signups, "desc": e.get("description") or "",
-        # raid softres.it lié à l'event (réservations lues par l'exe, colonne SR de /tlc)
-        "sr": str(e.get("softresId") or "") or None,
     }
-
-
-# ---------------------------------------------------------------- softres.it
-def softres_raid(raid_id):
-    """Réservations d'un raid softres.it : [{name, discordId, discordName, items: [ids, un par réservation]}]."""
-    data = _request("https://softres.it/api/raid/%s" % urllib.parse.quote(str(raid_id), safe="")) or {}
-    out = []
-    for r in data.get("reserves") or data.get("reserved") or []:
-        if not isinstance(r, dict):
-            continue
-        items = []
-        for it in r.get("items") or r.get("item_ids") or []:
-            iid = it.get("id") or it.get("item_id") if isinstance(it, dict) else it
-            try:
-                items.append(int(iid))
-            except (TypeError, ValueError):
-                pass
-        user = r.get("user") if isinstance(r.get("user"), dict) else {}
-        name = r.get("name") or r.get("character") or r.get("character_name") or ""
-        if name and items:
-            out.append({"name": str(name), "discordId": str(r.get("discord_id") or user.get("discord_id") or ""),
-                        "discordName": str(r.get("discord_name") or r.get("discord_username") or user.get("name") or ""),
-                        "items": items})
-    return {"locked": bool(data.get("locked")), "reserves": out}
 
 
 # ---------------------------------------------------------------- Discord

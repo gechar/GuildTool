@@ -11,7 +11,7 @@ const isOfficerUser = () => !!(ST.canEdit && ST.cloud && ST.cloud.member && ST.c
 let evw = null;   // état de la fenêtre ouverte
 
 function removeEvWin() { const w = $("#evWin"); if (w) w.remove(); }
-function closeEvWin() { evw = null; removeEvWin(); }
+function closeEvWin() { rememberEventWin(); evw = null; removeEvWin(); }
 function evWinShell(title, body) {
   removeEvWin();          // l'état (evw) préparé par l'appelant est gardé
   const w = document.createElement("div");
@@ -31,14 +31,29 @@ function openEventWin(day, ev) {
   const y = Math.floor(+day / 10000), m = Math.floor(+day / 100) % 100 - 1, d = +day % 100;
   const off = isOfficerUser();
   const t0 = ev ? new Date(ev.start * 1000) : null;
-  const main = ev ? !isCommuEvent(ev) && isMainEvent(ev) : off;
+  // création : paramètres de la dernière ouverture (type, salon, titre, description, heure, ping, copie)
+  const last = (!ev && UI.evLast) || {};
+  const main = ev ? !isCommuEvent(ev) && isMainEvent(ev) : off && (last.kind ? last.kind === "main" : true);
+  const kind = main ? "main" : "commu";
   evw = {
-    mode: ev ? "edit" : "create", ev, y, m, d, kind: main ? "main" : "commu",
-    channel: ev ? (ev.chId || "") : defChan(main ? "main" : "commu"),
-    title: ev ? ev.title : (main ? "Main Raid" : ""), desc: ev ? (ev.desc || "") : "",
-    min: t0 ? t0.getHours() * 60 + t0.getMinutes() : 20 * 60 + 30, ping: ev ? "" : (main ? "Titulaire" : ""), copy: true, off,
+    mode: ev ? "edit" : "create", ev, y, m, d, kind,
+    channel: ev ? (ev.chId || "") : (kind === "main" && last.kind === "main" && last.channel) || defChan(kind),
+    title: ev ? ev.title : (last.kind === kind && last.title != null ? last.title : main ? "Main Raid" : ""),
+    desc: ev ? (ev.desc || "") : (last.desc || ""),
+    min: t0 ? t0.getHours() * 60 + t0.getMinutes() : (last.min ?? 20 * 60 + 30),
+    ping: ev ? "" : (off ? last.ping || "" : ""), copy: last.copy ?? true, off,
   };
   renderEventWin();
+}
+// fenêtre de création fermée (créée ou non) : ses paramètres sont gardés pour la prochaine fois
+function rememberEventWin() {
+  const s = evw, w = $("#evWin");
+  if (!s || s.mode !== "create" || !w) return;
+  const get = f => { const el = w.querySelector(`[data-f="${f}"]`); return el ? el.value.trim() : null; };
+  const chEl = w.querySelector('[data-f="channel"]');
+  UI.evLast = { kind: s.kind, title: get("title") ?? s.title, desc: get("desc") ?? s.desc, min: s.min,
+                ping: get("ping") ?? s.ping, copy: s.copy, channel: chEl ? (/^\d+$/.test(chEl.value.trim()) ? chEl.value.trim() : chEl.dataset.id) : s.channel };
+  saveUI();
 }
 function renderEventWin() {
   const s = evw;
@@ -297,7 +312,6 @@ document.addEventListener("click", async e => {
     evw.channel = defChan(evw.kind);
     if (evw.kind === "main" && !evw.title) evw.title = "Main Raid";
     if (evw.kind === "commu" && evw.title === "Main Raid") evw.title = "";
-    evw.ping = evw.kind === "main" ? (evw.ping || "Titulaire") : "";
     renderEventWin();
     const again = $(`#evWin [data-kind="${evw.kind}"]`); if (again) navNext(again);
     return;

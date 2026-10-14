@@ -25,7 +25,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.21.0"
+APP_VERSION = "2.21.1"
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
@@ -920,8 +920,6 @@ class Bridge:
                    "notes": {d: n.get("text") for d, n in (self._data.get("notes") or {}).items() if n.get("text")},
                    "mainChannel": self._rh_settings().get("rhMainChannel") or "",
                    "mainArchive": self._rh_settings().get("rhMainArchive") or "",
-                   # réservations softres.it des events proches (colonne SR de /tlc)
-                   "softres": self._softres_export(),
                    # compte Discord connecté : l'addon montre ton inscription sur chaque event
                    "myDiscord": (self._cloud.session.get("user") or {}).get("id") if self._cloud.logged else None,
                    "statusIcons": {k: True for k in ("sign", "late", "tentative", "absence") if os.path.exists(self._status_icon_path(k))},
@@ -1081,7 +1079,6 @@ class Bridge:
                     result["cloud"] = self._cloud_sync()
                     changed = changed or any(result["cloud"].values())
                     self._sync_channel_names()
-                self._sync_softres()
                 if raws is None and not in_guild:
                     return {"ok": False, "error": "Log in and choose your guild server, or set the Raid-Helper API key in Settings > Admin."}
                 self._data["lastError"] = ""
@@ -1352,34 +1349,6 @@ class Bridge:
         except Exception:
             traceback.print_exc()
 
-    def _sync_softres(self):
-        """Réservations softres.it des events liés à un raid softres (champ softresId de Raid-Helper), de la veille à
-        dans 3 jours : exportées au jeu (colonne SR de /tlc, event reconnu en jeu par la date et les joueurs du raid)."""
-        now = remote.now()
-        keep = {}
-        for ev in self._data.get("events") or []:
-            sid = ev.get("sr")
-            if not sid or not (now - 86400 <= int(ev.get("start") or 0) <= now + 3 * 86400):
-                continue
-            try:
-                keep[ev["id"]] = {"sid": sid, "t": now, **remote.softres_raid(sid)}
-            except Exception as e:
-                print("softres", sid, e)
-                old = (self._data.get("softres") or {}).get(ev["id"])
-                if old:
-                    keep[ev["id"]] = old
-        self._data["softres"] = keep
-
-    def _softres_export(self):
-        """{event: {t, sid, r = [{n = perso, d = id Discord, dn = nom Discord, i = {ids, une entrée par réservation}}]}}."""
-        out = {}
-        for eid, sr in (self._data.get("softres") or {}).items():
-            out[eid] = {"t": sr.get("t") or 0, "sid": sr.get("sid"), "locked": sr.get("locked") or None,
-                        "r": [{k: v for k, v in (("n", r["name"]), ("d", r.get("discordId") or None),
-                                                 ("dn", r.get("discordName") or None), ("i", r["items"])) if v}
-                              for r in sr.get("reserves") or []]}
-        return out
-
     def _rh_call(self, route, **body):
         cl = self._cloud
         if not (cl.logged and cl.guild_id):
@@ -1390,13 +1359,34 @@ class Bridge:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
+    LABEL_RE = re.compile(r"^\s*\[(Main|Commu)\]\s*", re.I)
+
+    def _labeled(self, label, desc):
+        """Description avec « [Main] » / « [Commu] » en tête (l'ancienne étiquette remplacée)."""
+        return ("[%s] %s" % (label, self.LABEL_RE.sub("", desc or ""))).strip()[:1500]
+
+    def _chan_label(self, channel):
+        """Étiquette d'un salon : Main (salon Main raid ou son archive), Commu (raid commu ou son archive), sinon None."""
+        s, c = self._rh_settings(), str(channel or "")
+        if c and c in (str(s.get("rhMainChannel")), str(s.get("rhMainArchive"))):
+            return "Main"
+        if c and c in (str(s.get("rhCommuChannel")), str(s.get("rhCommuArchive"))):
+            return "Commu"
+        return None
+
     def rh_create(self, kind, start, title="", description="", channel="", mentions="", copy=False):
-        """Event Raid-Helper créé par le serveur de la guilde (Main Raid : officiers ; communautaire : tous)."""
+        """Event Raid-Helper créé par le serveur de la guilde (Main Raid : officiers ; communautaire : tous).
+        La description part avec son étiquette « [Main] » / « [Commu] » en tête."""
+        description = self._labeled("Main" if kind == "main" else "Commu", description)
         return self._rh_call("rhcreate", kind=kind, start=int(start), title=title or "", description=description or "",
                              channel=str(channel or ""), mentions=mentions or "", copy=bool(copy))
 
     def rh_edit(self, event_id, start, title="", description="", channel="", mentions="", date_str="", time_str=""):
-        """(officier) Modifie un event Raid-Helper ; date « JJ-MM-AAAA » et heure « HH:MM » (format du serveur)."""
+        """(officier) Modifie un event Raid-Helper ; date « JJ-MM-AAAA » et heure « HH:MM » (format du serveur).
+        Event d'un salon Main / Commu : son étiquette reste en tête de la description."""
+        label = self._chan_label(channel)
+        if label:
+            description = self._labeled(label, description)
         return self._rh_call("rhedit", eventId=str(event_id), start=int(start), title=title or "",
                              description=description or "", channel=str(channel or ""), mentions=mentions or "",
                              dateStr=date_str or "", timeStr=time_str or "")

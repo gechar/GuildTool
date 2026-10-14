@@ -870,7 +870,6 @@ local function createWindow()
         ns.SetBorderColor(self, C.hl)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetText(L("Paste the CSV export of softres.it here (Ctrl+V)."), 1, 1, 1, 1, true)
-        GameTooltip:AddLine(L("Without CSV: the softres.it raid of the Raid-Helper event is used once the raid is recognized (same day, 80% of its players)."), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     f.srBox:SetScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) GameTooltip:Hide() end)
@@ -924,7 +923,7 @@ local function createWindow()
         self.tick = (self.tick or 0) + el
         if self.tick < 1 then return end
         self.tick = 0
-        for _, r in ipairs(self.rows) do
+        for _, r in ipairs(self.rows or {}) do
             if r:IsShown() then r.timer:SetText(r.tradeEnd and fmtLeft(r.tradeEnd - time()) or "") end
         end
     end)
@@ -963,6 +962,7 @@ local function createWindow()
     f.scroll = sf
     sf:HookScript("OnVerticalScroll", function() ns:LootUpdateBlur() end)
     -- bandes des colonnes : derrière les cadres des objets, devant l'image de fond
+    f.stripes = {}
     for i = 1, #SR_COLS do f.stripes[i] = sf.child:CreateTexture(nil, "BACKGROUND") end
     -- clic ailleurs dans la fenêtre : listes ouvertes refermées
     f.catcher = CreateFrame("Button", nil, f)
