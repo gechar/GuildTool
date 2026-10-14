@@ -217,6 +217,7 @@ const FR = {
   "Discord channel of the community raids: every community raid created in Guild Tool goes there.": "Salon Discord des raids communautaires : chaque raid commu créé dans Guild Tool y va.",
   "When a new lockout starts, the Main Raid events of the previous lockouts are moved to this channel.": "Au changement de lockout, les events Main Raid des lockouts précédents sont déplacés dans ce salon.",
   "When a new lockout starts, the community raids of the previous lockouts are moved to this channel.": "Au changement de lockout, les raids commu des lockouts précédents sont déplacés dans ce salon.",
+  "Open the Raid Comps of this event.": "Ouvre les compos de cet event.",
   "Saved.": "Enregistré.", "Officer channel": "Salon officier", "Compos": "Compos", "Attribs": "Attribs",
   "Loots": "Loots", "All dates": "Toutes les dates", "All": "Tout", "All lockouts": "Tous les lockouts", "History": "Historique", "List/Tab opac/blur": "Liste/Onglets opac./flou", "Members Background opac/blur": "Fond de Members opac./flou",
     "Members custom background": "Fonds personnalisés de Members",

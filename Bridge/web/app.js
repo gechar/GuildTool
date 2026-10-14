@@ -1427,7 +1427,14 @@ function showTip(html, el) {
   tip.innerHTML = html;
   tip.hidden = false;
   let x = r.right + 8, y = r.top - 4;
-  if (el.closest && el.closest("#craftList")) {
+  const day = el.closest && el.closest(".day");
+  if (day) {
+    // calendrier : au-dessus du jour survolé (quel que soit son bouton), centré ; pas la place : en dessous
+    const d = day.getBoundingClientRect();
+    x = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, d.left + (d.width - tip.offsetWidth) / 2));
+    y = d.top - tip.offsetHeight - 6;
+    if (y < 8) y = Math.min(innerHeight - tip.offsetHeight - 8, d.bottom + 6);
+  } else if (el.closest && el.closest("#craftList")) {
     // Craft : coin haut-gauche sur le haut de la ligne, à l'axe de la fin de la barre « Profession » ;
     // trop bas : son bas sur le bas de la ligne
     x = craftAxisX() + 4; y = r.top;

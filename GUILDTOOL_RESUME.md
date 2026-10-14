@@ -830,6 +830,28 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Archivage : déclenché par la lecture des events Raid-Helper sur le serveur (route `rhevents`, à chaque Sync d'un
     membre, bouton ou Sync automatique) ; il faut que la fonction Edge soit redéployée.
 
+- 2026-10-14 : v2.22.0 (exe + zip publiés).
+  - /tlc colonnes : `colLayout()` (après `lc`) = x de départ, largeur, échelle de police ; colonnes de 150 tant
+    qu'elles tiennent, sinon marges réduites (5 px min) puis colonnes plus étroites et police des noms réduite
+    d'autant (contenu des colonnes inchangé avec SR). En-têtes, bandes, noms et triangles suivent ce placement.
+  - /tlc bandes des colonnes : pleines jusqu'au bas de la liste (dernier nom), puis fondu 90 px max (`setGradient`,
+    `ns:LootPlaceStripes(yEnd)`), jamais sous le bas de la fenêtre.
+  - /tlc triangle de colonne : plus grand (11), plus haut (noms 2 px plus haut) ; clic droit = menu des joueurs de la
+    colonne (`ns:LootPlayersMenu`, partagé avec le clic droit sur un nom : Attrib si un seul joueur, Roll, Add rolls,
+    Remove, Compare looting).
+  - « Add rolls » (`ns:LootAddRolls`) : jets 1-100 tirés à la place des joueurs (un par réservation SR), envoyés en RR
+    (`reset` au 1er jet) et annoncés dans le chat du raid.
+  - Temps d'échange relu sur les objets des sacs à chaque connexion / /reload (`lc.rescanTrade`) ; le temps envoyé par
+    le porteur (message L) remplace toujours celui connu.
+  - Poignée en bas de /tlc (maintenir + glisser) : hauteur (300-1400, `ui.lootH`), haut fixe, fond recadré (`f.cropBg`).
+    Ctrl + molette : échelle (déjà là, `ns.WheelScale`).
+  - Onglet Loots en jeu : boutons de vue Player, Items, History (History en dernier) ; History : zone cliquable du
+    nom = largeur du nom (ne déborde plus sur la réaction).
+  - Appli, fenêtre d'un event : Sign avec coche ; Edit Event (crayon), Delete Event (poubelle), Compos (4 carrés,
+    ouvre le lockout et sélectionne la compo de l'event) côte à côte ; icônes SVG en currentColor (`EV_ICO`).
+  - Appli : infobulles des boutons d'un jour du calendrier au-dessus du jour (centrées), dessous s'il n'y a pas la place.
+  - Test hors jeu de /tlc : scratchpad `test_tlc.py` (mock : seuls les noms de méthode en majuscule existent).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

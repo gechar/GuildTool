@@ -325,7 +325,8 @@ function ns:CreateLootsPage(page)
     tabs:SetPoint("LEFT", self.sub, "CENTER", -290 - 94, 0)
     tabs.label = ns.Text(tabs, 11, 700, C.mute)
     tabs.label:SetPoint("RIGHT", tabs, "LEFT", -10, 0)
-    for i, key in ipairs({ "all", "role", "boss" }) do
+    -- History en dernier
+    for i, key in ipairs({ "role", "boss", "all" }) do
         local b = ns.Button(tabs, ns.L(TAB_LABEL[key]), 60, 22)
         b:SetPoint("LEFT", (i - 1) * 64, 0)
         b:SetScript("OnClick", function() ns.lootTab = key ns:Refresh() end)
@@ -932,6 +933,8 @@ function ns:RefreshLootsPage()
         ns.SetName(r.to.text, rec.to or "?", 160)
         r.to.text:SetTextColor(cc[1], cc[2], cc[3])
         r.to.kind:SetText("")
+        -- zone cliquable = le nom seul (ne déborde plus sur la colonne de la réaction)
+        r.to:SetWidth(math.min(kindX - toX - 8, math.max(30, r.to.text:GetStringWidth() + 8)))
         -- réaction (colonne) : couleur, icône de la spé Off Spec
         local kc = ns.LOOT_KIND_COL[rec.kind or ""] or C.mute
         local sicon = rec.kind == "os" and rec.spec and ns:SpecIcon({ class = classOf(rec.to) }, rec.spec)

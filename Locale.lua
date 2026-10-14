@@ -35,6 +35,7 @@ local FR = {
     ["not traded yet"] = "pas encore échangé", ["Officer colors"] = "Couleurs des officiers", ["{0} is too far to trade."] = "{0} est trop loin pour échanger.",
     ["No tradeable raid loot yet. Items with the blue « You may trade this item… » line appear here."] = "Aucun loot échangeable pour l'instant. Les objets avec la ligne bleue « Vous pouvez échanger cet objet… » apparaissent ici.",
     ["Pending"] = "En attente", ["Updates"] = "Modifs", ["Addon"] = "Addon", ["Pending Updates"] = "Modifications en attente",
+    ["Add rolls"] = "Ajouter les jets", ["Hold and drag: window height"] = "Maintenir et glisser : hauteur de la fenêtre",
     ["Not a softres.it CSV export."] = "Ce n'est pas un export CSV de softres.it.", ["Paste CSV"] = "Coller le CSV", ["{0} reserves"] = "{0} réservations",
     ["Paste the CSV export of softres.it here (Ctrl+V)."] = "Colle ici l'export CSV de softres.it (Ctrl+V).",    ["Click: open ({0})"] = "Clic : ouvrir ({0})", ["Shift + click: loot council (/tlc)"] = "Maj + clic : loot council (/tlc)",
     ["Alt + click: tradeable loots (/tlc trade)"] = "Alt + clic : loots échangeables (/tlc trade)", ["Drag: move"] = "Glisser : déplacer",

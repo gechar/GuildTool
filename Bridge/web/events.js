@@ -10,6 +10,19 @@ const defChan = kind => kind === "main" ? mainChan() : commuChan();
 const isOfficerUser = () => !!(ST.canEdit && ST.cloud && ST.cloud.member && ST.cloud.member.officer) || !!(ST.cloud && ST.cloud.member && ST.cloud.member.admin);
 let evw = null;   // état de la fenêtre ouverte
 
+// icônes des boutons (couleur du texte du bouton : currentColor)
+const EV_ICO = {
+  check: '<svg class="efi" viewBox="0 0 24 24"><path d="M4 12.8l5.2 5.2L20.5 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pencil: '<svg class="efi" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M17.2 1.9a1.6 1.6 0 0 1 2.3 0l2.6 2.6a1.6 1.6 0 0 1 0 2.3l-1.6 1.6-4.9-4.9zM14.4 4.7l4.9 4.9L8.6 20.3 2 22l1.7-6.6zM5.4 16.6l-.9 2.9 2.9-.9zM13.2 8.6l-6.7 6.7 1.3 1.3 6.7-6.7z"/></svg>',
+  trash: '<svg class="efi" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M9.2 2.5h5.6a1.6 1.6 0 0 1 1.6 1.6V5H21v2.3H3V5h4.6v-.9a1.6 1.6 0 0 1 1.6-1.6zm.3 1.7V5h5v-.8zM4.9 8.6h14.2l-1.1 11.9a1.7 1.7 0 0 1-1.7 1.5H7.7A1.7 1.7 0 0 1 6 20.5zm3.6 2.4v8h1.6v-8zm2.7 0v8h1.6v-8zm2.7 0v8h1.6v-8z"/></svg>',
+  comps: '<svg class="efi" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3" y="3.5" width="8" height="8" rx="1"/><rect x="13" y="3.5" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></g></svg>',
+};
+const openEventComps = ev => { if (ev) openWeek(ev.start, ev.id); };
+// boutons du bas d'un event déjà créé : Edit Event, Delete Event (officiers), Compos (tout le monde), côte à côte
+const evActions = off => `<div class="efrow evacts">${off ? `<button class="efbtn wtxt" data-nav data-evedit="1">${EV_ICO.pencil}<span>${L("Edit Event")}</span></button>
+      <button class="efbtn wtxt danger" data-nav data-evdel="1">${EV_ICO.trash}<span>${L("Delete Event")}</span></button>` : ""}
+      <button class="efbtn wtxt" data-nav data-evcomps="1" data-help="Open the Raid Comps of this event.">${EV_ICO.comps}<span>${L("Compos")}</span></button></div>`;
+
 function removeEvWin() { const w = $("#evWin"); if (w) w.remove(); }
 function closeEvWin() { rememberEventWin(); evw = null; removeEvWin(); }
 function evWinShell(title, body) {
@@ -205,12 +218,11 @@ function openReactWin(evId) {
       <div class="efcombo"><input class="ef" data-nav data-f="spec" readonly value="${esc(plainRhSpec(evw.spec))}" placeholder="${esc(L("spec"))}" autocomplete="off"><div class="eflist" hidden></div></div>` : ""}
     <textarea class="ef" data-nav data-f="note" rows="2" placeholder="${esc(L("note"))}"></textarea>
     <div class="efrow react4">
-      <button class="efbtn signw${signed ? " on" : ""}" data-nav data-rk="sign"${signed ? ` data-help="${esc(L("You are signed up: click to remove your sign-up from the event."))}"` : ""}>${L(signed ? "Signed" : "Sign")}</button>
+      <button class="efbtn signw wtxt${signed ? " on" : ""}" data-nav data-rk="sign"${signed ? ` data-help="${esc(L("You are signed up: click to remove your sign-up from the event."))}"` : ""}>${EV_ICO.check}<span>${L(signed ? "Signed" : "Sign")}</span></button>
       <button class="efbtn ico" data-nav data-rk="late" data-help="${esc(L("Late"))}">${icon("late", "🕐")}</button>
       <button class="efbtn ico" data-nav data-rk="tentative" data-help="${esc(L("Tentative"))}">${icon("tentative", "⚖️")}</button>
       <button class="efbtn ico" data-nav data-rk="absence" data-help="${esc(L("Absence"))}">${icon("absence", "❌")}</button></div>
-    ${evw.off ? `<button class="efbtn wide" data-nav data-evedit="1">${L("Edit Event")}</button>
-      <button class="efbtn wide danger" data-nav data-evdel="1">${L("Delete Event")}</button>` : ""}`;
+    ${evActions(evw.off)}`;
   const w = evWinShell(`${ev.title} · ${dayTitle(t.getFullYear(), t.getMonth(), t.getDate())} ${hhmm(t.getHours() * 60 + t.getMinutes())}`, body);
   // perso déjà choisi : focus sur Sign (la liste des persos reste fermée)
   const first = w.querySelector(evw.char ? '[data-rk="sign"]' : "[data-nav]");
@@ -232,8 +244,7 @@ function openPresenceWin(evId, spot) {
     <div class="efrow react3">${[["late", "🕐"], ["tentative", "⚖️"], ["absence", "❌"]].map(([k, e]) =>
       `<button class="efbtn ico wtxt${cur === k ? " on" : ""}" data-nav data-pk="${k}"${cur === k ? ` data-help="${esc(L("Click again to sign up again (back to the comp)."))}"` : ""}>${icon(k, e)}<span>${L(k === "late" ? "Late" : k === "tentative" ? "Tentative" : "Absence")}</span></button>`).join("")}</div>
     <div class="help center">${L(cur ? "Click the selected status again to sign up again." : "You are in the comp: the officers are pinged in their channel.")}</div>
-    ${evw.off ? `<button class="efbtn wide" data-nav data-evedit="1">${L("Edit Event")}</button>
-      <button class="efbtn wide danger" data-nav data-evdel="1">${L("Delete Event")}</button>` : ""}`;
+    ${evActions(evw.off)}`;
   const w = evWinShell(`${ev.title} · ${dayTitle(t.getFullYear(), t.getMonth(), t.getDate())} ${hhmm(t.getHours() * 60 + t.getMinutes())}`, body);
   const first = w.querySelector("[data-nav]");
   if (first) first.focus();
@@ -337,11 +348,13 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-evgo]")) { submitEventWin(); return; }
   if ((el = t.closest("[data-rk]"))) { sendReaction(el.dataset.rk); return; }
   if ((el = t.closest("[data-pk]"))) { sendPresence(el.dataset.pk, el); return; }
+  // Compos : lockout de l'event dans Raid Comps, compo de l'event sélectionnée
+  if (t.closest("[data-evcomps]")) { const ev = evw.ev; closeEvWin(); openEventComps(ev); return; }
   if (t.closest("[data-evedit]")) { const ev = evw.ev, d = new Date(ev.start * 1000); openEventWin(d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(), ev); return; }
   if ((el = t.closest("[data-evdel]"))) {
     // 1er clic : « Confirm », grisé 1,5 s ; 2e clic ensuite : suppression
     if (!el.classList.contains("armed")) {
-      el.classList.add("armed", "wait"); el.textContent = L("Confirm");
+      el.classList.add("armed", "wait"); el.innerHTML = EV_ICO.trash + `<span>${L("Confirm")}</span>`;
       setTimeout(() => el.classList.remove("wait"), 1500);
       return;
     }
@@ -408,7 +421,7 @@ document.addEventListener("keydown", e => {
   if (el.dataset.f === "time") { timeBuf = timeDigits(evw.min); el.value = hhmm(evw.min); }
   // bouton : Entrée l'active ; création / envoi : action finale
   if (el.tagName === "BUTTON") {
-    if (el.dataset.evgo || el.dataset.rk || el.dataset.pk || el.dataset.evedit || el.dataset.evdel) { el.click(); return; }
+    if (el.dataset.evgo || el.dataset.rk || el.dataset.pk || el.dataset.evedit || el.dataset.evdel || el.dataset.evcomps) { el.click(); return; }
     el.click();
     if (el.dataset.kind) return;   // le choix du type redessine la fenêtre et passe au suivant
   }

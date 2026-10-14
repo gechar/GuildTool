@@ -280,6 +280,9 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .efbtn:disabled { opacity: .5; }
 .help.center { text-align: center; margin-top: 6px; }
 .efbtn.signw { flex: 2; } .efbtn.ico { flex: 1; padding: 0; }
+.efi { width: 15px; height: 15px; flex: none; }
+.efrow.evacts { margin-top: 10px; }
+.efrow.evacts .efbtn { flex: 1; padding: 0 8px; white-space: nowrap; font-size: 12px; }
 .efbtn.ico img { width: 20px; height: 20px; } .efbtn.ico .emo { font-size: 16px; }
 .efcombo { position: relative; }
 .eflist { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; max-height: 180px; overflow-y: auto; background: #17181c; border: 1px solid var(--hl); }

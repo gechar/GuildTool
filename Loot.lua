@@ -23,16 +23,24 @@ KIND_COLOR.sr = { 0.3, 0.85, 0.85 }
 local SR_COLS = { { "sr", "SR" } }
 for _, k in ipairs(KINDS) do SR_COLS[#SR_COLS + 1] = k end
 local function columns() return ns:SROn() and SR_COLS or KINDS end
-local function colW() return ns:SROn() and 128 or 150 end
 -- couleurs des officiers (choisies au hasard, distinctes) : bleu, rouge, vert, jaune, violet, turquoise
 local OFF_COLORS = { { 0.31, 0.56, 0.97 }, { 1, 0.35, 0.35 }, { 0.27, 0.83, 0.51 }, { 1, 0.84, 0.25 }, { 0.70, 0.49, 0.95 }, { 0.25, 0.85, 0.85 } }
 local GOLD, REDDISH = { 1, 0.82, 0.25 }, { 0.85, 0.3, 0.3 }
 local MEDIA = "Interface\\AddOns\\GuildTool\\media\\"
 local W, H, ROW_H, NAME_H, COL_W = 1000, 640, 36, 18, 150
-local COL_X = 40   -- début des colonnes dans une ligne
 
 local lc = {}          -- fenêtre
 ns.lc = lc
+-- placement des colonnes : x du bord gauche de la 1re (dans la liste), largeur, échelle de la police des noms.
+-- Colonnes de 150 tant qu'elles tiennent ; sinon marges gauche / droite réduites (5 px au moins) puis colonnes
+-- plus étroites, la police des noms baissant d'autant (le contenu des colonnes reste le même)
+local function colLayout()
+    local n = #columns()
+    local inner = ((lc.win and lc.win:GetWidth()) or 1000) - 12
+    if 43 + n * 150 + 5 <= inner then return 43, 150, 1 end
+    local cw = math.min(150, math.floor((inner - 10) / n))
+    return math.max(5, math.floor((inner - n * cw) / 2)), cw, cw / 150
+end
 local BG_CROP = {}     -- partie de l'image de fond affichée (coordonnées), pour l'image floutée des barres
 -- apparence de /tlc, indépendante de la fenêtre principale : image de fond, opacités
 local AP_DEF = { bg = true, bgAlpha = 0.6, barAlpha = 1, colAlpha = 0.08, itemTone = 0.5, itemAlpha = 0.92, itemBlur = 0,
@@ -324,7 +332,7 @@ function ns:LootScan(announce)
                         d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil
                     end
                     -- durée de la ligne bleue lue une seule fois, ensuite décompte
-                    if not it.tradeEnd or it.tradeEst then
+                    if not it.tradeEnd or it.tradeEst or lc.rescanTrade then
                         local s = tradeSeconds(tline)
                         if s then it.tradeEnd, it.tradeEst = time() + s, nil
                         elseif not it.tradeEnd then it.tradeEnd, it.tradeEst = (it.t or time()) + TRADE_WINDOW, true end
@@ -334,6 +342,7 @@ function ns:LootScan(announce)
             end
         end
     end
+    lc.rescanTrade = nil
     -- mes objets sortis des sacs : échangés (attribués) ou plus là
     for key, it in pairs(d.items) do
         if it.owner == owner and not seen[key] then
@@ -379,7 +388,7 @@ onData = function(kind, from, data, sender)
             if not d.items[key] then d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil end
             local it = d.items[key] or { key = key, owner = from, t = x.t }
             it.link, it.id, it.owner, it.zone, it.boss = x.link, x.id, from, x.zone or it.zone, x.boss or it.boss
-            if x.left and not it.tradeEnd then it.tradeEnd = time() + x.left end
+            if x.left then it.tradeEnd = time() + x.left end
             if x.attrib then it.attrib = x.attrib end
             if x.traded then it.traded = true end
             local name, _, q, _, _, _, _, _, _, icon = GetItemInfo(x.link or "")
@@ -417,9 +426,10 @@ onData = function(kind, from, data, sender)
         d.rolls[data.key] = d.rolls[data.key] or {}
         -- plusieurs jets (SoftRes réservé plusieurs fois) : le meilleur compte, chacun gardé pour la colonne SR
         if (data.roll or 0) > 0 then
-            d.rolls[data.key][data.player] = math.max(data.roll, d.rolls[data.key][data.player] or 0)
             d.rollAll = d.rollAll or {}
             d.rollAll[data.key] = d.rollAll[data.key] or {}
+            if data.reset then d.rolls[data.key][data.player], d.rollAll[data.key][data.player] = nil, nil end
+            d.rolls[data.key][data.player] = math.max(data.roll, d.rolls[data.key][data.player] or 0)
             local l = d.rollAll[data.key][data.player] or {}
             l[#l + 1] = data.roll
             d.rollAll[data.key][data.player] = l
@@ -569,6 +579,30 @@ function ns:LootRoll(key, players)
     end
     send("RQ", { key = key, players = players, sr = next(sr) and sr or nil })
     for _, p in ipairs(players) do if p == me() then self:LootRollPopup(key, sr[p]) end end
+    self:LootRefresh()
+end
+-- Add rolls : jets 1-100 tirés ici à la place des joueurs (un par réservation SoftRes), envoyés au raid comme des jets
+-- normaux et annoncés dans le chat du raid (transparence)
+function ns:LootAddRolls(key, players)
+    local d = db()
+    local it = d.items[key]
+    d.rolls[key] = d.rolls[key] or {}
+    d.rollAll = d.rollAll or {}
+    d.rollAll[key] = {}
+    local parts = {}
+    for _, p in ipairs(players) do
+        local list = {}
+        for _ = 1, ns:SRCount(it and it.id, p) do list[#list + 1] = math.random(1, 100) end
+        local best = 0
+        -- 1er jet : « reset » (les jets précédents de ce joueur sur l'objet sont oubliés chez les autres)
+        for i, v in ipairs(list) do if v > best then best = v end send("RR", { key = key, player = p, roll = v, reset = i == 1 or nil }) end
+        d.rolls[key][p] = best
+        d.rollAll[key][p] = list
+        parts[#parts + 1] = p .. " " .. table.concat(list, "/")
+    end
+    if lc.rollKey == key and lc.rollWait then for _, p in ipairs(players) do lc.rollWait[first(p)] = nil end end
+    local ch = channel()
+    if ch and #parts > 0 then SendChatMessage(("%s rolls (1-100): %s"):format(it and (it.link or it.name) or "?", table.concat(parts, ", ")), ch) end
     self:LootRefresh()
 end
 function ns:LootRemove(key, players)
@@ -735,7 +769,7 @@ end
 
 local function createWindow()
     local f = CreateFrame("Frame", "GuildToolLootFrame", UIParent)
-    f:SetSize(W, H)
+    f:SetSize(W, ns.db.ui.lootH or H)
     f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
@@ -753,11 +787,14 @@ local function createWindow()
     bg:SetPoint("BOTTOMRIGHT", -1, 1)
     bg:SetTexture(MEDIA .. "bg_tlc")
     -- découpée aux proportions de la fenêtre (pas étirée), coin bas-droit gardé
-    local src, win = 1643 / 957, (W - 2) / (H - 2)
-    if win < src then BG_CROP[1], BG_CROP[2], BG_CROP[3], BG_CROP[4] = 1 - win / src, 1, 0, 1
-    else BG_CROP[1], BG_CROP[2], BG_CROP[3], BG_CROP[4] = 0, 1, 1 - src / win, 1 end
-    bg:SetTexCoord(BG_CROP[1], BG_CROP[2], BG_CROP[3], BG_CROP[4])
+    function f.cropBg()
+        local src, win = 1643 / 957, (f:GetWidth() - 2) / (f:GetHeight() - 2)
+        if win < src then BG_CROP[1], BG_CROP[2], BG_CROP[3], BG_CROP[4] = 1 - win / src, 1, 0, 1
+        else BG_CROP[1], BG_CROP[2], BG_CROP[3], BG_CROP[4] = 0, 1, 1 - src / win, 1 end
+        bg:SetTexCoord(BG_CROP[1], BG_CROP[2], BG_CROP[3], BG_CROP[4])
+    end
     f.bgImg = bg
+    f.cropBg()
 
     -- barre du haut : titre, croix (déplacement)
     local top = CreateFrame("Frame", nil, f)
@@ -971,6 +1008,48 @@ local function createWindow()
     f.catcher:SetScript("OnClick", function() ns:LootCloseLists() end)
     f.catcher:Hide()
     f.add:SetFrameLevel(f:GetFrameLevel() + 35)   -- « Add N » reste cliquable, liste ouverte
+    f.grow = CreateFrame("Button", nil, f)
+    f.grow:SetSize(44, 12)
+    f.grow:SetPoint("BOTTOM", 0, 1)
+    f.grow:SetFrameLevel(f:GetFrameLevel() + 32)
+    for i = 0, 1 do
+        local l = ns.Tex(f.grow, C.mute, "OVERLAY")
+        l:SetSize(26, 1.5)
+        l:SetPoint("CENTER", 0, 2 - i * 4)
+        f.grow["l" .. i] = l
+    end
+    f.grow:SetScript("OnEnter", function(self)
+        self.l0:SetColorTexture(1, 1, 1) self.l1:SetColorTexture(1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L("Hold and drag: window height"), 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    f.grow:SetScript("OnLeave", function(self)
+        self.l0:SetColorTexture(C.mute[1], C.mute[2], C.mute[3]) self.l1:SetColorTexture(C.mute[1], C.mute[2], C.mute[3])
+        GameTooltip:Hide()
+    end)
+    f.grow:SetScript("OnMouseDown", function(self)
+        -- ancré en haut à gauche pendant le changement (le haut ne bouge pas)
+        local s, ps = f:GetEffectiveScale(), UIParent:GetEffectiveScale()
+        local x, y = f:GetLeft(), (f:GetTop() * s - UIParent:GetTop() * ps) / s
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+        ns.db.ui.lootPoint = { "TOPLEFT", x, y }
+        local _, cy0 = GetCursorPosition()
+        local h0 = f:GetHeight()
+        self:SetScript("OnUpdate", function()
+            if not IsMouseButtonDown("LeftButton") then
+                self:SetScript("OnUpdate", nil)
+                ns.db.ui.lootH = math.floor(f:GetHeight() + 0.5)
+                ns:LootRefresh()
+                return
+            end
+            local _, cy = GetCursorPosition()
+            f:SetHeight(math.max(300, math.min(1400, h0 + (cy0 - cy) / s)))
+            f.cropBg()
+            ns:LootPlaceStripes()
+        end)
+    end)
     f.rows = {}
     f.empty = ns.Text(sf.child, 12, 500, C.mute)
     f.empty:SetPoint("TOPLEFT", 14, -14)
@@ -1050,16 +1129,28 @@ local function nameButton(parent)
             for p in pairs((lc.sel or {})[key] or {}) do sel[#sel + 1] = p end
             if #sel == 0 then sel = { player } end
             table.sort(sel)
-            ns:OpenMenu(self, {
-                { text = L("Attrib") .. " · " .. player, atlas = "plunderstorm-icon-trophy", iconSize = 24, icon = MEDIA .. "menu_trophy", func = function() ns:LootAttrib(key, player) end },
-                { text = L("Roll") .. (#sel > 1 and (" (" .. #sel .. ")") or ""), atlas = "lootroll-rollicon-yourolled-need", iconSize = 24, icon = MEDIA .. "menu_dice", func = function() ns:LootRoll(key, sel) if lc.sel then lc.sel[key] = nil end end },
-                { text = L("Remove") .. (#sel > 1 and (" (" .. #sel .. ")") or ""), atlas = "lootroll-toast-icon-pass-up", icon = MEDIA .. "menu_noentry", func = function() ns:LootRemove(key, sel) if lc.sel then lc.sel[key] = nil end end },
-                -- loots de ces persos côte à côte : fenêtre principale, onglet Loots, vue Player
-                { text = L("Compare looting") .. (#sel > 1 and (" (" .. #sel .. ")") or ""), func = function() ns:LootCompare(sel) end },
-            }, 200)
+            ns:LootPlayersMenu(self, key, sel, player)
         end
     end)
     return b
+end
+
+-- Menu du maître du butin pour des joueurs d'un objet : Attrib (un seul joueur), Roll, Add rolls (jets tirés à leur
+-- place), Remove, Compare looting ; sel = joueurs (sans doublon), player = joueur cliqué (Attrib)
+function ns:LootPlayersMenu(anchor, key, sel, player)
+    local n = #sel > 1 and (" (" .. #sel .. ")") or ""
+    local done = function() if lc.sel then lc.sel[key] = nil end end
+    local items = {}
+    player = player or (#sel == 1 and sel[1])
+    if player then
+        items[#items + 1] = { text = L("Attrib") .. " · " .. player, atlas = "plunderstorm-icon-trophy", iconSize = 24, icon = MEDIA .. "menu_trophy", func = function() ns:LootAttrib(key, player) end }
+    end
+    items[#items + 1] = { text = L("Roll") .. n, atlas = "lootroll-rollicon-yourolled-need", iconSize = 24, icon = MEDIA .. "menu_dice", func = function() ns:LootRoll(key, sel) done() end }
+    items[#items + 1] = { text = L("Add rolls") .. n, icon = MEDIA .. "menu_dice", func = function() ns:LootAddRolls(key, sel) done() end }
+    items[#items + 1] = { text = L("Remove") .. n, atlas = "lootroll-toast-icon-pass-up", icon = MEDIA .. "menu_noentry", func = function() ns:LootRemove(key, sel) done() end }
+    -- loots de ces persos côte à côte : fenêtre principale, onglet Loots, vue Player
+    items[#items + 1] = { text = L("Compare looting") .. n, func = function() ns:LootCompare(sel) end }
+    ns:OpenMenu(anchor, items, 200)
 end
 
 local function lootRow(parent)
@@ -1176,18 +1267,27 @@ local function lootRow(parent)
     r.state = ns.Text(r.head, 10.5, 500, C.mute)
     r.state:SetPoint("RIGHT", r.winner, "LEFT", -10, 0)
     -- colonnes (en-têtes une seule fois en haut de la liste) ; triangle au-dessus de chacune (maître du butin) :
-    -- clic = toute la colonne sélectionnée (comme Ctrl + clic), sans défaire la sélection des autres colonnes
+    -- clic = toute la colonne sélectionnée (comme Ctrl + clic), sans défaire la sélection des autres colonnes ;
+    -- clic droit = menu Attrib / Roll / Add rolls / Remove pour toute la colonne
     r.cols, r.colTri = {}, {}
     for ci, k in ipairs(SR_COLS) do
         r.cols[k[1]] = {}
         local t = CreateFrame("Button", nil, r)
-        t:SetSize(COL_W - 6, 12)
-        t.t = ns.Triangle(t, "down", 8)
+        t:SetSize(COL_W - 6, 13)
+        t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        t.t = ns.Triangle(t, "down", 11)
         t.t:SetPoint("CENTER")
         t:SetScript("OnEnter", function(s) s.t:SetVertexColor(1, 1, 1) end)
         t:SetScript("OnLeave", function(s) s.t:SetVertexColor(C.mute[1], C.mute[2], C.mute[3]) end)
-        t:SetScript("OnClick", function(s)
+        t:SetScript("OnClick", function(s, btn)
             local key = r.key
+            if btn == "RightButton" then
+                -- joueurs de la colonne, sans doublon (SR réservé plusieurs fois)
+                local seen, sel = {}, {}
+                for _, p in ipairs(s.names or {}) do if not seen[p] then seen[p] = true sel[#sel + 1] = p end end
+                if #sel > 0 and ownsGroup(key) then ns:LootPlayersMenu(s, key, sel) end
+                return
+            end
             lc.sel = lc.sel or {}
             for k2 in pairs(lc.sel) do if k2 ~= key then lc.sel[k2] = nil end end
             lc.sel[key] = lc.sel[key] or {}
@@ -1269,7 +1369,8 @@ function ns:LootRefresh()
     self:LootAddButton()
     ns.SetFont(f.pal.label, 11, 600) f.pal.label:SetText(L("Off"))
     self:LootApplyAppearance()
-    local COLS, CW = columns(), colW()
+    local COLS = columns()
+    local L0, CW, FK = colLayout()
     for i, t in ipairs(f.heads) do
         local k = COLS[i]
         t:SetShown(k ~= nil)
@@ -1279,7 +1380,7 @@ function ns:LootRefresh()
             t:SetText(strupper(L(k[2])))
             t:SetTextColor(c[1], c[2], c[3])
             t:ClearAllPoints()
-            t:SetPoint("CENTER", f.hd, "LEFT", 6 + COL_X + (i - 1) * CW + CW / 2, 0)
+            t:SetPoint("CENTER", f.hd, "LEFT", L0 + (i - 1) * CW + (CW - 4) / 2, 0)
         end
     end
     self:LootSoftResBar()
@@ -1418,41 +1519,42 @@ function ns:LootRefresh()
             for j, p in ipairs(names) do
                 local b = col[j] or nameButton(r)
                 col[j] = b
-                b:SetSize(CW - 6, math.max(NAME_H, ap.nameSize + 7) - 2)
+                b:SetSize(CW - 6, math.max(NAME_H, ap.nameSize * FK + 7) - 2)
                 local rx = (d.reactions[it.key] or {})[p] or {}
                 if isSR then rx = { c = rx.c } end
                 b.key, b.player, b.fullNote = it.key, p, rx.note
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", COL_X - 3 + (ci - 1) * CW, -rh - 16 - (j - 1) * math.max(NAME_H, ap.nameSize + 7))
+                b:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 14 - (j - 1) * math.max(NAME_H, ap.nameSize * FK + 7))
                 local cc = ns.ClassColor(rx.c or classOf(p))
                 -- SR réservé plusieurs fois : chaque ligne montre son jet (1er jet, 2e jet…)
                 occ[p] = (occ[p] or 0) + 1
                 local rv = rolls[p]
                 if isSR and rollAll[p] then rv = rollAll[p][occ[p]] or (rv == -1 and -1 or nil) end
-                ns.SetFont(b.roll, 10.5, 700)
+                ns.SetFont(b.roll, 10.5 * FK, 700)
                 b.roll:SetText(rv and rv > 0 and tostring(rv) or "")
                 -- jet, spé du joueur pour ce raid, nom ; à droite : spé Off Spec choisie, note à sa gauche
-                local x0 = (rv and rv > 0) and 24 or 3
+                local x0 = (rv and rv > 0) and math.floor(24 * FK) or 3
+                b.spec:SetSize(13 * FK, 13 * FK)
                 local pcls = rx.c or classOf(p)
                 local ricon = mainSpecIcon(p, pcls) or raidSpecIcon(p, pcls)
                 b.spec:ClearAllPoints()
                 b.spec:SetPoint("LEFT", x0, 0)
                 b.spec:SetShown(ricon ~= nil)
-                if ricon then b.spec:SetTexture(ricon) x0 = x0 + 16 end
+                if ricon then b.spec:SetTexture(ricon) x0 = x0 + math.floor(16 * FK) end
                 local oicon = rx.k == "os" and rx.spec and ns:SpecIcon({ class = rx.c or classOf(p) }, rx.spec)
                 b.ospec:SetShown(oicon ~= nil and oicon ~= false)
                 if oicon then b.ospec:SetTexture(oicon) end
                 local rx0 = oicon and 18 or 4
                 b.note:ClearAllPoints() b.note:SetPoint("RIGHT", -rx0, 0)
                 b.noteIcon:ClearAllPoints() b.noteIcon:SetPoint("RIGHT", -rx0, 0)
-                ns.SetFont(b.name, ap.nameSize, 600)
+                ns.SetFont(b.name, ap.nameSize * FK, 600)
                 b.name:ClearAllPoints()
                 b.name:SetPoint("LEFT", x0, 0)
                 local note = rx.note or ""
                 ns.SetName(b.name, p, CW - 6 - x0 - rx0 - (#note > 0 and 18 or 2))
                 b.name:SetTextColor(cc[1], cc[2], cc[3])
                 -- note de 2 caractères au plus affichée, sinon icône (survol)
-                ns.SetFont(b.note, 10, 400)
+                ns.SetFont(b.note, 10 * FK, 400)
                 b.note:SetText(#note > 0 and #note <= 2 and note or "")
                 b.noteIcon:SetShown(#note > 2)
                 -- fond : meilleur jet doré, jet attendu rougeâtre, sélection (Ctrl + clic)
@@ -1478,16 +1580,16 @@ function ns:LootRefresh()
             if #names > maxN then maxN = #names end
             local tri = r.colTri[ci]
             tri.names = names
-            tri:SetSize(CW - 6, 12)
+            tri:SetSize(CW - 6, 13)
             tri:ClearAllPoints()
-            tri:SetPoint("TOPLEFT", COL_X - 3 + (ci - 1) * CW, -rh - 3)
+            tri:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 1)
             tri.t:SetVertexColor(C.mute[1], C.mute[2], C.mute[3])
             tri:SetShown(#names > 0 and ownsGroup(it.key))
         end
         -- SoftRes éteint : colonne SR cachée
         for ci = #COLS + 1, #r.colTri do r.colTri[ci]:Hide() end
         if #COLS == #KINDS then for _, b in ipairs(r.cols.sr) do b:Hide() end end
-        local hgt = rh + (collapsed and 0 or (16 + math.max(1, maxN) * math.max(NAME_H, ap.nameSize + 7) + 6))
+        local hgt = rh + (collapsed and 0 or (14 + math.max(1, maxN) * math.max(NAME_H, ap.nameSize * FK + 7) + 6))
         r:SetHeight(hgt)
         r:Show()
         -- barres repliées : plus serrées
@@ -1498,6 +1600,8 @@ function ns:LootRefresh()
     ns.SetFont(f.empty, 12, 500)
     f.empty:SetText(#list == 0 and L("No tradeable raid loot yet. Items with the blue « You may trade this item… » line appear here.") or "")
     f.scroll.child:SetHeight(y + 10)
+    -- bandes des colonnes : jusqu'au dernier nom, puis fondu
+    self:LootPlaceStripes(#list > 0 and y or 0)
 end
 
 -- cadre refermé 1 s après que la souris l'a quitté (couleurs des officiers, « Received by »)
@@ -1762,6 +1866,44 @@ function ns:LootSoftResBar()
     f.info:SetPoint("RIGHT", f.sr, "LEFT", -10, 0)
 end
 
+-- Bandes des colonnes (SR en plus selon l'interrupteur SoftRes) : pleines jusqu'au bas de la liste (yEnd, après le
+-- dernier nom), puis fondu vers le transparent sur 90 px au plus, sans dépasser le bas de la fenêtre ; liste plus
+-- haute que la fenêtre : pleines jusqu'au bout (défilement)
+local function setGradient(t, c, a)
+    t:SetColorTexture(1, 1, 1, 1)
+    local ok = CreateColor and pcall(t.SetGradient, t, "VERTICAL", CreateColor(c[1], c[2], c[3], 0), CreateColor(c[1], c[2], c[3], a))
+    if not ok and t.SetGradientAlpha then t:SetGradientAlpha("VERTICAL", c[1], c[2], c[3], 0, c[1], c[2], c[3], a) end
+end
+function ns:LootPlaceStripes(yEnd)
+    local f, a = lc.win, lootAp()
+    if not (f and f.stripes) then return end
+    yEnd = yEnd or lc.yEnd or 0
+    lc.yEnd = yEnd
+    local cols = columns()
+    local L0, cw = colLayout()
+    local viewH = f.scroll:GetHeight() or 0
+    local fadeH = math.max(0, math.min(90, viewH - yEnd - 2))
+    f.fades = f.fades or {}
+    for i, t in ipairs(f.stripes) do
+        local k = cols[i]
+        local fd = f.fades[i] or f.scroll.child:CreateTexture(nil, "BACKGROUND")
+        f.fades[i] = fd
+        t:SetShown(k ~= nil and yEnd > 0)
+        fd:SetShown(k ~= nil and yEnd > 0 and fadeH > 4)
+        if k then
+            local c = KIND_COLOR[k[1]]
+            t:SetColorTexture(c[1], c[2], c[3], a.colAlpha)
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", L0 + (i - 1) * cw, 0)
+            t:SetSize(cw - 4, math.max(1, yEnd))
+            fd:ClearAllPoints()
+            fd:SetPoint("TOPLEFT", t, "BOTTOMLEFT")
+            fd:SetSize(cw - 4, math.max(1, fadeH))
+            setGradient(fd, c, a.colAlpha)
+        end
+    end
+end
+
 -- Apparence de /tlc (réglages propres) : image de fond, barre d'indicateur, barres des objets, colonnes
 function ns:LootApplyAppearance()
     local f, a = lc.win, lootAp()
@@ -1770,20 +1912,7 @@ function ns:LootApplyAppearance()
     f.bgImg:SetAlpha(a.bgAlpha)
     if lc.tradeWin then lc.tradeWin:SetScale(a.tradeScale) end
     f.subFill:SetAlpha(a.barAlpha)
-    -- bandes des colonnes (SR en plus selon l'interrupteur SoftRes)
-    local cols, cw = columns(), colW()
-    for i, t in ipairs(f.stripes) do
-        local k = cols[i]
-        t:SetShown(k ~= nil)
-        if k then
-            local c = KIND_COLOR[k[1]]
-            t:SetColorTexture(c[1], c[2], c[3], a.colAlpha)
-            t:ClearAllPoints()
-            t:SetPoint("TOPLEFT", 6 + COL_X - 3 + (i - 1) * cw, 0)
-            t:SetPoint("BOTTOM", f.scroll.child, "BOTTOM")
-            t:SetWidth(cw - 4)
-        end
-    end
+    self:LootPlaceStripes()
     -- triangle du haut : tout replié ?
     local all = next(db().items) ~= nil
     for _, it in pairs(db().items) do if not (lc.collapsed or {})[it.key] then all = false break end end
@@ -2388,6 +2517,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
                 d.items[key], d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil, nil
             end
         end
+        -- temps d'échange des objets (ligne bleue) relu au prochain scan : il s'écoule aussi hors ligne
+        lc.rescanTrade = true
         -- client prêt : signal « UP » au raid, les officiers renvoient l'état connu
         C_Timer.After(4, function() if channel() then send("UP", {}) end ns:LootScan(true) end)
     elseif event == "GROUP_ROSTER_UPDATE" then
