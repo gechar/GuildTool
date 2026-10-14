@@ -48,6 +48,7 @@ media/*
 !media/tab_calendar.tga
 !media/tab_comps.tga
 !media/tab_members.tga
+!media/minimap.tga
 !media/role_tank.tga
 !media/role_healer.tga
 !media/role_melee.tga

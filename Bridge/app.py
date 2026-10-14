@@ -25,7 +25,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.20.0"
+APP_VERSION = "2.21.0"
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
@@ -608,7 +608,10 @@ class Bridge:
     def _is_commu(self, ev):
         """Event du salon raid-commu (réglage Admin, 1558492094581051514 par défaut) : compos communautaires.
         Tous les autres events sont des events Main."""
-        return bool(ev) and str(ev.get("chId") or "") == str(self._rh_settings().get("rhCommuChannel") or "1558492094581051514")
+        s = self._rh_settings()
+        # salon d'archive des events communautaires (lockouts passés) : toujours communautaires
+        return bool(ev) and str(ev.get("chId") or "") in (str(s.get("rhCommuChannel") or "1558492094581051514"),
+                                                           str(s.get("rhCommuArchive") or "1559968122457563166"))
 
     def _my_discord(self):
         return (self._cloud.session.get("user") or {}).get("id") if self._cloud.logged else None
@@ -916,6 +919,9 @@ class Bridge:
                    # calendrier : notes de la guilde, salon Main Raid (ses events en premier), icônes des réactions
                    "notes": {d: n.get("text") for d, n in (self._data.get("notes") or {}).items() if n.get("text")},
                    "mainChannel": self._rh_settings().get("rhMainChannel") or "",
+                   "mainArchive": self._rh_settings().get("rhMainArchive") or "",
+                   # réservations softres.it des events proches (colonne SR de /tlc)
+                   "softres": self._softres_export(),
                    # compte Discord connecté : l'addon montre ton inscription sur chaque event
                    "myDiscord": (self._cloud.session.get("user") or {}).get("id") if self._cloud.logged else None,
                    "statusIcons": {k: True for k in ("sign", "late", "tentative", "absence") if os.path.exists(self._status_icon_path(k))},
@@ -1074,6 +1080,8 @@ class Bridge:
                 if in_guild:
                     result["cloud"] = self._cloud_sync()
                     changed = changed or any(result["cloud"].values())
+                    self._sync_channel_names()
+                self._sync_softres()
                 if raws is None and not in_guild:
                     return {"ok": False, "error": "Log in and choose your guild server, or set the Raid-Helper API key in Settings > Admin."}
                 self._data["lastError"] = ""
@@ -1279,8 +1287,10 @@ class Bridge:
         return False
 
     # ------------------------------------------------------------ calendrier : notes, events Raid-Helper, inscriptions
-    RH_FIELDS = ("rhMainChannel", "rhCommuChannel", "rhTemplate", "rhCopyFrom", "rhClassEvent", "rhOfficerChannel")
+    RH_FIELDS = ("rhMainChannel", "rhCommuChannel", "rhTemplate", "rhCopyFrom", "rhClassEvent", "rhOfficerChannel",
+                 "rhMainArchive", "rhCommuArchive")
     RH_DEFAULTS = {"rhTemplate": "wowforever", "rhMainChannel": "1481727247223226449", "rhCommuChannel": "1558492094581051514",
+                   "rhMainArchive": "1559968092774342706", "rhCommuArchive": "1559968122457563166",
                    "rhCopyFrom": "1481759652965257367", "rhClassEvent": "1481777223366086809",
                    "rhOfficerChannel": "1481015325855187035"}
 
@@ -1325,11 +1335,49 @@ class Bridge:
         return {"ok": True}
 
     def _rh_channels(self):
-        """Salons connus : {id: nom} (events lus + salons par défaut)."""
+        """Salons connus : {id: nom} (salons du serveur lus par le bot, events lus, salons par défaut)."""
         out = {"1481727247223226449": "⚔️┃main-raid", "1558492094581051514": "⚔️┃raid-commu"}
+        out.update(self._data.get("channelNames") or {})
         for ev in self._data.get("events") or []:
             if ev.get("chId"):
                 out[ev["chId"]] = ev.get("channel") or ev["chId"]
+        return out
+
+    def _sync_channel_names(self):
+        """Noms des salons du serveur Discord (réglages Admin : nom affiché à la place de l'id) ; sans bot : ignoré."""
+        try:
+            r = self._cloud.api("channels", guildId=self._cloud.guild_id)
+            if isinstance(r, dict) and isinstance(r.get("channels"), dict):
+                self._data["channelNames"] = r["channels"]
+        except Exception:
+            traceback.print_exc()
+
+    def _sync_softres(self):
+        """Réservations softres.it des events liés à un raid softres (champ softresId de Raid-Helper), de la veille à
+        dans 3 jours : exportées au jeu (colonne SR de /tlc, event reconnu en jeu par la date et les joueurs du raid)."""
+        now = remote.now()
+        keep = {}
+        for ev in self._data.get("events") or []:
+            sid = ev.get("sr")
+            if not sid or not (now - 86400 <= int(ev.get("start") or 0) <= now + 3 * 86400):
+                continue
+            try:
+                keep[ev["id"]] = {"sid": sid, "t": now, **remote.softres_raid(sid)}
+            except Exception as e:
+                print("softres", sid, e)
+                old = (self._data.get("softres") or {}).get(ev["id"])
+                if old:
+                    keep[ev["id"]] = old
+        self._data["softres"] = keep
+
+    def _softres_export(self):
+        """{event: {t, sid, r = [{n = perso, d = id Discord, dn = nom Discord, i = {ids, une entrée par réservation}}]}}."""
+        out = {}
+        for eid, sr in (self._data.get("softres") or {}).items():
+            out[eid] = {"t": sr.get("t") or 0, "sid": sr.get("sid"), "locked": sr.get("locked") or None,
+                        "r": [{k: v for k, v in (("n", r["name"]), ("d", r.get("discordId") or None),
+                                                 ("dn", r.get("discordName") or None), ("i", r["items"])) if v}
+                              for r in sr.get("reserves") or []]}
         return out
 
     def _rh_call(self, route, **body):

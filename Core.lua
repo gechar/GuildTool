@@ -122,7 +122,9 @@ function ns:MergeImport()
     db.slash = imp.slash
     -- calendrier : notes de la guilde, salon Main Raid (ses events en premier), icônes des réactions (media de l'exe)
     db.notes = type(imp.notes) == "table" and imp.notes or {}
-    db.mainChannel = imp.mainChannel
+    db.mainChannel, db.mainArchive = imp.mainChannel, imp.mainArchive
+    -- réservations softres.it des events proches (lues par l'exe) : colonne SR de /tlc
+    db.softresDB = type(imp.softres) == "table" and imp.softres or {}
     db.myDiscord = imp.myDiscord
     -- loot (/tlc) : attributions connues de la guilde par objet (les miennes plus récentes sont ajoutées en jeu)
     db.lootCounts, db.lootT = type(imp.lootCounts) == "table" and imp.lootCounts or {}, imp.lootT or 0
@@ -886,6 +888,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
         ns:InitDB()
     elseif event == "PLAYER_LOGIN" then
         ns:RequestRoster()
+        if ns.CreateMinimapButton then ns:CreateMinimapButton() end
     elseif event == "GUILD_ROSTER_UPDATE" and ns.db and not scanPending then
         -- GUILD_ROSTER_UPDATE arrive en rafale : on regroupe
         scanPending = true

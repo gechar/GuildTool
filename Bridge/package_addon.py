@@ -11,7 +11,7 @@ OUT = os.path.join(ADDON, "Cloud", "public", "GuildTool.zip")
 
 # images fournies avec l'addon (référencées par le code), tout le reste de media/ vient de l'exe
 MEDIA = {
-    "assign_icon.tga", "disc.tga", "fade_right.tga", "tri.tga", "history.tga", "eye.tga", "eye_off.tga", "palette.tga", "helmet.tga", "gear.tga", "sync.tga", "bg_tlc.tga", "bg_tlc_blur.tga", "checkall.tga", "menu_dice.tga", "menu_noentry.tga", "menu_trophy.tga", "menu_disenchant.tga", "menu_coin.tga", "fullscreen_in.tga", "fullscreen_out.tga", "tab_calendar.tga", "tab_comps.tga", "tab_members.tga",
+    "assign_icon.tga", "disc.tga", "fade_right.tga", "tri.tga", "history.tga", "eye.tga", "eye_off.tga", "palette.tga", "helmet.tga", "gear.tga", "sync.tga", "bg_tlc.tga", "bg_tlc_blur.tga", "checkall.tga", "menu_dice.tga", "menu_noentry.tga", "menu_trophy.tga", "menu_disenchant.tga", "menu_coin.tga", "fullscreen_in.tga", "fullscreen_out.tga", "tab_calendar.tga", "tab_comps.tga", "tab_members.tga", "minimap.tga",
     "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga",
     "Figtree-Regular.ttf", "Figtree-SemiBold.ttf", "Figtree-Bold.ttf",
     "bg_barrow.tga", "bg_barrow_blur.tga", "bg_hyjal.tga", "bg_hyjal_blur.tga", "bg_hyjal_fade.tga",

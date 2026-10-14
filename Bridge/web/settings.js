@@ -26,8 +26,11 @@ async function settingsUndo(redo) {
 }
 $("#setUndo").addEventListener("click", () => settingsUndo(false));
 $("#setRedo").addEventListener("click", () => settingsUndo(true));
+// champ de saisie de texte (Ctrl+Z y annule la frappe) ; curseurs, couleurs, cases : l'annulation des Settings
+const typingIn = el => el.tagName === "TEXTAREA" || el.tagName === "SELECT"
+  || (el.tagName === "INPUT" && !["range", "color", "checkbox", "radio", "button"].includes(el.type));
 document.addEventListener("keydown", e => {
-  if ($("#settingsWin").hidden || !e.ctrlKey || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+  if ($("#settingsWin").hidden || !e.ctrlKey || typingIn(e.target)) return;
   const k = e.key.toLowerCase();
   if (k === "z" || k === "y") { e.preventDefault(); settingsUndo(k === "y"); }
 });
@@ -143,11 +146,14 @@ function renderGuildAdmin() {
   }
   // events Raid-Helper créés depuis le calendrier (admin) : salons, template, mentions, events de référence
   if (m.admin) {
-    const s = ST.rhSettings || {}, chans = {};
-    for (const ev of ST.events || []) if (ev.chId) chans[ev.chId] = ev.channel || ev.chId;
-    const chanList = `<datalist id="rhChanList">${Object.entries(chans).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("")}</datalist>`;
-    const chanField = (key, label, help) => `<label class="sfield" data-help="${help}">${L(label)}
-        <input data-rh="${key}" list="rhChanList" value="${esc(s[key] || "")}" placeholder="${L("Channel id")}"><small class="help">${esc(chans[s[key]] || "")}</small></label>`;
+    const s = ST.rhSettings || {}, chans = { ...(ST.rhChannels || {}) };
+    for (const ev of ST.events || []) if (ev.chId && !chans[ev.chId]) chans[ev.chId] = ev.channel || ev.chId;
+    // salon : nom affiché (id pendant la saisie) ; id gardé dans data-id
+    const chanField = (key, label, help, def) => {
+      const id = s[key] || def;
+      return `<label class="sfield" data-help="${help}">${L(label)}
+        <input data-rh="${key}" data-chan="1" data-id="${esc(id)}" value="${esc(chans[id] || id)}" placeholder="${L("Channel id")}" autocomplete="off"></label>`;
+    };
     const evSelect = (key, label, help) => `<label class="sfield" data-help="${help}">${L(label)}
         <select data-rh="${key}">${[...(ST.events || [])].sort((a, b) => b.start - a.start).map(ev => `<option value="${ev.id}"${ev.id === s[key] ? " selected" : ""}>${esc(ev.title)} · ${esc(ev.channel || "")}</option>`).join("")}
         ${(ST.events || []).some(ev => ev.id === s[key]) ? "" : `<option value="${esc(s[key] || "")}" selected>${esc(s[key] || "—")}</option>`}</select></label>`;
@@ -157,6 +163,10 @@ function renderGuildAdmin() {
         <select data-rh="rhTemplate">${[["wowforever", "WoW: Forever"], ["wowclassic", "WoW Classic"], ["wowtbc", "WoW TBC"], ["wowwotlk", "WoW WotLK"], ["standard", "Standard"]]
           .concat([["wowforever", "wowclassic", "wowtbc", "wowwotlk", "standard"].includes(s.rhTemplate || "wowforever") ? [] : [[s.rhTemplate, s.rhTemplate]]])
           .map(([id, n]) => `<option value="${esc(id)}"${id === (s.rhTemplate || "wowforever") ? " selected" : ""}>${esc(n)} · ${esc(id)}</option>`).join("")}</select></label>
+      ${chanField("rhMainChannel", "Main raid channel", "Discord channel of the Main Raid events.", "1481727247223226449")}
+      ${chanField("rhCommuChannel", "Raid commu channel", "Discord channel of the community raids: every community raid created in Guild Tool goes there.", "1558492094581051514")}
+      ${chanField("rhMainArchive", "Main raid archive", "When a new lockout starts, the Main Raid events of the previous lockouts are moved to this channel.", "1559968092774342706")}
+      ${chanField("rhCommuArchive", "Raid commu archive", "When a new lockout starts, the community raids of the previous lockouts are moved to this channel.", "1559968122457563166")}
       ${evSelect("rhCopyFrom", "Copy sign-ups from", "The sign-ups of this event are copied into each new Main Raid.")}
       ${evSelect("rhClassEvent", "Event Class", "Event where each player signed up their characters once: the 👍 reaction copies them into the chosen event.")}
       <label class="sfield" data-help="Discord channel where the bot tells the officers when a player in a comp is late, tentative or absent.">${L("Officer channel")}
@@ -168,7 +178,7 @@ function renderGuildAdmin() {
 }
 async function saveRhSettings(quiet) {
   const values = {};
-  document.querySelectorAll("#guildAdmin [data-rh]").forEach(el => { values[el.dataset.rh] = el.value.trim(); });
+  document.querySelectorAll("#guildAdmin [data-rh]").forEach(el => { values[el.dataset.rh] = (el.dataset.chan ? el.dataset.id : el.value).trim(); });
   const r = await api().set_rh_settings(values);
   if (!r.ok) { toast(r.error, true); return; }
   ST.rhSettings = { ...(ST.rhSettings || {}), ...values };
@@ -176,7 +186,19 @@ async function saveRhSettings(quiet) {
 }
 $("#guildAdmin").addEventListener("click", e => { if (e.target.closest("#rhSave")) saveRhSettings(false); });
 // enregistré aussi dès qu'un champ change (choix dans la liste, sortie du champ)
-$("#guildAdmin").addEventListener("change", e => { if (e.target.closest("[data-rh]")) saveRhSettings(true); });
+$("#guildAdmin").addEventListener("change", e => {
+  const el = e.target.closest("[data-rh]");
+  if (!el) return;
+  // salon : un id collé remplace l'ancien (un nom tapé n'est pas un id : ignoré)
+  if (el.dataset.chan) { const v = el.value.trim(); if (!/^\d{5,25}$/.test(v)) { el.value = el.dataset.id; return; } el.dataset.id = v; }
+  saveRhSettings(true);
+});
+// salon : l'id pendant la saisie, le nom sinon
+$("#guildAdmin").addEventListener("focusin", e => { const el = e.target; if (el.dataset && el.dataset.chan) { el.value = el.dataset.id; el.select(); } });
+$("#guildAdmin").addEventListener("focusout", e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.chan) setTimeout(() => { if (document.activeElement !== el) el.value = (ST.rhChannels || {})[el.dataset.id] || el.dataset.id; }, 0);
+});
 function fillGrantList() {
   const q = ($("#grantQ").value || "").toLowerCase(), list = $("#grantList");
   const cands = (guildMembers || []).filter(x => !x.officer && [x.nick, x.name, x.username].some(v => (v || "").toLowerCase().includes(q)));
@@ -380,6 +402,7 @@ function updateSlider(el) {
     range.addEventListener("change", () => {
       const start = range._start; range._start = undefined;
       ST.appearance[k] = start;
+      range.blur();   // les flèches du clavier ne bougent plus le curseur sans annulation
       setAppearance({ [k]: range.value / 100 }, SLIDER[k][0]);
     });
     el.querySelector(".pct").addEventListener("click", () => editPct(el));

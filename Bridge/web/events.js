@@ -5,7 +5,8 @@
 //  - réaction à un event : perso + spé (events communautaires), note, Sign / Late / Tentative / Absence ;
 //    officiers : Edit Event, Delete Event (confirmation possible après 1,5 s).
 
-const DEF_CHAN = { main: "1481727247223226449", commu: "1558492094581051514" };
+// salons par défaut des events créés : réglages Admin (Main raid / Raid commu)
+const defChan = kind => kind === "main" ? mainChan() : commuChan();
 const isOfficerUser = () => !!(ST.canEdit && ST.cloud && ST.cloud.member && ST.cloud.member.officer) || !!(ST.cloud && ST.cloud.member && ST.cloud.member.admin);
 let evw = null;   // état de la fenêtre ouverte
 
@@ -30,10 +31,10 @@ function openEventWin(day, ev) {
   const y = Math.floor(+day / 10000), m = Math.floor(+day / 100) % 100 - 1, d = +day % 100;
   const off = isOfficerUser();
   const t0 = ev ? new Date(ev.start * 1000) : null;
-  const main = ev ? ev.chId !== DEF_CHAN.commu && ev.chId === ((ST.rhSettings || {}).rhMainChannel || DEF_CHAN.main) : off;
+  const main = ev ? !isCommuEvent(ev) && isMainEvent(ev) : off;
   evw = {
     mode: ev ? "edit" : "create", ev, y, m, d, kind: main ? "main" : "commu",
-    channel: ev ? (ev.chId || "") : (main ? DEF_CHAN.main : DEF_CHAN.commu),
+    channel: ev ? (ev.chId || "") : defChan(main ? "main" : "commu"),
     title: ev ? ev.title : (main ? "Main Raid" : ""), desc: ev ? (ev.desc || "") : "",
     min: t0 ? t0.getHours() * 60 + t0.getMinutes() : 20 * 60 + 30, ping: ev ? "" : (main ? "Titulaire" : ""), copy: true, off,
   };
@@ -44,7 +45,9 @@ function renderEventWin() {
   const kindBtns = s.off ? `${lbl("Event type")}<div class="efrow center">
       <button class="efbtn${s.kind === "main" ? " on" : ""}" data-nav data-kind="main">Main</button>
       <button class="efbtn${s.kind === "commu" ? " on" : ""}" data-nav data-kind="commu">Commu</button></div>` : "";
-  const lockChan = !s.off;   // membre : salon des events communautaires imposé
+  // salon des events communautaires imposé (création d'un raid commu, officier compris ; membre : toujours)
+  const lockChan = !s.off || (s.mode === "create" && s.kind === "commu");
+  if (s.mode === "create" && s.kind === "commu") s.channel = commuChan();
   const body = `${s.mode === "create" ? kindBtns : ""}
     ${lbl("Channel")}<div class="efcombo"><input class="ef" data-nav data-f="channel" value="${esc(chanName(s.channel))}" data-id="${esc(s.channel)}"${lockChan ? " disabled" : ""} autocomplete="off"><div class="eflist" hidden></div></div>
     ${lbl("Title")}<input class="ef" data-nav data-f="title" value="${esc(s.title)}" autocomplete="off">
@@ -156,7 +159,7 @@ async function submitEventWin() {
   s.title = get("title"); s.desc = get("desc"); if (s.off) s.ping = get("ping");
   const chEl = w.querySelector('[data-f="channel"]');
   const typed = chEl.value.trim();
-  s.channel = /^\d+$/.test(typed) ? typed : chEl.dataset.id;
+  s.channel = s.mode === "create" && s.kind === "commu" ? commuChan() : /^\d+$/.test(typed) ? typed : chEl.dataset.id;
   const start = Math.floor(new Date(s.y, s.m, s.d, Math.floor(s.min / 60), s.min % 60).getTime() / 1000);
   const btn = w.querySelector("[data-evgo]");
   btn.disabled = true; btn.textContent = L("Sending…");
@@ -291,7 +294,7 @@ document.addEventListener("click", async e => {
   if (!t.closest("#evWin")) return;
   if ((el = t.closest("[data-kind]")) && evw.mode !== "react") {
     evw.kind = el.dataset.kind;
-    evw.channel = DEF_CHAN[evw.kind];
+    evw.channel = defChan(evw.kind);
     if (evw.kind === "main" && !evw.title) evw.title = "Main Raid";
     if (evw.kind === "commu" && evw.title === "Main Raid") evw.title = "";
     evw.ping = evw.kind === "main" ? (evw.ping || "Titulaire") : "";

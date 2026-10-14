@@ -95,7 +95,33 @@ async function guildInfo(guildId: string) {
 // Réglages de la guilde (doc « settings », choisis par un admin dans l'exe), avec les valeurs par défaut de la guilde
 const RH_DEFAULTS = { rhTemplate: "wowforever", rhMainChannel: "1481727247223226449", rhCommuChannel: "1558492094581051514",
                       rhCopyFrom: "1481759652965257367", rhClassEvent: "1481777223366086809",
-                      rhOfficerChannel: "1481015325855187035" };
+                      rhOfficerChannel: "1481015325855187035",
+                      // salons d'archive : events des lockouts passés (déplacés au changement de lockout)
+                      rhMainArchive: "1559968092774342706", rhCommuArchive: "1559968122457563166" };
+const LABEL_RE = /^\s*\[(Main|Commu)\]\s*/i;
+// description avec l'étiquette du type d'event en tête (« [Main] » / « [Commu] »), l'ancienne étiquette remplacée
+const labeled = (label: string, desc: string) => `[${label}] ${String(desc || "").replace(LABEL_RE, "")}`.trim().slice(0, 1500);
+// type d'un salon : main / commu (salon d'archive compris), sinon null
+function chanKind(s: Record<string, string>, chan: string) {
+  if (chan === String(s.rhMainChannel) || chan === String(s.rhMainArchive)) return "Main";
+  if (chan === String(s.rhCommuChannel) || chan === String(s.rhCommuArchive)) return "Commu";
+  return null;
+}
+// début du lockout en cours : mercredi 5 h, heure de Paris (reset de la guilde), en secondes
+function lockoutStart(nowMs = Date.now()) {
+  const parts = (ms: number) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric",
+    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" })
+    .formatToParts(new Date(ms)).map(p => [p.type, p.value]));
+  const p = parts(nowMs);
+  const dow = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.weekday) + 1;
+  let back = (dow - 3 + 7) % 7;
+  if (back === 0 && +p.hour < 5) back = 7;
+  // 5 h à Paris ce jour-là : décalage de Paris lu à cette date (heure d'été / d'hiver)
+  const localMs = Date.UTC(+p.year, +p.month - 1, +p.day - back, 5, 0);
+  const q = parts(localMs);
+  const offset = Date.UTC(+q.year, +q.month - 1, +q.day, +q.hour, +q.minute) - localMs;
+  return Math.floor((localMs - offset) / 1000);
+}
 const SPECIAL = new Set(["Absence", "Late", "Tentative", "Bench"]);
 
 async function guildSettings(guildId: string) {
@@ -144,7 +170,7 @@ async function liveEvent(guildId: string, key: string, eventId: string, opts: { 
       const ev = opts.ev || await call(`${RH}/events/${eventId}`, { headers: { Authorization: key } });
       data = { id: String(ev.id || eventId), title: ev.title, displayTitle: ev.displayTitle, startTime: ev.startTime,
         channelId: ev.channelId, channelName: ev.channelName, leaderId: ev.leaderId, leaderName: ev.leaderName,
-        description: ev.description,
+        description: ev.description, softresId: ev.softresId,
         signUps: (ev.signUps || []).map((s: any) => ({ id: s.id, userId: s.userId, name: s.name, className: s.className,
           specName: s.specName, status: s.status, position: s.position })) };
     }
@@ -154,6 +180,40 @@ async function liveEvent(guildId: string, key: string, eventId: string, opts: { 
 const rhSend = (key: string, method: string, url: string, body?: unknown) =>
   call(url, { method, headers: { Authorization: key, "Content-Type": "application/json; charset=utf-8" },
               body: body === undefined ? undefined : JSON.stringify(body) });
+
+// Ménage des events Raid-Helper (appelé à la lecture des events, au plus une fois par minute pour la guilde) :
+//  - events des lockouts passés des salons Main / Commu : déplacés dans le salon d'archive correspondant ;
+//  - events Main / Commu sans leur étiquette en tête de la description (créés directement sur Discord) : ajoutée.
+// Les events de référence (Event Class, copie des inscriptions) ne sont jamais touchés. Renvoie les ids modifiés.
+async function housekeep(guildId: string, key: string, events: any[]) {
+  const now = Math.floor(Date.now() / 1000);
+  const { data: lock } = await db.from("docs").select("t").eq("guild_id", guildId).eq("id", "hk_lock").maybeSingle();
+  if (lock && now - Number(lock.t || 0) < 60) return [];
+  await db.from("docs").upsert({ guild_id: guildId, id: "hk_lock", t: now, data: {} });
+  const s = await guildSettings(guildId);
+  const keep = new Set([String(s.rhClassEvent || ""), String(s.rhCopyFrom || "")]);
+  const ws = lockoutStart();
+  const changed: string[] = [];
+  for (const ev of events) {
+    const id = String(ev?.id || ""), chan = String(ev?.channelId || "");
+    if (!/^\d+$/.test(id) || keep.has(id)) continue;
+    const kind = chanKind(s, chan);
+    if (!kind) continue;
+    const body: Record<string, unknown> = {};
+    const archive = kind === "Main" ? String(s.rhMainArchive || "") : String(s.rhCommuArchive || "");
+    const live = chan === String(kind === "Main" ? s.rhMainChannel : s.rhCommuChannel);
+    if (live && Number(ev.startTime || 0) < ws && /^\d+$/.test(archive) && archive !== chan) body.channelId = archive;
+    const desc = String(ev.description || "");
+    if (!desc.trimStart().startsWith(`[${kind}]`)) body.description = labeled(kind, desc);
+    if (!Object.keys(body).length) continue;
+    try {
+      await rhSend(key, "PATCH", `${RH}/events/${id}`, body);
+      await liveEvent(guildId, key, id);
+      changed.push(id);
+    } catch (e) { console.error("housekeep", id, e); }
+  }
+  return changed;
+}
 
 const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
   async join(req, { guildId, discordToken }) {
@@ -247,7 +307,23 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     }
     const events = [];
     for (const p of posted) events.push(await call(`${RH}/events/${p.id}`, { headers }));
+    // ménage (une fois par minute au plus, quel que soit le membre qui synchronise) : étiquettes et archives
+    try {
+      const done = await housekeep(guildId, s.raid_helper_key, events);
+      for (const id of done) {
+        const i = events.findIndex(e => String(e.id) === id);
+        if (i >= 0) events[i] = await call(`${RH}/events/${id}`, { headers });
+      }
+    } catch (e) { console.error("housekeep", e); }
     return { events };
+  },
+
+  // noms des salons du serveur Discord (réglages Admin : nom affiché à la place de l'id)
+  async channels(req, { guildId }) {
+    const me = await caller(req);
+    await member(me.id, guildId);
+    const list = await asBot(`/guilds/${guildId}/channels`);
+    return { channels: Object.fromEntries((list || []).filter((c: any) => [0, 5, 15].includes(c.type)).map((c: any) => [String(c.id), c.name])) };
   },
 
   async note(req, { guildId, day, text }) {
@@ -275,7 +351,10 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
       leaderId: me.discordId, templateId: String(s.rhTemplate || "wowforever"), date: String(ts), time: String(ts),
       title: String(title || "").slice(0, 100) || (main ? "Main Raid" : "Community raid"),
     };
-    if (description) body.description = String(description).slice(0, 1500);
+    // étiquette du type en tête de la description : « [Main] » (Main Raid) / « [Commu] » (raid communautaire)
+    const kindLabel = chanKind(s, chan) || (main ? "Main" : null);
+    if (kindLabel) body.description = labeled(kindLabel, String(description || ""));
+    else if (description) body.description = String(description).slice(0, 1500);
     // un joueur peut s'inscrire plusieurs fois dans la même classe (plusieurs persos)
     const adv: Record<string, unknown> = { allow_duplicate: true };
     if (mem.officer && mentions) adv.mentions = String(mentions).slice(0, 200);
@@ -474,7 +553,7 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     if (!owner || cur?.data?.event !== evId) {
       const s = await guildSettings(guildId);
       const ev = await call(`${RH}/events/${evId}`, { headers: { Authorization: await rhKey(guildId) } });
-      if (String(ev?.channelId || "") === String(s.rhMainChannel)) throw new Fail(400, "Main Raid comps are made by the officers.");
+      if (chanKind(s, String(ev?.channelId || "")) === "Main") throw new Fail(400, "Main Raid comps are made by the officers.");
       owner = String(ev?.leaderId || "");
     }
     if (!mem.officer && owner !== me.discordId) throw new Fail(403, "Only the creator of the event (or an officer) can change its comp.");

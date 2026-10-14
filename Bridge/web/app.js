@@ -82,7 +82,11 @@ const myId = () => (ST.cloud && ST.cloud.logged && ST.cloud.user && ST.cloud.use
 const mainChan = () => (ST.rhSettings || {}).rhMainChannel || "1481727247223226449";
 // event communautaire = event du salon raid-commu (réglage Admin) ; tous les autres sont des events Main
 const commuChan = () => (ST.rhSettings || {}).rhCommuChannel || "1558492094581051514";
-const isCommuEvent = ev => !!(ev && ev.chId && ev.chId === commuChan());
+// salons d'archive (events des lockouts passés, déplacés par le serveur) : même type que leur salon d'origine
+const mainArchive = () => (ST.rhSettings || {}).rhMainArchive || "1559968092774342706";
+const commuArchive = () => (ST.rhSettings || {}).rhCommuArchive || "1559968122457563166";
+const isCommuEvent = ev => !!(ev && ev.chId && (ev.chId === commuChan() || ev.chId === commuArchive()));
+const isMainEvent = ev => !!(ev && ev.chId && (ev.chId === mainChan() || ev.chId === mainArchive()));
 const ccompList = () => Object.values(ST.ccomps || {}).filter(c => c && c.id && !c.deleted);
 const weekOfComp = c => { const ev = eventById(c.event); return ev ? weekStart(ev.start) : null; };
 // compos d'une semaine : celles des officiers, puis les communautaires de ses events
@@ -867,14 +871,13 @@ function dayMenu(day, ts, evs) {
   else h += `<div class="dpair dtrio">${isOfficerUser() ? `<button class="dbtn" data-dact="note">${NOTE_SVG}<span>${L("Note")}</span></button>` : ""}${evBtn}`
     + `<button class="dbtn" data-dcomps="${ts}" data-help="Open the Raid Comps of this lockout.">${COMPS_SVG}<span>${L("Raid Comps")}</span></button></div>`;
   // 4+. events du jour : Main Raid d'abord, puis à l'heure
-  const main = (ST.rhSettings || {}).rhMainChannel;
-  const list = evs.slice().sort((x, y) => ((y.chId === main) - (x.chId === main)) || x.start - y.start);
+  const list = evs.slice().sort((x, y) => (isMainEvent(y) - isMainEvent(x)) || x.start - y.start);
   for (const ev of list) {
     const tm = new Date(ev.start * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
     // clic : fenêtre de réaction (inscription, absence…) ; officiers : modifier / supprimer
     // compo visible : vert comme dans la case (plus léger si je suis sur le banc)
     const done = eventDone(ev), bench = done && myStatus(ev) && myStatus(ev) !== "absence" && myCompSpot(ev) === false;
-    h += `<button class="dbtn devt${ev.chId === main ? " main" : ""}${done ? " done" : ""}${bench ? " benched" : ""}" data-evreact="${ev.id}" data-help="${esc(eventLabel(ev))}"><span class="dt">${tm}</span><span class="dl">${esc(ev.title)}</span>${myStatusIcon(ev)}</button>`;
+    h += `<button class="dbtn devt${isMainEvent(ev) ? " main" : ""}${done ? " done" : ""}${bench ? " benched" : ""}" data-evreact="${ev.id}" data-help="${esc(eventLabel(ev))}"><span class="dt">${tm}</span><span class="dl">${esc(ev.title)}</span>${myStatusIcon(ev)}</button>`;
   }
   return h;
 }

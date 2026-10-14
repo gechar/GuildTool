@@ -794,6 +794,33 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     -> une demande faite en jeu et envoyée en retard ne peut pas annuler un changement plus récent (pas de re-promotion).
   - Aucune info de droits ne passe par le chat addon : pas d'écho entre joueurs.
 
+- 2026-10-14 : v2.21.0 (exe + zip publiés).
+  - Salons (réglages Admin, admins) : Main raid / Raid commu / Main raid archive (1559968092774342706) / Raid commu
+    archive (1559968122457563166) ; champ = nom du salon, id pendant la saisie (`data-chan`, `data-id`). Noms lus par le
+    bot (route Edge `channels`, exe `_sync_channel_names` -> `channelNames`, fusionnés dans `_rh_channels`).
+  - Création d'un raid commu (appli) : salon imposé (réglage Raid commu), même pour un officier.
+  - Salon d'archive = même type que son salon d'origine : `isCommuEvent` / `isMainEvent` (app.js), `_is_commu`
+    (exe), `chanKind` (Edge), tri du calendrier en jeu (`mainArchive` exporté).
+  - Edge : `rhcreate` met « [Main] » / « [Commu] » en tête de la description ; `housekeep` (dans `rhevents`, au plus
+    1 fois / min, verrou doc `hk_lock`) : events Main / Commu des lockouts passés (avant mercredi 5 h Paris,
+    `lockoutStart`) déplacés dans leur salon d'archive (PATCH channelId), étiquette ajoutée aux events créés sur
+    Discord ; events de référence (Event Class, copie des inscriptions) jamais touchés. `liveEvent` garde `softresId`.
+  - SoftRes : Raid-Helper donne `softresId` ; exe `remote.softres_raid` (https://softres.it/api/raid/<id>, champs lus
+    de façon tolérante : format des réservations pas encore vu), `_sync_softres` à chaque Sync (events de la veille à
+    J+3), export `softres` {event: {t, sid, r = [{n, d, dn, i}]}} -> `db.softresDB`.
+  - Addon SoftRes.lua (avant Loot.lua) : CSV collé (`ns:SRParseCSV`, guillemets gérés ; `db.softres.csv` sans le texte),
+    event reconnu (`ns:SRMatchEvent` : même jour, heure passée ou groupe à 80 % de la compo, 80 % du groupe dans la
+    compo ou compte Discord inscrit), source la plus récente (`ns:SRSource`), perso rattaché (nom, sinon tag Discord
+    du roster, sinon inscription), `ns:SRItem` (un nom par réservation), `ns:SRCount`.
+  - /tlc : interrupteur « SoftRes » + case CSV (110 px, ne grandit pas, lue au collage) à gauche de « Reactions open »,
+    source et heure en gris au-dessus ; colonne SR devant BIS (colonnes 128 px au lieu de 150, `columns()`/`colW()`) ;
+    jets : un par réservation (RQ envoie `sr`, popup « Roll (n) », `lc.rollWait` compte les jets, meilleur jet gardé,
+    chaque jet dans `d.rollAll` affiché sur sa ligne SR) ; RQ / RR renvoyés à soi-même ignorés.
+  - Bouton mini-carte (Minimap.lua, media/minimap.tga = emblème fourni) : clic /two, Maj /tlc, Alt /tlc trade, glisser.
+  - Calendrier en jeu : plus d'icônes de réaction au survol des events.
+  - Appli : Ctrl+Z / Ctrl+Y des Settings marchent après un curseur / une couleur (seuls les champs texte gardent leur
+    propre annulation, `typingIn`) ; curseur relâché = un seul pas d'annulation.
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

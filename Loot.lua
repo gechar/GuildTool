@@ -18,6 +18,12 @@ local KIND_COLOR = { bis = { 1, 0.62, 0.2 }, upp = { 0.3, 0.85, 0.45 }, up = { 0
 local OS_W, KIND_W, HEAD_H = 84, 50, 22
 local KIND_LABEL = { de = "Disenchant", vendor = "Vendor" }
 for _, k in ipairs(KINDS) do KIND_LABEL[k[1]] = k[2] end
+-- colonne SR (réservations softres.it) devant BIS quand l'interrupteur SoftRes est allumé ; colonnes plus étroites
+KIND_COLOR.sr = { 0.3, 0.85, 0.85 }
+local SR_COLS = { { "sr", "SR" } }
+for _, k in ipairs(KINDS) do SR_COLS[#SR_COLS + 1] = k end
+local function columns() return ns:SROn() and SR_COLS or KINDS end
+local function colW() return ns:SROn() and 128 or 150 end
 -- couleurs des officiers (choisies au hasard, distinctes) : bleu, rouge, vert, jaune, violet, turquoise
 local OFF_COLORS = { { 0.31, 0.56, 0.97 }, { 1, 0.35, 0.35 }, { 0.27, 0.83, 0.51 }, { 1, 0.84, 0.25 }, { 0.70, 0.49, 0.95 }, { 0.25, 0.85, 0.85 } }
 local GOLD, REDDISH = { 1, 0.82, 0.25 }, { 0.85, 0.3, 0.3 }
@@ -394,16 +400,30 @@ onData = function(kind, from, data, sender)
         end
     elseif kind == "C" then
         if isOfficer(from) then for n, c in pairs(data.colors or {}) do d.colors[n] = c end end
+    elseif kind == "RQ" and from == me() then
+        -- ma propre demande (renvoyée par le chat addon) : déjà faite par ns:LootRoll
+    elseif kind == "RR" and from == me() then
+        -- mes propres résultats (maître du butin) : déjà rangés par onSystem
     elseif kind == "RQ" then
         -- demande de jet : jets « attendus » (rouge) ; popup si je suis dans la liste
         d.rolls[data.key] = d.rolls[data.key] or {}
+        d.rollAll = d.rollAll or {}
+        d.rollAll[data.key] = {}
         for _, p in ipairs(data.players or {}) do
             if not d.rolls[data.key][p] then d.rolls[data.key][p] = -1 end
-            if p == me() then ns:LootRollPopup(data.key) end
+            if p == me() then ns:LootRollPopup(data.key, (data.sr or {})[p]) end
         end
     elseif kind == "RR" then
         d.rolls[data.key] = d.rolls[data.key] or {}
-        if (data.roll or 0) > 0 then d.rolls[data.key][data.player] = data.roll end
+        -- plusieurs jets (SoftRes réservé plusieurs fois) : le meilleur compte, chacun gardé pour la colonne SR
+        if (data.roll or 0) > 0 then
+            d.rolls[data.key][data.player] = math.max(data.roll, d.rolls[data.key][data.player] or 0)
+            d.rollAll = d.rollAll or {}
+            d.rollAll[data.key] = d.rollAll[data.key] or {}
+            local l = d.rollAll[data.key][data.player] or {}
+            l[#l + 1] = data.roll
+            d.rollAll[data.key][data.player] = l
+        end
     elseif kind == "RM" then
         for _, p in ipairs(data.players or {}) do
             if d.reactions[data.key] then d.reactions[data.key][p] = nil end
@@ -536,11 +556,19 @@ end
 function ns:LootRoll(key, players)
     local d = db()
     d.rolls[key] = d.rolls[key] or {}
+    d.rollAll = d.rollAll or {}
+    d.rollAll[key] = {}
     for _, p in ipairs(players) do d.rolls[key][p] = -1 end
+    -- SoftRes : un jet par réservation de l'objet (réservé 3 fois = 3 jets, le meilleur compte)
+    local it, sr = d.items[key], {}
     lc.rollKey, lc.rollWait = key, {}
-    for _, p in ipairs(players) do lc.rollWait[first(p)] = p end
-    send("RQ", { key = key, players = players })
-    for _, p in ipairs(players) do if p == me() then self:LootRollPopup(key) end end
+    for _, p in ipairs(players) do
+        local n = ns:SRCount(it and it.id, p)
+        if n > 1 then sr[p] = n end
+        lc.rollWait[first(p)] = { p = p, left = n }
+    end
+    send("RQ", { key = key, players = players, sr = next(sr) and sr or nil })
+    for _, p in ipairs(players) do if p == me() then self:LootRollPopup(key, sr[p]) end end
     self:LootRefresh()
 end
 function ns:LootRemove(key, players)
@@ -629,7 +657,8 @@ end
 ---------------------------------------------------------------------------
 -- Jets : popup pour les joueurs demandés ; le maître du butin lit les résultats
 ---------------------------------------------------------------------------
-function ns:LootRollPopup(key)
+-- n : nombre de jets permis (objet réservé n fois en SoftRes) ; le bouton Roll reste jusqu'au dernier
+function ns:LootRollPopup(key, n)
     local it = db().items[key]
     local p = lc.popup
     if not p then
@@ -647,7 +676,11 @@ function ns:LootRollPopup(key)
         p.name:SetPoint("RIGHT", -12, 0)
         p.roll = ns.Button(p, L("Roll"), 140, 26, true)
         p.roll:SetPoint("BOTTOMLEFT", 12, 10)
-        p.roll:SetScript("OnClick", function() RandomRoll(1, 100) p:Hide() end)
+        p.roll:SetScript("OnClick", function()
+            RandomRoll(1, 100)
+            p.left = (p.left or 1) - 1
+            if p.left <= 0 then p:Hide() else p.roll.label:SetText(L("Roll") .. " (" .. p.left .. ")") end
+        end)
         p.pass = ns.Button(p, L("Pass"), 140, 26)
         p.pass:SetPoint("BOTTOMRIGHT", -12, 10)
         p.pass:SetScript("OnClick", function() p:Hide() end)
@@ -661,6 +694,8 @@ function ns:LootRollPopup(key)
     p.icon:SetTexture(it and it.icon or 134400)
     ns.SetFont(p.name, 13, 700)
     p.name:SetText(it and (it.link or it.name) or "?")
+    p.left = math.max(1, tonumber(n) or 1)
+    p.roll.label:SetText(L("Roll") .. (p.left > 1 and (" (" .. p.left .. ")") or ""))
     p:Show()
 end
 local ROLL_PAT = RANDOM_ROLL_RESULT and ("^" .. RANDOM_ROLL_RESULT:gsub("([%(%)%.%-])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)") .. "$")
@@ -669,12 +704,21 @@ local function onSystem(msg)
     local who, roll, lo, hi = msg:match(ROLL_PAT)
     roll, lo, hi = tonumber(roll), tonumber(lo), tonumber(hi)
     if not who or lo ~= 1 or hi ~= 100 then return end
-    local full = lc.rollWait[first(who)]
-    if not full then return end
-    lc.rollWait[first(who)] = nil
+    local w = lc.rollWait[first(who)]
+    if not w then return end
+    -- jets attendus de ce joueur (un par réservation SoftRes)
+    w.left = (w.left or 1) - 1
+    if w.left <= 0 then lc.rollWait[first(who)] = nil end
+    local full = w.p
     local d = db()
     d.rolls[lc.rollKey] = d.rolls[lc.rollKey] or {}
-    d.rolls[lc.rollKey][full] = roll
+    local cur = d.rolls[lc.rollKey][full] or 0
+    d.rolls[lc.rollKey][full] = math.max(roll, cur)
+    d.rollAll = d.rollAll or {}
+    d.rollAll[lc.rollKey] = d.rollAll[lc.rollKey] or {}
+    local l = d.rollAll[lc.rollKey][full] or {}
+    l[#l + 1] = roll
+    d.rollAll[lc.rollKey][full] = l
     send("RR", { key = lc.rollKey, player = full, roll = roll })
     if lc.win and lc.win:IsShown() then ns:LootRefresh() end
 end
@@ -767,6 +811,7 @@ local function createWindow()
     end)
     f.info = ns.Text(sub, 11, 500, C.mute)
     f.info:SetPoint("LEFT", f.add, "RIGHT", 12, 0)
+    f.info:SetWordWrap(false)
     -- interrupteur (officiers) : réactions ouvertes / fermées (même interrupteur que les Settings)
     f.sw = CreateFrame("Button", nil, sub)
     f.sw:SetSize(170, 24)
@@ -781,6 +826,73 @@ local function createWindow()
     f.sw.label = ns.Text(f.sw, 11, 600)
     f.sw.label:SetPoint("LEFT", f.sw.track, "RIGHT", 8, 0)
     f.sw:SetScript("OnClick", function() ns:LootSetOpen(not db().open) end)
+    -- SoftRes (à gauche de « Reactions open ») : interrupteur (colonne SR) et case où coller le CSV de softres.it ;
+    -- la case garde sa taille (texte coupé), le CSV est lu au collage ; heure d'export en gris au-dessus
+    f.srBox = CreateFrame("EditBox", nil, sub)
+    f.srBox:SetSize(110, 22)
+    f.srBox:SetPoint("RIGHT", f.sw, "LEFT", -8, 0)
+    f.srBox:SetMultiLine(true)
+    f.srBox:SetAutoFocus(false)
+    f.srBox:SetMaxLetters(0)
+    f.srBox:SetFont(ns.FONT[400], 10, "")
+    f.srBox:SetTextInsets(5, 5, 4, 0)
+    f.srBox:SetClipsChildren(true)
+    ns.Fill(f.srBox, C.input)
+    ns.Border(f.srBox, C.border)
+    f.srBox.ph = ns.Text(f.srBox, 10, 400, C.mute)
+    f.srBox.ph:SetPoint("LEFT", 6, 0)
+    f.srBox.ph:SetPoint("RIGHT", -4, 0)
+    f.srBox.ph:SetWordWrap(false)
+    f.srBox:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+    f.srBox:SetScript("OnEditFocusLost", function(self)
+        -- collage en cours de lecture : le texte reste jusqu'à la fin
+        if GetTime() - (self.pasteT or 0) > 0.3 then self:SetText("") end
+        ns:LootSoftResBar()
+    end)
+    f.srBox:SetScript("OnTextChanged", function(self, user)
+        self.ph:SetShown(self:GetText() == "")
+        if not user then return end
+        -- collage : lu une fois tout le texte arrivé
+        self.pasteT = GetTime()
+        C_Timer.After(0.2, function()
+            if GetTime() - (self.pasteT or 0) < 0.19 then return end
+            local text = self:GetText()
+            if text == "" then return end
+            if ns:SRSetCSV(text) then
+                self:SetText("") self:ClearFocus()
+            else
+                UIErrorsFrame:AddMessage(L("Not a softres.it CSV export."), 1, 0.42, 0.42)
+            end
+            ns:LootRefresh()
+        end)
+    end)
+    f.srBox:SetScript("OnEnter", function(self)
+        ns.SetBorderColor(self, C.hl)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L("Paste the CSV export of softres.it here (Ctrl+V)."), 1, 1, 1, 1, true)
+        GameTooltip:AddLine(L("Without CSV: the softres.it raid of the Raid-Helper event is used once the raid is recognized (same day, 80% of its players)."), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    f.srBox:SetScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) GameTooltip:Hide() end)
+    f.sr = CreateFrame("Button", nil, sub)
+    f.sr:SetSize(96, 24)
+    f.sr:SetPoint("RIGHT", f.srBox, "LEFT", -6, 0)
+    ns.Fill(f.sr, C.input)
+    ns.Border(f.sr, C.border)
+    f.sr.track = ns.Tex(f.sr, C.border, "ARTWORK")
+    f.sr.track:SetSize(30, 16)
+    f.sr.track:SetPoint("LEFT", 8, 0)
+    f.sr.knob = ns.Tex(f.sr, C.mute, "OVERLAY")
+    f.sr.knob:SetSize(12, 12)
+    f.sr.label = ns.Text(f.sr, 11, 600)
+    f.sr.label:SetPoint("LEFT", f.sr.track, "RIGHT", 8, 0)
+    f.sr:SetScript("OnClick", function() ns:SRToggle() ns:LootRefresh() end)
+    f.srTime = ns.Text(sub, 9.5, 500, C.mute)
+    f.srTime:SetPoint("BOTTOM", f.sr, "TOP", 0, 1)
+    f.srTime:SetPoint("LEFT", f.sr, "LEFT", 0, 0)
+    f.srTime:SetPoint("RIGHT", f.srBox, "RIGHT", 0, 0)
+    f.srTime:SetJustifyH("LEFT")
+    f.srTime:SetWordWrap(false)
     -- couleurs des officiers
     f.pal = CreateFrame("Button", nil, sub)
     f.pal:SetSize(90, 24)
@@ -795,7 +907,7 @@ local function createWindow()
     f.pal.label:SetPoint("LEFT", f.pal.icon, "RIGHT", 6, 0)
     f.pal:SetScript("OnClick", function() ns:LootColorsWindow() end)
     -- survol : bordure de la couleur Highlight (comme « Add item »)
-    for _, b in ipairs({ f.scan, f.push, f.sw, f.pal }) do
+    for _, b in ipairs({ f.scan, f.push, f.sw, f.pal, f.sr }) do
         b:HookScript("OnEnter", function(self) ns.SetBorderColor(self, C.hl) end)
         b:HookScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) end)
     end
@@ -840,12 +952,9 @@ local function createWindow()
         for _, it in pairs(db().items) do lc.collapsed[it.key] = any or nil end
         ns:LootRefresh()
     end)
-    f.heads = {}
-    for i in ipairs(KINDS) do
-        local t = ns.Text(hd, 10.5, 700)
-        t:SetPoint("CENTER", hd, "LEFT", 6 + COL_X + (i - 1) * COL_W + COL_W / 2, 0)
-        f.heads[i] = t
-    end
+    -- (placées à chaque rafraîchissement : colonne SR en plus selon l'interrupteur SoftRes)
+    f.heads, f.hd = {}, hd
+    for i = 1, #SR_COLS do f.heads[i] = ns.Text(hd, 10.5, 700) end
 
     local sf = ns.ScrollArea(f)
     sf:SetPoint("TOPLEFT", hd, "BOTTOMLEFT", 0, -4)
@@ -854,14 +963,7 @@ local function createWindow()
     f.scroll = sf
     sf:HookScript("OnVerticalScroll", function() ns:LootUpdateBlur() end)
     -- bandes des colonnes : derrière les cadres des objets, devant l'image de fond
-    f.stripes = {}
-    for i in ipairs(KINDS) do
-        local t = sf.child:CreateTexture(nil, "BACKGROUND")
-        t:SetPoint("TOPLEFT", 6 + COL_X - 3 + (i - 1) * COL_W, 0)
-        t:SetPoint("BOTTOM", sf.child, "BOTTOM")
-        t:SetWidth(COL_W - 4)
-        f.stripes[i] = t
-    end
+    for i = 1, #SR_COLS do f.stripes[i] = sf.child:CreateTexture(nil, "BACKGROUND") end
     -- clic ailleurs dans la fenêtre : listes ouvertes refermées
     f.catcher = CreateFrame("Button", nil, f)
     f.catcher:SetAllPoints(f)
@@ -1076,7 +1178,7 @@ local function lootRow(parent)
     -- colonnes (en-têtes une seule fois en haut de la liste) ; triangle au-dessus de chacune (maître du butin) :
     -- clic = toute la colonne sélectionnée (comme Ctrl + clic), sans défaire la sélection des autres colonnes
     r.cols, r.colTri = {}, {}
-    for ci, k in ipairs(KINDS) do
+    for ci, k in ipairs(SR_COLS) do
         r.cols[k[1]] = {}
         local t = CreateFrame("Button", nil, r)
         t:SetSize(COL_W - 6, 12)
@@ -1167,12 +1269,20 @@ function ns:LootRefresh()
     self:LootAddButton()
     ns.SetFont(f.pal.label, 11, 600) f.pal.label:SetText(L("Off"))
     self:LootApplyAppearance()
-    for i, k in ipairs(KINDS) do
-        local c = KIND_COLOR[k[1]]
-        ns.SetFont(f.heads[i], 10.5, 700)
-        f.heads[i]:SetText(strupper(L(k[2])))
-        f.heads[i]:SetTextColor(c[1], c[2], c[3])
+    local COLS, CW = columns(), colW()
+    for i, t in ipairs(f.heads) do
+        local k = COLS[i]
+        t:SetShown(k ~= nil)
+        if k then
+            local c = KIND_COLOR[k[1]]
+            ns.SetFont(t, 10.5, 700)
+            t:SetText(strupper(L(k[2])))
+            t:SetTextColor(c[1], c[2], c[3])
+            t:ClearAllPoints()
+            t:SetPoint("CENTER", f.hd, "LEFT", 6 + COL_X + (i - 1) * CW + CW / 2, 0)
+        end
     end
+    self:LootSoftResBar()
     local myClass = select(2, UnitClass("player"))
     local seeAll = officer or d.showAll
     local y = 6
@@ -1287,26 +1397,38 @@ function ns:LootRefresh()
         local rolls, sugg, sel = d.rolls[it.key] or {}, officer and d.sugg[it.key] or {}, (lc.sel or {})[it.key] or {}
         local best = 0
         for _, v in pairs(rolls) do if v > best then best = v end end
-        for ci, k in ipairs(KINDS) do
+        local rollAll = (d.rollAll or {})[it.key] or {}
+        for ci, k in ipairs(COLS) do
             local names = {}
-            -- joueurs (pas officiers) : seulement leur réaction, sauf si un officier montre les listes à tous
+            local isSR = k[1] == "sr"
             if not collapsed then
-                for p, rx in pairs(d.reactions[it.key] or {}) do
-                    if rx.k == k[1] and (seeAll or p == me()) then names[#names + 1] = p end
+                if isSR then
+                    -- SR : un nom par réservation (réservé deux fois = deux lignes)
+                    names = ns:SRItem(it.id)
+                else
+                    -- joueurs (pas officiers) : seulement leur réaction, sauf si un officier montre les listes à tous
+                    for p, rx in pairs(d.reactions[it.key] or {}) do
+                        if rx.k == k[1] and (seeAll or p == me()) then names[#names + 1] = p end
+                    end
+                    table.sort(names)
                 end
             end
-            table.sort(names)
             local col = r.cols[k[1]]
+            local occ = {}
             for j, p in ipairs(names) do
                 local b = col[j] or nameButton(r)
                 col[j] = b
-                b:SetHeight(math.max(NAME_H, ap.nameSize + 7) - 2)
-                local rx = d.reactions[it.key][p]
+                b:SetSize(CW - 6, math.max(NAME_H, ap.nameSize + 7) - 2)
+                local rx = (d.reactions[it.key] or {})[p] or {}
+                if isSR then rx = { c = rx.c } end
                 b.key, b.player, b.fullNote = it.key, p, rx.note
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", COL_X - 3 + (ci - 1) * COL_W, -rh - 16 - (j - 1) * math.max(NAME_H, ap.nameSize + 7))
+                b:SetPoint("TOPLEFT", COL_X - 3 + (ci - 1) * CW, -rh - 16 - (j - 1) * math.max(NAME_H, ap.nameSize + 7))
                 local cc = ns.ClassColor(rx.c or classOf(p))
+                -- SR réservé plusieurs fois : chaque ligne montre son jet (1er jet, 2e jet…)
+                occ[p] = (occ[p] or 0) + 1
                 local rv = rolls[p]
+                if isSR and rollAll[p] then rv = rollAll[p][occ[p]] or (rv == -1 and -1 or nil) end
                 ns.SetFont(b.roll, 10.5, 700)
                 b.roll:SetText(rv and rv > 0 and tostring(rv) or "")
                 -- jet, spé du joueur pour ce raid, nom ; à droite : spé Off Spec choisie, note à sa gauche
@@ -1327,7 +1449,7 @@ function ns:LootRefresh()
                 b.name:ClearAllPoints()
                 b.name:SetPoint("LEFT", x0, 0)
                 local note = rx.note or ""
-                ns.SetName(b.name, p, COL_W - 6 - x0 - rx0 - (#note > 0 and 18 or 2))
+                ns.SetName(b.name, p, CW - 6 - x0 - rx0 - (#note > 0 and 18 or 2))
                 b.name:SetTextColor(cc[1], cc[2], cc[3])
                 -- note de 2 caractères au plus affichée, sinon icône (survol)
                 ns.SetFont(b.note, 10, 400)
@@ -1356,11 +1478,15 @@ function ns:LootRefresh()
             if #names > maxN then maxN = #names end
             local tri = r.colTri[ci]
             tri.names = names
+            tri:SetSize(CW - 6, 12)
             tri:ClearAllPoints()
-            tri:SetPoint("TOPLEFT", COL_X - 3 + (ci - 1) * COL_W, -rh - 3)
+            tri:SetPoint("TOPLEFT", COL_X - 3 + (ci - 1) * CW, -rh - 3)
             tri.t:SetVertexColor(C.mute[1], C.mute[2], C.mute[3])
             tri:SetShown(#names > 0 and ownsGroup(it.key))
         end
+        -- SoftRes éteint : colonne SR cachée
+        for ci = #COLS + 1, #r.colTri do r.colTri[ci]:Hide() end
+        if #COLS == #KINDS then for _, b in ipairs(r.cols.sr) do b:Hide() end end
         local hgt = rh + (collapsed and 0 or (16 + math.max(1, maxN) * math.max(NAME_H, ap.nameSize + 7) + 6))
         r:SetHeight(hgt)
         r:Show()
@@ -1614,6 +1740,28 @@ function ns:LootItemMenu(anchor, key)
     main()
 end
 
+-- SoftRes : interrupteur, case du CSV (texte d'aide), heure d'export de la source utilisée (en gris au-dessus)
+function ns:LootSoftResBar()
+    local f = lc.win
+    if not (f and f.sr) then return end
+    local on = ns:SROn()
+    f.sr.knob:ClearAllPoints()
+    f.sr.knob:SetPoint(on and "RIGHT" or "LEFT", f.sr.track, on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+    local tc, kc = on and C.accent or C.border, on and C.white or C.mute
+    f.sr.track:SetColorTexture(tc[1], tc[2], tc[3])
+    f.sr.knob:SetColorTexture(kc[1], kc[2], kc[3])
+    ns.SetFont(f.sr.label, 11, 600)
+    f.sr.label:SetText("SoftRes")
+    local src = ns:SRSource()
+    ns.SetFont(f.srTime, 9.5, 500)
+    f.srTime:SetText(src and src.label or "")
+    ns.SetFont(f.srBox.ph, 10, 400)
+    f.srBox.ph:SetText(src and L("{0} reserves", #src.list) or L("Paste CSV"))
+    f.srBox.ph:SetShown(f.srBox:GetText() == "")
+    -- texte d'info coupé avant SoftRes
+    f.info:SetPoint("RIGHT", f.sr, "LEFT", -10, 0)
+end
+
 -- Apparence de /tlc (réglages propres) : image de fond, barre d'indicateur, barres des objets, colonnes
 function ns:LootApplyAppearance()
     local f, a = lc.win, lootAp()
@@ -1622,9 +1770,19 @@ function ns:LootApplyAppearance()
     f.bgImg:SetAlpha(a.bgAlpha)
     if lc.tradeWin then lc.tradeWin:SetScale(a.tradeScale) end
     f.subFill:SetAlpha(a.barAlpha)
-    for i, k in ipairs(KINDS) do
-        local c = KIND_COLOR[k[1]]
-        f.stripes[i]:SetColorTexture(c[1], c[2], c[3], a.colAlpha)
+    -- bandes des colonnes (SR en plus selon l'interrupteur SoftRes)
+    local cols, cw = columns(), colW()
+    for i, t in ipairs(f.stripes) do
+        local k = cols[i]
+        t:SetShown(k ~= nil)
+        if k then
+            local c = KIND_COLOR[k[1]]
+            t:SetColorTexture(c[1], c[2], c[3], a.colAlpha)
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", 6 + COL_X - 3 + (i - 1) * cw, 0)
+            t:SetPoint("BOTTOM", f.scroll.child, "BOTTOM")
+            t:SetWidth(cw - 4)
+        end
     end
     -- triangle du haut : tout replié ?
     local all = next(db().items) ~= nil

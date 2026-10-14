@@ -91,37 +91,7 @@ local function eventLine(cell, i)
     if not b then
         b = CreateFrame("Button", nil, cell)
         b:SetHeight(LINE_H - 2)
-        -- icônes de réaction : visibles au survol de la ligne
-        b.react = CreateFrame("Frame", nil, b)
-        b.react:SetSize(4 * 17, LINE_H - 2)
-        b.react:SetPoint("RIGHT", -1, 0)
-        b.react:SetFrameLevel(b:GetFrameLevel() + 3)
-        ns.Fill(b.react, { 0.09, 0.094, 0.11 }, 0.95)
-        b.react:Hide()
-        for k, r in ipairs(REACT) do
-            local rb = CreateFrame("Button", nil, b.react)
-            rb:SetSize(16, 15)
-            rb:SetPoint("LEFT", (k - 1) * 17, 0)
-            rb.tex = rb:CreateTexture(nil, "ARTWORK")
-            rb.tex:SetAllPoints()
-            rb.kind, rb.fallback, rb.tip = r[1], r[3], r[2]
-            rb:SetScript("OnClick", function(self) ns:QueueReaction(b.event, self.kind) end)
-            rb:SetScript("OnEnter", function(self)
-                GameTooltip:SetOwner(self, "ANCHOR_TOP")
-                GameTooltip:SetText(ns.L(self.tip), 1, 1, 1)
-                GameTooltip:AddLine(ns.L("Sent at your next /reload or logout (Guild Tool must be running)."), 0.7, 0.7, 0.7, true)
-                GameTooltip:Show()
-            end)
-            rb:SetScript("OnLeave", GameTooltip_Hide)
-            b.react[k] = rb
-        end
-        b:HookScript("OnUpdate", function(self)
-            local on = self:IsMouseOver() and not ns.absMode
-            if on ~= self.react:IsShown() then
-                if on then for k = 1, #REACT do self.react[k].tex:SetTexture(reactIcon(self.react[k].kind, self.react[k].fallback)) end end
-                self.react:SetShown(on)
-            end
-        end)
+        -- (plus d'icônes de réaction au survol : inscriptions faites dans l'appli ou sur Discord)
         b.bg = ns.Tex(b, RED, "BACKGROUND", 0.4)
         b.bg:SetAllPoints()
         b.edge = ns.Tex(b, RED, "ARTWORK")
@@ -147,7 +117,6 @@ local function eventLine(cell, i)
             GameTooltip:AddLine(n .. " sign-ups", 0.6, 0.6, 0.6)
             if ns:EventDone(ev) then GameTooltip:AddLine("Comp validated", GREEN[1], GREEN[2], GREEN[3])
             else GameTooltip:AddLine("No validated comp yet", RED[1], RED[2], RED[3]) end
-            GameTooltip:AddLine(ns.L("Icons on the right: sign up, late, tentative, absence."), 0.6, 0.6, 0.6)
             GameTooltip:AddLine("Click to plan this lockout.", 0.6, 0.6, 0.6)
             GameTooltip:Show()
         end)
@@ -303,10 +272,12 @@ function ns:RefreshCalendar()
         end
     end
     -- events du salon Main Raid d'abord, puis à l'heure
-    local main = self.db.mainChannel
+    -- (salon d'archive des Main Raid compris : events des lockouts passés)
+    local main, arch = self.db.mainChannel, self.db.mainArchive
+    local function isMain(ev) return (main and ev.chId == main) or (arch and ev.chId == arch) or false end
     for _, list in pairs(byDay) do
         table.sort(list, function(a, b)
-            local ma, mb = main and a.chId == main, main and b.chId == main
+            local ma, mb = isMain(a), isMain(b)
             if ma ~= mb then return ma and true or false end
             return a.start < b.start
         end)
