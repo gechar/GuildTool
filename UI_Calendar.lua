@@ -5,6 +5,24 @@ local C = ns.C
 
 local HEAD_H, PAD, LINE_H = 24, 10, 17
 local RED, GREEN = { 0.85, 0.27, 0.27 }, { 0.25, 0.75, 0.45 }
+local ORANGE, YELLOW, BLUE = { 0.886, 0.518, 0.188 }, { 0.878, 0.753, 0.227 }, { 0.361, 0.486, 0.769 }
+
+-- Couleurs d'un event (comme l'appli) : couleur, opacité du fond, opacité de la ligne de gauche.
+-- Main : rouge, vert si sa compo est visible ; commu : orangé, jaunâtre si compo visible, fond 20 % moins opaque ;
+-- archivés (salon d'archive, ou lockout passé) : Main bleuté discret, commu sans fond (ligne de gauche seule)
+function ns:EventColors(ev)
+    local db, done = self.db, self:EventDone(ev)
+    local commu = ev.commu or (db.commuArchive and db.commuArchive ~= "" and ev.chId == db.commuArchive)
+    local archived = (db.mainArchive and db.mainArchive ~= "" and ev.chId == db.mainArchive)
+        or (db.commuArchive and db.commuArchive ~= "" and ev.chId == db.commuArchive)
+        or (ev.start or 0) < self:WeekStart(time())
+    if commu then
+        local c = done and YELLOW or ORANGE
+        return c, archived and 0 or 0.256, 1
+    end
+    if archived then return BLUE, 0.14, 0.55 end
+    return done and GREEN or RED, 0.32, 1
+end
 local GOLD = { 1, 0.82, 0.25 }
 -- un lockout sur deux assombri, les autres éclaircis (même écart perçu sur fond sombre)
 -- couleurs d'alternance des lockouts : réglables dans Settings (opacité 60 %)
@@ -372,10 +390,10 @@ function ns:FillCalendarRows()
                 for k, ev in ipairs(evs) do
                     if k <= max then
                         local bt = eventLine(cell, k)
-                        local col = self:EventDone(ev) and GREEN or RED
+                        local col, ba, ea = self:EventColors(ev)
                         bt.event = ev
-                        bt.bg:SetColorTexture(col[1], col[2], col[3], 0.32)
-                        bt.edge:SetColorTexture(col[1], col[2], col[3], 1)
+                        bt.bg:SetColorTexture(col[1], col[2], col[3], ba)
+                        bt.edge:SetColorTexture(col[1], col[2], col[3], ea)
                         bt.text:SetText(date("%H:%M", ev.start) .. "  " .. (ev.title or "?"))
                         -- mon inscription : « Signed » en petit et vert, ou l'icône du statut
                         local st = ns:MyStatus(ev)

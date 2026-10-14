@@ -863,6 +863,14 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     (classes `commu`, `march`, `carch`).
   - /tlc : colonnes centrées sur la largeur réelle de la liste (`colLayout` : même marge à gauche et à droite).
 
+- 2026-10-14 : v2.22.2 (exe + zip publiés).
+  - Calendrier (appli et jeu) : event archivé = salon d'archive OU lockout passé (sans attendre le déplacement par le
+    serveur) ; Main archivé bleuté même compo visible (plus de vert) ; commu archivé sans fond, ligne orange / jaune.
+  - Addon : mêmes couleurs que l'appli (`ns:EventColors` dans UI_Calendar.lua) ; `commuArchive` exporté par l'exe.
+  - Constaté : le « Main Raid » du 6/10 (créé le 14/10 à 23:40) n'existait plus sur Raid-Helper (404, supprimé) :
+    données locales pas encore resynchronisées. Le déplacement vers l'archive garde l'id de l'event (vérifié sur un
+    raid commu archivé).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

@@ -25,7 +25,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.22.1"
+APP_VERSION = "2.22.2"
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
@@ -920,6 +920,7 @@ class Bridge:
                    "notes": {d: n.get("text") for d, n in (self._data.get("notes") or {}).items() if n.get("text")},
                    "mainChannel": self._rh_settings().get("rhMainChannel") or "",
                    "mainArchive": self._rh_settings().get("rhMainArchive") or "",
+                   "commuArchive": self._rh_settings().get("rhCommuArchive") or "",
                    # compte Discord connecté : l'addon montre ton inscription sur chaque event
                    "myDiscord": (self._cloud.session.get("user") or {}).get("id") if self._cloud.logged else None,
                    "statusIcons": {k: True for k in ("sign", "late", "tentative", "absence") if os.path.exists(self._status_icon_path(k))},

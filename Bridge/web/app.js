@@ -805,8 +805,11 @@ function renderCalendar() {
       const prevM = new Date(date.getFullYear(), date.getMonth() - 1, 1);
       const mname = thuLine ? `<span class="mname">${esc(prevM.toLocaleString(LOC(), { month: "long", year: prevM.getMonth() === 11 ? "numeric" : undefined }))}</span>`
         + `<span class="mname next">${esc(date.toLocaleString(LOC(), { month: "long", year: date.getMonth() === 0 ? "numeric" : undefined }))}</span>` : "";
-      // commu : orangé ; archivés : Main bleuté, commu sans fond (classes march / carch)
-      const evCls = ev => (isCommuEvent(ev) ? " commu" : "") + (ev.chId === mainArchive() ? " march" : ev.chId === commuArchive() ? " carch" : "");
+      // commu : orangé ; archivés (salon d'archive, ou lockout passé sans attendre le déplacement par le serveur) :
+      // Main bleuté (compo visible ou non), commu sans fond (classes march / carch)
+      const lockNow = weekStart(Math.floor(Date.now() / 1000));
+      const archived = ev => ev.chId === mainArchive() || ev.chId === commuArchive() || ev.start < lockNow;
+      const evCls = ev => (isCommuEvent(ev) ? " commu" : "") + (archived(ev) ? (isCommuEvent(ev) ? " carch" : " march") : "");
       const lines = evs.slice(0, 4).map(ev => `<div class="ev${evCls(ev)}${eventDone(ev) ? " done" : ""}${eventDone(ev) && myStatus(ev) && myStatus(ev) !== "absence" && myCompSpot(ev) === false ? " benched" : ""}" data-evopen="${ev.id}" title="${esc(eventLabel(ev))}">${new Date(ev.start * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })}  ${esc(ev.title)}${myStatusIcon(ev)}</div>`).join("");
       const note = ((ST.notes || {})[String(key)] || {}).text;
       const acting = calAct && calAct.day === String(key) ? " acting" : "";

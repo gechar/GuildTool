@@ -498,7 +498,7 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .ev.commu.done { background: rgba(var(--evyellow), .256); border-left-color: rgb(var(--evyellow)); }
 .ev.commu.done.benched { background: rgba(var(--evyellow), .128); border-left-color: rgba(var(--evyellow), .5); }
 /* archivés (lockouts passés) : Main bleuté très discret ; commu sans fond, seulement la ligne de gauche */
-.ev.march:not(.done) { background: rgba(var(--evblue), .14); border-left-color: rgba(var(--evblue), .55); }
+.ev.march, .ev.march.done, .ev.march.done.benched { background: rgba(var(--evblue), .14); border-left-color: rgba(var(--evblue), .55); }
 .ev.carch, .ev.carch.done, .ev.carch.done.benched { background: none; }
 .evme .benched { color: var(--red); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; line-height: 1; }
 .ev:hover { filter: brightness(1.25); }
