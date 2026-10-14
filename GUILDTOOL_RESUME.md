@@ -794,6 +794,17 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     -> une demande faite en jeu et envoyée en retard ne peut pas annuler un changement plus récent (pas de re-promotion).
   - Aucune info de droits ne passe par le chat addon : pas d'écho entre joueurs.
 
+## Git / GitHub
+- Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
+  « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
+- Pas dans le dépôt (`.gitignore`) : exe et zip compilés, `Import.lua` (données de la guilde), images de `media/` écrites
+  par l'exe (seules celles de `package_addon.py` + `media/specs/` sont suivies). Fins de ligne gardées telles quelles
+  (`.gitattributes`).
+- Après chaque lot de modifications : commit (message en français, version en tête) + push ; à chaque version publiée,
+  tag `vX.Y.Z`. Revenir en arrière : `git log --oneline`, `git diff <commit>`, `git checkout <commit> -- fichier`
+  (un fichier) ou `git revert <commit>` (annule un commit en gardant l'historique).
+- Git et GitHub CLI installés (winget) : `C:\Program Files\Git\cmd\git.exe`, `C:\Program Files\GitHub CLI\gh.exe`.
+
 ## Vérifier
 - Lua : `node upvalues.js fichier.lua` (luaparse) ; le jeu ne peut être testé que par l'utilisateur (nouveau fichier = redémarrer le jeu).
 - Python : `python -m py_compile`, lancer `python Bridge/app.py --debug`.
