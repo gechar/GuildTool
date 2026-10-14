@@ -1,0 +1,519 @@
+// Guild Tool : fonction serveur Supabase (Edge Function « api »). Appelée par l'exe avec le jeton de session
+// Supabase de l'utilisateur ; elle seule écrit les membres, les droits d'officier et la clé Raid-Helper.
+// Routes (champ « route » du corps JSON) :
+//   join      choix du serveur de guilde : vérifie l'appartenance (jeton Discord), lit les rôles, calcule admin / officier
+//   roles     (admin) rôles du serveur, pour choisir le rôle « officier »
+//   settings  (officier) nom affiché de la guilde ; (admin) rôle officier
+//   grant     (officier) donne / retire les droits d'officier à un membre
+//   rhkey     (officier) clé Raid-Helper de la guilde, gardée côté serveur
+//   rhevents  (membre) events et inscriptions Raid-Helper, lus avec cette clé
+//   note      (membre) note d'un jour du calendrier, partagée avec la guilde (doc « note_AAAAMMJJ »)
+//   rhcreate  event Raid-Helper : « main » (officier : salon, mention, inscriptions copiées) ou « commu » (membre)
+//   rhedit    (officier) modifier un event : titre, description, date / heure, salon, mention
+//   rhdelete  (officier) supprimer un event
+//   rhsign    (membre) s'inscrire soi-même : « sign » (perso / spé choisis, sinon ses classes de l'Event Class),
+//             « late », « tentative », « absence » ; note envoyée comme « reason » (l'API n'a pas de champ note)
+//   delchar   retirer des persos de la base partagée : les siens (cachés), ou n'importe lequel (officier) ;
+//             liste « chardel » {nom: date} lue par tous (le perso disparaît chez chacun)
+//   ccomp     compo d'un event communautaire (doc « ccomp_<id> ») : écrite par le créateur de l'event ou un officier
+//   cassign   noms des assigns d'une compo communautaire (doc « assign_<id> »), mêmes droits
+//   presence  (membre) appli ouverte / fermée (doc « online_<id Discord> ») : compteur « X Online »
+//   absences  (membre) ses jours d'absence (doc « abs_<id Discord> ») : inscrit « Absence » aux events créés ces jours
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+const BOT = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
+const DISCORD = "https://discord.com/api/v10";
+const RH = "https://raid-helper.dev/api/v4";
+const ADMIN_BITS = 0x8n | 0x20n; // Administrateur, Gérer le serveur
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" };
+
+class Fail extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function call(url: string, init: RequestInit = {}) {
+  const r = await fetch(url, init);
+  const text = await r.text();
+  if (!r.ok) throw new Fail(r.status === 401 ? 401 : 502, `${url.split("?")[0]}: HTTP ${r.status} ${text.slice(0, 200)}`);
+  return text ? JSON.parse(text) : null;
+}
+const asUser = (path: string, token: string) => call(DISCORD + path, { headers: { Authorization: "Bearer " + token } });
+const asBot = (path: string) => {
+  if (!BOT) throw new Fail(503, "No bot token on the server.");
+  return call(DISCORD + path, { headers: { Authorization: "Bot " + BOT } });
+};
+const botPost = (path: string, body: unknown) => {
+  if (!BOT) throw new Fail(503, "No bot token on the server.");
+  return call(DISCORD + path, { method: "POST", headers: { Authorization: "Bot " + BOT, "Content-Type": "application/json" },
+                                body: JSON.stringify(body) });
+};
+const isAdmin = (g: { owner?: boolean; permissions?: string }) =>
+  !!g.owner || (BigInt(g.permissions || "0") & ADMIN_BITS) !== 0n;
+const discordIdOf = (user: any) =>
+  user.user_metadata?.provider_id || user.identities?.find((i: any) => i.provider === "discord")?.id;
+
+async function caller(req: Request) {
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  const { data, error } = await db.auth.getUser(jwt);
+  if (error || !data.user) throw new Fail(401, "Not signed in");
+  return { id: data.user.id, discordId: discordIdOf(data.user) as string };
+}
+
+async function member(userId: string, guildId: string) {
+  const { data } = await db.from("members").select("*").eq("guild_id", guildId).eq("user_id", userId).maybeSingle();
+  if (!data) throw new Fail(403, "Not a member of this guild in Guild Tool: choose the server again.");
+  return data;
+}
+
+// officier = admin du serveur, rôle officier, ou droits donnés par un officier
+async function officerFlag(guildId: string, discordId: string, admin: boolean, roles: { id: string }[]) {
+  if (admin) return true;
+  const { data: g } = await db.from("guilds").select("officer_role").eq("id", guildId).maybeSingle();
+  if (g?.officer_role && roles.some(r => r.id === g.officer_role)) return true;
+  const { data: gr } = await db.from("grants").select("revoked").eq("guild_id", guildId).eq("discord_id", discordId).maybeSingle();
+  return !!gr && !gr.revoked;
+}
+
+async function recomputeAll(guildId: string) {
+  const { data: rows } = await db.from("members").select("user_id, discord_id, admin, roles").eq("guild_id", guildId);
+  for (const m of rows || []) {
+    const officer = await officerFlag(guildId, m.discord_id, m.admin, m.roles || []);
+    await db.from("members").update({ officer }).eq("guild_id", guildId).eq("user_id", m.user_id);
+  }
+}
+
+async function guildInfo(guildId: string) {
+  const { data } = await db.from("guilds").select("id, name, icon, title, officer_role").eq("id", guildId).maybeSingle();
+  const { data: s } = await db.from("guild_secrets").select("guild_id").eq("guild_id", guildId).maybeSingle();
+  return { ...data, raidHelper: !!s };
+}
+
+// ---------------------------------------------------------------- Raid-Helper : création d'events, inscriptions
+// Réglages de la guilde (doc « settings », choisis par un admin dans l'exe), avec les valeurs par défaut de la guilde
+const RH_DEFAULTS = { rhTemplate: "wowforever", rhMainChannel: "1481727247223226449", rhCommuChannel: "1558492094581051514",
+                      rhCopyFrom: "1481759652965257367", rhClassEvent: "1481777223366086809",
+                      rhOfficerChannel: "1481015325855187035" };
+const SPECIAL = new Set(["Absence", "Late", "Tentative", "Bench"]);
+
+async function guildSettings(guildId: string) {
+  const { data } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", "settings").maybeSingle();
+  return { ...RH_DEFAULTS, ...(data?.data || {}) } as Record<string, string>;
+}
+async function rhKey(guildId: string) {
+  const { data: s } = await db.from("guild_secrets").select("raid_helper_key").eq("guild_id", guildId).maybeSingle();
+  if (!s) throw new Fail(404, "No Raid-Helper key for this guild yet: an officer must set it (Settings > Admin).");
+  return s.raid_helper_key as string;
+}
+const rhPost = (key: string, url: string, body: unknown) =>
+  call(url, { method: "POST", headers: { Authorization: key, "Content-Type": "application/json; charset=utf-8" }, body: JSON.stringify(body) });
+// inscription d'un membre ; les statuts (Late…) sont envoyés sans spé si le template n'en veut pas
+// Chaque template range les spés sous ses propres « classes » (Shaman, ou Tank / Healer / Melee / Ranged…) :
+// classe refusée -> celle du template de l'event qui contient cette spé
+async function templateClass(key: string, eventId: string, className: string, specName: string) {
+  const ev = await call(`${RH}/events/${eventId}`, { headers: { Authorization: key } });
+  const classes: any[] = ev?.classes || [];
+  const has = (c: any) => (c.specs || []).some((s: any) => s.name === specName);
+  const same = classes.find(c => c.name === className);
+  if (same && has(same)) return className;
+  return (classes.find(has) || {}).name || className;
+}
+async function addSignup(key: string, eventId: string, userId: string, className: string, specName?: string,
+                         extra: Record<string, string> = {}) {
+  const url = `${RH}/events/${eventId}/signups`;
+  const post = (c: string, s?: string) => rhPost(key, url, s ? { userId, className: c, specName: s, ...extra } : { userId, className: c, ...extra });
+  try {
+    return await post(className, specName);
+  } catch (e) {
+    if (!specName) throw e;
+    if (/className/i.test((e as Error).message)) {
+      const c2 = await templateClass(key, eventId, className, specName);
+      if (c2 !== className) return await post(c2, specName);
+    }
+    return await post(className);
+  }
+}
+// Event changé par Guild Tool : relu (un seul appel) et rangé dans la base (doc « rhev_<id> ») ; les exe le
+// reçoivent par leur synchro directe et le remplacent sans recharger tout Raid-Helper
+async function liveEvent(guildId: string, key: string, eventId: string, opts: { deleted?: boolean; ev?: any } = {}) {
+  try {
+    let data: any = { id: String(eventId), deleted: true };
+    if (!opts.deleted) {
+      const ev = opts.ev || await call(`${RH}/events/${eventId}`, { headers: { Authorization: key } });
+      data = { id: String(ev.id || eventId), title: ev.title, displayTitle: ev.displayTitle, startTime: ev.startTime,
+        channelId: ev.channelId, channelName: ev.channelName, leaderId: ev.leaderId, leaderName: ev.leaderName,
+        description: ev.description,
+        signUps: (ev.signUps || []).map((s: any) => ({ id: s.id, userId: s.userId, name: s.name, className: s.className,
+          specName: s.specName, status: s.status, position: s.position })) };
+    }
+    await db.from("docs").upsert({ guild_id: guildId, id: "rhev_" + eventId, t: Math.floor(Date.now() / 1000), data });
+  } catch (e) { console.error("liveEvent", e); }
+}
+const rhSend = (key: string, method: string, url: string, body?: unknown) =>
+  call(url, { method, headers: { Authorization: key, "Content-Type": "application/json; charset=utf-8" },
+              body: body === undefined ? undefined : JSON.stringify(body) });
+
+const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
+  async join(req, { guildId, discordToken }) {
+    const me = await caller(req);
+    const user = await asUser("/users/@me", discordToken);
+    if (user.id !== me.discordId) throw new Fail(403, "Discord account mismatch.");
+    const g = (await asUser("/users/@me/guilds", discordToken)).find((x: any) => x.id === guildId);
+    if (!g) throw new Fail(403, "You are not on this Discord server.");
+    const m = await asUser(`/users/@me/guilds/${guildId}/member`, discordToken);
+    let roles = (m.roles || []).map((id: string) => ({ id }));
+    try {
+      const byId = Object.fromEntries((await asBot(`/guilds/${guildId}/roles`)).map((r: any) => [r.id, r]));
+      roles = roles.map((r: any) => byId[r.id] ? { id: r.id, name: byId[r.id].name, color: byId[r.id].color, position: byId[r.id].position } : r)
+        .sort((a: any, b: any) => (b.position || 0) - (a.position || 0));
+    } catch { /* bot absent du serveur : rôles sans nom */ }
+    const admin = isAdmin(g);
+    await db.from("guilds").upsert({ id: guildId, name: g.name, icon: g.icon, updated_at: new Date().toISOString() });
+    const officer = await officerFlag(guildId, user.id, admin, roles);
+    await db.from("members").upsert({
+      guild_id: guildId, user_id: me.id, discord_id: user.id, username: user.username,
+      name: user.global_name || user.username, nick: m.nick, roles, admin, officer, t: Date.now(),
+    });
+    return { guild: await guildInfo(guildId), member: { nick: m.nick, roles, admin, officer } };
+  },
+
+  async roles(req, { guildId }) {
+    const me = await caller(req);
+    if (!(await member(me.id, guildId)).admin) throw new Fail(403, "Only the server admins can choose the officer role.");
+    const roles = (await asBot(`/guilds/${guildId}/roles`)).filter((r: any) => r.name !== "@everyone" && !r.managed);
+    return { roles: roles.sort((a: any, b: any) => b.position - a.position).map((r: any) => ({ id: r.id, name: r.name, color: r.color })) };
+  },
+
+  async settings(req, { guildId, title, officerRole }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    const patch: Record<string, unknown> = {};
+    if (title !== undefined) {
+      if (!mem.officer) throw new Fail(403, "Officers only.");
+      patch.title = String(title || "").slice(0, 60) || null;
+    }
+    if (officerRole !== undefined) {
+      if (!mem.admin) throw new Fail(403, "Only the server admins can choose the officer role.");
+      patch.officer_role = officerRole || null;
+    }
+    await db.from("guilds").update(patch).eq("id", guildId);
+    if (officerRole !== undefined) await recomputeAll(guildId);
+    return { guild: await guildInfo(guildId) };
+  },
+
+  // t = date de la demande (ms) : la plus récente gagne ; un retrait est gardé (revoked) pour qu'une demande plus
+  // ancienne arrivée en retard (faite en jeu, envoyée au /reload suivant) ne redonne pas les droits
+  async grant(req, { guildId, discordId, on, t }) {
+    const me = await caller(req);
+    if (!(await member(me.id, guildId)).officer) throw new Fail(403, "Officers only.");
+    const now = Date.now();
+    const at = Math.min(Number(t) > 0 ? Number(t) : now, now);
+    const { data: cur } = await db.from("grants").select("t").eq("guild_id", guildId).eq("discord_id", discordId).maybeSingle();
+    if (cur && Number(cur.t || 0) > at) return { ok: true, stale: true };
+    await db.from("grants").upsert({ guild_id: guildId, discord_id: discordId, granted_by: me.discordId, t: at, revoked: !on });
+    const { data: rows } = await db.from("members").select("user_id, admin, roles").eq("guild_id", guildId).eq("discord_id", discordId);
+    for (const m of rows || []) {
+      const officer = await officerFlag(guildId, discordId, m.admin, m.roles || []);
+      await db.from("members").update({ officer }).eq("guild_id", guildId).eq("user_id", m.user_id);
+    }
+    return { ok: true };
+  },
+
+  async rhkey(req, { guildId, apiKey }) {
+    const me = await caller(req);
+    if (!(await member(me.id, guildId)).officer) throw new Fail(403, "Officers only.");
+    if (!apiKey) {
+      await db.from("guild_secrets").delete().eq("guild_id", guildId);
+    } else {
+      await call(`${RH}/servers/${guildId}/events?page=1`, { headers: { Authorization: apiKey } }); // clé valide ?
+      await db.from("guild_secrets").upsert({ guild_id: guildId, raid_helper_key: apiKey });
+    }
+    return { guild: await guildInfo(guildId) };
+  },
+
+  async rhevents(req, { guildId }) {
+    const me = await caller(req);
+    await member(me.id, guildId);
+    const { data: s } = await db.from("guild_secrets").select("raid_helper_key").eq("guild_id", guildId).maybeSingle();
+    if (!s) throw new Fail(404, "No Raid-Helper key for this guild yet: an officer must set it (Settings > Admin).");
+    const headers = { Authorization: s.raid_helper_key };
+    const posted: any[] = [];
+    for (let page = 1, pages = 1; page <= pages; page++) {
+      const d = await call(`${RH}/servers/${guildId}/events?page=${page}`, { headers });
+      posted.push(...(d.postedEvents || []));
+      pages = +d.pages || 1;
+    }
+    const events = [];
+    for (const p of posted) events.push(await call(`${RH}/events/${p.id}`, { headers }));
+    return { events };
+  },
+
+  async note(req, { guildId, day, text }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    if (!/^\d{8}$/.test(String(day))) throw new Fail(400, "Bad day.");
+    const t = Math.floor(Date.now() / 1000);
+    const data = { text: String(text || "").slice(0, 500), by: mem.nick || mem.name || mem.username || "", t };
+    await db.from("docs").upsert({ guild_id: guildId, id: "note_" + day, t, data });
+    return { ok: true, t };
+  },
+
+  async rhcreate(req, { guildId, kind, start, title, description, channel, mentions, copy }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    const main = kind === "main";
+    if (main && !mem.officer) throw new Fail(403, "Officers only.");
+    const s = await guildSettings(guildId), key = await rhKey(guildId);
+    // salon : choisi par un officier ; sinon le salon des events communautaires
+    const chan = mem.officer && channel ? String(channel) : (main ? s.rhMainChannel : s.rhCommuChannel);
+    if (!/^\d+$/.test(chan || "")) throw new Fail(400, "Bad channel id.");
+    const ts = Math.floor(Number(start));
+    if (!ts) throw new Fail(400, "Bad date.");
+    const body: Record<string, unknown> = {
+      leaderId: me.discordId, templateId: String(s.rhTemplate || "wowforever"), date: String(ts), time: String(ts),
+      title: String(title || "").slice(0, 100) || (main ? "Main Raid" : "Community raid"),
+    };
+    if (description) body.description = String(description).slice(0, 1500);
+    // un joueur peut s'inscrire plusieurs fois dans la même classe (plusieurs persos)
+    const adv: Record<string, unknown> = { allow_duplicate: true };
+    if (mem.officer && mentions) adv.mentions = String(mentions).slice(0, 200);
+    // Main Raid : inscriptions copiées de l'event de référence (comme /copy signups)
+    if (main && copy && s.rhCopyFrom) adv.opt_out = String(s.rhCopyFrom);
+    if (Object.keys(adv).length) body.advancedSettings = adv;
+    const r = await rhPost(key, `${RH}/servers/${guildId}/channels/${chan}/event`, body);
+    const id = r?.event?.id || r?.id;
+    if (!id) throw new Fail(502, "Raid-Helper did not return the new event.");
+    // vérification : l'event existe ; copie demandée mais aucune inscription -> copie une à une
+    const headers = { Authorization: key };
+    let ev = await call(`${RH}/events/${id}`, { headers });
+    let copied = (ev?.signUps || []).length;
+    if (main && copy && !copied && s.rhCopyFrom) {
+      const src = await call(`${RH}/events/${s.rhCopyFrom}`, { headers });
+      for (const su of src?.signUps || []) {
+        try { await addSignup(key, id, su.userId, su.className, su.specName); copied++; } catch { /* suivante */ }
+      }
+      ev = await call(`${RH}/events/${id}`, { headers });
+    }
+    // joueurs qui ont déclaré ce jour en absence (calendrier, docs « abs_<id Discord> ») : inscrits « Absence »
+    let absent = 0;
+    const day = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" })
+      .format(new Date(ts * 1000)).replace(/-/g, "");
+    const { data: abs } = await db.from("docs").select("id, data").eq("guild_id", guildId).like("id", "abs_%");
+    for (const a of abs || []) {
+      if (!(a.data?.days || []).includes(day)) continue;
+      try {
+        await addSignup(key, String(id), a.id.slice(4), "Absence", "Absence", a.data?.name ? { name: String(a.data.name).slice(0, 40) } : {});
+        absent++;
+      } catch { /* suivant */ }
+    }
+    if (absent) ev = await call(`${RH}/events/${id}`, { headers });
+    await liveEvent(guildId, key, String(id), { ev });
+    return { id, copied, absent, event: ev };
+  },
+
+  async presence(req, { guildId, out }) {
+    // appli ouverte (toutes les minutes) / fermée : doc « online_<id Discord> » lu par les autres exe
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    const t = Math.floor(Date.now() / 1000);
+    await db.from("docs").upsert({ guild_id: guildId, id: "online_" + me.discordId, t,
+      data: { on: !out, name: String(mem.nick || mem.name || mem.username || "").slice(0, 40) } });
+    return { ok: true };
+  },
+
+  async absences(req, { guildId, days }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    // jours « AAAAMMJJ » à partir d'hier (le passé ne sert plus)
+    const y = new Date(Date.now() - 86400000), min = +(y.getUTCFullYear() * 10000 + (y.getUTCMonth() + 1) * 100 + y.getUTCDate());
+    const list = [...new Set((Array.isArray(days) ? days : []).map(String).filter(d => /^\d{8}$/.test(d) && +d >= min))].sort().slice(0, 400);
+    const t = Math.floor(Date.now() / 1000);
+    await db.from("docs").upsert({ guild_id: guildId, id: "abs_" + me.discordId, t,
+      data: { days: list, name: String(mem.nick || mem.name || mem.username || "").slice(0, 40) } });
+    return { ok: true, days: list.length };
+  },
+
+  async rhedit(req, { guildId, eventId, start, title, description, channel, mentions, dateStr, timeStr }) {
+    const me = await caller(req);
+    if (!(await member(me.id, guildId)).officer) throw new Fail(403, "Officers only.");
+    if (!/^\d+$/.test(String(eventId))) throw new Fail(400, "Bad event.");
+    const key = await rhKey(guildId);
+    const body: Record<string, unknown> = {};
+    if (title !== undefined) body.title = String(title || "").slice(0, 100);
+    if (description !== undefined) body.description = String(description || "").slice(0, 1500);
+    // la modification n'accepte pas l'unix : date « JJ-MM-AAAA » et heure « HH:MM » (format d'entrée du serveur),
+    // envoyées par l'exe ; sinon calculées à l'heure de Paris
+    if (start || dateStr) {
+      const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...o })
+        .format(new Date(Math.floor(Number(start)) * 1000));
+      body.date = /^\d{2}-\d{2}-\d{4}$/.test(String(dateStr || "")) ? String(dateStr)
+        : fmt({ day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-");
+      body.time = /^\d{2}:\d{2}$/.test(String(timeStr || "")) ? String(timeStr) : fmt({ hour: "2-digit", minute: "2-digit" });
+    }
+    if (channel) body.channelId = String(channel);
+    if (mentions) body.advancedSettings = { mentions: String(mentions).slice(0, 200) };
+    await rhSend(key, "PATCH", `${RH}/events/${eventId}`, body);
+    await liveEvent(guildId, key, String(eventId));
+    return { ok: true };
+  },
+
+  async rhdelete(req, { guildId, eventId }) {
+    const me = await caller(req);
+    if (!(await member(me.id, guildId)).officer) throw new Fail(403, "Officers only.");
+    if (!/^\d+$/.test(String(eventId))) throw new Fail(400, "Bad event.");
+    const key = await rhKey(guildId);
+    await rhSend(key, "DELETE", `${RH}/events/${eventId}`);
+    await liveEvent(guildId, key, String(eventId), { deleted: true });
+    return { ok: true };
+  },
+
+  async rhsign(req, { guildId, eventId, kind, className, specName, name, note, notify, evTitle, evStart }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    // joueur pris dans la compo qui signale un retard / une absence : message du bot aux officiers
+    // (pas de message quand il revient : « sign »)
+    if (notify && ["late", "tentative", "absence"].includes(kind)) {
+      const r = await routes.rhsign(req, { guildId, eventId, kind, className, specName, name, note });
+      const s = await guildSettings(guildId);
+      const { data: g } = await db.from("guilds").select("officer_role").eq("id", guildId).maybeSingle();
+      // rôle des officiers : celui choisi par l'admin, sinon le rôle du serveur nommé « Officier » / « Officer(s) »
+      let role = g?.officer_role || "";
+      if (!role) {
+        try { role = ((await asBot(`/guilds/${guildId}/roles`)) as any[]).find(x => /^offic/i.test(x.name || ""))?.id || ""; } catch { /* bot absent */ }
+      }
+      const label: Record<string, string> = { late: "Late", tentative: "Tentative", absence: "Absence" };
+      const when = Number(evStart) ? ` <t:${Math.floor(Number(evStart))}:f>` : "";
+      const content = `${role ? `<@&${role}>` : "@Officier"} <@${me.discordId}> **${label[kind]}**`
+        + ` · ${String(evTitle || "").slice(0, 80)}${when}${name ? ` (${String(name).slice(0, 40)})` : ""}${note ? `\n> ${String(note).slice(0, 300)}` : ""}`;
+      try {
+        await botPost(`/channels/${s.rhOfficerChannel}/messages`, {
+          content, allowed_mentions: { roles: role ? [role] : [], users: [me.discordId] } });
+      } catch (e) {
+        return { ...(r as object), pinged: false, pingError: (e as Error).message };
+      }
+      return { ...(r as object), pinged: true };
+    }
+    if (!/^\d+$/.test(String(eventId))) throw new Fail(400, "Bad event.");
+    const key = await rhKey(guildId);
+    // désinscription complète : toutes ses entrées retirées de l'event
+    if (kind === "unsign") {
+      const ev = await call(`${RH}/events/${eventId}`, { headers: { Authorization: key } });
+      const mine = (ev?.signUps || []).filter((x: any) => String(x.userId) === me.discordId && x.id);
+      for (const x of mine) await rhSend(key, "DELETE", `${RH}/events/${eventId}/signups/${x.id}`);
+      await liveEvent(guildId, key, String(eventId));
+      return { ok: true, removed: mine.length };
+    }
+    const status: Record<string, string> = { late: "Late", tentative: "Tentative", absence: "Absence" };
+    // nom affiché sur l'event : toujours le nom Discord du joueur (jamais celui du perso) ; note envoyée comme
+    // « reason » (visible dans la notification / les logs Raid-Helper)
+    const extra: Record<string, string> = {};
+    const dname = String(mem.nick || mem.name || mem.username || "").slice(0, 40);
+    if (dname) extra.name = dname;
+    if (note) extra.reason = String(note).slice(0, 200);
+    let added = 0;
+    if (kind === "sign" && className) {
+      await addSignup(key, eventId, me.discordId, String(className), specName ? String(specName) : undefined, extra);
+      added = 1;
+    } else if (kind === "sign") {
+      // ses inscriptions de classe dans l'« Event Class » (pas besoin de choisir sa classe)
+      const s = await guildSettings(guildId);
+      const src = await call(`${RH}/events/${s.rhClassEvent}`, { headers: { Authorization: key } });
+      const mine = (src?.signUps || []).filter((x: any) => String(x.userId) === me.discordId && !SPECIAL.has(x.className));
+      if (!mine.length) throw new Fail(404, "You have no class sign-up in the Event Class event: sign up there once with your characters.");
+      for (const su of mine) { await addSignup(key, eventId, me.discordId, su.className, su.specName, extra); added++; }
+    } else {
+      if (!status[kind]) throw new Fail(400, "Bad sign-up kind.");
+      await addSignup(key, eventId, me.discordId, status[kind], status[kind], extra);
+      added = 1;
+    }
+    if (kind === "sign") {
+      // retour après Late / Tentative / Absence : ses anciennes entrées de statut retirées s'il en reste
+      try {
+        const ev = await call(`${RH}/events/${eventId}`, { headers: { Authorization: key } });
+        const mineAll = (ev?.signUps || []).filter((x: any) => String(x.userId) === me.discordId);
+        if (mineAll.some((x: any) => !SPECIAL.has(x.className)))
+          for (const x of mineAll.filter((x: any) => SPECIAL.has(x.className) && x.id))
+            await rhSend(key, "DELETE", `${RH}/events/${eventId}/signups/${x.id}`);
+      } catch { /* l'inscription est faite, le reste est du ménage */ }
+    }
+    await liveEvent(guildId, key, String(eventId));
+    return { ok: true, added };
+  },
+
+  async delchar(req, { guildId, names }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    const list = (Array.isArray(names) ? names : [names]).map(n => String(n || "").slice(0, 60)).filter(Boolean).slice(0, 50);
+    if (!list.length) throw new Fail(400, "No character.");
+    // membre : ses persos (ou des persos jamais partagés) ; officier : tous
+    const { data: rows } = await db.from("chars").select("name, owner").eq("guild_id", guildId).in("name", list);
+    const allowed = list.filter(n => mem.officer || !(rows || []).some(r => r.name === n && r.owner !== me.id));
+    if (!allowed.length) throw new Fail(403, "Officers only (or your own characters).");
+    await db.from("chars").delete().eq("guild_id", guildId).in("name", allowed);
+    const t = Math.floor(Date.now() / 1000);
+    const { data: d } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", "chardel").maybeSingle();
+    const tomb: Record<string, number> = { ...(d?.data || {}) };
+    for (const n of allowed) tomb[n] = t;
+    await db.from("docs").upsert({ guild_id: guildId, id: "chardel", t, data: tomb });
+    return { ok: true, deleted: allowed, t };
+  },
+
+  async ccomp(req, { guildId, comp, del }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    const id = String(comp?.id || "");
+    if (!/^[0-9a-z]{4,32}$/i.test(id)) throw new Fail(400, "Bad comp.");
+    const evId = String(comp?.event || "");
+    if (!/^\d+$/.test(evId)) throw new Fail(400, "A community comp must be linked to its event.");
+    const docId = "ccomp_" + id;
+    const { data: cur } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", docId).maybeSingle();
+    let owner = String(cur?.data?.owner || "");
+    // nouvelle compo ou autre event : l'event doit être communautaire, et créé par l'appelant (sauf officier)
+    if (!owner || cur?.data?.event !== evId) {
+      const s = await guildSettings(guildId);
+      const ev = await call(`${RH}/events/${evId}`, { headers: { Authorization: await rhKey(guildId) } });
+      if (String(ev?.channelId || "") === String(s.rhMainChannel)) throw new Fail(400, "Main Raid comps are made by the officers.");
+      owner = String(ev?.leaderId || "");
+    }
+    if (!mem.officer && owner !== me.discordId) throw new Fail(403, "Only the creator of the event (or an officer) can change its comp.");
+    const t = Math.floor(Date.now() / 1000);
+    const data = del ? { id, event: evId, owner, deleted: true }
+      : { id, event: evId, owner, commu: true, raid: String(comp.raid || "").slice(0, 40), valid: !!comp.valid,
+          c: comp.c || {}, sp: comp.sp || {}, ph: comp.ph || {} };
+    if (JSON.stringify(data).length > 20000) throw new Fail(400, "Comp too big.");
+    await db.from("docs").upsert({ guild_id: guildId, id: docId, t, data });
+    return { ok: true, t, owner };
+  },
+
+  async cassign(req, { guildId, compId, names }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    const id = String(compId || "");
+    if (!/^[0-9a-z]{4,32}$/i.test(id)) throw new Fail(400, "Bad comp.");
+    const { data: cc } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", "ccomp_" + id).maybeSingle();
+    if (!cc) throw new Fail(404, "Community comp not found (wait for it to be saved).");
+    if (!mem.officer && String(cc.data?.owner || "") !== me.discordId) throw new Fail(403, "Only the creator of the event (or an officer) can change these assigns.");
+    const n: Record<string, string> = {};
+    for (const [k, v] of Object.entries(names || {})) if (typeof v === "string" && v) n[String(k).slice(0, 80)] = v.slice(0, 80);
+    if (JSON.stringify(n).length > 20000) throw new Fail(400, "Too many names.");
+    const t = Math.floor(Date.now() / 1000);
+    await db.from("docs").upsert({ guild_id: guildId, id: "assign_" + id, t, data: { t, n } });
+    return { ok: true, t };
+  },
+};
+
+Deno.serve(async req => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    const body = await req.json();
+    const fn = routes[body?.route];
+    if (req.method !== "POST" || !fn) throw new Fail(404, "Unknown route");
+    return Response.json(await fn(req, body), { headers: CORS });
+  } catch (e) {
+    const status = e instanceof Fail ? e.status : 500;
+    console.error(e);
+    return Response.json({ error: (e as Error).message }, { status, headers: CORS });
+  }
+});

@@ -1,0 +1,799 @@
+# Guild Tool : résumé du projet
+
+Addon WoW Forever (TOC 16001) + exe « Guild Tool » pour faire des compos de raid à partir des events Raid-Helper.
+Quatre onglets (en jeu et dans l'exe) : **Calendar**, **Raid Comps** (par semaine de lockout), **Assigns**, **Members**.
+
+## Flux de données
+- **Jeu → exe** : `WTF/Account/<compte>/SavedVariables/GuildTool.lua` (`GuildToolDB`) : roster de guilde
+  (`roster[nom] = {c, l, tag, note}`, tag = 1er mot de la note de guilde, en minuscules), semaines/compos, spés choisies,
+  liens manuels, `resetAnchor`, `chars[nom] = {profs, gear}` (communication entre addons), `items[id] = {n, q}`, préférences.
+- **Raid-Helper → exe** : API v4 `GET /api/v4/servers/{serverId}/events` puis `GET /api/v4/events/{id}`
+  (header `Authorization: <clé /apikey>`). Les inscriptions ne donnent PAS le pseudo Discord unique, seulement le nom affiché + userId.
+- **exe → jeu** : `Interface/AddOns/GuildTool/Import.lua`
+  (`GuildToolImport = {t, events, weeks, specs, charSpecs, specIcons, appearance, absences, absT, phases, presets, assigns}`), relu au `/reload`.
+- **Semaines** : `weeks["<début de semaine, epoch>"] = {t, comps = {{id, raid, event, valid, c = {[slot] = nom}}}}` ;
+  la semaine au `t` le plus récent gagne (jeu ou exe). Les anciennes compos par event (`comps[event][raid]`) sont migrées
+  automatiquement (`ns:MigrateComps` / `Bridge._migrate_comps`).
+- **RCLootCouncil** : l'addon lit le global `RCLootCouncilLootDB.factionrealm[...][Nom-Royaume]`, l'exe lit
+  `SavedVariables/RCLootCouncil.lua` (même structure). Entrées : `lootWon` (lien), `date`, `id` (« <epoch>-n »), `response`, `boss`, `instance`.
+- **Objets (exe)** : nom/qualité depuis `GuildToolDB.items`, icône via l'API Wowhead Classic
+  (`nether.wowhead.com/classic/tooltip/item/<id>`), cache dans `data.json items`.
+
+## Communication entre addons (Comm.lua, préfixe « GuildTool », canal GUILD)
+- `P\t<nom>\t<métier>:<rang>:<max>...` métiers principaux (`GetProfessions`, sinon compétences « abandonnables »).
+- `G\t<nom>\t<slot>:<itemID>,...` équipement porté. `R` = « envoyez vos infos ». Envoi 15 s après la connexion,
+  puis au changement d'équipement / de compétences (au plus toutes les 30 s).
+
+## Liaison inscription → joueur → perso (Core.lua `ResolveTag`/`FindChar` = app.py `_tag_for`/`_char_for`)
+1. lien manuel : clic droit sur un inscrit en jeu (`GuildToolDB.links`) ou dans l'exe (`data.json links`, prioritaire)
+2. pseudo Discord via token de bot (optionnel, Settings de l'exe)
+3. heuristique en forme compacte (minuscules, sans ponctuation ni espaces : « Badboi » = « badboi. ») :
+   un mot du nom affiché = un tag, ou le nom / prénom d'un perso taggé (noms Forever en 2 mots : « Sundance Pal »)
+Puis perso = même tag + même classe + niveau ≥ Min lvl (`ui.minLevel`, 60 par défaut, réglable en jeu ; l'exe lit la valeur du jeu).
+Le scan force « Show offline » du roster de guilde. Inscription non liée : clé `~NomAffiché#CLASSE`.
+
+## Fichiers
+- `Data.lua` / `Bridge/web/data.js` : phases, raids (image `bg`, `aspect`), `LAYOUT` (span en colonnes : 10 = 1, 20 = 2, 40 = 4),
+  spés, buffs (GARDER SYNCHRONISÉS).
+- `Core.lua` : DB, import, migration, roster, semaines de lockout, unités, placements, lockouts, mentions.
+- `Autofill.lua` = `web/autofill.js` (`afPlan`) + `autofill()` dans `web/app.js`. `Comm.lua` : métiers, équipement, RCLootCouncil.
+- `UI.lua` (outils graphiques, menus), `UI_Frame.lua` (fenêtre, onglets, sous-barre, glisser-déposer, barre de tri animée `ns.ChipBar`),
+  `UI_Comps.lua` (compos de la semaine, tuile « + »), `UI_List.lua` (liste de droite, tri partagé), `UI_Calendar.lua`, `UI_Members.lua`.
+- `media/bg_*.tga` (512×512, recadrées par SetTexCoord selon `aspect`), `Bridge/web/img/bg_*.jpg`, `media/specs/*.tga`.
+- `Bridge/app.py` (API pywebview), `luaio.py` (parse SavedVariables / écrit Lua), `remote.py` (Raid-Helper, Discord, webhooks, Wowhead).
+- `Bridge/web/` : interface HTML de l'exe. `Bridge/build.bat` : recompile `Bridge/dist/GuildTool.exe`.
+- Config de l'exe (clé API, ID serveur, webhooks) : `%APPDATA%\GuildTool\config.json` (jamais dans l'addon).
+  `GUILDTOOL_HOME` change ce dossier (tests).
+
+## Règles métier
+- **Semaines de lockout** : reset FIXE mercredi 5h heure locale (`ResetAnchor` / `FALLBACK_ANCHOR` = 7 janv. 2026 5h) ;
+  le reset donné par le jeu est un mardi sur ce serveur, il n'est pas utilisé. Les semaines dont la clé n'est pas alignée
+  sont redistribuées selon l'event de leurs compos (`NormalizeWeeks` / `_normalize_weeks`). Titre « 28 Oct - 4 Nov ».
+  Nouvelle semaine = 2 compos du raid 20 de la phase, liées au 1er event de la semaine.
+- **Calendar** : colonnes lundi → dimanche (semaine civile). La teinte suit les LOCKOUTS (mercredi → mardi) case par case :
+  un lockout sur deux assombri (noir 14 %), les autres éclaircis (blanc 4 %). Survol = jour surligné + tout son lockout plus légèrement.
+  Survol du titre de la sous-barre (mois, ou lockout dans Raid Comps) = sélecteur de mois (années empilées, 3 × 4 mois en 2 lettres,
+  mois affiché en jaune, mois actuel bleuté, défilement vertical). Event rouge, vert si au moins une compo liée est validée (bouton V). Clic sur un jour =
+  Raid Comps sur sa semaine ; clic sur un event = idem + sélection de sa 1re compo.
+- **Raid Comps** : grille de 4 colonnes, compos de tailles mélangées. Titre = event lié (▼ pour changer ; seule la flèche + ~1 mot est cliquable, menu de même largeur), date/heure de l'event
+  dessous, rôles à droite ; buffs de raid sur un léger fond gris avec « raid · effectif » à droite. Triangle rouge sur un perso dont le
+  joueur n'est pas inscrit à l'event de la compo (« Not signed for that event », `SignedFor` / `signedFor`). Clic sur le fond d'une
+  compo = sélection. Tuile « + » (taille d'une compo 10) : survol = la tuile se découpe en morceaux égaux, un par raid de la phase
+  (ordre 10 > 20 > 40, image du raid), puis en morceaux par event de la semaine. Bouton ↻ par compo = la vider (2 clics).
+  Fenêtre en jeu 1400×820, case SCALE en haut à droite (−/+ ou molette, 50 à 150 %).
+- **Liste Signed** : inscrits de l'event de la compo sélectionnée, sinon de tous les events liés à une compo de la semaine.
+  Sans sélection, les persos déjà placés dans la semaine sont masqués ; avec sélection, seuls ceux de la compo sélectionnée.
+- **Clic sur un perso** : compo sélectionnée, sinon 1re compo d'un event où il est inscrit (jamais avec un reroll du même joueur,
+  jamais dans un raid qu'il fait déjà cette semaine). Glisser-déposer libre (entre compos aussi).
+- **« already in »** : un autre perso du joueur est dans une compo du même raid ET du même event de la semaine.
+- **« locked » / cadenas** : le perso est dans deux compos du même raid la même semaine ; clic = défilement + surbrillance 2 s.
+- **Buffs** vanilla, Alliance avec chamans + paladins : 1 totem d'air par chaman. Windfury si chaman Enhancement + 2 mêlées,
+  ou n'importe quel chaman + 3 mêlées. Greater Blessings par paladin : Salvation, Kings, Might, Wisdom, Light (pas Sanctuary).
+- **Autofill** : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un event, par groupe
+  (event, raid) chronologique ; un perso par joueur ; pas deux fois le même raid dans la semaine. Compos remplies réduites tant
+  qu'il manque tanks/heals (2/2, 2/4, 2/8) ou plus de 10 % des effectifs.
+- **Members** : tous les persos du roster ; icône de classe, nom Discord (dernier nom Raid-Helper du tag), niveau, 2 spés connues
+  (manuelle, historique `charSpecs` de l'exe, inscriptions), métiers, bouton Details (équipement + loot RCLootCouncil).
+- **Mentions** : `<@userId>` notifie vraiment ; `@tag` sinon. En jeu : fenêtre de copie (Ctrl+C).
+
+- **Apparence** (partagée exe ↔ addon, la plus récente gagne : `config.json appearance` / `GuildToolDB.appearance`) :
+  opacité des images de compo (`compAlpha`), image de fond de fenêtre (`bg`, `bgAlpha`). L'image est choisie et recadrée dans l'exe
+  (Settings, cadre au ratio 1400/820) : `%APPDATA%\GuildTool\bg_window.jpg` + `media/bg_window.tga` et `bg_window_blur.tga`
+  (1024x512, flou pré-calculé). Visible telle quelle dans les zones vides, floutée sous les cases du calendrier et la liste Members
+  (`ns:BlurBehind` découpe la texture floue / CSS backdrop-filter), invisible sous la sous-barre, les compos et la liste Signed/Rest.
+  Page Settings en jeu : engrenage en haut à droite, plein cadre, Échap pour quitter (`UI_Settings.lua`).
+- **Couleurs des lockouts** : `lockA` / `lockB` (hex, opacité 60 %), réglables des deux côtés (sélecteur de couleur du jeu en jeu).
+  Recadrage dans l'exe : molette = zoom (le cadre grandit / rétrécit autour du curseur). Fond flouté aussi derrière la tuile « + ».
+- **Exe sans cadre Windows** (`frameless=True`) : la barre du haut porte la classe `pywebview-drag-region` (cible directe
+  seulement : `DRAG_REGION_DIRECT_TARGET_ONLY`) pour déplacer la fenêtre ; double-clic = agrandir ; boutons réduire / agrandir /
+  fermer dans la barre (`win_minimize`, `win_toggle_max`, `win_close`) ; poignée de redimensionnement en bas à droite (`win_resize`).
+- **Couleur de base** (`base`, gris « Discord » #1e1f24 par défaut) : bandeaux, panneaux, cases, bordures en sont dérivés
+  (`ns.ApplyPalette` à la création de la fenêtre = au /reload ; variables CSS `--bg`, `--bg-rgb`... dans l'exe).
+  **Verre de la liste Signed/Rest** (`listGlass`) : translucidité + flou du panneau de droite de Raid Comps.
+- **Tuile « + »** : chaque morceau montre le nom du raid sur toute la largeur en bas et le nombre de joueurs en très grand en haut
+  à droite. Exe : lettres remplies de l'image floutée (`img/bg_*_blur.jpg`, `layoutRaidParts`) avec liseré flou ; addon :
+  texte blanc translucide + liseré doux (WoW ne sait pas flouter du texte).
+- **Members** : colonnes resserrées et centrées sous leurs en-têtes (sauf perso : ancré à gauche, icône de classe puis pseudo ;
+  niveau : ancré à droite), pas d'en-tête par joueur, nom Discord plus discret,
+  survol = surbrillance, clic sur la ligne = détail.
+- **Absences (Calendar)** : bouton « Absence » (rougeâtre) à droite de Today → mode sélection, clic sur des jours ; le bouton devient
+  « Confirm » (verdâtre) et enregistre les jours (`GuildToolDB.absences` / `data.json absences`, partagés, le plus récent gagne).
+  Jours d'absence teintés en rouge. Pour l'instant purement informatif.
+- **Liste des lockouts** : dates découpées autour du tiret (`WeekParts`), tirets alignés sous celui du titre.
+- **Titre de la sous-barre** : survol = sélecteur de mois (Calendar), liste verticale des lockouts (Raid Comps) ou liste des compos (Assigns).
+- **Settings** : fenêtre flottante (1/4 largeur × 1/2 hauteur par défaut, position/taille dans `ui.setWin`), barre du haut pour la
+  déplacer dans la fenêtre, coin pour la redimensionner, × / Échap pour fermer. Pas de Save : tout s'enregistre aussitôt, « Undo »
+  annule à rebours (exe : pile `UNDO` de settings.js ; jeu : `SetAppearanceUndo`). Curseurs compacts « 30% » cliquables
+  (Entrée valide, Échap annule). Aides en infobulle (`data-help` dans l'exe). Image de fond : l'exe garde une copie (`bg_undo/`) pour Undo.
+- **Langue** : `appearance.lang` (« en » / « fr », partagé, le plus récent gagne). Exe : `i18n.js` (`L()`, textes fixes traduits en place) ;
+  jeu : `Locale.lua` (`ns.L`, mois/jours) ; changer de langue en jeu recharge l'interface.
+- **Phases** : éditées dans l'exe (Settings > Phases and raids) : `data.json phases` (None = Data.lua) exporté dans Import.lua
+  (`phases`, `bg` = `raid_<clé>` pour un raid ajouté) ; `db.phases` remplace `ns.PHASES` en jeu. « New Raid » : nom, taille 10/20/40,
+  image recadrée au format du cadre de compo (`RAID_RATIO` 0,6 / 1,25 / 2,5) → `APP_DIR/raids/<clé>.jpg` + `_blur.jpg` + `media/raid_<clé>.tga`.
+  Poignée à six points = ordre des raids (et de la tuile « + »). Sélecteur de phase en haut à gauche : 5 numéros en perspective, molette.
+- **Assigns** (onglet entre Raid Comps et Members) : icône feuille + crayon à droite du titre d'une compo ; compo choisie au survol du
+  titre (« jj/mm - Raid #n », #n si le même raid apparaît plusieurs fois pour l'event). Onglets : Récap (groupes, classes, spés, rôles)
+  + un par boss (`presets[raid].tabs[] = {id, name, img, phases[] = {id, name, img, items[]}}`, `bosses[] = {id, name, img}`),
+  créés dans l'exe en mode **Config** (outils : sélection, nom à critères rôles/classes/spés + index, flèche, ligne, cercle, rectangle
+  en deux clics, sort (liste `web/spells.js`, icônes vérifiées sur zamimg), icône de boss ronde ; taille, épaisseur, couleur, points
+  déplaçables ; Undo, Ctrl+Z, Suppr ; enregistrement auto). Repère des éléments : 1000 × 625 (ratio de carte 1,6).
+  Images : `APP_DIR/assign/<id>.jpg` + `media/assign/<id>.tga` (carte 1024×512, boss 128×128 au rond dans l'alpha).
+  Noms changés à la main : `assigns[compId] = {t, n = {itemId = perso}}` (jeu et exe, le plus récent gagne). En jeu : affichage
+  (lignes `CreateLine`, cercles en 40 segments + `media/disc.tga`) et changement de nom par clic (liste filtrée par la frappe).
+- **Members** : critère de tri « Level » en plus (du plus haut au plus bas) ; pas de lignes d'en-tête par critère.
+- **Assigns, outils (exe)** : sélection, nom de joueur (buste), texte (Aa), dessin libre, flèche, ligne, cercle, rectangle, sort,
+  icône de rôle, marqueur de raid (`web/icons/mark_N.png` tirés de UI-RaidTargetingIcons.blp ; en jeu
+  `Interface\TargetingFrame\UI-RaidTargetingIcon_N`), boss. Couleurs : palette + « + » (gardées dans `UI.aColors`).
+  Maj+clic = sélectionner depuis n'importe quel outil (passe en Sélection), Ctrl+clic = plusieurs, Suppr = tout supprimer,
+  glisser l'un = déplacer toute la sélection.
+- **Noms d'assigns** : `crits[]` = blocs essayés dans l'ordre (« else » = secours), chacun rôles / classes / spés + index, ou
+  interrupteur « Amount » = liste de N noms ; `action` = note sous le nom ; `exclude[]` = ids d'autres noms de l'onglet (toutes
+  phases, résolution sur tout l'onglet) dont les persos ne sont pas candidats : champs « Exclude results of : » + liste déroulante
+  « P1 #2 » (survol = nom surligné, sa phase affichée le temps du survol). Changements à la main : clé `id` (1re place) ou `id#k`.
+  Maj / Ctrl enfoncé : classe `amod` sur body, les éléments deviennent cliquables quel que soit l'outil.
+- **Sous-barre** : flèches en triangles ; Assigns : Today = prochaine compo à partir d'aujourd'hui, « Edit Comp » (Récap) = la compo
+  dans Raid Comps. Sélecteurs du titre : fermeture 0,5 s après la sortie de la souris.
+- **Page Assigns** : image ENTIÈRE du raid derrière la page (à l'upload, l'exe garde l'image entière `raids/<clé>_full.jpg` +
+  `media/<tex>_full(_blur).tga`, `fullAspect` ; la copie recadrée sert aux compos), proportions réelles, hauteur de la page,
+  ancrée à gauche. Fondu : zone choisie dans Settings > « Locate Fade » (rectangle aux angles adoucis ou ovale, `raid.fade =
+  {shape, x, y, w, h}` en fractions de l'image) → masque flouté `raids/<clé>_fade.png` (exe, `mask-image`) et
+  `media/<base>_fade.tga` (jeu, MaskTexture) ; sans zone : fondu à droite si l'image ne couvre pas la largeur (`media/fade_right.tga`).
+  Opacité `appearance.assignAlpha`. Liste des persos (Raid Comps) et barre des sous-onglets d'Assigns : « List/Tab opacity »
+  (`tabsAlpha`, fond seul) et « List/Tab Blurred » (`listGlass`, flou seul ; jeu : image floutée mélangée). Couleur du surlignage
+  des onglets `appearance.hl` (jeu : `C.hl`, appliqué après /reload). Récap : icônes de rôle + nombre (sans texte, +50 %).
+  « Edit Comp » visible sur tous les sous-onglets.
+- **En-tête de compo** : icône Assigns à gauche du V ; plus de bouton reset (Clear de la liste suffit) ; croix 50 % plus grande,
+  2e clic demandé (croix agrandie, rouge) si la compo contient des joueurs.
+- **Compos** : plus de compos créées par défaut ; les compos vides existantes ont été supprimées une fois (`emptyCompsDropped`).
+- **Noms des images** (media) : raid = `Phase1_MountHyjal.tga` (`tex` du raid), assigns = `Phase1_MountHyjal_Map1` / `_Boss1`
+  (n° = index pour ce raid) ; anciens noms renommés une fois (`mediaNamesV1`).
+
+## Diagnostic
+- `/rp roster` : chaque perso lu, niveau, classe, note brute et tag retenu, plus le Min lvl.
+- Tag = 1er mot de la note publique, au moins 2 caractères dont une lettre (« 0 » ou « - » ignorés).
+
+## Historique
+- 2026-10-05/06 v1 : addon + exe, synchro Raid-Helper v4, compos, buffs, mentions, webhook Discord.
+- 2026-10-06 : icônes de spé Raid-Helper, en-tête des raids 10 sur 2 lignes, Autofill, règle Windfury, Salvation = 1er paladin.
+- 2026-10-06 : correctif page grise (police graisse 500), Min lvl, liaison sans ponctuation, prénoms Forever, liens manuels en jeu.
+- 2026-10-06 : tags d'un seul caractère ignorés, `/rp roster`, infobulle qui explique l'échec de liaison.
+- 2026-10-06 : clic sur « already in » = 1re compo sans reroll ; lockouts hebdo (« locked », cadenas, navigation + surbrillance).
+- 2026-10-06 v2 : onglets Calendar / Raid Comps / Members ; compos par semaine de lockout liées à des events ; images de fond
+  par raid ; tuile « + » en deux étapes ; validation V ; sélection de compo ; barre de tri animée ; Members avec métiers et
+  équipement (communication entre addons) et loot RCLootCouncil.
+
+- 2026-10-06 : reset fixé au mercredi 5h, tuile « + » découpée avec images, raids triés 10 > 20 > 40, nouvelle image Hyjal,
+  fenêtre en jeu agrandie + case SCALE, bouton reset par compo.
+
+- 2026-10-06 : calendrier lundi → dimanche avec teinte par lockout (mercredi → mardi) plus marquée, sélecteur de mois, logo flouté,
+  nouvelle image Barrow Deeps, correctif du premier /rp qui refermait la fenêtre aussitôt créée.
+
+- 2026-10-06 : zone cliquable du titre de compo réduite, date de l'event sous le titre, fond gris des buffs de raid, images de raid
+  plus discrètes, avertissement « not signed », équipement disposé comme la fenêtre de personnage (+ chemise), sélecteur de mois
+  refermé 1,5 s après la sortie de la souris.
+
+- 2026-10-06 : page Settings (jeu + exe, plein cadre), opacité des images de compo, image de fond de fenêtre recadrée dans l'exe
+  (nette / floutée selon les zones), date des compos au format jj/mm - hh:mm.
+
+- 2026-10-07 : zoom à la molette dans le recadrage, couleurs d'alternance des lockouts, liste des lockouts au survol du titre
+  (Raid Comps), fond flouté derrière la tuile « + », logo de guilde retiré.
+
+- 2026-10-07 : exe sans cadre Windows, barre du haut déplaçable, boutons système intégrés, poignée de redimensionnement.
+
+- 2026-10-07 : Members recentré et cliquable, tuile « + » en grandes lettres, couleur de base et verre de la liste réglables,
+  tirets de la liste des lockouts alignés sur le titre.
+
+- 2026-10-07 : Members (perso à gauche, niveau à droite), lettres de la tuile « + » moins floutées avec contour sombre et nombre limité
+  à la moitié de la largeur, mode Absence dans le calendrier.
+
+- 2026-10-07 : Settings en fenêtre flottante avec Undo, curseurs compacts et infobulles ; option Français ; éditeur de phases et de
+  raids (exe) ; sélecteur de phase en perspective ; onglet Assigns (éditeur Config dans l'exe, affichage et changement de noms en jeu) ;
+  tri Members par niveau. Nouveaux fichiers : `Locale.lua`, `UI_Assigns.lua`, `media/disc.tga`, `media/assign_icon.tga`
+  (redémarrer le jeu), `web/i18n.js`, `web/settings.js`, `web/assigns.js`, `web/spells.js`.
+
+- 2026-10-07 : outils d'assigns (texte, dessin, rôle, marqueur, couleurs perso, Maj/Ctrl+clic, multi-sélection), noms à blocs
+  « else », Action, Exclude, Amount ; récap en grille carrée ; Edit Comp / Next Raid / Today ; « Phase » au-dessus du sélecteur ;
+  suppression d'une phase vide ; plus de compos par défaut ; sélecteurs refermés en 0,5 s ; images media nommées par phase et raid.
+
+- 2026-10-07 : Exclude en liste déroulante (toutes phases de l'onglet, aperçu au survol), Maj/Ctrl+clic réparés, Next Raid retiré,
+  flèches en triangles, icône Assigns à côté du V, bouton reset retiré, croix de suppression agrandie avec confirmation.
+- 2026-10-07 : image du raid derrière Assigns (fondu, opacité réglable), barre d'onglets à opacité réglable et floutée,
+  couleur du surlignage des onglets, récap des rôles en icônes, Edit Comp sur tous les sous-onglets.
+  Nouveaux fichiers `media/bg_*_blur.tga` (redémarrer le jeu).
+- 2026-10-08 : v2.0.0 : compte Discord et serveur de guilde sur **Supabase** (gratuit, voir `Cloud/SETUP.md`) :
+  `Bridge/cloud.py` (Supabase Auth + fournisseur Discord en PKCE, retour sur 127.0.0.1:53134, session chiffrée DPAPI,
+  REST : tables `docs` {guild_id, id, t, data} = week_*, assign_*, preset_*, phases, appearance ; `chars` = persos
+  partagés par leur joueur ; `members` / `grants` ; fichiers `guild/<serveur>/{assign,raids,app}/*.jpg`). Synchro
+  incrémentale : docs t > dernière réception, fichiers dont la date a changé, persos dont l'empreinte a changé.
+  Règles SQL : lecture = membres, écriture docs/fichiers = officiers (`is_officer`). Fonction `Cloud/supabase/functions/api`
+  (join, roles, settings, grant, rhkey, rhevents). Officier = admin du serveur Discord, rôle officier choisi par un admin,
+  ou droits donnés par un officier ; non-officier connecté = lecture seule (exe : classe `readonly`, `canEdit` ;
+  addon : `readOnly` dans Import.lua, `ns:CanEdit()`). Apparence locale (`appearance.local`), un officier peut publier
+  l'apparence de guilde (doc `appearance` + `app/bg_window.jpg`). Persos : l'addon enregistre `myChars` ; menu Login =
+  liste avec œil (cachés = `hiddenChars`, « Hide by default »), jamais envoyés (exe ni addon : `hidden` dans Import.lua).
+  Liaison automatique inscrit → joueur → persos via les membres connectés (prioritaire sur la note de guilde).
+  Titre = nom de la guilde (renommable), « Last Sync » = dernière synchro qui a changé quelque chose, compos à largeur
+  fixe. `Bridge/cloud.json` {url, anonKey} à créer après l'installation. Bouton Login à droite de Settings (serveur,
+  rôles, dossier WoW, comptes WoW : plusieurs comptes Battle.net, interrupteur « All licences » = tous les dossiers `<id>#n`,
+  SavedVariables et RCLootCouncil fusionnés par `_merge_svs`). Settings en onglets Appearance / Phases & Raids / Admin.
+  Members : sets du gestionnaire d'équipement (`C_EquipmentSet`) et talents des deux spés, envoyés par l'addon
+  (messages « X » découpés, clés S / T1 / T2) et affichés à droite de l'équipement (onglet Talents).
+- 2026-10-08 : Locate Fade : la forme est la zone qui DISPARAÎT, intensité `fade.k` (1 = bord net, 0 = progression jusqu'au
+  centre, masque dessiné en formes concentriques), cadre bleu `raid.view` (angles droits, format de la page Assigns) = partie de
+  l'image entière qui remplit le fond d'Assigns (jeu : cadre de l'image agrandi et décalé, masque inclus) ; tuile « + » avec
+  l'image entière ; option « Assigns: no window background » (`assignNoBg`) ; croix de suppression qui grossit sur place ;
+  Ctrl+Y / Redo et épaisseur des prochains traits dans l'éditeur ; récap : rôle en icône seule.
+- 2026-10-08 : List/Tab opacity + List/Tab Blurred séparés (liste et barre d'onglets), image d'Assigns ancrée à gauche,
+  Locate Fade (zone de fondu), image entière gardée à l'upload d'un raid. Nouveau fichier `media/fade_right.tga`.
+- 2026-10-09 : détection du perso fiabilisée (Comm.lua : chaque partie — métiers, équipement, sets, talents — dans un pcall
+  `collect`, erreurs dans `ns.commErrors` ; données toujours stockées même hors guilde, envoi seulement en guilde et si non caché) ;
+  recettes scannées à l'ouverture d'un métier (TRADE_SKILL / CRAFT) → `chars[moi].recipes[métier]`, onglet Recipes dans
+  Members (exe) ; `/rp me` = relevé forcé + diagnostic. « Last Sync » sur deux lignes. « Tab highlight » → **Highlight** :
+  couleur des contours de sélection et du survol (exe : `--hl`/`--sel`, jeu : `C.hl`, registre `HL_TEX`) ; interrupteur
+  **Gradient** (`hlGrad`, 2e couleur `hl2`, va-et-vient progressif sur 6 s). Outil Spell : icône point d'interrogation,
+  **Source / Target** facultatives sur un sort placé (`it.src` / `it.dst` = {crits, exclude}, mêmes blocs que les noms,
+  résolues comme des noms virtuels `<id>:src` / `<id>:dst`, changement à la main sur ces clés ; affichées à gauche / à droite
+  de l'icône). Nouvelle icône de l'exe.
+- 2026-10-09 : détection réparée : (1) le client Forever n'a plus `GetItemInfo` / `GetItemIcon` globaux (moteur récent →
+  `C_Item.*`), l'appel plantait hors pcall juste après les métiers (seuls `profs` étaient stockés) ; (2) `UnitName` rend le
+  prénom seul (« Sundance ») alors que le roster écrit « Sundance Pal » : `ns:MyName()` (Core.lua) cherche le perso dans le
+  roster (prénom + classe), déplace ce qui était rangé sous le prénom (chars / myChars / hidden) ; Members (jeu et exe
+  `_all_chars`) retrouvent aussi les anciennes entrées par prénom. **`/rp debug`** : rapport complet (fonctions présentes /
+  absentes, réponses brutes des métiers, équipement, sets, talents, erreurs avec pile) dans `GuildToolDB.debugLog`,
+  erreurs du relevé gardées dans `GuildToolDB.debugErrors` → lisibles dans le fichier SavedVariables après `/reload`.
+- 2026-10-09 : v2.0.2. Rapport `/rp debug` du client Forever (1.60.1 build 70291) : API « retail » seulement — pas de
+  GetNumTalentTabs / GetTalentInfo / GetTradeSkillLine / GetSkillLineInfo / GetItemInfo globaux ; présents : C_Item,
+  C_EquipmentSet, C_TradeSkillUI, C_ClassTalents, C_Traits, C_SpecializationInfo, GetProfessions (5 index).
+  Talents Forever : UN arbre de traits par classe avec les 3 arbres classiques côte à côte (écart > 1200 = nouvel arbre,
+  méthode de GuildOS), rang / colonne = position / pas de la grille, nom + icône + n° de sort (`s`) par nœud ; seule la
+  spé active se lit (`activeGroup`), l'autre est gardée de sa dernière activation. Recettes : `C_TradeSkillUI`
+  (GetAllRecipeIDs / GetRecipeInfo.learned / GetRecipeSchematic.outputItemID, méthode de ProfDB), relues 1 s après le
+  dernier TRADE_SKILL_LIST_UPDATE. Métiers : icône (`i`) + skillLine (`id`), affichés en icône + niveau (jeu et exe,
+  table `PROF_ICON` par nom EN/FR). Exe : objets et sorts via Wowhead **Forever** (`nether.wowhead.com/forever/tooltip`,
+  Classic en secours) → icônes des objets propres à Forever, infobulle complète (niveau d'objet, stats, effets ; HTML
+  nettoyé `whTipHtml`), cache `items` / `spells` de data.json (anciennes entrées sans infobulle redemandées).
+- 2026-10-09 : v2.0.3. Exe : objets en échec (`null` dans le cache, laissés par l'ancienne version Classic) redemandés ;
+  équipement décalé d'un emplacement corrigé (`slotItem` : un tableau Lua écrit sans clés `{nil, nil, nil, 45, …}` arrive
+  en liste indexée à 0). Recettes : relevé calqué sur ProfDB (pas de test IsDataSourceChanging / IsTradeSkillGuildMember,
+  nom du métier aussi par `C_TradeSkillUI.GetTradeSkillLine` / `GetChildProfessionInfo`, relevé 0,5 s après le 1er
+  événement sans le repousser) ; dernier essai noté dans `GuildToolDB.debugRecipes` et dans `/rp debug`.
+- 2026-10-09 : v2.0.4. Objets à enchantement aléatoire : l'addon relève l'infobulle réelle de chaque objet porté
+  (`C_TooltipInfo.GetInventoryItem`, sinon infobulle cachée `GuildToolScanTip`) → `chars[moi].gearTip[slot]` =
+  { {l, c, r, rc} } (texte / couleur hex gauche et droite) ; pas envoyée par message de guilde (trop longue), partagée par
+  le serveur de l'exe ; l'exe l'affiche en priorité (`gearTipHtml`), Wowhead sinon. Exe : écart sous le nom des
+  infobulles Wowhead retiré, onglet Talents en premier et par défaut, cases de talents carrées (26 px), séparateur entre
+  les arbres, colonne métiers (icône 18 px, niveau 13 px centré).
+
+- 2026-10-09 : `Bridge/package_addon.py` → `Cloud/public/GuildTool.zip` (3,4 Mo) : addon seul pour CurseForge / partage
+  (.toc, .lua, Import.lua vide, media de base + specs) ; sans Bridge/, Cloud/, résumé ni images de la guilde (cartes
+  d'assigns, raids recadrés, fond de fenêtre : téléchargés par l'exe). CurseForge refuse les .exe : l'exe se distribue à part.
+- 2026-10-09 : v2.1.0, **projet renommé « Raid Planner » → « Guild Tool »** (les noms de l'historique ci-dessus ont été
+  remplacés aussi) : dossier `AddOns/GuildTool`, `GuildTool.toc`, `GuildToolDB`, `GuildToolImport`, préfixe de messages
+  `GuildTool` (incompatible avec les anciennes versions en jeu), commandes `/gt`, `/guildtool` et `/rp` (ancien), exe
+  `GuildTool.exe`, dossier `%APPDATA%\GuildTool` (variable de test `GUILDTOOL_HOME`), zip `GuildTool.zip`. Reprise au
+  1er lancement de l'exe : ancien `%APPDATA%\RaidPlannerBridge` copié (gardé en sauvegarde), `RaidPlanner.lua` de chaque
+  compte copié en `GuildTool.lua` (`OLD_ADDON` / `OLD_DB`, `_migrate_saved_variables`, si le nouveau n'existe pas encore).
+  `version.json` : `file` = `GuildTool.exe` (les exes 2.0.x suivent ce nom pour leur mise à jour). Supabase inchangé.
+  `build.bat` inclut maintenant `cloud.json`.
+- 2026-10-09 : v2.2.0.
+  - Liaison : l'exe envoie `charTags` (perso → pseudo Discord, liaison auto par compte connecté) ; l'addon les met dans le
+    roster (prioritaires sur la note de guilde, `ApplyCharTags`, `ScanRoster`) : les inscrits liés s'affichent sous le nom du perso.
+  - Officiers en jeu : `officers` (persos des membres admin / officier / droits temporaires, `_officer_chars`) ;
+    `ns:MayEdit()` (liste présente : perso officier ; sinon `readOnly`), `ns:IsOfficer(name)`.
+  - Envoi en direct (Comm.lua) : `ns:Touch(week)` et `SetAssignName` → `QueueShare` (« W:<semaine> », « A:<compo> »,
+    envoyés 1 s après la dernière modif par `sendLong`) ; mise en texte `serialize` / `deserialize` (n…; s<len>: t f {…},
+    lu sans exécuter de code, testé avec fengari) ; reçu seulement d'un officier (`fromOfficer` : nom annoncé dans la liste
+    + 1er mot de l'expéditeur), appliqué si plus récent (t). Les onglets / outils d'assigns ne s'éditent que dans l'exe.
+  - Commande : réglage de guilde (doc `settings` {slash}, admin, `set_slash`, `RESERVED_SLASH`), « /gt » par défaut,
+    `Import.slash` lu au chargement de Core.lua (`SLASH_GUILDTOOL1`), « /guildtool » toujours ; `/rp` retiré ; `ns:Slash()`.
+  - Serveur par défaut : `cloud.json` « defaultGuild » (Two - Forever) choisi à la connexion si l'utilisateur en est membre.
+  - Jeu : case Scale (texte réécrit à l'affichage ; échelle autour du coin haut-droit) ; récap : rôle avant la spé ;
+    nom de famille Forever discret (`ns.SetName` : 2e texte gris, normal, 1 pt plus petit ; exe `nameHtml` / `.sur`) dans
+    récap, liste des compos, Members ; clic dans le vide des compos = désélection (jeu + exe) ; flèches = `media/tri.tga`
+    (`ns.Triangle`, redémarrer le jeu) ; sélecteurs du titre (lockout, mois, compo d'Assigns) : ouverts au clic, fermés en
+    quittant, molette sur le titre = précédent / suivant, menu d'Assigns à la largeur du texte (`OpenMenu(..., "fit")`).
+  - Zoom Ctrl + molette de la carte d'Assigns (exe : transform sur #aMap ; jeu : `NewMapCanvas` = cadre fixe `mapClip` +
+    carte agrandie), remis à 1 en changeant d'onglet / phase.
+  - Mini-carte : `UI_Map.lua`, « <commande> map » : fenêtre indépendante (pas d'Échap), barre compo / onglet / phase
+    (menus), « - » réduit, « x » ferme, « Push » (officier, en groupe) : message « M » en RAID / PARTY → `MapApplyPush`
+    chez tous ; dessin commun `ns.DrawAssignMap` ; par défaut la prochaine compo à partir d'aujourd'hui (`ns.NextAssignComp`).
+  - Exe : menu Login = icônes déconnexion / changement de serveur (gris, rouge / bleu au survol), bouton dossier WoW
+    (`pick_wow_folder`, refuse un dossier sans WTF / Interface et propose les versions trouvées).
+- 2026-10-09 : v2.2.1.
+  - Bug : `ns.SetName` passait le sous-niveau de `GetDrawLayer()` comme modèle à `CreateFontString` (« inherited node 0 ») :
+    l'erreur arrêtait le remplissage des listes (Members n'affichait qu'un perso).
+  - Mini-carte : 1re commande qui ne l'ouvrait pas (fenêtre créée « visible » puis refermée) ; Push visible pour tout
+    officier (hors groupe : message) ; ancrée par le coin haut-gauche (`PinMapTop`) : réduite, la barre ne bouge pas.
+  - Carte zoomée : glisser pour se déplacer (exe : gauche hors Config, droit / molette partout, un vrai glisser n'ouvre pas
+    le nom ; jeu : gauche ou droit sur le fond de la carte, `mapClip` OnMouseDown / OnUpdate).
+  - Récap : groupes de 260 px max, colonne spé plus large que le nom.
+  - Exe : sélecteurs du titre comme en jeu (clic = ouvre / ferme, fermés en quittant, molette = `navStep`, compos à la
+    largeur du texte).
+  - Phase de la guilde : réglage de guilde (doc `settings` : phase, phaseT ; `set_phase`, admin seulement) imposé à tous
+    (exe : `ST.guildPhase`, jeu : `Import.phase/phaseT`) ; sélecteur au milieu de la barre de Raid Comps (exe et jeu) ;
+    en jeu un admin (`admins` / `isAdmin` de l'exe, `ns:MayPhase`) la change → message « Q » à la guilde + `guildPhase/T`
+    repris par l'exe (`_adopt_game_phase`).
+  - « Load the server roles » : HTTP 401 de Discord = jeton du bot refusé (secret `DISCORD_BOT_TOKEN` de Supabase à refaire).
+- 2026-10-09 : v2.2.2.
+  - Bordure de la fenêtre Settings à la couleur Highlight (exe : `.fwin` var(--hl) ; jeu : `ns.HighlightBorder`, recolorée
+    par `RepaintHighlight`, dégradé compris).
+  - Fond d'Assigns : l'option `assignNoBg` devient « Assign's Thematic Background » : activée, l'image du raid remplace le
+    fond général sur TOUTE la fenêtre (exe : `#aRaidImg` à côté de `#winBg`, `layoutRaidImage` sur `#app` ; jeu : `a.img`
+    ancrée à la fenêtre, niveau de la fenêtre, sous la barre du haut ; `bar.glass` placé de la même façon) ; désactivée :
+    fond général, pas d'image du raid. Réglage « Assigns image fade / Locate Fade » renommé « Assign background /
+    Placement », placé sous l'interrupteur ; cadre bleu au format de la fenêtre entière (`assignPageRatio` = #app).
+    Les cadrages (`raid.view`) faits avant au format de la page sont à refaire.
+- 2026-10-09 : v2.2.3.
+  - Curseur « Assigns image » retiré : « Background opacity » prend sa place et règle aussi l'image du raid du fond
+    thématique (exe : --assign-alpha = bgAlpha ; jeu : `placeImage(..., ap.bgAlpha)`).
+  - Nom de famille discret aussi dans les cases des compos (exe : `nameHtml` dans les slots ; jeu : `fillSlot` → `ns.SetName`,
+    nom ancré à gauche seulement, largeur maxi selon les icônes de droite).
+  - Listes du titre : lockouts de Raid Comps à partir de la semaine actuelle, compos d'Assigns à partir de la semaine
+    actuelle ; 1re ligne « Show History » (icône parchemin + plume : SVG `HISTORY_SVG` dans l'exe, `media/history.tga`
+    dessinée par Pillow en jeu ; survol : gras + bleu ciel 26, 209, 255) → affiche le passé en gris (`pickHistory`, remis
+    à faux à chaque ouverture par le titre) ; la molette sur le titre ne va jamais avant la semaine actuelle. Menu générique
+    du jeu : `item.icon`, `item.hover`, `item.keep`.
+  - Calendrier : jour présent = fond bleu (comme la semaine actuelle de la liste des lockouts), texte normal.
+- 2026-10-09 : v2.2.4.
+  - Bug : `isAdmin` / `guildPhase` avaient été ajoutés aux données d'Import.lua au lieu de `get_state` : l'exe refusait
+    le changement de phase même à un admin. Corrigé (Import garde `isAdmin`, `admins`, `phase`).
+  - Calendrier continu (exe et jeu) : semaines à la suite d'octobre 2026 (`CAL_MIN`, jamais avant) à 12 mois après le mois
+    actuel (`calMax`), 5 semaines visibles ; limite des mois en couleur Highlight (haut des 7 premiers jours + gauche du 1er
+    = escalier ; exe : classes `m-top` / `m-left`, `.mtop` existait déjà pour Members) ; nom du mois au-dessus du 1er
+    (+ année en janvier et au début) ; titre = mois du jeudi de la 2e ligne visible (`calVisible`) ; < > Today et le
+    sélecteur font défiler (`calJump`) ; sélecteur à partir de 2026, mois hors calendrier grisés et inactifs.
+    Jeu : 7 rangées recyclées (`FillCalendarRows` à chaque défilement, molette = une semaine), `ns.CalClamp`.
+- 2026-10-10 : v2.2.5.
+  - Calendrier : limite des mois et nom du mois au bleu du jour présent (accent) ; nom posé sur la ligne au-dessus du
+    jeudi de la ligne de séparation (exe : `.m-thu` overflow visible, `.mname` absolu ; jeu : textes sur un cadre
+    `cal.labels` au-dessus des rangées) : le numéro du jour ne bouge plus. Exe : traits dans la case (les cases floutées
+    coupent ce qui dépasse) et cases à limite au premier plan.
+  - Barre du haut (onglets de page) : List/Tab opacity + List/Tab Blurred (exe : `.top` ; jeu : `topBar.bg` + `BlurBehind`).
+  - Members : colonne Character 190 px ; niveaux centrés sous « Level », alignés à droite entre eux (exe et jeu).
+  - Tuile « New comp » : plus de surbrillance de toute la tuile, seulement le cadre du raid survolé (exe et jeu).
+- 2026-10-10 : v2.3.0 (**fonction serveur à redéployer**).
+  - Compo : le V devient un œil (`comp.valid`) : barré (défaut) = cachée, visible des officiers seulement (Raid Comps et
+    Assigns, exe : `canEdit()`, jeu : `MayEdit()`) ; ouvert vert = validée (event vert) et visible de tous.
+    Jeu : `media/eye.tga`, `media/eye_off.tga` (Pillow), `ns.MEDIA_PATH`.
+  - Raid-Helper : les commandes slash ne peuvent pas être lancées par un bot ou un webhook → API v4 (documentation lue
+    dans le site : chunk `api.<hash>.js`) via la fonction serveur, la clé reste côté serveur :
+    `POST /api/v4/servers/{guild}/channels/{channel}/event` {leaderId, templateId, date, time (unix), title, description,
+    advancedSettings {mentions: "Titulaire", opt_out: <event à copier>}} (`opt_out` = copie des inscriptions, comme
+    /copy signups ; vérification : l'event est relu, sans inscriptions copiées → copie une à une) ;
+    `POST /api/v4/events/{id}/signups` {userId, className, specName}. Routes : `note` (membre, doc `note_AAAAMMJJ`),
+    `rhcreate` (main : officier ; commu : membre), `rhsign` (membre, lui-même : sign = ses classes de l'Event Class,
+    late / tentative / absence). Réglages admin (doc `settings`, `set_rh_settings`, poussés tout de suite) : salons
+    Main Raid / communautaire (id, liste des salons vus dans les events : `chId`), template (44), titre, mentions,
+    « Copy sign-ups from » (1481759652965257367), « Event Class » (1481777223366086809).
+  - Calendrier (exe) : plus d'ouverture du lockout au clic sur un jour ; au survol, boutons d'1/4 de case empilés et
+    défilants (`dayMenu`) : Note (tous, partagée, sous le numéro du jour), +Event (officiers : description → heure),
+    +Community (titre → description → heure), heure à la molette par 30 min (00:00 … 23:59, départ 20:30), puis un cadre
+    par event du jour (Main Raid d'abord) avec 4 réactions (👍 / emojis Late, Tentative, Absence du template, téléchargés
+    par l'exe : `statusEmotes`, `status_*.tga` pour le jeu).
+  - Jeu : notes affichées sous le numéro du jour ; réactions sur les lignes d'event (survol) mises en file
+    `GuildToolDB.rhQueue` {e, k, t} ; l'exe les exécute quand les SavedVariables changent (`poll` → `_process_queue`,
+    déjà faites : `rhDone`).
+- 2026-10-11 : v2.3.1. « Unknown route » = fonction serveur pas redéployée (vérifiable sans connexion : une route connue
+  répond 401 « Not signed in », une inconnue 404). Bug Settings > Admin : le bloc n'était plus réécrit (sections
+  « Raid-Helper events » empilées à chaque ouverture, Save lisait la 1re copie vide) → `box.innerHTML = h` une fois ;
+  réglages Raid-Helper enregistrés aussi à chaque changement de champ (`saveRhSettings`). Œil barré en rouge.
+  Mon inscription à un event (compte Discord connecté : `myStatus` exe, `ns:MyStatus` jeu, `myDiscord` dans Import.lua)
+  affichée à droite de la ligne de l'event : 👍 / late / tentative / absence.
+- 2026-10-11 : v2.4.0.
+  - Fenêtres d'event (`web/events.js`) : « +Event » ouvre une fenêtre centrée (titre « Jour jj/mm » 150 %, type Main /
+    Commu réservé aux officiers, salon combobox nom/ID — défauts Main 1481727247223226449, Commu 1558492094581051514,
+    figé pour les non-officiers —, titre « Main Raid » par défaut en Main, description, heure 20:30 : molette/flèches
+    ±15 min, saisie chiffre par chiffre avec « : » fixe, Ping = rôles → `mentions` (officiers), « Copy signups » (Main),
+    Entrée = champ suivant). Clic sur un event existant = fenêtre de réaction (perso + spé par défaut depuis l'Event
+    Class, note → `reason` car l'API n'a pas de champ note, Sign double largeur / late / tentative / absence — absence
+    sans perso) ; officiers : Edit Event (même fenêtre en mode édition, PATCH) et Delete Event → « Confirm » grisé 1,5 s.
+    `removeEvWin` (retire le DOM) ≠ `closeEvWin` (oublie aussi l'état).
+  - Serveur : `rhcreate` {kind,start,title,description,channel,mentions,copy}, nouvelles routes `rhedit`, `rhdelete`,
+    `rhsign` avec classe/spé/nom/note. La mention « Titulaire » ne vient plus des réglages : réglages Admin RH réduits à
+    Template, Copy sign-ups from, Event Class.
+  - « Signed » en petit vert au lieu du 👍 ; ligne des mois : mois précédent au-dessus, suivant en dessous (jeudi) ;
+    « Last sync » aligné à gauche.
+  - Onglet Craft (loupe, `web/craft.js`) : liste `web/crafts.json` générée par `Bridge/crafts_json.py` depuis
+    `ProfDB/CRAFTS.md` (relancer après un nouvel export ProfDB puis recompiler). 4 barres comme ProfDB (RECHERCHE.md) :
+    nom (bloc), Profession / Craft type (suggestions, type limité au métier choisi), Tooltip contains (tous les mots,
+    0,3 s, seulement sur les lignes qui passent les 3 autres ; infobulles Wowhead chargées par paquets de 40 et mises en
+    cache dans data.json, une seule tentative par id). Recherche = tout déplié ; métiers repliés au départ ; icônes
+    chargées à l'affichage (IntersectionObserver) ; survol = infobulle objet / sort.
+- 2026-10-11 : v2.5.0.
+  - Heure (fenêtre event) : 4 chiffres max (les suivants ignorés, plus de remise à zéro), Retour arrière / Suppr = dernier
+    chiffre. Menu du jour : Note | Event côte à côte (icône +), bouton « Raid Comps » (ouvre ce lockout). Liste des
+    lockouts (Raid Comps) : seulement ceux qui ont des events (+ celui affiché), Show History inchangé. Delete Event rouge.
+    Spé (réaction) : « spec » en placeholder. Nom du mois suivant écarté de la ligne. Titre d'event des compos +25 %.
+  - Craft : `crafts.json` porte les composants (`r[5]` = [[objet, qté]], tirés de ProfDB/Data/Recipes.lua). Axe = bord
+    droit de la barre Profession (`--axis`) : colonne « nombre de persos qui connaissent » à sa gauche, infobulle à sa
+    droite (haut de la ligne, ou bas si elle dépasse). Clic = composants (retrait ~5 car.) + persos (couleur de classe,
+    finissant à l'axe) et nom Discord en blanc à droite (`discordOf`). Connaisseurs : `ST.chars[n].recipes` par n° de sort,
+    objet ou nom (`knowersOf`). Craft type dans l'ordre des catégories ; triangle « tout replier » ; « Reading the
+    tooltips… » à l'aplomb de la barre Tooltip (`--tipx`).
+  - Persos retirés de la base : route serveur `delchar` (ses persos / officier : tous) + doc « chardel » {nom: date}.
+    Caché (Hide) -> envoyé une fois (`marks.hiddenSent`). Retiré par un officier -> caché chez son joueur si pas repartagé
+    depuis (`marks.charPushT`). `ST.charGone` : retirés des Members / Craft chez les autres. Members : croix (officiers)
+    -> « Confirm » -> `delete_char`.
+  - Compos communautaires : docs « ccomp_<id> » écrits par la route `ccomp` (créateur de l'event = `leaderId`, `ev.lid`,
+    ou officier ; jamais sur le salon Main). Exe `save_ccomp` (local tout de suite, envoi 1 s après). JS : `weekComps()`
+    = compos des officiers + communautaires de la semaine, `canEditComp`, `canSeeComp` (œil : tous, sinon créateur +
+    officiers), badge « Commu », pas d'Assigns pour elles, `commit()` n'enregistre que ce qui a changé (signatures).
+  - Compos : clic gauche sur un perso = sa spé dans CETTE compo (`comp.sp[nom]`, suit le perso au glisser), clic droit =
+    retirer ; case vide = place réservée (`comp.ph[case]` = {r} rôle ou {k} classe, puis spé {k, s}), pas comptée,
+    clic droit = retirer ; autoPlace la saute, un perso posé dessus la remplace. sp/ph passent par Import.lua.
+  - Calendrier : event vert (compo visible) -> ma spé dans la compo à la place de « Signed », sinon « Bench » rouge et
+    vert à moitié (`myCompSpot`).
+  - Pas encore en jeu : compos communautaires, places réservées et spé par compo ne s'affichent que dans l'exe.
+- 2026-10-11 : v2.6.0.
+  - Présence : event vert aussi dans le menu du jour (`.dbtn.devt.done`, plus léger si banc). Pris dans la compo visible
+    -> clic = `openPresenceWin` (perso + spé de la compo non modifiables, note, Late / Tentative / Absence). `rh_sign(…,
+    notify)` -> route `rhsign` avec `notify` : inscription mise à jour puis message du bot dans le salon officier
+    (`rhOfficerChannel`, défaut 1481015325855187035, champ « Officer channel » des réglages Admin) :
+    « <@&rôle officier> <@joueur> **Late** · titre <t:date> (perso) > note ».
+  - Lockout affiché « 28 Oct - 3 Nov » (veille du suivant), exe (`weekLabel`) et jeu (`WeekParts`).
+  - Rest (Raid Comps) : spé par défaut = inscription à l'Event Class (`classEventEntries`, après la spé choisie à la
+    main) ; persos inscrits à l'Event Class montrés même sous le niveau mini ; inscriptions de l'Event Class sans perso
+    du roster -> perso « ~nom Discord#CLASSE » avec sa classe / spé.
+  - Craft : « Reading the tooltips… » bleu clair, lecture arrêtée si la barre Tooltip est vidée.
+  - Assigns des compos communautaires : listées (`assignComps`), noms modifiables par le créateur de l'event
+    (`canEditComp`, pas Config) ; non-officier -> route `cassign` (doc « assign_<id> », vérifie l'owner du ccomp).
+  - Direct : `live()` toutes les 20 s (connecté) = docs changés reçus / envoyés (officier) + persos partagés ;
+    `_sync_docs` commun avec le Sync, `marks.seen` évite de relire les mêmes docs. Rechargement de l'interface si reçu.
+  - Jeu : case Scale, « SCALE », - et + réécrits (police) à chaque affichage comme le %.
+- 2026-10-11 : v2.6.1.
+  - « invalid className » : chaque template Raid-Helper range les spés sous ses propres classes (Shaman, ou
+    Tank / Healer / Melee / Ranged selon l'event). `addSignup` : classe refusée -> `templateClass` (classes de l'event,
+    celle qui contient la spé) puis nouvel essai. Un statut (Late…) n'envoie plus le nom du perso (le nom Discord reste).
+  - Présence : fenêtre ouverte même absent / en retard ; statut actuel sélectionné, re-clic = réinscription avec la
+    classe / spé de la compo (`rhSpecName`), officiers prévenus (« Signed again ») ; entrées de statut restantes
+    supprimées (DELETE /events/{id}/signups/{signupId}).
+  - Events « live » : après rhsign / rhcreate / rhedit / rhdelete, la fonction relit CET event et l'écrit en doc
+    « rhev_<id> » (`liveEvent`, version allégée) ; `_sync_docs` -> `_apply_live_event` (remplace / ajoute / retire) +
+    `_resolve_all`. JS : `liveNow()` après une action au lieu d'un Sync complet. Ce qui est fait dans Discord : au Sync.
+  - Webhooks Raid-Helper (event.create / edit / delete, comp.update) : Raid-Helper Premium requis -> pas utilisés.
+  - Menu de spé d'une compo : icône de spé devant le nom (menu à colonne, titre = classe), plus de « (rôle) ».
+  - Bot officier : 403 « Missing Access » = bot pas invité sur le serveur / pas d'accès au salon.
+- 2026-10-11 : v2.7.0.
+  - Login : ordre de mes persos par glisser (poignée 6 points), local (`localStorage gt-charorder`, `orderedMyChars`) ;
+    le 1er (non caché) pré-remplit perso + spé (Event Class) à l'inscription à un event communautaire.
+  - Inscriptions : nom affiché = nom Discord du joueur (nick / nom / pseudo du membre), jamais le perso.
+    Event pas validé et déjà inscrit : « Signed » en surbrillance, re-clic -> `rhsign` kind « unsign » (toutes ses
+    entrées supprimées).
+  - Présence : plus de message officier pour un retour (« sign ») ; rôle mentionné = rôle officier choisi, sinon le rôle
+    du serveur dont le nom commence par « Offic » (Officier) via le bot.
+  - Modifier un event : la PATCH Raid-Helper refuse l'unix -> date « JJ-MM-AAAA » + heure « HH:MM » envoyées par l'exe
+    (repli : calcul à l'heure de Paris). Champ Date (jj/mm/aaaa, saisie chiffre par chiffre, jour/mois bornés, jour
+    ramené au dernier du mois) à gauche de l'heure en mode édition.
+  - Members : inscrits de l'Event Class sans perso lié -> ligne « Nom Discord Classe » + « Not linked » orange à gauche
+    de la croix (clé « ~nom#CLASSE », la croix les retire comme les autres).
+  - Compos : menu de l'event = tous les events du lockout (officier) ; changer de type Main <-> communautaire déplace la
+    compo (`relinkComp`).
+  - Template Raid-Helper : identifiants texte (wowforever = WoW: Forever, wowclassic, wowtbc…) ; « 44 » n'en est pas un.
+    Défaut « wowforever », liste de choix dans les réglages Admin.
+- 2026-10-11 : v2.7.1.
+  - Création d'event : `advancedSettings.allow_duplicate = true` (plusieurs persos dans la même classe).
+  - Absences partagées : mes jours (bouton Absence du calendrier, ou en jeu) envoyés quand ils changent (`_push_absences`,
+    au Sync / direct / enregistrement) -> route `absences` -> doc « abs_<id Discord> » {days, name}. À la création d'un
+    event, les joueurs absents ce jour (heure de Paris) sont inscrits « Absence » (`rhcreate` renvoie `absent`).
+    Reçus dans `guildAbs` ; calendrier : noms en rouge sous les events (2 lignes), liste complète sous les boutons du menu
+    du jour (`absentsByDay`).
+  - Barre du calendrier : texte d'aide retiré.
+  - Date (édition) : molette / ↑ ↓ = ±1 jour (mois et année suivent) ; date complète = le chiffre tapé remplace celui sous
+    le curseur (« / » sautés, date remise d'aplomb) ; saisie d'un coup seulement champ vidé (Retour arrière ou tout
+    sélectionné).
+- 2026-10-11 : v2.7.2.
+  - Members : persos partagés via l'appli absents du roster scanné en jeu (nouveau membre) ajoutés (`charOwners` :
+    {perso: {id, name, c, l}} depuis cloudChars + cloudMembers + mes persos non cachés).
+  - `classEventEntries` (mémo par état) : une inscription Event Class est liée au perso du même joueur et de la même
+    classe (tag du roster, quel que soit le niveau, ou perso partagé du même compte Discord) -> plus de doublon
+    « Badboi Paladin » quand « Sundance Pal » existe.
+  - `unitFor` hors semaine affichée : spé / rôle / tag cherchés dans toutes les inscriptions (`signupFor`) et l'Event
+    Class ; `compUnit(comp, nom)` applique la spé de la compo -> Assigns (récap, noms auto, noms à la main) identiques
+    pour tous (avant : seulement les inscrits de la semaine ouverte dans Raid Comps, d'où spés / noms manquants).
+  - Nouvelle compo (membre) : tous les events du lockout, ceux qu'il n'a pas créés grisés avec curseur interdit ;
+    tuile en cours de choix plus vidée au survol (CSS readonly).
+  - Liste des lockouts : jusqu'au dernier event connu (plus limitée à 40 semaines), exe et jeu ; jeu : seulement les
+    lockouts avec events (+ celui affiché).
+- 2026-10-11 : v2.8.0.
+  - Premier lancement : fenêtre « Log in with Discord » obligatoire tant qu'on n'est pas connecté (`checkLoginGate`) ;
+    serveur TWO - Forever choisi ensuite (cloud.json `defaultGuild` 1480977917092692131), sinon menu du compte ouvert.
+  - Spé principale (`_main_specs`, exe -> `ST.mainSpecs` et `specs` d'Import.lua) : inscription de la même classe à
+    l'Event Class (perso lié, sinon même tag / même compte Discord), sinon arbre le plus rempli de la spé de talents
+    active (ordre des arbres du jeu, `TALENT_SPECS`). Priorité : spé choisie à la main > principale > relevées.
+    JS : `charSpec(name)`.
+  - Doublon « Buiz » / « Buiz Zar » : fiche rangée sous le prénom seul (ancien addon) fusionnée avec le nom complet
+    (`_all_chars` : roster + mes persos ; `_char_owners`).
+  - Jeu : compos communautaires dans Import.lua (visibles, les miennes, toutes pour un officier), marquées `commu` ;
+    `_week_from_lua` ne les reprend jamais dans la semaine des officiers (lecture seule en jeu). `ns:CompUnit` applique
+    la spé de la compo (Comps, récap et noms d'Assigns) ; `ns:UnitFor` cherche la spé d'un « ~nom#CLASSE » dans
+    toutes les inscriptions.
+  - Jeu, Assigns, fond thématique : les morceaux flous du fond général (`BlurBehind`) masqués sur la page Assigns.
+  - Images des cartes : textures du jeu effacées par une mise à jour de l'addon (zip) -> refaites depuis le .jpg au
+    Sync (`_game_textures_missing`) ; .jpg perdu -> retéléchargé. Nouveau fichier .tga : le jeu doit être relancé.
+  - Direct : interrogation toutes les 8 s fenêtre active (30 s sinon) ; officier : envoi ~1 s après une modification
+    de compo / d'assigns (`_kick_live`).
+- 2026-10-11 : v2.9.0.
+  - Événement COMMU = salon raid-commu (`rhCommuChannel`, 1558492094581051514) ; tous les autres = Main (exe
+    `_is_commu`, JS `isCommuEvent`). Compo d'officiers liée à un event commu -> déplacée en compo communautaire
+    (`_split_commu_weeks`, au Sync / direct / lecture des SavedVariables).
+  - Jeu : events d'Import.lua avec `lid` et `commu` ; `ns:IsMyCommuEvent`, `ns:MayEditComp`, `ns:CanEditComp` : le
+    créateur d'un event commu crée / modifie sa compo et ses noms d'assigns en jeu (comp.commu, comp.owner). L'exe
+    reprend ces compos des SavedVariables (`_merge_sv_comps`, `svCommuT`) ; suppression en jeu -> `db.deletedCommu`.
+  - Jeu, fond thématique d'Assigns : image du raid dessinée sur la fenêtre (texture BACKGROUND 2, juste au-dessus de
+    sa couleur de fond, découpée par coordonnées : `placeTheme`) -> sous les bandeaux et les pages, comme dans l'exe.
+    Page Assigns redessinée une 2e fois à l'ouverture (polices : noms / spés vides sinon).
+  - Fond de fenêtre du jeu (bg_window.tga) et textures reçues refaites au lancement / au Sync si effacées.
+  - Direct : 1 s sur Raid Comps / Assigns (fenêtre active), 8 s sinon, 30 s fenêtre inactive ; requête légère
+    (`live(full=False)` : docs seulement), complète (absences, persos, présence) toutes les 30 s.
+  - « X Online » (à gauche de Sync) : route `presence` -> doc « online_<id Discord> » {on, name} toutes les minutes,
+    départ à la fermeture (`win_close`) ; arrivée d'un autre joueur -> mon signal renvoyé tout de suite. Liste au clic.
+  - Mise à jour automatique : fenêtre « Update now » (au lancement et au Sync) -> `self_update` télécharge
+    GuildTool.new.exe, un .bat attend la fermeture, remplace l'exe et le relance (dossier protégé : page de
+    téléchargement). Effectif à partir de la 2.9.0 (la 2.9.0 elle-même s'installe à la main).
+  - Jeu, Settings : boutons « Pending Updates » (modifs faites ici, écrites dans les SavedVariables au /reload ou à la
+    déconnexion : compos, assigns, apparence, réactions) et « Addon Updates » (reçues par le chat addon : compos,
+    assigns, phase, mini-carte) ; clic = liste (`ns.pendingLog`, `ns.addonLog`, `ns:ShowLogWindow`).
+- 2026-10-11 : v2.10.0.
+  - Exe : onglets « Calendar », « Compos », « Attribs », « Members », « Craft » avec icônes (couleur du texte) ; Sync et
+    Settings en icônes blanc cassé (Sync tourne pendant la synchro) ; « X Online » = point vert + nombre.
+  - Absences : jours ajoutés -> « Absence » envoyée aussi sur les events déjà créés ces jours (à venir, pas déjà
+    absent) : `_absent_on_existing`.
+  - Jeu : bouton Clear (infobulle `GameTooltip:SetText(t, r, g, b, a, wrap)`), échelle 100 % par défaut, textes de la
+    case Scale réécrits jusqu'à 2 s après l'ouverture, polices du récap d'Assigns réappliquées (noms / spés tout de suite).
+  - Jeu, `/tlc` (Loot.lua, préfixe « GuildToolLC », canal RAID / PARTY, messages découpés) : objets échangeables des
+    sacs (ligne bleue BIND_TRADE_TIME_REMAINING, clé = GUID de l'objet) envoyés au raid (« L ») à chaque changement
+    (BAG_UPDATE_DELAYED) + bouton Scan. Ligne : icône, nom, ×N (base des attributions), boutons Bis / Up+ / Up / O-Spec
+    (spés de ma classe) / PvP / Mog + note (« R »), grisés si les officiers n'ont pas ouvert les réactions (« O »).
+    Colonnes par réaction : noms (couleur de classe), note courte (< 7 car.) ou icône (survol). Officier : clic = suggestion
+    (cadre à sa couleur, « S » ; couleurs distinctes, bouton « Off » palette -> « C »). Maître du butin : Ctrl + clic =
+    sélection, clic droit = Attrib / Roll (popup + lecture des /roll, « RQ » / « RR » ; meilleur jet doré, attendu rouge)
+    / Remove (« RM »). Attrib (« A ») : annonce au raid, enregistrement (infobulle complète, date, joueur, mêmes
+    réactions) dans `GuildToolDB.lootHistory` chez les officiers, trade ouvert et objet déposé tout seul (TRADE_SHOW) ;
+    ordre : attribués pas échangés, pas attribués, échangés. Arrivée (« UP », client prêt) : officiers / porteurs
+    renvoient l'état (« ST », chuchotement) ; fusion sans jamais effacer.
+  - Exe : `lootHistory` de tous les comptes -> `lootDB` sans doublons (objet, joueur, 2 min) ; docs « loot_… » (officiers)
+    ; Import.lua `lootCounts` / `lootT` (×N en jeu = base + mes attributions plus récentes).
+- 2026-10-12 : v2.11.0.
+  - Connexion Discord : `cloud_login` ne lance plus la 1re synchro complète (fenêtre figée longtemps) ; l'interface la
+    lance ensuite (doSync) avec son indicateur.
+  - `/tlc` : fond recadré (proportions de la fenêtre principale, coin bas-droit gardé) ; « Add item » = liste des objets
+    des sacs (qualité > niveau d'objet > niveau requis > nom), plusieurs choix, bouton verdâtre « Add N » (objets
+    `manual`, gardés tant qu'ils sont dans les sacs) ; croix à droite de chaque ligne (`LootDrop` : porteur -> `removed`,
+    officier -> « X » au raid) ; clic droit sur l'objet (maître du butin) : Disenchant (enchanteurs du raid d'après les
+    métiers connus, « ‹ Back ») / Vendor (vendu au prochain marchand, MERCHANT_SHOW).
+  - Base des loots : clé = GUID de l'objet (« g:… », mêmes entrées chez tous les officiers), versions (`at`) : changement
+    de joueur / suppression (`deleted`) depuis l'exe (`loot_edit`) ou le jeu (`GuildToolDB.lootEdits`).
+  - Onglet Loots (exe `loots.js`, jeu `UI_Loots.lua`, icône casque `media/helmet.tga`) : icône, objet (infobulle),
+    joueur (+ intention), dés (mêmes intentions au survol), date, croix (officiers, Confirm) ; filtre par date dans la
+    barre ; double-clic sur le joueur (officiers) = liste des persos filtrée à la frappe.
+  - Exe : icônes des onglets alignées sur le texte.
+- 2026-10-12 : addon (même exe 2.11.0).
+  - Ce client n'a plus `GetItemInfo` / `GetItemIcon` globaux : `C_Item.GetItemInfo` / `C_Item.GetItemIconByID` (Loot.lua,
+    UI_Loots.lua, `ns:ItemInfo` de Comm.lua — les noms / qualités d'objets n'étaient plus relevés).
+  - Jeu : icônes devant tous les onglets (`media/tab_calendar`, `tab_comps`, `assign_icon`, `tab_members`, `helmet`),
+    teintées comme le texte ; noms des onglets réécrits à chaque rafraîchissement (« Loots » vide à l'ouverture).
+  - `/tlc` : survol Highlight sur Scan / interrupteur / Off ; interrupteur comme ceux des Settings (piste + bouton) ;
+    case Scale propre (`ui.lootScale`, molette, coin haut-droit fixe).
+- 2026-10-12 : v2.11.1.
+  - `/tlc` : en-têtes des réponses une seule fois (barre sous l'indicateur, couleur par réponse `KIND_COLOR`) et bandes de
+    colonnes colorées dans la zone défilante (derrière les cadres, devant le fond) ; triangle par objet et triangle du haut
+    (tout replier, `lc.collapsed`) ; Off Spec (bouton 84 px, boutons de spé 24 px, icônes 18 px) et icône de spé devant le
+    nom ; note calée à droite du nom (texte si ≤ 2 caractères, sinon icône) ; sélection Ctrl limitée à un objet ; barres
+    comme la fenêtre principale (hauteur TABS_H) ; bouton Settings (roue `media/gear.tga`) -> apparence propre
+    (`ui.lootAp` : image de fond, opacités fond / barres / colonnes) ; clic ailleurs dans la fenêtre = listes fermées
+    (`f.catcher`). Zone du loot (`GetInstanceInfo`) gardée dans l'objet et l'attribution (`zone`, exe compris).
+  - Onglet Loots du jeu : sélecteur de phase (même roue que Compos, `CreatePhaseWheel(parent, get, set, all)`, « All »
+    après la dernière phase ; `ui.lootPhase`, loots dont la zone est un raid de la phase), sélecteur de vue (« All »
+    seulement pour l'instant), colonne des objets à la largeur du plus long nom, filtre de date aligné sur les dates.
+- 2026-10-12 : v2.12.0 (Supabase inchangé, pas de redéploiement).
+  - `/tlc` : titre « <guilde> Loot Council » ; fond sur toute la fenêtre (barres transparentes sauf l'indicateur) ;
+    Settings façon /TWO avec curseurs (`ui.lootAp` : bgAlpha, itemTone, itemAlpha, itemBlur, itemScale, nameSize,
+    colAlpha) ; objets identiques (même lien `item:...`) groupés sur une ligne « X N », plusieurs attributions ; ×N à
+    gauche de l'icône -> liste « jj/mm nom » des receveurs (`ns:LootHistory`, refermée à l'attribution) ; bouton PUSH
+    (message `PUSH` -> popup « Loot Council has been pushed », See / X / Échap).
+  - Jeu : onglet « Compos » ; boutons carrés `ns.IconBox` : Settings (`media/gear.tga`) et /reload (`media/sync.tga`),
+    aussi dans /tlc. Nouvelles TGA : redémarrer le jeu.
+  - Onglet Loots (jeu et appli) : phase propre à l'onglet (« All » après la dernière ; appli `UI.lootPhase`, jeu
+    `ui.lootPhase`), lockout (flèches / Today / clic sur le titre, jamais dans le futur, « All » = défaut et après
+    l'actuel ; session : `UI.lootWeek` / `ns.lootWeek`), loots sans zone gardés par le filtre de phase. Sous-onglets All /
+    Role (`UI.lootTab` / `ns.lootTab`) : Role = boutons de rôle + priorité de tri (`lootOrder` : raids, loots, class,
+    alpha ; `raids` = compos validées où le perso est placé, raids de la phase), une colonne par perso du rôle (nom
+    Discord, icône de spé + nom, compteurs, loots du plus récent : date grise, icône, nom couleur de qualité tronqué).
+    Appli : `showLootWeekList`, `lootFiltered`, `renderLootRoles` (loots.js) ; jeu : `ns:LootFiltered`,
+    `ns:ShowLootWeekMenu`, `ns:RefreshLootsRoles` (UI_Loots.lua), CMP raids/loots (UI_List.lua).
+- 2026-10-12 : v2.13.0 (Supabase inchangé ; build avec `--exclude-module numpy`, sinon l'exe passe de 21 à 31 Mo).
+  - Échelle : plus de case Scale (/TWO et /tlc) ; Ctrl + molette sur le fond (`ns.WheelScale(f, get, set)`, les zones
+    de défilement transmettent via `ns.WheelScaleFrom`).
+  - `/tlc` : fond `media/bg_tlc(.tga, _blur)` (image 1643 x 957) ; plus de bouton /reload ; Settings déplaçable
+    (barre de titre), taille des barres 50-150 %, couleur (ColorPickerFrame) + opacité des objets attribués pas
+    échangés (`ui.lootAp.pendColor/pendAlpha`, barre dorée). ×N à gauche de « Bis », boss à sa gauche ; temps restant
+    de la ligne bleue lu une fois (`it.tradeEnd`, envoyé en secondes `left`), décompte à gauche de l'icône, tri par
+    temps restant. Réaction re-cliquée = retirée (`k = "none"`) ; spé Off Spec à droite du nom (note à sa gauche),
+    spé du joueur pour ce raid à gauche (`raidSpecIcon` : compo de la semaine, sinon `db.specs`) ; clic sur la barre
+    = replier ; barres repliées serrées ; Alt + clic sur un nom (maître du butin) = attribué.
+  - Réactions d'un ancien loot qui revenaient : nouvel objet = réactions remises à zéro ; exemplaires « finis »
+    (échangés, fenêtre passée, > 3 h sans durée) jamais regroupés (`stale`) ; l'attribution prend le dernier
+    exemplaire libre (le 1er garde les réactions).
+  - Attribués pas échangés : gardés (pas de purge) jusqu'à l'échange ; la croix les cache seulement (`it.hidden`) ;
+    `/tlc trade` = fenêtre des objets pas encore échangés (Trade, × = oublier ; l'attribution reste dans la base).
+  - Boss : Settings > Phases > « Bosses N » sur chaque raid (nom + icône ronde = `save_assign_image("boss")`,
+    `raid.bosses` exporté vers l'addon avec `img = "assign\\<id>"`). En jeu : LOOT_OPENED sur une cible morte (ou
+    ENCOUNTER_END < 5 min) qui est un boss connu -> `lootSrc` + `GuildToolDB.bossLoot[raid][boss][id]` ; épique
+    échangeable sans boss = « Trash ». `it.boss/raid` dans l'attribution (exe : champs `boss`, `raid`).
+    Exe : `_merge_boss_loot` (SV + doc cloud « bossloot », réunion), exporté en `bossLoot` (Import + état de l'appli).
+  - Onglet Loots (jeu et appli) : sous-onglet Boss (raids 40 > 20 > 10, boss, objets ≤ 25 caractères, receveurs du
+    plus ancien au plus récent, Discord + date au-dessus, lignes grises) ; vue Role : check all + rôles multiples,
+    check all + classes (aucune = toutes), colonnes en ligne avec Maj + molette (jeu : `scroll2D`) ; lockouts : tous
+    depuis l'actuel (6 mois mini) dans une liste qui défile ; jeu : plus de filtre de date, phase « All » par défaut
+    (session : `ns.lootPhase`, `ns.lootWeek`). `media/checkall.tga`.
+  - Jeu : `db.lootDB` n'était jamais importé (onglet Loots vide de la base) : corrigé dans MergeImport.
+- 2026-10-12 : v2.13.1.
+  - Appli, onglet Loots : roulette « View » (History / Role / Boss, `#viewWheel`, `LOOT_VIEWS`, à droite de la roulette
+    des phases) à la place des sous-onglets ; « All » renommé « History ».
+  - Appli et jeu : pas de bouton Today sur l'onglet Loots (sous-onglets du jeu ancrés après la flèche >).
+  - Jeu : onglets de la barre du haut en blanc au survol (nom et icône), comme dans l'appli.
+- 2026-10-12 : v2.13.2.
+  - Onglet Loots, vue Role (appli et jeu) : les chasseurs comptent comme Melee pour le filtre de rôle (cette vue
+    seulement) ; critère de tri « Discord » (nom Discord A-Z, sans nom à la fin), ajouté en fin de `lootOrder`.
+  - Placement : roulette des phases entre le lockout et le centre (appli `.phwheel.loots`, jeu CENTER -260), sélecteur
+    de vue au centre (appli : roulette View ; jeu : boutons All / Role / Boss).
+- 2026-10-13 : v2.14.0 (Supabase inchangé).
+  - Members (appli et jeu) : critère de tri « Discord » (ajouté en fin de `membersOrder`, en-tête « Sans nom Discord »).
+  - Loots (appli et jeu) : retour aux boutons de vue History / Role / Boss précédés de « View by : », entre le lockout
+    et la phase (centre de la section = centre de « Role ») ; phase au centre comme dans Compos.
+  - Appli, calendrier : Note (officiers seulement) / Event / Raid Comps sur une ligne (`.dtrio`), icônes seules, le
+    survolé s'élargit et montre son nom.
+  - Compos (jeu), liste des lockouts : largeur ajustée aux textes, « Show History » commence sous la date de la 1re
+    ligne, tiret toujours sous celui du titre.
+  - `/tlc` : officier / GM = liste de l'exe, sinon rang de guilde ≤ 1 (avant : `MayEdit`, vrai pour tout le monde sans
+    exe) ; joueurs : seulement leur réaction et pas les choix des officiers, sauf Settings > Admin « Show the reaction
+    lists to everyone » (message `V`, `d.showAll`, désactivé par défaut). Settings en onglets Appearance / Admin,
+    « Default settings », « Publish guild settings » (officiers, Confirm), taille de la fenêtre trade (`tradeScale`).
+    Objet attribué : triangle = listes re-dépliées ; attribuer à un autre = l'attribution change (`lootHistory` + 
+    `lootEdits` pour l'exe). `/tlc trade` : clic sur la ligne = échange, plus de bouton Trade, refermée quand plus rien à
+    échanger. « Off colors » et « Received by » refermés par un clic ailleurs (dans la fenêtre ou en dehors : `lc.out`).
+    `ns:LootHistory` de Loot.lua renommé `ns:LootReceivedBy` (écrasait celui de Comm.lua utilisé par Members).
+  - `/two` : Settings « Default settings » (apparence de la guilde, sinon d'origine ; Undo) et « Publish guild settings ».
+    Carte : Push demande Confirm pendant 2 s.
+  - Publication en jeu : `GuildToolDB.publishReq = {two|tlc = t}` puis /reload ; l'exe (`_game_publish`, officier)
+    met `guildAppearance` / `guildLootAp`, docs « appearance » / « tlcap » envoyés à la synchro, exportés dans Import
+    (`guildAppearance`, `guildLootAp`) : réglages par défaut de tous.
+- 2026-10-13 : v2.14.1. Mise à jour auto : « Failed to load Python DLL …\_MEIxxxx\python311.dll » au relancement (Windows
+  11) : le script .bat et le nouvel exe héritaient des variables internes de PyInstaller (_MEIPASS2, _PYI_*) de l'ancien
+  exe, dont le dossier temporaire est supprimé à sa fermeture. `self_update` lance le .bat avec un environnement sans
+  _MEI / _PYI + `PYINSTALLER_RESET_ENVIRONMENT=1` (et le .bat les vide avant `start`). Le correctif agit pour les mises à
+  jour faites DEPUIS 2.14.1 ; avant, l'exe est déjà remplacé quand l'erreur apparaît : il suffit de le relancer.
+- 2026-10-13 : v2.14.2. Appli, Loots : section « View by : » décalée à droite (`left: max(calc(25% + 90px), 430px)`),
+  elle chevauchait la flèche droite du lockout ; addon inchangé.
+- 2026-10-13 : v2.14.3.
+  - `/tlc` : popups (jet, PUSH) placés et dimensionnés au pixel près (`PixelUtil`) et bords d'1 pixel réel
+    (`ns.PixelEdges`, UI.lua) : le bord du haut disparaissait selon l'échelle de l'interface.
+  - « Off colors » et « Received by » refermés 1 s après que la souris a quitté le cadre (`hideWhenLeft`).
+  - Listes de réactions : icône de la spé principale à gauche du nom (`db.mainSpecs`, exporté par l'exe =
+    `_main_specs` : inscription à l'Event Class, sinon talents), sinon la spé de ce raid.
+- 2026-10-13 : v2.15.0.
+  - Loots, vue Role (appli et jeu) : le cadre du perso ne garde que les Bis (« Bis » à droite de la ligne des
+    compteurs) ; dessous, un cadre par autre réaction qui a des loots (Up+, Up, Off Spec, PvP, Mog, Other = DE /
+    Vendor / sans réaction), label coloré à droite (appli `.lcolw/.lsub`, jeu `newSub`, `KIND_ORDER`).
+  - Jeu : `ns:TitlePicker(anchor, items)` (UI.lua) = liste sous le titre au rendu de l'appli (tirets alignés, ligne
+    sans dates centrée sur les tirets, choisie dorée, actuel en Highlight, passé gris, « Show History », détail à
+    droite, largeur ajustée) : lockouts de Loots et compos d'Assigns (remplace OpenMenu / l'ancienne liste).
+  - Appli : liste des lockouts de Loots juste assez large, « All lockouts » centré (`.pl.pall`).
+  - Molette sur le titre (appli `wheelWeek`, jeu `ns:WheelWeek`) : Compos saute les lockouts sans event, Loots ceux
+    sans loot (jamais dans le futur, « All » après l'actuel).
+- 2026-10-13 : v2.16.0 (Supabase inchangé).
+  - Jeu : liste des compos d'Assigns triée de la plus proche d'aujourd'hui à la plus lointaine, « date - raid » aux
+    tirets alignés sur celui du titre (`TitlePicker(anchor, items, titleFS)`, aussi pour les lockouts de Loots) ; liste
+    des lockouts de Compos : hauteur ajustée ; sélecteur de mois : textes réécrits à l'ouverture (Fe, Ap, No vides).
+  - Members (appli et jeu) : détail = talents seulement (plus d'historique RCLootCouncil ni de recettes), Spec 1 /
+    Spec 2 (grisé + « No second spec detected. » si une seule spé).
+  - Loots (appli et jeu) : vues renommées Player / Items ; recherche à droite de la phase (Player : « pseudo, pseudo »
+    = ces persos, rôles / classes ignorés ; Items : nom + liste de types à cocher, barres dépliées pendant la recherche
+    et repliables : `lootSClosed`). Types : appli = infobulle Wowhead (`<!--scstartC:S-->`, « Back » = cape), jeu =
+    `C_Item.GetItemInfoInstant` (classe, sous-classe, INVTYPE_CLOAK).
+  - History : colonne réaction alignée (double-clic = changer : `loot_edit(k, to, delete, kind)` / `lootEdits.kind`),
+    icône de la spé Off Spec (champ `spec` gardé dans l'attribution et la base) ; « + » (officiers) = ligne à remplir :
+    appli = objet (nom / n° / lien Wowhead, liste), perso (liste), réaction, date (saisie chiffres + calendrier, molette
+    = jour) -> `loot_add` (k « m:… ») ; jeu (UI_LootsTools.lua, nouveau fichier) = Maj + clic sur un objet (hook
+    `ChatEdit_InsertLink`), perso, réaction, date + calendrier -> `lootHistory` (`manual = true`, lu par l'exe).
+  - Items : même perso plusieurs fois de suite = une case « N x Nom » (survol : dates, ×n par jour).
+  - `/tlc` : triangle au-dessus de chaque colonne de réactions (maître du butin) = colonne sélectionnée (comme Ctrl +
+    clic, cumulable) ; menus avec icônes (`media/menu_*.tga` : trophée Attrib, dés Roll, interdit Remove, désenchant,
+    pièce Vendor) ; « Compare looting » = fenêtre principale, Loots, vue Player avec les persos choisis
+    (`ns:LootCompare`) ; liste « Add item » refermée = choix oubliés ; PUSH : chaque joueur répond (`PA`), survol du
+    bouton = qui ne l'a pas reçu (`lc.pushAck`).
+- 2026-10-13 : v2.17.0. MIGRATION SUPABASE à exécuter : `Cloud/supabase/migrations/20261013000000_char_images.sql`
+  (les membres peuvent envoyer / retirer les images de leurs persos dans `<serveur>/chars/`). Edge Function inchangée.
+  - Appli, Loots : liste des types au-dessus des barres (`.sub` z-index 20) et plus refermée au clic (stopPropagation) ;
+    recherche cachée hors de l'onglet Loots.
+  - `/tlc` : icônes des menus = atlas du jeu en couleur (`item.atlas` dans `ns:OpenMenu`, repli sur les TGA) :
+    plunderstorm-icon-trophy, lootroll-rollicon-yourolled-need, lootroll-toast-icon-pass-up / disenchant-up / greed-up.
+    Bouton Type (Loots, jeu) : triangle dessiné (« ▾ » absent de la police).
+  - Members (appli et jeu) : détail plus haut (392), talents dans un cadre, arbres en cartes (jeu : fonds
+    `Interface\TalentFrame\<Classe><Arbre>-TopLeft/…` + teinte de classe ; appli : dégradé de la couleur de classe),
+    cases 28, en-tête « 26 / 0 / 0 · active » sans « Spec 1 » ; réglages Settings > Appearance « Talent background »
+    (`talentBg`) et « User custom image opacity » (`charImgA`) (appli, jeu, exe).
+  - Image de fond par perso : le propriétaire la choisit dans l'appli (bouton Picture, recadrage 3,6:1, `save_char_image`
+    / `remove_char_image`), fichier `chars/<uid Supabase sans tirets>_<nom en hexa>.jpg` envoyé au stockage, reçu par
+    les autres exe (`_sync_files`, dossier chars, effacé quand retiré), texture `media/chars/<stem>.tga`, liste
+    `charImages` (état de l'appli, Import) ; les autres joueurs peuvent la cacher (case « Hide picture », par perso).
+  - Présence : raids 20 joueurs des compos validées (date de l'event) ; colonne ATTENDANCE (« n (total de tous ses
+    persos) ») et cadre Attendance dans le détail (appli : mois du 1er raid au mois actuel, défilant ; jeu : un mois à la
+    fois, flèches / molette), jours de raid dorés.
+  - Appli, Craft : barre « Player » (noms Discord) = métiers de tous les persos du joueur (recettes relevées : seulement
+    celles qu'ils connaissent), noms français des métiers ramenés à ceux de la liste.
+  - Assigns (appli et jeu) : bouton plein écran en haut à droite de la carte (`media/fullscreen_in/out.tga`, SVG dans
+    l'appli) : seuls restent les onglets de boss, les phases et la carte ; Échap (appli) / changement de page ou Récap
+    (jeu) en sortent.
+- 2026-10-13 : v2.18.0 (Supabase inchangé).
+  - Appli : onglet « Attribs » renommé « Assigns » ; Settings : Undo réparé (assigns.js redéfinissait `pushUndo`
+    global -> renommé `aPushUndo`), Redo + Ctrl+Z / Ctrl+Y quand la fenêtre est ouverte (`settingsUndo`) ; fond :
+    bouton « Default » = fond de la guilde (`default_background`, `local = False`), annulable.
+  - Members (appli et jeu) : onglets « SPEC 1 (active) » (titre +50 %, « (active) » / « (none) » 2 fois plus petit),
+    plus de ligne des points ni de « No second spec » ; arbres = dégradé de la couleur de classe seulement (prêtre :
+    blanc cassé), plus d'images du jeu ; sets dans l'ordre tête … pieds / anneaux | bijoux | armes ; cadres des talents
+    et de la présence : Settings « Char details opac/blur » (`detAlpha`, `detBlur`, deux curseurs sur une ligne ;
+    jeu : `miniSlider(..., x)`, `ns:MemberDetailFrames`).
+  - Présence : cadre plus étroit, plus de sous-titre, mois aux couleurs des lockouts (lockA / lockB en alternance),
+    petite roulette de phase (« All » en dernier) pour les compteurs seulement (colonne et cadre) ; une phase commence
+    le vendredi du lockout de son premier raid enregistré (`attPhaseRange` / `ns:AttendancePhaseRange`). Les loots
+    restent rangés par raid (zone).
+  - Loots, vue Player : aucun rôle choisi = tous (comme les classes).
+- 2026-10-13 : v2.18.1.
+  - Members (appli et jeu) : phase des présences = un bouton par phase puis « All » (le choisi en blanc), plus de
+    roulette ; Picture / × (appli) et « Hide picture » (jeu) en bas à gauche du détail.
+  - Appli : icônes de l'équipement +25 % (32 px, colonnes à la même place), sets : icônes 22 px et nom 14 px ;
+    colonnes du détail 238 / 220 / 1fr / 168 (présence : jours de 20 px) : plus de défilement des talents.
+  - Jeu : cadre des talents à la taille de son contenu ; équipement et sets avec cadre de la couleur de la qualité
+    (`qualityIcon` / `setQuality` : fond coloré sous l'icône rentrée d'un pixel).
+- 2026-10-13 : v2.19.0.
+  - `/tlc` : icônes trophée (Attrib) et dés (Roll) du menu en 24 px (`item.iconSize` dans `ns:OpenMenu`).
+  - Appli, Members : talents à la taille des arbres (colonne `max-content`, plus de défilement), présence en colonne
+    de 190 px (jours en largeur partagée, plus de défilement horizontal).
+  - Jeu, Members : talents et présence au même niveau, présence plus loin du bord, cases de talents +10 % (31 px),
+    cadre doré (complet) / vert des talents pris, rang « r/m » dans chaque case ; « Talent background » redessine le
+    détail (`AppearanceChanged` -> `RefreshMembers`).
+  - Appli et jeu : icône du rôle de l'arbre le plus rempli devant « SPEC 1 / SPEC 2 » (`TREE_ROLE`) ; Settings :
+    « List/Tab opac/blur » sur une ligne, « Members Background opac/blur » (`membersAlpha`, `membersBlur` : fond de
+    la liste de Members), « Members custom background » = interrupteur (`charImgOff`) à la place de l'opacité des images.
+  - « Publish guild settings » (/two) : officiers / GM seulement (`ns:IsOfficerOrGM`, Core.lua). Exe : un réglage
+    d'apparence changé en jeu marque aussi ce PC « local » : une apparence publiée par la guilde ne l'écrase plus
+    (elle reste le défaut des joueurs qui n'ont rien changé et du bouton « Default settings »).
+- 2026-10-13 : v2.19.1.
+  - Members (appli et jeu) : cadre de présence à la hauteur du cadre des talents (appli : hauteur recopiée après le
+    rendu ; jeu : `d.att:SetHeight(d.tpanel:GetHeight())`) ; rangs des talents pris avec un fin contour noir.
+  - Appli : phases des présences = 5 boutons au plus, la choisie au milieu, molette au survol ; Picture / × plus bas
+    (sous « Updated … »).
+  - Assigns plein écran (appli et jeu) : la barre des onglets déplace la fenêtre (appli : classe
+    `pywebview-drag-region` sur `#aTabs` et son espace vide ; jeu : glisser sur la barre quand `ns.assignFull`).
+- 2026-10-13 : addon (même exe 2.19.1). Liste des compos d'Assigns : retour à l'ordre chronologique des events
+  (`AssignComps`, date de l'event) ; le tri « par proximité d'aujourd'hui » ajouté en 2.16.0 mélangeait l'ordre.
+- 2026-10-13 : v2.19.2. Appli, liste des lockouts de Compos : « Show History » commence où commence la date la plus à
+  gauche des lignes (mesurée après l'affichage, `showLockoutList`).
+- 2026-10-13 : v2.19.3 (publiée avec la 2.20.0).
+  - `/tlc` : fenêtre d'échange de 4 h (pas 2 h) : sans durée lue sur la ligne bleue, estimée à l'heure du loot + 4 h
+    (`tradeEst`, remplacée dès que la ligne est lue) ; temps restant en bleu (couleur de la ligne de l'infobulle) dans la
+    fenêtre et dans /tlc trade ; /tlc trade plus étroite (456), objet et perso coupés à 26 caractères (`truncChars`).
+  - Lockouts de Compos (appli et jeu) : année en petit gris à gauche si ce n'est pas l'année en cours (tirets toujours
+    alignés) ; compos d'Assigns (appli et jeu) : année à droite, titre de l'event coupé au besoin (`item.year` dans
+    `ns:TitlePicker`).
+- 2026-10-14 : v2.20.0 (exe + zip publiés dans Cloud\public). Officiers temporaires modifiables en jeu.
+  - Settings du jeu, section « Temporary officers » (officiers seulement, `ns:CreateGrants` / `ns:RefreshGrants`
+    dans UI_Settings.lua) : liste des droits donnés (×), recherche d'un membre par nom Discord ou perso (+), états
+    « Pending » / « Removal pending », bouton « Reload to send ».
+  - File `GuildToolDB.grantQueue` {id, on, t (s)} : une demande par membre (la nouvelle remplace l'ancienne non
+    envoyée), toujours ajoutée (l'état connu peut dater d'avant une demande déjà envoyée). Purgée à l'import avec
+    `grantDone` (clés « id:on:t ») et après 30 jours (Core.lua).
+  - Exe : `_sv_grants` lu dans les SV, `_process_grants` (au poll si SV changées, et à chaque Sync) envoie chaque
+    demande une seule fois (`grantDone`), triée par date, `t` en ms ; puis relit les membres et réécrit l'Import.
+    Export `guildMembers` (id, n, a, o = officier par rôle/admin, g, gt, chars ; vide si pas officier) et `grantDone`.
+    `cloud_grant` (appli) envoie aussi `t = maintenant`.
+  - Serveur : migration `20261014000000_grant_tombstones.sql` (colonne `revoked`) ; Edge `grant` : la demande la plus
+    récente gagne (`t`, plafonné à maintenant), un retrait garde la ligne (revoked) au lieu de la supprimer ; demande
+    plus ancienne que la ligne = ignorée (`stale`). `officerFlag` et `cloud.members()` ignorent les lignes revoked.
+    -> une demande faite en jeu et envoyée en retard ne peut pas annuler un changement plus récent (pas de re-promotion).
+  - Aucune info de droits ne passe par le chat addon : pas d'écho entre joueurs.
+
+## Vérifier
+- Lua : `node upvalues.js fichier.lua` (luaparse) ; le jeu ne peut être testé que par l'utilisateur (nouveau fichier = redémarrer le jeu).
+- Python : `python -m py_compile`, lancer `python Bridge/app.py --debug`.

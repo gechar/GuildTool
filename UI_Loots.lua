@@ -1,0 +1,955 @@
+-- GuildTool : onglet Loots — attributions de la base de la guilde (exe) et les miennes plus récentes (/tlc) :
+-- icône, objet (infobulle), joueur, réaction, dés (mêmes intentions), date ; barre : lockout, vues History / Player / Items,
+-- phase, recherche (UI_LootsTools.lua) ; officiers : « + » ajoute une attribution, double-clic sur le joueur ou la
+-- réaction = changer, croix = supprimer (lus par l'exe : GuildToolDB.lootEdits, lootHistory).
+local _, ns = ...
+local C = ns.C
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+local ROW_H, PAD = 34, 10
+local TAB_LABEL = { all = "History", role = "Player", boss = "Items" }
+local KIND = { bis = "Bis", upp = "Up+", up = "Up", os = "Off Spec", pvp = "PvP", mog = "Mog", de = "Disenchant", vendor = "Vendor" }
+
+local function first(n) return n and (n:match("^(%S+)") or n) or "" end
+local function ymd(t) return tonumber(date("%Y%m%d", t or 0)) end
+
+-- attributions affichées : base de la guilde + mes attributions arrivées depuis, modifications faites ici
+function ns:LootRecords()
+    local out, seen, edits = {}, {}, self.db.lootEdits or {}
+    local function add(r)
+        if not r.k or seen[r.k] then return end
+        seen[r.k] = true
+        local e = edits[r.k]
+        if e and e.deleted then return end
+        local c = {}
+        for k, v in pairs(r) do c[k] = v end
+        if e and e.to then c.to = e.to end
+        if e and e.kind then c.kind = e.kind end
+        out[#out + 1] = c
+    end
+    for _, r in ipairs(self.db.lootDB or {}) do add(r) end
+    for _, r in ipairs(self.db.lootHistory or {}) do
+        -- attributions plus récentes que l'import de l'exe, et celles ajoutées à la main (date libre)
+        if ((r.t or 0) > (self.db.lootT or 0) or r.manual) and r.key then
+            add({ k = "g:" .. tostring(r.key), id = r.id, name = r.name, link = r.link, t = r.t, to = r.to, kind = r.kind, same = r.same, zone = r.zone, boss = r.boss, raid = r.raid, spec = r.spec })
+        end
+    end
+    table.sort(out, function(a, b) return (a.t or 0) > (b.t or 0) end)
+    return out
+end
+
+local function classOf(name)
+    local r = ns.db.roster and ns.db.roster[name]
+    if r and r.c then return r.c end
+    local f = first(name)
+    for n, x in pairs(ns.db.roster or {}) do if first(n) == f and x.c then return x.c end end
+    local c = ns.db.chars and ns.db.chars[name]
+    return c and c.c
+end
+
+local function setEdit(k, field, value)
+    ns.db.lootEdits = ns.db.lootEdits or {}
+    local e = ns.db.lootEdits[k] or {}
+    e[field], e.t = value, time()
+    ns.db.lootEdits[k] = e
+    if ns.LogPending then ns:LogPending(ns.L("Loots") .. " · " .. (field == "deleted" and ns.L("Remove") or tostring(value))) end
+    ns:RefreshLootsPage()
+end
+ns.LootSetEdit = setEdit
+
+-- changement du joueur : champ de saisie posé sur le nom, liste filtrée au fil de la frappe
+local function openPicker(cell, k)
+    local p = ns.lootPick
+    if not p then
+        p = CreateFrame("EditBox", nil, ns.frame)
+        p:SetSize(180, 22)
+        p:SetAutoFocus(false)
+        p:SetFontObject(ChatFontNormal)
+        p:SetTextInsets(6, 6, 0, 0)
+        p:SetFrameLevel(ns.frame:GetFrameLevel() + 60)
+        ns.Fill(p, C.input)
+        ns.Border(p, C.hl)
+        local function list()
+            local q = strlower(p:GetText() or "")
+            local names = {}
+            for n, r in pairs(ns.db.roster or {}) do
+                if r and r.c and (q == "" or strlower(n):find(q, 1, true)) then names[#names + 1] = n end
+            end
+            table.sort(names)
+            local items = {}
+            for i = 1, math.min(25, #names) do
+                local n = names[i]
+                local cc = ns.ClassColor(ns.db.roster[n].c)
+                items[#items + 1] = { text = n, color = cc, func = function() p:Hide() setEdit(p.k, "to", n) end }
+            end
+            if #items == 0 then items[1] = { text = ns.L("No character found."), func = function() end } end
+            ns:OpenMenu(p, items, 200)
+        end
+        p:SetScript("OnTextChanged", function(self, user) if user then list() end end)
+        p:SetScript("OnEscapePressed", function(self) self:Hide() if ns.menu then ns.menu:Hide() end end)
+        p:SetScript("OnEnterPressed", function(self)
+            local m = ns.menu
+            local b = m and m:IsShown() and m.buttons[1]
+            if b and b:IsShown() then b:Click() end
+        end)
+        p:SetScript("OnHide", function(self) self:ClearFocus() end)
+        ns.lootPick = p
+        p.list = list
+    end
+    p.k = k
+    p:ClearAllPoints()
+    p:SetPoint("LEFT", cell, "LEFT", -4, 0)
+    p:SetText("")
+    p:Show()
+    p:SetFocus()
+    p.list()
+end
+
+local function newRow(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetHeight(ROW_H)
+    ns.Fill(r, C.panel, 0.85)
+    ns.Border(r, C.border)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(26, 26)
+    r.icon:SetPoint("LEFT", 6, 0)
+    -- objet : infobulle au survol
+    r.item = CreateFrame("Frame", nil, r)
+    r.item:SetPoint("LEFT", 4, 0)
+    r.item:SetSize(360, ROW_H - 4)
+    r.item:EnableMouse(true)
+    r.item:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink(r.rec.link or ("item:" .. (r.rec.id or 0)))
+        GameTooltip:Show()
+    end)
+    r.item:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.name = ns.Text(r, 12.5, 700)
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    r.name:SetWidth(320)
+    -- joueur : double-clic = changer (officiers)
+    r.to = CreateFrame("Button", nil, r)
+    r.to:SetSize(230, ROW_H - 4)
+    r.to:SetPoint("LEFT", 400, 0)
+    r.to.text = ns.Text(r.to, 12, 700)
+    r.to.text:SetPoint("LEFT", 0, 0)
+    r.to.kind = ns.Text(r.to, 10.5, 500, C.mute)
+    r.to:SetScript("OnDoubleClick", function(self) if ns:MayEdit() then openPicker(self, r.rec.k) end end)
+    r.to:SetScript("OnEnter", function(self)
+        if ns:MayEdit() then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Double-click to give it to another character"), 1, 1, 1, 1, true) GameTooltip:Show() end
+    end)
+    r.to:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- réaction : colonne alignée, double-clic = changer (officiers) ; Off Spec : icône de la spé choisie
+    r.kind = CreateFrame("Button", nil, r)
+    r.kind:SetSize(110, ROW_H - 4)
+    r.kind.icon = r.kind:CreateTexture(nil, "ARTWORK")
+    r.kind.icon:SetSize(16, 16)
+    r.kind.icon:SetPoint("LEFT", 0, 0)
+    r.kind.text = ns.Text(r.kind, 11.5, 700)
+    r.kind:SetScript("OnDoubleClick", function(self) if ns:MayEdit() then ns:LootKindMenu(self, r.rec.k) end end)
+    r.kind:SetScript("OnEnter", function(self)
+        if ns:MayEdit() then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Double-click to change the reaction"), 1, 1, 1, 1, true) GameTooltip:Show() end
+    end)
+    r.kind:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- dés : joueurs qui avaient la même intention
+    r.dice = CreateFrame("Frame", nil, r)
+    r.dice:SetSize(20, 20)
+    r.dice:SetPoint("LEFT", 650, 0)
+    r.dice.t = r.dice:CreateTexture(nil, "ARTWORK")
+    r.dice.t:SetAllPoints()
+    r.dice.t:SetTexture("Interface\\Buttons\\UI-GroupLoot-Dice-Up")
+    r.dice:EnableMouse(true)
+    r.dice:SetScript("OnEnter", function(self)
+        local same = r.rec.same or {}
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.L("Same intention: {0}", #same > 0 and table.concat(same, ", ") or ns.L("Nobody else")), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    r.dice:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.date = ns.Text(r, 11, 500, C.mute)
+    r.date:SetPoint("LEFT", 700, 0)
+    -- croix (officiers) : 1er clic « Confirm », 2e clic supprimé
+    r.del = ns.Button(r, "×", 64, 22)
+    r.del:SetPoint("RIGHT", -6, 0)
+    r.del:SetScript("OnClick", function(self)
+        if self.armed then self.armed = nil setEdit(r.rec.k, "deleted", true) return end
+        self.armed = true
+        self.label:SetText(ns.L("Confirm"))
+        C_Timer.After(4, function() self.armed = nil self.label:SetText("×") end)
+    end)
+    return r
+end
+
+-- loots gardés par les filtres de l'onglet (outils de consultation, propres à la session) : phase (« All » par
+-- défaut ; zone du loot = un de ses raids, zone inconnue : gardé), lockout (« All » par défaut)
+local function phaseRaids()
+    local ph = ns.lootPhase and ns.PHASES[ns.lootPhase]
+    return ph and ph.raids
+end
+local function inPhase(r, raids)
+    if not raids or not r.zone then return true end
+    local z = strlower(r.zone)
+    for _, x in ipairs(raids) do
+        for _, n in ipairs({ x.name or "", x.short or "" }) do
+            n = strlower(n)
+            if n ~= "" and (z:find(n, 1, true) or n:find(z, 1, true)) then return true end
+        end
+    end
+    return false
+end
+function ns:LootFiltered()
+    local out, raids = {}, phaseRaids()
+    for _, r in ipairs(self:LootRecords()) do
+        if (not self.lootWeek or self:WeekStart(r.t or 0) == self.lootWeek) and inPhase(r, raids) then out[#out + 1] = r end
+    end
+    return out
+end
+
+-- lockouts (clic sur le titre) : « All lockouts » en tête (le plus récent), puis de l'actuel vers le passé, liste
+-- qui défile (6 mois au moins, jusqu'au plus ancien loot) ; refermée quand la souris s'en éloigne
+function ns:ShowLootWeekMenu()
+    local thisWeek, counts = self:WeekStart(time()), {}
+    local oldest = thisWeek - 26 * ns.WEEK
+    for _, r in ipairs(self:LootRecords()) do
+        local w = self:WeekStart(r.t or 0)
+        counts[w] = (counts[w] or 0) + 1
+        if w < oldest then oldest = w end
+    end
+    local items = { { text = ns.L("All lockouts"), sel = not self.lootWeek, func = function() ns.lootWeek = nil end } }
+    for w = thisWeek, oldest, -ns.WEEK do
+        local l, r = self:WeekParts(w)
+        items[#items + 1] = { left = l, right = r, count = counts[w] and tostring(counts[w]) or nil, sel = self.lootWeek == w,
+                              now = w == thisWeek, func = function() ns.lootWeek = w end }
+    end
+    self:TitlePicker(self.sub.titleBtn, items, self.sub.title)
+end
+
+-- raids faits par perso : compos visibles (validées) où il est placé ; phase choisie : seulement ses raids
+local function raidCounts()
+    local raids, keys, n = phaseRaids(), nil, {}
+    if raids then keys = {} for _, x in ipairs(raids) do keys[x.key] = true end end
+    for _, w in pairs(ns.db.weeks) do
+        for _, c in ipairs(w.comps or {}) do
+            if c.valid and not c.deleted and (not keys or keys[c.raid]) then
+                local seen = {}
+                for _, name in pairs(c.c or {}) do
+                    if type(name) == "string" and not seen[name] then seen[name] = true n[name] = (n[name] or 0) + 1 end
+                end
+            end
+        end
+    end
+    return n
+end
+
+-- bouton sélectionné : bordure Highlight, texte blanc
+local function setTab(b, on)
+    ns.SetBorderColor(b, on and C.hl or C.border)
+    local c = on and C.white or C.mute
+    if b.label then b.label:SetTextColor(c[1], c[2], c[3]) end
+end
+-- bouton carré « check all » (couleur du texte des boutons non choisis, Highlight quand tout est choisi)
+local function checkAll(parent, tip, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(24, 24)
+    ns.Fill(b, C.input)
+    ns.Border(b, C.border)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(18, 18)
+    b.icon:SetPoint("CENTER")
+    b.icon:SetTexture("Interface\\AddOns\\GuildTool\\media\\checkall")
+    b:SetScript("OnClick", onClick)
+    b:SetScript("OnEnter", function(f)
+        ns.SetBorderColor(f, C.hl)
+        GameTooltip:SetOwner(f, "ANCHOR_TOP") GameTooltip:SetText(ns.L(tip), 1, 1, 1) GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(f) ns.SetBorderColor(f, f.on and C.hl or C.border) GameTooltip:Hide() end)
+    function b:Paint(on)
+        self.on = on
+        local c = on and C.hl or C.mute
+        self.icon:SetVertexColor(c[1], c[2], c[3])
+        ns.SetBorderColor(self, on and C.hl or C.border)
+    end
+    return b
+end
+
+-- défilement vertical (molette) et horizontal (Maj + molette) ; Ctrl + molette : échelle de la fenêtre
+local function scroll2D(parent)
+    local s = CreateFrame("ScrollFrame", nil, parent)
+    local child = CreateFrame("Frame", nil, s)
+    child:SetSize(1, 1)
+    s:SetScrollChild(child)
+    s.child = child
+    s.hthumb = ns.Tex(s, { 0.29, 0.30, 0.345 }, "OVERLAY")
+    s.hthumb:SetHeight(4)
+    function s:Thumb()
+        local range, w = self:GetHorizontalScrollRange(), self:GetWidth()
+        self.hthumb:SetShown(range > 0)
+        if range <= 0 then return end
+        local tw = math.max(30, w * w / (w + range))
+        self.hthumb:SetWidth(tw)
+        self.hthumb:ClearAllPoints()
+        self.hthumb:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", (w - tw) * self:GetHorizontalScroll() / range, 0)
+    end
+    s:EnableMouseWheel(true)
+    s:SetScript("OnMouseWheel", function(self, d)
+        if IsControlKeyDown() and ns.WheelScaleFrom(self, d) then return end
+        if IsShiftKeyDown() then
+            self:SetHorizontalScroll(math.max(0, math.min(self:GetHorizontalScrollRange(), self:GetHorizontalScroll() - d * 90)))
+        else
+            self:SetVerticalScroll(math.max(0, math.min(self:GetVerticalScrollRange(), self:GetVerticalScroll() - d * 60)))
+        end
+        self:Thumb()
+    end)
+    return s
+end
+
+function ns:CreateLootsPage(page)
+    local sf = ns.ScrollArea(page)
+    sf:SetPoint("TOPLEFT", PAD, -PAD)
+    sf:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+    self.lootsArea, self.lootsRows, self.lootsCols = sf, {}, {}
+    self.lootsBars, self.lootsItems = {}, {}
+    self.lootsEmpty = ns.Text(page, 12, 500, C.mute)
+    self.lootsEmpty:SetPoint("TOPLEFT", PAD + 6, -PAD - 8)
+    -- barre : lockout (titre, flèches), sous-onglets, phase (comme Compos, « All » après la dernière : toutes)
+    local function allIdx() return #ns.PHASES + 1 end
+    self.lootsWheel = self:CreatePhaseWheel(self.sub, function() return ns.lootPhase or allIdx() end,
+        function(p) ns.lootPhase = p < allIdx() and p or nil ns:Refresh() end, true)
+    self.lootsWheel:SetHeight(ns.TABS_H)
+    -- entre le lockout (à gauche) et le centre ; la vue (All / Role / Boss) au centre
+    self.lootsWheel:SetPoint("CENTER", self.sub, "CENTER", 0, 0)
+    self.lootsWheel:Hide()
+    local tabs = CreateFrame("Frame", nil, self.sub)
+    tabs:SetSize(192, 22)
+    -- entre le lockout et la phase ; le centre de la section est celui du bouton « Role » (2e des trois)
+    tabs:SetPoint("LEFT", self.sub, "CENTER", -290 - 94, 0)
+    tabs.label = ns.Text(tabs, 11, 700, C.mute)
+    tabs.label:SetPoint("RIGHT", tabs, "LEFT", -10, 0)
+    for i, key in ipairs({ "all", "role", "boss" }) do
+        local b = ns.Button(tabs, ns.L(TAB_LABEL[key]), 60, 22)
+        b:SetPoint("LEFT", (i - 1) * 64, 0)
+        b:SetScript("OnClick", function() ns.lootTab = key ns:Refresh() end)
+        b:HookScript("OnLeave", function() setTab(b, (ns.lootTab or "all") == key) end)
+        tabs[key] = b
+    end
+    tabs:Hide()
+    self.lootsTabs = tabs
+    -- vue Role : check all + rôles, écart, check all + classes (aucune = toutes), priorité de tri des persos
+    local rb = CreateFrame("Frame", nil, page)
+    rb:SetPoint("TOPLEFT", PAD, -PAD)
+    rb:SetPoint("TOPRIGHT", -PAD, -PAD)
+    rb:SetHeight(26)
+    rb.allRoles = checkAll(rb, "All roles", function()
+        local all = true
+        for _, ro in ipairs(ns.ROLE_ORDER) do if not ns.db.ui.lootRoles[ro] then all = false end end
+        for _, ro in ipairs(ns.ROLE_ORDER) do ns.db.ui.lootRoles[ro] = not all or nil end
+        ns:RefreshLootsPage()
+    end)
+    rb.allRoles:SetPoint("LEFT", 0, 0)
+    rb.roles = {}
+    for i, ro in ipairs(ns.ROLE_ORDER) do
+        local b = ns.Button(rb, ns.L(ro), 88, 24)
+        b:SetPoint("LEFT", 28 + (i - 1) * 92, 0)
+        b.label:ClearAllPoints()
+        b.label:SetPoint("LEFT", 26, 0)
+        local t = b:CreateTexture(nil, "OVERLAY")
+        t:SetSize(16, 16)
+        t:SetPoint("LEFT", 6, 0)
+        t:SetTexture(ns.ROLE_ICON[ro])
+        b:SetScript("OnClick", function() ns.db.ui.lootRoles[ro] = not ns.db.ui.lootRoles[ro] or nil ns:RefreshLootsPage() end)
+        b:HookScript("OnLeave", function() setTab(b, ns.db.ui.lootRoles[ro]) end)
+        rb.roles[ro] = b
+    end
+    -- écart de deux boutons « check all » entre le dernier rôle et le 2e check all
+    local cx = 28 + 4 * 92 - 4 + 48
+    rb.allClasses = checkAll(rb, "All classes", function()
+        local all = true
+        for _, c in ipairs(ns.CLASS_ORDER) do if not ns.db.ui.lootClasses[c] then all = false end end
+        for _, c in ipairs(ns.CLASS_ORDER) do ns.db.ui.lootClasses[c] = not all or nil end
+        ns:RefreshLootsPage()
+    end)
+    rb.allClasses:SetPoint("LEFT", cx, 0)
+    rb.classes = {}
+    for i, cl in ipairs(ns.CLASS_ORDER) do
+        local b = CreateFrame("Button", nil, rb)
+        b:SetSize(24, 24)
+        b:SetPoint("LEFT", cx + 28 + (i - 1) * 28, 0)
+        ns.Fill(b, C.input)
+        ns.Border(b, C.border)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(18, 18)
+        b.icon:SetPoint("CENTER")
+        b.icon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+        local tc = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[cl]
+        if tc then b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
+        b:SetScript("OnClick", function() ns.db.ui.lootClasses[cl] = not ns.db.ui.lootClasses[cl] or nil ns:RefreshLootsPage() end)
+        b:SetScript("OnEnter", function(f)
+            ns.SetBorderColor(f, C.hl)
+            GameTooltip:SetOwner(f, "ANCHOR_TOP") GameTooltip:SetText(ns.L(ns.CLASS_NAME[cl] or cl), 1, 1, 1) GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(f) setTab(f, ns.db.ui.lootClasses[cl]) GameTooltip:Hide() end)
+        rb.classes[cl] = b
+    end
+    rb.sortLabel = ns.Text(rb, 10, 600, C.mute)
+    rb.sortLabel:SetPoint("LEFT", cx + 28 + #ns.CLASS_ORDER * 28 + 20, 0)
+    rb.chips = ns.ChipBar(rb, function() return ns.db.ui.lootOrder end, function() ns:RefreshLootsPage() end)
+    rb.chips:SetPoint("LEFT", rb.sortLabel, "RIGHT", 10, 0)
+    rb:Hide()
+    self.lootsRoleBar = rb
+    -- colonnes des persos : défilement vertical et horizontal (Maj + molette)
+    local rs = scroll2D(page)
+    rs:SetPoint("TOPLEFT", PAD, -PAD - 36)
+    rs:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+    rs:Hide()
+    self.lootsRoleArea = rs
+    -- mesure des noms d'objets (largeur de la colonne)
+    self.lootsMeasure = ns.Text(page, 12.5, 700)
+    self.lootsMeasure:Hide()
+    -- recherche à droite de la phase (vues Player et Items)
+    self:CreateLootSearch()
+end
+
+-- colonne d'un perso (vue Role) : nom Discord, icône de spé + nom, compteurs, puis ses loots (plus récent en haut)
+local COL_W, LINE_H = 210, 19
+local function itemEnter(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink(self.link or ("item:" .. (self.id or 0)))
+    GameTooltip:Show()
+end
+local function newCol(parent)
+    local c = CreateFrame("Frame", nil, parent)
+    c:SetWidth(COL_W)
+    ns.Fill(c, C.panel, 0.85)
+    ns.Border(c, C.border)
+    c.discord = ns.Text(c, 9.5, 600, C.mute)
+    c.discord:SetPoint("TOPLEFT", 8, -6)
+    c.discord:SetWidth(COL_W - 16)
+    c.discord:SetJustifyH("LEFT")
+    c.spec = c:CreateTexture(nil, "ARTWORK")
+    c.spec:SetSize(16, 16)
+    c.spec:SetPoint("TOPLEFT", 8, -20)
+    c.name = ns.Text(c, 12, 700)
+    c.name:SetPoint("LEFT", c.spec, "RIGHT", 5, 0)
+    c.stats = ns.Text(c, 9.5, 500, C.mute)
+    c.stats:SetPoint("TOPLEFT", 8, -40)
+    -- réaction des loots de ce cadre (Bis), calée à droite de la ligne des compteurs
+    c.kind = ns.Text(c, 10.5, 700)
+    c.kind:SetPoint("TOPRIGHT", -8, -39)
+    c.sep = ns.Tex(c, C.border, "ARTWORK")
+    c.sep:SetPoint("TOPLEFT", 6, -54) c.sep:SetPoint("TOPRIGHT", -6, -54) c.sep:SetHeight(1)
+    c.empty = ns.Text(c, 11, 500, C.mute)
+    c.empty:SetPoint("TOP", 0, -60)
+    c.empty:SetText("-")
+    c.lines = {}
+    return c
+end
+local function colLine(c, i)
+    local l = c.lines[i]
+    if l then return l end
+    l = CreateFrame("Frame", nil, c)
+    l:SetSize(COL_W - 12, LINE_H)
+    l:SetPoint("TOPLEFT", 6, -(c.y0 or 58) - (i - 1) * LINE_H)
+    l:EnableMouse(true)
+    l:SetScript("OnEnter", itemEnter)
+    l:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    l.date = ns.Text(l, 9.5, 500, { 0.55, 0.55, 0.55 })
+    l.date:SetPoint("LEFT", 2, 0)
+    l.icon = l:CreateTexture(nil, "ARTWORK")
+    l.icon:SetSize(16, 16)
+    l.icon:SetPoint("LEFT", 34, 0)
+    l.name = ns.Text(l, 11, 600)
+    l.name:SetPoint("LEFT", l.icon, "RIGHT", 5, 0)
+    l.name:SetWidth(COL_W - 12 - 58)
+    l.name:SetJustifyH("LEFT")
+    l.name:SetWordWrap(false)
+    c.lines[i] = l
+    return l
+end
+-- cadre d'une autre réaction sous la colonne du perso : même présentation, label de la réaction à droite
+local function newSub(parent)
+    local c = CreateFrame("Frame", nil, parent)
+    c:SetWidth(COL_W)
+    ns.Fill(c, C.panel, 0.85)
+    ns.Border(c, C.border)
+    c.kind = ns.Text(c, 10.5, 700)
+    c.kind:SetPoint("TOPRIGHT", -8, -6)
+    c.sep = ns.Tex(c, C.border, "ARTWORK")
+    c.sep:SetPoint("TOPLEFT", 6, -22) c.sep:SetPoint("TOPRIGHT", -6, -22) c.sep:SetHeight(1)
+    c.y0, c.lines = 26, {}
+    return c
+end
+-- réactions des attributions, dans l'ordre (Bis dans le cadre du perso, les autres en dessous) ; le reste : Other
+local KIND_ORDER = { "bis", "upp", "up", "os", "pvp", "mog", "other" }
+local KIND_NAME = { bis = "Bis", upp = "Up+", up = "Up", os = "Off Spec", pvp = "PvP", mog = "Mog", other = "Other" }
+local KIND_COL = { bis = { 1, 0.62, 0.2 }, upp = { 0.3, 0.85, 0.45 }, up = { 0.35, 0.65, 1 }, os = { 0.72, 0.5, 1 },
+                   pvp = { 1, 0.38, 0.38 }, mog = { 1, 0.5, 0.8 }, other = { 0.6, 0.62, 0.68 } }
+local function itemLook(rec)
+    local name, _, q, _, _, _, _, _, _, ic = GetItemInfo(rec.link or rec.id or 0)
+    local qc = ITEM_QUALITY_COLORS and q and ITEM_QUALITY_COLORS[q] or { r = 1, g = 1, b = 1 }
+    return name or rec.name or "?", ic or (rec.id and GetItemIcon and GetItemIcon(rec.id)) or 134400, qc
+end
+
+function ns:RefreshLootsRoles(list)
+    local rs, rb, ui = self.lootsRoleArea, self.lootsRoleBar, self.db.ui
+    local allR, allC, anyC = true, true, false
+    for ro, b in pairs(rb.roles) do
+        ns.SetFont(b.label, 11.5, 600) b.label:SetText(ns.L(ro)) setTab(b, ui.lootRoles[ro])
+        if not ui.lootRoles[ro] then allR = false end
+    end
+    for cl, b in pairs(rb.classes) do
+        setTab(b, ui.lootClasses[cl])
+        if ui.lootClasses[cl] then anyC = true else allC = false end
+    end
+    -- classes : aucune choisie = toutes (icônes pleines), sinon les autres pâlies
+    for cl, b in pairs(rb.classes) do b.icon:SetAlpha((not anyC or ui.lootClasses[cl]) and 1 or 0.35) end
+    rb.allRoles:Paint(allR)
+    rb.allClasses:Paint(allC)
+    ns.SetFont(rb.sortLabel, 10, 600)
+    rb.sortLabel:SetText(strupper(ns.L("Sort priority · drag to reorder")))
+    rb.chips:Layout()
+    local byChar, raids, units = {}, raidCounts(), {}
+    for _, r in ipairs(list) do
+        if r.to then byChar[r.to] = byChar[r.to] or {} table.insert(byChar[r.to], r) end
+    end
+    local tokens = ns.LootPlayerTokens()
+    local allNone = true
+    for _, ro in ipairs(ns.ROLE_ORDER) do if ui.lootRoles[ro] then allNone = false end end
+    rb:SetAlpha(1)
+    for _, b in pairs(rb.roles) do b:SetAlpha(tokens and 0.35 or 1) end
+    for _, b in pairs(rb.classes) do b:SetAlpha(tokens and 0.35 or 1) end
+    rb.allRoles:SetAlpha(tokens and 0.35 or 1) rb.allClasses:SetAlpha(tokens and 0.35 or 1)
+    local function wanted(u)
+        if tokens then
+            local n = strlower(u.display or u.name or "")
+            for _, t in ipairs(tokens) do if n:find(t, 1, true) then return true end end
+            return false
+        end
+        -- filtre de rôle de cette vue seulement : les chasseurs comptent comme Melee
+        local role = u.class == "HUNTER" and "Melee" or u.role or ""
+        return (allNone or ui.lootRoles[role]) and (not anyC or ui.lootClasses[u.class or ""])
+    end
+    for _, u in ipairs(self:MembersUnits()) do
+        if wanted(u) then
+            u.loots, u.raids = #(byChar[u.name] or {}), raids[u.name] or 0
+            units[#units + 1] = u
+        end
+    end
+    ns.SortUnits(units, ui.lootOrder)
+    local maxH = 0
+    for i, u in ipairs(units) do
+        local c = self.lootsCols[i] or newCol(rs.child)
+        self.lootsCols[i] = c
+        local items = byChar[u.name] or {}
+        local cc = ns.ClassColor(u.class)
+        ns.SetFont(c.discord, 9.5, 600) c.discord:SetText(u.discord or "")
+        c.spec:SetTexture(self:SpecIcon(u) or ns.ROLE_ICON[u.role or "Tank"])
+        ns.SetFont(c.name, 12, 700) ns.SetName(c.name, u.display, COL_W - 40)
+        c.name:SetTextColor(cc[1], cc[2], cc[3])
+        ns.SetFont(c.stats, 9.5, 500) c.stats:SetText(ns.L("{0} raids · {1} loots", u.raids, u.loots))
+        -- loots par réaction : Bis dans ce cadre, les autres dans des cadres en dessous
+        local byKind = {}
+        for _, rec in ipairs(items) do
+            local k = KIND_NAME[rec.kind or ""] and rec.kind or "other"
+            byKind[k] = byKind[k] or {}
+            table.insert(byKind[k], rec)
+        end
+        local function fill(f, recs)
+            for j, rec in ipairs(recs) do
+                local l = colLine(f, j)
+                l.link, l.id = rec.link, rec.id
+                local name, icon, qc = itemLook(rec)
+                ns.SetFont(l.date, 9.5, 500) l.date:SetText(date("%d/%m", rec.t or 0))
+                l.icon:SetTexture(icon)
+                ns.SetFont(l.name, 11, 600) l.name:SetText(name)
+                l.name:SetTextColor(qc.r, qc.g, qc.b)
+                l:Show()
+            end
+            for j = #recs + 1, #f.lines do f.lines[j]:Hide() end
+        end
+        local bis = byKind.bis or {}
+        ns.SetFont(c.kind, 10.5, 700) c.kind:SetText(ns.L("Bis"))
+        c.kind:SetTextColor(KIND_COL.bis[1], KIND_COL.bis[2], KIND_COL.bis[3])
+        ns.SetFont(c.empty, 11, 500) c.empty:SetShown(#bis == 0)
+        fill(c, bis)
+        local h = 58 + math.max(1, #bis) * LINE_H + 8
+        c:SetHeight(h)
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", (i - 1) * (COL_W + 6), 0)
+        c:Show()
+        c.subs = c.subs or {}
+        local prev, n = c, 0
+        for _, k in ipairs(KIND_ORDER) do
+            local recs = byKind[k]
+            if k ~= "bis" and recs then
+                n = n + 1
+                local s = c.subs[n] or newSub(rs.child)
+                c.subs[n] = s
+                ns.SetFont(s.kind, 10.5, 700) s.kind:SetText(ns.L(KIND_NAME[k]))
+                s.kind:SetTextColor(KIND_COL[k][1], KIND_COL[k][2], KIND_COL[k][3])
+                fill(s, recs)
+                local sh = 26 + #recs * LINE_H + 6
+                s:SetHeight(sh)
+                s:ClearAllPoints()
+                s:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -4)
+                s:Show()
+                h, prev = h + 4 + sh, s
+            end
+        end
+        for j = n + 1, #c.subs do c.subs[j]:Hide() end
+        maxH = math.max(maxH, h)
+    end
+    for i = #units + 1, #self.lootsCols do
+        local c = self.lootsCols[i]
+        c:Hide()
+        for _, s in ipairs(c.subs or {}) do s:Hide() end
+    end
+    ns.SetFont(self.lootsEmpty, 12, 500)
+    self.lootsEmpty:SetText(#units == 0 and ns.L(tokens and "No character found." or "No character with this role.") or "")
+    rs.child:SetSize(math.max(1, #units * (COL_W + 6)), maxH + 12)
+    rs:UpdateScrollChildRect()
+    rs:SetHorizontalScroll(math.min(rs:GetHorizontalScroll(), rs:GetHorizontalScrollRange()))
+    rs:SetVerticalScroll(math.min(rs:GetVerticalScroll(), rs:GetVerticalScrollRange()))
+    rs:Thumb()
+end
+
+-- Vue Boss : une barre par raid (40 > 20 > 10), dépliée : ses boss (et « Trash »), dépliés : les objets vus sur
+-- ce boss (icône, nom tronqué à 25 caractères), à droite les persos qui l'ont reçu (du plus ancien au plus récent)
+local BAR_H, ITEM_H, CELL_W, NAME_W = 30, 34, 120, 200
+local function trunc(s, n)
+    s = s or ""
+    local len = strlenutf8 and strlenutf8(s) or #s
+    if len <= n then return s end
+    -- coupe sur un caractère entier (UTF-8)
+    local out, count = "", 0
+    for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        if count >= n - 1 then break end
+        out, count = out .. ch, count + 1
+    end
+    return out .. "…"
+end
+local function newBar(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(BAR_H)
+    b.fill = ns.Fill(b, C.panel, 0.9)
+    ns.Border(b, C.border)
+    b.tri = ns.Triangle(b, "down", 11)
+    b.tri:SetPoint("LEFT", 10, 0)
+    b.img = b:CreateTexture(nil, "ARTWORK")
+    b.img:SetSize(22, 22)
+    b.img:SetPoint("LEFT", 26, 0)
+    b.label = ns.Text(b, 13, 700)
+    b.count = ns.Text(b, 10.5, 600, C.mute)
+    b.count:SetPoint("RIGHT", -12, 0)
+    b:SetScript("OnClick", function(f)
+        local set = ns.LootSearching() and "lootSClosed" or "lootOpen"
+        ns[set] = ns[set] or {}
+        ns[set][f.okey] = not ns[set][f.okey] or nil
+        ns:RefreshLootsPage()
+    end)
+    b:SetScript("OnEnter", function(f) ns.SetBorderColor(f, C.hl) end)
+    b:SetScript("OnLeave", function(f) ns.SetBorderColor(f, C.border) end)
+    return b
+end
+local function newItemLine(parent)
+    local l = CreateFrame("Frame", nil, parent)
+    l:SetHeight(ITEM_H)
+    l.icon = l:CreateTexture(nil, "ARTWORK")
+    l.icon:SetSize(20, 20)
+    l.icon:SetPoint("LEFT", 0, 0)
+    l.hit = CreateFrame("Frame", nil, l)
+    l.hit:SetPoint("LEFT", 0, 0)
+    l.hit:SetSize(NAME_W + 24, ITEM_H)
+    l.hit:EnableMouse(true)
+    l.hit:SetScript("OnEnter", function(f) GameTooltip:SetOwner(f, "ANCHOR_RIGHT") GameTooltip:SetHyperlink("item:" .. (l.id or 0)) GameTooltip:Show() end)
+    l.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    l.name = ns.Text(l, 11.5, 600)
+    l.name:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
+    l.name:SetWidth(NAME_W)
+    l.name:SetJustifyH("LEFT")
+    l.name:SetWordWrap(false)
+    l.cells = {}
+    return l
+end
+local function itemCell(l, i)
+    local c = l.cells[i]
+    if c then return c end
+    c = CreateFrame("Frame", nil, l)
+    c:SetSize(CELL_W, ITEM_H)
+    c:SetPoint("LEFT", 26 + NAME_W + 10 + (i - 1) * CELL_W, 0)
+    -- fine ligne grise entre les colonnes de noms
+    c.line = ns.Tex(c, { 0.35, 0.36, 0.40 }, "ARTWORK")
+    c.line:SetPoint("TOPLEFT", 0, -4) c.line:SetPoint("BOTTOMLEFT", 0, 4) c.line:SetWidth(1)
+    c.top = ns.Text(c, 9, 500, { 0.55, 0.55, 0.55 })
+    c.top:SetPoint("TOPLEFT", 6, -4)
+    c.top:SetWidth(CELL_W - 10)
+    c.top:SetJustifyH("LEFT")
+    c.top:SetWordWrap(false)
+    c.name = ns.Text(c, 11.5, 700)
+    c.name:SetPoint("BOTTOMLEFT", 6, 4)
+    -- « N x » : survol = dates des attributions (une par ligne, nombre si plusieurs le même jour)
+    c:EnableMouse(true)
+    c:SetScript("OnEnter", function(f)
+        if not f.run then return end
+        GameTooltip:SetOwner(f, "ANCHOR_TOP")
+        GameTooltip:SetText(f.run[1].to or "?", 1, 1, 1)
+        local days, order = {}, {}
+        for _, r in ipairs(f.run) do
+            local d = date("%d/%m/%Y", r.t or 0)
+            if not days[d] then order[#order + 1] = d end
+            days[d] = (days[d] or 0) + 1
+        end
+        for _, d in ipairs(order) do GameTooltip:AddLine(d .. (days[d] > 1 and ("  ×" .. days[d]) or ""), 0.85, 0.85, 0.85) end
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    l.cells[i] = c
+    return c
+end
+
+-- loots vus sur chaque boss : base de la guilde + relevés ici + attributions qui ont un boss
+local function bossData(list)
+    local out = {}
+    local function add(raid, boss, id)
+        if not (raid and boss and id) then return end
+        out[raid] = out[raid] or {}
+        out[raid][boss] = out[raid][boss] or {}
+        out[raid][boss][tonumber(id) or id] = true
+    end
+    for _, src in ipairs({ ns.db.bossLootDB or {}, ns.db.bossLoot or {} }) do
+        for raid, bosses in pairs(src) do
+            for boss, items in pairs(bosses) do for id in pairs(items) do add(raid, boss, id) end end
+        end
+    end
+    for _, r in ipairs(list) do
+        local raid = r.raid or (r.zone and ns.LootZoneRaid and (ns.LootZoneRaid(r.zone) or {}).key)
+        if r.boss and r.id then add(raid, r.boss, r.id) end
+    end
+    return out
+end
+
+-- noms des boss d'un raid : ceux des Settings dans leur ordre, puis ceux vus seulement dans les données, « Trash »
+local function bossNames(raid, bosses)
+    local names, seen, extra = {}, {}, {}
+    for _, b in ipairs(raid.bosses or {}) do
+        if b.name and not seen[b.name] then seen[b.name] = true names[#names + 1] = { name = b.name, img = b.img } end
+    end
+    for bn in pairs(bosses) do if not seen[bn] and bn ~= "Trash" then extra[#extra + 1] = bn end end
+    table.sort(extra)
+    for _, bn in ipairs(extra) do names[#names + 1] = { name = bn } end
+    names[#names + 1] = { name = "Trash" }
+    return names
+end
+
+function ns:RefreshLootsBoss(list)
+    local sf = self.lootsArea
+    local data, receivers = bossData(list), {}
+    for _, r in ipairs(list) do
+        if r.id then receivers[r.id] = receivers[r.id] or {} table.insert(receivers[r.id], r) end
+    end
+    for _, rs in pairs(receivers) do table.sort(rs, function(a, b) return (a.t or 0) < (b.t or 0) end) end
+    -- raids de la phase choisie (toutes : « All »), du plus grand au plus petit
+    local raids = {}
+    for i, ph in ipairs(ns.PHASES) do
+        if not ns.lootPhase or ns.lootPhase == i then for _, r in ipairs(ph.raids or {}) do raids[#raids + 1] = r end end
+    end
+    table.sort(raids, function(a, b) if (a.size or 0) ~= (b.size or 0) then return (a.size or 0) > (b.size or 0) end return a.name < b.name end)
+    local searching, st = ns.LootSearching(), { y = 0, nb = 0, ni = 0, w = sf:GetWidth() - 12 }
+    local open = setmetatable({}, { __index = function(_, k)
+        if searching then return not (ns.lootSClosed or {})[k] end
+        return (ns.lootOpen or {})[k]
+    end })
+    -- objets d'un boss gardés par la recherche (nom, types)
+    local function keep(ids)
+        if not searching then return ids end
+        local out = {}
+        for _, id in ipairs(ids) do if ns.LootItemMatch(id, (itemLook({ id = id }))) then out[#out + 1] = id end end
+        return out
+    end
+    local function bar(x, okey, label, count, img, size)
+        st.nb = st.nb + 1
+        local b = self.lootsBars[st.nb] or newBar(sf.child)
+        self.lootsBars[st.nb] = b
+        b.okey = okey
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", x, -st.y)
+        b:SetWidth(st.w - x)
+        b:SetHeight(size)
+        b.tri:SetRotation(open[okey] and 0 or math.pi / 2)
+        b.img:SetShown(img ~= nil)
+        if img then b.img:SetTexture(img) end
+        b.label:ClearAllPoints()
+        b.label:SetPoint("LEFT", img and 54 or 26, 0)
+        ns.SetFont(b.label, size >= BAR_H and 13 or 12, 700)
+        b.label:SetText(label)
+        ns.SetFont(b.count, 10.5, 600)
+        b.count:SetText(count)
+        b:Show()
+        st.y = st.y + size + 3
+    end
+    local shownRaids = 0
+    for _, raid in ipairs(raids) do
+        local bosses = data[raid.key] or {}
+        local list2, total = {}, 0
+        for _, bo in ipairs(bossNames(raid, bosses)) do
+            local ids = {}
+            for id in pairs(bosses[bo.name] or {}) do ids[#ids + 1] = id end
+            ids = keep(ids)
+            if not searching or #ids > 0 then list2[#list2 + 1] = { bo = bo, ids = ids } total = total + #ids end
+        end
+        if not searching or #list2 > 0 then
+            shownRaids = shownRaids + 1
+            bar(0, raid.key, raid.name .. "  (" .. (raid.size or "?") .. ")", ns.L("{0} items", total), nil, BAR_H)
+            if open[raid.key] then
+                for _, x in ipairs(list2) do
+                    local bo, okey = x.bo, raid.key .. "|" .. x.bo.name
+                    bar(22, okey, ns.L(bo.name), ns.L("{0} items", #x.ids), bo.img and ("Interface\\AddOns\\GuildTool\\media\\" .. bo.img) or nil, BAR_H - 4)
+                    if open[okey] then self:LootBossItems(x.ids, receivers, st) end
+                end
+            end
+        end
+    end
+    for i = st.nb + 1, #self.lootsBars do self.lootsBars[i]:Hide() end
+    for i = st.ni + 1, #self.lootsItems do self.lootsItems[i]:Hide() end
+    ns.SetFont(self.lootsEmpty, 12, 500)
+    self.lootsEmpty:SetText(shownRaids == 0 and ns.L(searching and "No item found." or "No raid in this phase.") or "")
+    sf.child:SetHeight(st.y + 10)
+end
+-- objets d'un boss : les plus reçus d'abord, puis par nom ; à droite les receveurs (Discord + date au-dessus)
+function ns:LootBossItems(ids, receivers, st)
+    local sf, items = self.lootsArea, {}
+    for _, id in ipairs(ids) do
+        local name, icon, qc = itemLook({ id = id })
+        items[#items + 1] = { id = id, name = name, icon = icon, qc = qc, rs = receivers[id] or {} }
+    end
+    table.sort(items, function(a, b) if #a.rs ~= #b.rs then return #a.rs > #b.rs end return a.name < b.name end)
+    for _, it in ipairs(items) do
+        st.ni = st.ni + 1
+        local l = self.lootsItems[st.ni] or newItemLine(sf.child)
+        self.lootsItems[st.ni] = l
+        l.id = it.id
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", 46, -st.y)
+        l:SetWidth(st.w - 46)
+        l.icon:SetTexture(it.icon)
+        ns.SetFont(l.name, 11.5, 600)
+        l.name:SetText(trunc(it.name, 25))
+        l.name:SetTextColor(it.qc.r, it.qc.g, it.qc.b)
+        local runs = {}
+        for _, rec in ipairs(it.rs) do
+            local last = runs[#runs]
+            if last and last.to == rec.to then table.insert(last.list, rec) else runs[#runs + 1] = { to = rec.to, list = { rec } } end
+        end
+        for j, run in ipairs(runs) do
+            local c = itemCell(l, j)
+            local rec, n = run.list[#run.list], #run.list
+            local u = rec.to and self:UnitFor(rec.to)
+            st.dn = st.dn or (ns.DiscordNames and ns.DiscordNames()) or {}
+            local disc = u and u.tag and st.dn[u.tag]
+            ns.SetFont(c.top, 9, 500)
+            c.top:SetText((disc and (disc .. " · ") or "") .. date("%d/%m", rec.t or 0))
+            local cc = ns.ClassColor(classOf(rec.to))
+            ns.SetFont(c.name, 11.5, 700)
+            ns.SetName(c.name, rec.to or "?", CELL_W - 10 - (n > 1 and 26 or 0))
+            if n > 1 then c.name:SetText("|cffffd140" .. n .. " x|r " .. (c.name:GetText() or "")) end
+            c.name:SetTextColor(cc[1], cc[2], cc[3])
+            c.run = n > 1 and run.list or nil
+            c:Show()
+        end
+        for j = #runs + 1, #l.cells do l.cells[j]:Hide() end
+        l:Show()
+        st.y = st.y + ITEM_H
+    end
+    if #items == 0 then st.y = st.y + 4 end
+end
+
+function ns:RefreshLootsPage()
+    local sf = self.lootsArea
+    if not sf then return end
+    local ui = self.db.ui
+    ui.lootClasses = ui.lootClasses or {}
+    if not ui.lootRoles then ui.lootRoles = {} for _, ro in ipairs(ns.ROLE_ORDER) do ui.lootRoles[ro] = true end end
+    local officer, tab = self:MayEdit(), self.lootTab or "all"
+    local list = self:LootFiltered()
+    self.lootsWheel:Update()
+    self:LootSearchUpdate()
+    ns.SetFont(self.lootsTabs.label, 11, 700)
+    self.lootsTabs.label:SetText(ns.L("View by :"))
+    for _, key in ipairs({ "all", "role", "boss" }) do
+        local b = self.lootsTabs[key]
+        ns.SetFont(b.label, 11.5, 600) b.label:SetText(ns.L(TAB_LABEL[key])) setTab(b, tab == key)
+    end
+    self.lootsRoleBar:SetShown(tab == "role")
+    self.lootsRoleArea:SetShown(tab == "role")
+    sf:SetShown(tab ~= "role")
+    sf.child:SetWidth(sf:GetWidth())
+    if tab ~= "all" then
+        for _, r in ipairs(self.lootsRows) do r:Hide() end
+        self:LootAddRow(sf.child, false)
+    end
+    if tab ~= "boss" then
+        for _, b in ipairs(self.lootsBars) do b:Hide() end
+        for _, l in ipairs(self.lootsItems) do l:Hide() end
+    end
+    self.lootsEmpty:ClearAllPoints()
+    self.lootsEmpty:SetPoint("TOPLEFT", PAD + 6, -PAD - 8)
+    if tab == "role" then return self:RefreshLootsRoles(list) end
+    if tab == "boss" then return self:RefreshLootsBoss(list) end
+    -- colonne des objets : largeur du plus long nom ; colonnes suivantes à la suite
+    local m, nameW = self.lootsMeasure, 140
+    ns.SetFont(m, 12.5, 700)
+    for _, rec in ipairs(list) do
+        m:SetText((itemLook(rec)))
+        nameW = math.max(nameW, m:GetStringWidth())
+    end
+    nameW = math.min(nameW, 420)
+    local toX = 6 + 26 + 8 + nameW + 24
+    local kindX = toX + 200
+    local diceX = kindX + 120
+    local dateX = diceX + 40
+    local y0 = self:LootAddRow(sf.child, officer, { nameW = nameW, toX = toX, kindX = kindX, dateX = dateX })
+    self.lootsEmpty:ClearAllPoints()
+    self.lootsEmpty:SetPoint("TOPLEFT", PAD + 6, -PAD - 8 - y0)
+    for i, rec in ipairs(list) do
+        local r = self.lootsRows[i] or newRow(sf.child)
+        self.lootsRows[i] = r
+        r.rec = rec
+        r.item:SetWidth(nameW + 40)
+        r.name:SetWidth(nameW + 4)
+        r.to:ClearAllPoints() r.to:SetPoint("LEFT", toX, 0)
+        r.kind:ClearAllPoints() r.kind:SetPoint("LEFT", kindX, 0)
+        r.dice:ClearAllPoints() r.dice:SetPoint("LEFT", diceX, 0)
+        r.date:ClearAllPoints() r.date:SetPoint("LEFT", dateX, 0)
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 0, -y0 - (i - 1) * (ROW_H + 3))
+        r:SetPoint("RIGHT", sf.child, "RIGHT", -8, 0)
+        local name, icon, qc = itemLook(rec)
+        r.icon:SetTexture(icon)
+        ns.SetFont(r.name, 12.5, 700)
+        r.name:SetText(name)
+        r.name:SetTextColor(qc.r, qc.g, qc.b)
+        local cc = ns.ClassColor(classOf(rec.to))
+        ns.SetFont(r.to.text, 12, 700)
+        ns.SetName(r.to.text, rec.to or "?", 160)
+        r.to.text:SetTextColor(cc[1], cc[2], cc[3])
+        r.to.kind:SetText("")
+        -- réaction (colonne) : couleur, icône de la spé Off Spec
+        local kc = ns.LOOT_KIND_COL[rec.kind or ""] or C.mute
+        local sicon = rec.kind == "os" and rec.spec and ns:SpecIcon({ class = classOf(rec.to) }, rec.spec)
+        r.kind.icon:SetShown(sicon ~= nil and sicon ~= false)
+        if sicon then r.kind.icon:SetTexture(sicon) end
+        ns.SetFont(r.kind.text, 11.5, 700)
+        r.kind.text:ClearAllPoints()
+        r.kind.text:SetPoint("LEFT", sicon and 20 or 0, 0)
+        r.kind.text:SetText(rec.kind and ns.L(KIND[rec.kind] or rec.kind) or "-")
+        r.kind.text:SetTextColor(kc[1], kc[2], kc[3])
+        ns.SetFont(r.date, 11, 500)
+        r.date:SetText(date("%d/%m/%Y %H:%M", rec.t or 0))
+        r.del:SetShown(officer)
+        if not r.del.armed then ns.SetFont(r.del.label, 11.5, 600) r.del.label:SetText("×") end
+        r:Show()
+    end
+    for i = #list + 1, #self.lootsRows do self.lootsRows[i]:Hide() end
+    ns.SetFont(self.lootsEmpty, 12, 500)
+    self.lootsEmpty:SetText(#list == 0 and ns.L("No loot attributed yet: use /tlc in game during the raid.") or "")
+    sf.child:SetHeight(y0 + #list * (ROW_H + 3) + 10)
+end

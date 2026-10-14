@@ -1,0 +1,70 @@
+# --- Compilation (exe, cache Python) : refaits par PyInstaller
+Bridge/dist/
+__pycache__/
+*.pyc
+*.spec
+build/
+
+# --- Publication : exe et zip recopiés à chaque version (seul version.json est suivi)
+Cloud/public/*.exe
+Cloud/public/*.zip
+
+# --- Données de la guilde écrites par l'exe (compos, events, pseudos, IDs Discord) : jamais versionnées
+Import.lua
+
+# --- Supabase : fichiers locaux de la CLI, secrets
+Cloud/supabase/.temp/
+Cloud/supabase/.branches/
+.env
+*.env
+.env.*
+
+# --- media : seulement les images fournies avec l'addon (même liste que Bridge/package_addon.py) ;
+# le reste (fond de fenêtre perso, images de raid recadrées, cartes d'assigns, images des persos, icônes des
+# réactions) est téléchargé / réécrit par l'exe
+media/*
+!media/specs/
+!media/assign_icon.tga
+!media/disc.tga
+!media/fade_right.tga
+!media/tri.tga
+!media/history.tga
+!media/eye.tga
+!media/eye_off.tga
+!media/palette.tga
+!media/helmet.tga
+!media/gear.tga
+!media/sync.tga
+!media/bg_tlc.tga
+!media/bg_tlc_blur.tga
+!media/checkall.tga
+!media/menu_dice.tga
+!media/menu_noentry.tga
+!media/menu_trophy.tga
+!media/menu_disenchant.tga
+!media/menu_coin.tga
+!media/fullscreen_in.tga
+!media/fullscreen_out.tga
+!media/tab_calendar.tga
+!media/tab_comps.tga
+!media/tab_members.tga
+!media/role_tank.tga
+!media/role_healer.tga
+!media/role_melee.tga
+!media/role_ranged.tga
+!media/Figtree-Regular.ttf
+!media/Figtree-SemiBold.ttf
+!media/Figtree-Bold.ttf
+!media/bg_barrow.tga
+!media/bg_barrow_blur.tga
+!media/bg_hyjal.tga
+!media/bg_hyjal_blur.tga
+!media/bg_hyjal_fade.tga
+!media/bg_ony.tga
+!media/bg_ony_blur.tga
+!media/bg_ony_fade.tga
+
+# --- Divers Windows / éditeur
+Thumbs.db
+desktop.ini
+.vscode/

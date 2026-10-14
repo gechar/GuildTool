@@ -1,0 +1,550 @@
+"use strict";
+// Onglet Loots : attributions de la base de la guilde (/tlc en jeu).
+// Barre : lockout (jamais dans le futur, « All » = tous), vues History / Player / Items, phase (« All » = toutes),
+// recherche (Player : pseudos séparés par des virgules ; Items : nom d'objet + types), filtre par date.
+// History : « + » ajoute une attribution à la main ; icône, objet (infobulle), joueur, réaction (colonne), dés (mêmes
+// intentions), date ; officiers : double-clic sur le joueur ou la réaction = changer, croix = supprimer.
+
+const DICE_SVG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle class="pip" cx="8" cy="8" r="1.6"/><circle class="pip" cx="16" cy="8" r="1.6"/><circle class="pip" cx="12" cy="12" r="1.6"/><circle class="pip" cx="8" cy="16" r="1.6"/><circle class="pip" cx="16" cy="16" r="1.6"/></svg>';
+const LOOT_KIND = { bis: "Bis", upp: "Up+", up: "Up", os: "Off Spec", pvp: "PvP", mog: "Mog", de: "Disenchant", vendor: "Vendor" };
+let lootDay = "", lootEdit = null, lootKindEdit = null, lootNew = null;   // filtre (AAAAMMJJ) ; joueur / réaction en cours de changement ; ligne ajoutée
+const lootYmd = t => { const d = new Date(t * 1000); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const lootDayLabel = k => { const s = String(k); return `${s.slice(6, 8)}/${s.slice(4, 6)}/${s.slice(0, 4)}`; };
+// p2 (deux chiffres) : events.js
+const lootDateTxt = t => { const d = new Date(t * 1000); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+
+// raids de la phase choisie (onglet Loots) : null = toutes
+function lootPhaseRaids() {
+  const ph = UI.lootPhase === null || UI.lootPhase === undefined ? null : PHASES[UI.lootPhase];
+  return ph ? ph.raids : null;
+}
+// loots gardés par les filtres : phase (zone du loot = un raid de la phase ; zone inconnue : gardé), lockout, date
+function lootInPhase(r, raids) {
+  if (!raids || !r.zone) return true;
+  const z = String(r.zone).toLowerCase();
+  return raids.some(x => [x.name, x.short].some(n => n && (z.includes(n.toLowerCase()) || n.toLowerCase().includes(z))));
+}
+function lootFiltered() {
+  const raids = lootPhaseRaids();
+  return (ST.lootDB || []).filter(r => (!lootDay || String(lootYmd(r.t)) === String(lootDay))
+    && (!UI.lootWeek || weekStart(r.t || 0) === UI.lootWeek) && lootInPhase(r, raids));
+}
+
+// barre : liste des dates d'attribution
+function renderLootFilter() {
+  const days = [...new Set((ST.lootDB || []).map(r => lootYmd(r.t)))].sort((a, b) => b - a);
+  $("#subInfo").innerHTML = `<span class="lfilt"><select id="lootDate" class="lootsel"><option value="">${esc(L("All dates"))}</option>${days.map(d =>
+    `<option value="${d}"${String(d) === String(lootDay) ? " selected" : ""}>${lootDayLabel(d)}</option>`).join("")}</select></span>`;
+  renderLootSearch();
+}
+document.addEventListener("change", e => {
+  if (e.target.id === "lootDate") { lootDay = e.target.value; renderLoots(); }
+});
+
+// ---------------------------------------------------------------- recherche (à droite de la phase)
+// types d'objets : classe:sous-classe de l'infobulle Wowhead (<!--scstartC:S-->), capes = emplacement « Back »
+const LOOT_TYPES = [
+  ["cloth", "Cloth", "4:1"], ["leather", "Leather", "4:2"], ["mail", "Mail", "4:3"], ["plate", "Plate", "4:4"], ["cloak", "Cloak", "back"],
+  ["shield", "Shield", "4:6"], ["axe1", "One-Handed Axes", "2:0"], ["axe2", "Two-Handed Axes", "2:1"], ["mace1", "One-Handed Maces", "2:4"],
+  ["mace2", "Two-Handed Maces", "2:5"], ["sword1", "One-Handed Swords", "2:7"], ["sword2", "Two-Handed Swords", "2:8"], ["dagger", "Daggers", "2:15"],
+  ["fist", "Fist Weapons", "2:13"], ["polearm", "Polearms", "2:6"], ["staff", "Staves", "2:10"], ["bow", "Bows", "2:2"], ["gun", "Guns", "2:3"],
+  ["crossbow", "Crossbows", "2:18"], ["wand", "Wands", "2:19"], ["thrown", "Thrown", "2:16"],
+];
+function lootItemType(id) {
+  const tt = (ST.items[String(id)] || {}).tt || "";
+  if (!tt) return null;
+  if (/<td>Back<\/td>/.test(tt)) return "cloak";
+  const m = tt.match(/<!--scstart(\d+):(\d+)-->/);
+  if (!m) return null;
+  const t = LOOT_TYPES.find(x => x[2] === m[1] + ":" + m[2]);
+  return t ? t[0] : null;
+}
+const lootQ = () => ((UI.lootQ || {})[UI.lootTab || "all"] || "").trim();
+const lootTypesOn = () => LOOT_TYPES.map(t => t[0]).filter(k => (UI.lootTypes || {})[k]);
+function renderLootSearch() {
+  const tab = UI.lootTab || "all", box = $("#lootSearch");
+  box.hidden = UI.page !== "loots" || tab === "all";
+  if (box.hidden) return;
+  const inp = $("#lootQ");
+  inp.placeholder = L(tab === "role" ? "Players: name, name, …" : "Search an item");
+  if (document.activeElement !== inp) inp.value = (UI.lootQ || {})[tab] || "";
+  const on = lootTypesOn();
+  $("#lootTypeBtn").hidden = tab !== "boss";
+  $("#lootTypeBtn").innerHTML = `${L("Type")}${on.length ? ` <b>${on.length}</b>` : ""} ▾`;
+  $("#lootTypeBtn").classList.toggle("on", on.length > 0);
+  if (!$("#lootTypeList").hidden) fillLootTypes();
+}
+function fillLootTypes() {
+  const sel = UI.lootTypes || {};
+  $("#lootTypeList").innerHTML = LOOT_TYPES.map(([k, n]) => `<button class="${sel[k] ? "on" : ""}" data-ltype="${k}"><span class="ck"></span>${esc(L(n))}</button>`).join("")
+    + `<button class="clr" data-ltype="">${L("Clear")}</button>`;
+}
+$("#lootQ").addEventListener("input", e => {
+  const tab = UI.lootTab || "all";
+  UI.lootQ = UI.lootQ || {};
+  UI.lootQ[tab] = e.target.value;
+  if (!e.target.value.trim()) UI.lootSClosed = {};
+  renderLoots();
+});
+$("#lootTypeBtn").addEventListener("click", () => {
+  const l = $("#lootTypeList");
+  l.hidden = !l.hidden;
+  if (!l.hidden) fillLootTypes();
+});
+$("#lootTypeList").addEventListener("click", e => {
+  e.stopPropagation();
+  const b = e.target.closest("[data-ltype]");
+  if (!b) return;
+  UI.lootTypes = UI.lootTypes || {};
+  if (!b.dataset.ltype) UI.lootTypes = {}; else UI.lootTypes[b.dataset.ltype] = !UI.lootTypes[b.dataset.ltype];
+  fillLootTypes();
+  renderLootSearch();
+  renderLoots();
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest("#lootSearch")) $("#lootTypeList").hidden = true;
+});
+
+// lockouts (titre de la barre) : « All » en tête (le plus récent), puis tous les lockouts de l'actuel vers le passé
+// (6 mois au moins, jusqu'au plus ancien loot), liste qui défile
+function showLootWeekList() {
+  const thisWeek = weekStart(now()), counts = {};
+  let oldest = thisWeek - 26 * WEEK;
+  for (const r of ST.lootDB || []) { const w = weekStart(r.t || 0); counts[w] = (counts[w] || 0) + 1; oldest = Math.min(oldest, w); }
+  const weeks = [];
+  for (let w = thisWeek; w >= oldest; w -= WEEK) weeks.push(w);
+  // « All lockouts » centré sur les tirets des autres lignes
+  let html = `<button class="pl pall${!UI.lootWeek ? " sel" : ""}" data-lootweek="">${L("All lockouts")}</button>`;
+  for (const ws of weeks) {
+    html += `<button class="pl${UI.lootWeek === ws ? " sel" : ""}${ws === thisWeek ? " now" : ""}" data-lootweek="${ws}">${weekLabelHtml(ws)}${counts[ws] ? `<em>${counts[ws]}</em>` : ""}</button>`;
+  }
+  const p = $("#picker"), t = $("#subTitle").getBoundingClientRect();
+  p.style.width = "";
+  p.innerHTML = `<div class="plist lscroll">${html}</div>`;
+  // juste assez large (pas de place perdue à gauche)
+  p.style.width = "max-content";
+  p.hidden = false;
+  p.style.left = Math.max(4, t.left + t.width / 2 - p.offsetWidth / 2) + "px";
+  p.style.top = t.bottom + 4 + "px";
+  const sel = p.querySelector(".pl.sel");
+  if (sel) sel.scrollIntoView({ block: "nearest" });
+}
+
+function lootClass(name) {
+  const r = ST.roster[name] || {}, o = (ST.charOwners || {})[name] || {};
+  if (r.c || o.c) return r.c || o.c;
+  const f = String(name || "").split(" ")[0];
+  for (const [n, x] of Object.entries(ST.roster)) if (n.split(" ")[0] === f && x && x.c) return x.c;
+  return null;
+}
+// réaction d'une attribution : couleur, icône de la spé Off Spec
+function lootKindHtml(r) {
+  if (!r.kind) return `<span class="mute">—</span>`;
+  const col = LOOT_KIND_COL[r.kind] || "#999ead";
+  const si = r.kind === "os" && r.spec && ST.specIcons[`${lootClass(r.to)}:${r.spec}`];
+  return `${si ? `<img class="lkos" src="${si}" alt="" data-help="${esc(r.spec)}">` : ""}<b style="color:${col}">${esc(L(LOOT_KIND[r.kind] || r.kind))}</b>`;
+}
+
+// ---------------------------------------------------------------- History
+function renderLoots() {
+  renderLootSearch();
+  if ((UI.lootTab || "all") === "role") return renderLootRoles();
+  if (UI.lootTab === "boss") return renderLootBoss();
+  const box = $("#page-loots");
+  const list = lootFiltered();
+  ensureItems(list.map(r => r.id).filter(Boolean));
+  const off = canEdit();
+  const rows = list.map(r => {
+    const it = r.id ? itemInfo(r.id) : { name: r.name };
+    const cls = lootClass(r.to);
+    const same = (r.same || []).length ? (r.same || []).join(", ") : L("Nobody else");
+    const editing = lootEdit === r.k, kEditing = lootKindEdit === r.k;
+    return `<div class="lootrow">
+      <span class="lic"${it.icon ? ` style="background-image:url('${ICON_URL(it.icon, "medium")}')"` : ""} data-item="${r.id || ""}"></span>
+      <span class="lnm" data-item="${r.id || ""}" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${esc(it.name || r.name || "?")}</span>
+      <span class="lto"${off ? ` data-lootto="${esc(r.k)}" data-help="Double-click to give it to another character"` : ""}>${editing
+        ? `<span class="efcombo"><input class="ef" id="lootToIn" value="" placeholder="${esc(L("Type a name"))}" autocomplete="off"><span class="eflist" id="lootToList"></span></span>`
+        : `<b style="color:${CLASS_COLOR[cls] || "#fff"}">${nameHtml(r.to || "?")}</b>`}</span>
+      <span class="lkd"${off ? ` data-lootkind="${esc(r.k)}" data-help="Double-click to change the reaction"` : ""}>${kEditing
+        ? `<span class="efcombo"><span class="eflist kinds">${Object.entries(LOOT_KIND).map(([k, n]) => `<button data-lootkpick="${k}" style="color:${LOOT_KIND_COL[k] || "#ccc"}">${esc(L(n))}</button>`).join("")}</span></span>`
+        : lootKindHtml(r)}</span>
+      <span class="ldice" data-help="${esc(L("Same intention: {0}", same))}">${DICE_SVG}</span>
+      <span class="ldate">${lootDateTxt(r.t || 0)}</span>
+      ${off ? `<button class="ldel" data-lootdel="${esc(r.k)}" data-help="Remove this attribution from the database">×</button>` : ""}</div>`;
+  }).join("");
+  // « + » (officiers) : nouvelle ligne à remplir
+  const add = off ? (lootNew ? lootNewRow() : `<button class="lootadd" data-lootadd="1" data-help="Add an attribution by hand">+</button>`) : "";
+  box.innerHTML = `<div class="lootlist">${add}${rows || `<div class="empty-list">${L("No loot attributed yet: use /tlc in game during the raid.")}</div>`}</div>`;
+  if (lootEdit) {
+    const inp = $("#lootToIn");
+    if (inp) { inp.focus(); fillLootTo(inp); }
+  }
+}
+
+// Ligne ajoutée à la main : objet (nom, n° ou lien Wowhead), perso (liste filtrée), réaction, date et heure
+// (saisie au clavier, calendrier : clic sur un jour, molette = jour suivant / précédent)
+function lootNewRow() {
+  const n = lootNew, it = n.id ? itemInfo(n.id) : null, cls = n.to && lootClass(n.to);
+  return `<div class="lootrow lnew">
+    <span class="lic"${it && it.icon ? ` style="background-image:url('${ICON_URL(it.icon, "medium")}')"` : ""}></span>
+    <span class="efcombo"><input class="ef" id="lnItem" value="${esc(it ? it.name : n.itemTxt || "")}" placeholder="${esc(L("Item: name, ID or Wowhead link"))}" autocomplete="off"
+      ${it ? ` style="color:${QUALITY_COLOR[it.q] || "#fff"}"` : ""}><span class="eflist" id="lnItemList" hidden></span></span>
+    <span class="efcombo"><input class="ef" id="lnTo" value="${esc(n.to || "")}" placeholder="${esc(L("Character"))}" autocomplete="off"
+      ${cls ? ` style="color:${CLASS_COLOR[cls]}"` : ""}><span class="eflist" id="lnToList" hidden></span></span>
+    <select class="lootsel" id="lnKind"><option value="">${L("Reaction")}</option>${Object.entries(LOOT_KIND).map(([k, v]) =>
+      `<option value="${k}"${n.kind === k ? " selected" : ""}>${esc(L(v))}</option>`).join("")}</select>
+    <span></span>
+    <span class="efcombo"><input class="ef" id="lnDate" value="${lootDateTxt(n.t)}" autocomplete="off" data-help="Type the date and hour, or pick a day (wheel: next / previous day)">
+      <span class="lncal" id="lnCal" hidden></span></span>
+    <span class="lnbtns"><button class="lnok" data-lnsave="1" data-help="Save">✓</button><button class="ldel" data-lncancel="1" data-help="Cancel">×</button></span></div>`;
+}
+// objets connus (base, sacs relevés, cache Wowhead) filtrés par la frappe ; un n° ou un lien Wowhead est pris tel quel
+function lootKnownItems() {
+  const m = new Map();
+  for (const r of ST.lootDB || []) if (r.id) m.set(String(r.id), r.name);
+  for (const [k, v] of Object.entries(ST.svItems || {})) if (v && v.n) m.set(String(k), v.n);
+  for (const [k, v] of Object.entries(ST.items || {})) if (v && v.n) m.set(String(k), v.n);
+  for (const [raid, bosses] of Object.entries(ST.bossLoot || {})) for (const items of Object.values(bosses || {})) for (const id of Object.keys(items || {})) if (!m.has(id)) m.set(id, itemInfo(id).name);
+  return m;
+}
+function fillLnItem() {
+  const inp = $("#lnItem"), q = inp.value.trim(), list = $("#lnItemList");
+  const idm = q.match(/item[=:](\d+)/i) || q.match(/^(\d+)$/);
+  let html = "";
+  if (idm) html = `<button data-lnitem="${idm[1]}">${L("Item #{0}", idm[1])}</button>`;
+  else if (q.length >= 2) {
+    const ql = q.toLowerCase(), out = [];
+    for (const [id, name] of lootKnownItems()) if (name && String(name).toLowerCase().includes(ql)) out.push([id, name]);
+    html = out.slice(0, 30).map(([id, name]) => `<button data-lnitem="${id}" style="color:${QUALITY_COLOR[itemInfo(id).q] || "#fff"}">${esc(name)}</button>`).join("");
+  }
+  list.innerHTML = html || `<div class="help">${L(q.length < 2 ? "Type at least 2 letters, an ID or a Wowhead link." : "No item found.")}</div>`;
+  list.hidden = false;
+}
+function fillLnTo() {
+  const q = $("#lnTo").value.trim().toLowerCase(), list = $("#lnToList");
+  const names = memberUnits().filter(u => !String(u.name).startsWith("~") && (!q || u.display.toLowerCase().includes(q))).slice(0, 40);
+  list.innerHTML = names.map(u => `<button data-lnto="${esc(u.name)}" style="color:${CLASS_COLOR[u.class] || "#fff"}">${nameHtml(u.display)}</button>`).join("")
+    || `<div class="help">${L("No character found.")}</div>`;
+  list.hidden = false;
+}
+// date : chiffres seuls, mis en forme « jj/mm/aaaa hh:mm » au fil de la frappe
+function lnParseDate(txt) {
+  const d = String(txt).replace(/\D/g, "");
+  if (d.length < 8) return null;
+  const day = +d.slice(0, 2), mon = +d.slice(2, 4), yr = +d.slice(4, 8), h = d.length >= 10 ? +d.slice(8, 10) : 20, mi = d.length >= 12 ? +d.slice(10, 12) : 0;
+  const dt = new Date(yr, mon - 1, day, Math.min(23, h), Math.min(59, mi));
+  return isNaN(dt) || dt.getDate() !== day ? null : Math.floor(dt.getTime() / 1000);
+}
+function lnFormat(inp) {
+  const d = inp.value.replace(/\D/g, "").slice(0, 12);
+  let s = d.slice(0, 2);
+  if (d.length > 2) s += "/" + d.slice(2, 4);
+  if (d.length > 4) s += "/" + d.slice(4, 8);
+  if (d.length > 8) s += " " + d.slice(8, 10);
+  if (d.length > 10) s += ":" + d.slice(10, 12);
+  inp.value = s;
+  const t = lnParseDate(s);
+  if (t) { lootNew.t = t; fillLnCal(); }
+}
+function fillLnCal() {
+  const cal = $("#lnCal");
+  if (!cal) return;
+  const cur = new Date(lootNew.t * 1000), y = cur.getFullYear(), m = cur.getMonth();
+  const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  let html = `<div class="lnch"><button data-lnmon="-1">◀</button><b>${first.toLocaleDateString(LOC(), { month: "long" })} ${y}</b><button data-lnmon="1">▶</button></div><div class="lngrid">`;
+  for (let i = 0; i < lead; i++) html += "<span></span>";
+  for (let d = 1; d <= days; d++) html += `<button class="${d === cur.getDate() ? "on" : ""}" data-lnday="${d}">${d}</button>`;
+  cal.innerHTML = html + "</div>";
+}
+function lnSetT(t) {
+  lootNew.t = t;
+  const inp = $("#lnDate");
+  if (inp) inp.value = lootDateTxt(t);
+  fillLnCal();
+}
+document.addEventListener("focusin", e => {
+  if (e.target.id === "lnDate") { $("#lnCal").hidden = false; fillLnCal(); }
+  if (e.target.id === "lnTo") fillLnTo();
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "lnItem") { lootNew.itemTxt = e.target.value; lootNew.id = null; fillLnItem(); }
+  if (e.target.id === "lnTo") { lootNew.to = ""; fillLnTo(); }
+  if (e.target.id === "lnDate") lnFormat(e.target);
+  if (e.target.id === "lnKind") lootNew.kind = e.target.value;
+});
+document.addEventListener("change", e => { if (e.target.id === "lnKind") lootNew.kind = e.target.value; });
+document.addEventListener("wheel", e => {
+  const el = e.target.closest && e.target.closest("#lnCal, #lnDate");
+  if (!el || !lootNew) return;
+  e.preventDefault();
+  lnSetT(lootNew.t + (e.deltaY < 0 ? -86400 : 86400));
+}, { passive: false });
+
+// ---------------------------------------------------------------- Player (une colonne par perso)
+// tri : raids faits (participation), loots, classe, A-Z (ordre réglable) ; recherche « pseudo, pseudo » : ces persos
+// seulement (rôles et classes ignorés)
+function raidsDone(name) {
+  // compos visibles (Main et communautaires) où le perso est placé ; phase choisie : seulement ses raids
+  const raids = lootPhaseRaids(), keys = raids && new Set(raids.map(r => r.key));
+  let n = 0;
+  const comps = Object.values(ST.weeks || {}).flatMap(w => w.comps || []).concat(ccompList());
+  for (const c of comps) {
+    if (!c.valid || c.deleted || (keys && !keys.has(c.raid))) continue;
+    if (Object.values(c.c || {}).includes(name)) n++;
+  }
+  return n;
+}
+// réactions des attributions (Bis dans le cadre du perso, les autres dessous ; le reste : Other)
+const LOOT_KIND_ORDER = ["bis", "upp", "up", "os", "pvp", "mog", "other"];
+const LOOT_KIND_NAME = { bis: "Bis", upp: "Up+", up: "Up", os: "Off Spec", pvp: "PvP", mog: "Mog", other: "Other" };
+const LOOT_KIND_COL = { bis: "#ff9e33", upp: "#4dd973", up: "#59a6ff", os: "#b880ff", pvp: "#ff6161", mog: "#ff80cc", other: "#999ead", de: "#999ead", vendor: "#999ead" };
+// « check all » : trois cases et une coche (couleur du texte, Highlight quand tout est choisi)
+const CHECKALL_SVG = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 47V13a6 6 0 0 1 6-6h34"/><path d="M15 53V19a6 6 0 0 1 6-6h34"/><rect x="21" y="19" width="38" height="38" rx="6" fill="var(--bgfill, #1c1d22)"/><path d="M29 37l7 7 17-20" stroke-width="6.5"/></svg>';
+function renderLootRoles() {
+  const box = $("#page-loots");
+  UI.lootRoles = UI.lootRoles || Object.fromEntries(ROLE_ORDER.map(r => [r, true]));
+  UI.lootClasses = UI.lootClasses || {};
+  UI.lootOrder = UI.lootOrder || ["raids", "loots", "class", "alpha", "discord"];
+  if (!UI.lootOrder.includes("discord")) UI.lootOrder.push("discord");
+  const list = lootFiltered(), byChar = {};
+  for (const r of list) (byChar[r.to] = byChar[r.to] || []).push(r);
+  ensureItems(list.map(r => r.id).filter(Boolean));
+  // rôles choisis (plusieurs) ; classes choisies (aucune = toutes)
+  const anyC = CLASS_ORDER.some(c => UI.lootClasses[c]), anyR = ROLE_ORDER.some(r => UI.lootRoles[r]);
+  // filtre de rôle de cette vue seulement : les chasseurs comptent comme Melee
+  const lootRole = u => u.class === "HUNTER" ? "Melee" : u.role;
+  const tokens = lootQ().toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
+  const units = memberUnits().filter(u => !String(u.name).startsWith("~") && (tokens.length
+    ? tokens.some(t => u.display.toLowerCase().includes(t) || String(u.name).toLowerCase().includes(t))
+    : (!anyR || UI.lootRoles[lootRole(u)]) && (!anyC || UI.lootClasses[u.class])));
+  for (const u of units) { u.loots = (byChar[u.name] || []).length; u.raids = raidsDone(u.name); }
+  sortUnits(units, UI.lootOrder);
+  const allR = ROLE_ORDER.every(r => UI.lootRoles[r]), allC = CLASS_ORDER.every(c => UI.lootClasses[c]);
+  const dim = tokens.length ? " ignored" : "";
+  const roleBtns = `<button class="lcheck${allR ? " on" : ""}${dim}" data-lcheck="roles" data-help="All roles">${CHECKALL_SVG}</button>`
+    + ROLE_ORDER.map(ro => `<button class="lrole${UI.lootRoles[ro] ? " on" : ""}${dim}" data-lrole="${ro}"><img src="${ROLE_ICON[ro]}" alt="">${esc(L(ro))}</button>`).join("")
+    + `<button class="lcheck lcheck2${allC ? " on" : ""}${dim}" data-lcheck="classes" data-help="All classes">${CHECKALL_SVG}</button>`
+    + CLASS_ORDER.map(c => `<button class="lclass${UI.lootClasses[c] ? " on" : ""}${anyC && !UI.lootClasses[c] ? " dim" : ""}${dim}" data-lclass="${c}" title="${esc(L(CLASS_NAME[c]))}"><img src="${ICON_URL("classicon_" + c.toLowerCase(), "medium")}" alt=""></button>`).join("");
+  const line = r => {
+    const it = r.id ? itemInfo(r.id) : { name: r.name }, d = new Date((r.t || 0) * 1000);
+    return `<div class="lci"><span class="lcd">${p2(d.getDate())}/${p2(d.getMonth() + 1)}</span>`
+      + `<span class="lcic"${it.icon ? ` style="background-image:url('${ICON_URL(it.icon)}')"` : ""} data-item="${r.id || ""}"></span>`
+      + `<span class="lcn" data-item="${r.id || ""}" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${esc(it.name || r.name || "?")}</span></div>`;
+  };
+  const kindLab = k => `<b class="lkind" style="color:${LOOT_KIND_COL[k]}">${L(LOOT_KIND_NAME[k])}</b>`;
+  const cols = units.map(u => {
+    const by = {};
+    for (const r of (byChar[u.name] || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0))) {
+      const k = LOOT_KIND_NAME[r.kind] ? r.kind : "other";
+      (by[k] = by[k] || []).push(r);
+    }
+    const subs = LOOT_KIND_ORDER.filter(k => k !== "bis" && by[k]).map(k =>
+      `<div class="lcol lsub"><div class="lsubh">${kindLab(k)}</div>${by[k].map(line).join("")}</div>`).join("");
+    return `<div class="lcolw"><div class="lcol"><div class="lch"><small>${esc(u.discord || "")}</small>
+      <span class="lchn">${specImg(u, '<span class="ci"></span>')}<b style="color:${CLASS_COLOR[u.class] || "#fff"}">${nameHtml(u.display)}</b></span>
+      <span class="lstat"><em>${L("{0} raids · {1} loots", u.raids, u.loots)}</em>${kindLab("bis")}</span></div>${(by.bis || []).map(line).join("") || `<div class="lcempty">—</div>`}</div>${subs}</div>`;
+  }).join("");
+  box.innerHTML = `<div class="lrbar"><span class="lroles">${roleBtns}</span><span class="mtop"><small>${L("Sort priority · drag to reorder")}</small>`
+    + `<span class="chips" data-chipbar="lootOrder">${chipsHtml(UI.lootOrder)}</span></span></div>`
+    + `<div class="lcols">${cols || `<div class="empty-list">${L(tokens.length ? "No character found." : "No character with this role.")}</div>`}</div>`;
+}
+
+// ---------------------------------------------------------------- Items (raid > boss > objets)
+// une barre par raid (40 > 20 > 10) ; dépliée : ses boss (Settings > Phases, puis « Trash ») ; dépliés : les objets vus
+// sur ce boss (icône, nom ≤ 25 caractères) et, à droite, les persos qui l'ont reçu (nom Discord + date au-dessus), du
+// plus ancien au plus récent ; reçu plusieurs fois de suite par le même perso : une seule fois, « N x » devant (survol :
+// les dates) ; recherche (nom, types) : barres dépliées tant qu'elle est remplie (repliables quand même)
+const lootTrunc = (s, n) => { s = String(s || ""); return [...s].length > n ? [...s].slice(0, n - 1).join("") + "…" : s; };
+function bossLootData(list) {
+  const out = {};
+  const add = (raid, boss, id) => { if (raid && boss && id) ((out[raid] = out[raid] || {})[boss] = out[raid][boss] || new Set()).add(+id); };
+  for (const [raid, bosses] of Object.entries(ST.bossLoot || {})) for (const [b, items] of Object.entries(bosses || {})) for (const id of Object.keys(items || {})) add(raid, b, id);
+  for (const r of list) add(r.raid || lootZoneRaid(r.zone), r.boss, r.id);
+  return out;
+}
+function lootZoneRaid(zone) {
+  if (!zone) return null;
+  const z = String(zone).toLowerCase();
+  for (const ph of PHASES) for (const r of ph.raids) if ([r.name, r.short].some(n => n && (z.includes(n.toLowerCase()) || n.toLowerCase().includes(z)))) return r.key;
+  return null;
+}
+// attributions d'un objet : séries ininterrompues du même perso regroupées
+function lootRuns(rs) {
+  const out = [];
+  for (const r of rs) {
+    const last = out[out.length - 1];
+    if (last && last.to === r.to) last.list.push(r); else out.push({ to: r.to, list: [r] });
+  }
+  return out;
+}
+function lootRunTip(list) {
+  const byDay = new Map();
+  for (const r of list) { const d = lootDateTxt(r.t || 0).slice(0, 10); byDay.set(d, (byDay.get(d) || 0) + 1); }
+  return [...byDay].map(([d, n]) => `<div>${d}${n > 1 ? ` <b>×${n}</b>` : ""}</div>`).join("");
+}
+function renderLootBoss() {
+  const box = $("#page-loots"), list = lootFiltered(), data = bossLootData(list), recv = {};
+  UI.lootOpen = UI.lootOpen || {};
+  UI.lootSClosed = UI.lootSClosed || {};
+  for (const r of list) if (r.id) (recv[r.id] = recv[r.id] || []).push(r);
+  for (const k in recv) recv[k].sort((a, b) => (a.t || 0) - (b.t || 0));
+  const raids = (UI.lootPhase === null || UI.lootPhase === undefined ? PHASES : [PHASES[UI.lootPhase]].filter(Boolean)).flatMap(p => p.raids)
+    .sort((a, b) => (b.size || 0) - (a.size || 0) || a.name.localeCompare(b.name));
+  const q = lootQ().toLowerCase(), types = lootTypesOn(), searching = !!(q || types.length);
+  const match = id => (!q || String(itemInfo(id).name || "").toLowerCase().includes(q)) && (!types.length || types.includes(lootItemType(id)));
+  const isOpen = key => searching ? !UI.lootSClosed[key] : UI.lootOpen[key];
+  const ids = [];
+  let html = "";
+  for (const raid of raids) {
+    const bosses = data[raid.key] || {};
+    for (const s of Object.values(bosses)) ids.push(...s);
+    const names = [], seen = new Set();
+    for (const b of raid.bosses || []) if (b.name && !seen.has(b.name)) { seen.add(b.name); names.push(b); }
+    for (const b of Object.keys(bosses).sort()) if (!seen.has(b) && b !== "Trash") { seen.add(b); names.push({ name: b }); }
+    names.push({ name: "Trash" });
+    const shown = names.map(b => ({ b, items: [...(bosses[b.name] || [])].filter(match) })).filter(x => !searching || x.items.length);
+    if (searching && !shown.length) continue;
+    const total = shown.reduce((n, x) => n + x.items.length, 0);
+    const open = isOpen(raid.key);
+    html += `<div class="lbar lraid${open ? " open" : ""}" data-lopen="${esc(raid.key)}"><span class="tri"></span><b>${esc(raid.name)}</b><em>${raid.size}</em><span class="lbn">${L("{0} items", total)}</span></div>`;
+    if (!open) continue;
+    for (const { b, items } of shown) {
+      const key = raid.key + "|" + b.name, bo = isOpen(key);
+      const img = b.img && imgUrl(b.img);
+      html += `<div class="lbar lboss${bo ? " open" : ""}" data-lopen="${esc(key)}"><span class="tri"></span>${img ? `<span class="lbimg" style="background-image:url('${img}')"></span>` : ""}<b>${esc(L(b.name))}</b><span class="lbn">${L("{0} items", items.length)}</span></div>`;
+      if (!bo) continue;
+      const rows = items.map(id => ({ id, it: itemInfo(id), rs: recv[id] || [] }))
+        .sort((a, b) => b.rs.length - a.rs.length || String(a.it.name || "").localeCompare(String(b.it.name || "")));
+      for (const x of rows) {
+        const cells = lootRuns(x.rs).map(run => {
+          const r = run.list[run.list.length - 1], d = new Date((r.t || 0) * 1000), disc = discordOf(r.to), n = run.list.length;
+          const cnt = n > 1 ? `<span class="lrn" data-tiphtml="${esc(lootRunTip(run.list))}">${n} x</span> ` : "";
+          return `<span class="lrc"><small>${disc ? esc(disc) + " · " : ""}${p2(d.getDate())}/${p2(d.getMonth() + 1)}</small><b style="color:${CLASS_COLOR[lootClass(r.to)] || "#fff"}">${cnt}${nameHtml(r.to || "?")}</b></span>`;
+        }).join("");
+        html += `<div class="lbitem"><span class="lcic"${x.it.icon ? ` style="background-image:url('${ICON_URL(x.it.icon)}')"` : ""} data-item="${x.id}"></span>`
+          + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[x.it.q] || "#fff"}">${esc(lootTrunc(x.it.name || "?", 25))}</span><span class="lrcs">${cells}</span></div>`;
+      }
+      if (!rows.length) html += `<div class="lbempty">${L("No loot seen on this boss yet.")}</div>`;
+    }
+  }
+  // types : l'infobulle Wowhead de chaque objet connu est nécessaire
+  ensureItems(searching ? ids : ids.slice(0, 40));
+  box.innerHTML = `<div class="lbosses">${html || `<div class="empty-list">${L(searching ? "No item found." : "No raid in this phase.")}</div>`}</div>`;
+}
+document.addEventListener("click", e => {
+  if (UI.page !== "loots") return;
+  let el;
+  if ((el = e.target.closest("[data-ltab]"))) { UI.lootTab = el.dataset.ltab; $("#lootTypeList").hidden = true; render(); return; }
+  if ((el = e.target.closest("[data-lrole]"))) { UI.lootRoles[el.dataset.lrole] = !UI.lootRoles[el.dataset.lrole]; render(); return; }
+  if ((el = e.target.closest("[data-lclass]"))) { UI.lootClasses[el.dataset.lclass] = !UI.lootClasses[el.dataset.lclass]; render(); return; }
+  if ((el = e.target.closest("[data-lcheck]"))) {
+    // tout choisi : tout retiré ; sinon tout choisi
+    const roles = el.dataset.lcheck === "roles", keys = roles ? ROLE_ORDER : CLASS_ORDER, set = roles ? UI.lootRoles : UI.lootClasses;
+    const all = keys.every(k => set[k]);
+    for (const k of keys) set[k] = !all;
+    render(); return;
+  }
+  if ((el = e.target.closest("[data-lopen]"))) {
+    // recherche en cours : barres dépliées par défaut, repliables
+    const k = el.dataset.lopen;
+    if (lootQ() || lootTypesOn().length) UI.lootSClosed[k] = !UI.lootSClosed[k]; else UI.lootOpen[k] = !UI.lootOpen[k];
+    render(); return;
+  }
+  if ((el = e.target.closest("[data-lootweek]"))) {
+    UI.lootWeek = el.dataset.lootweek ? +el.dataset.lootweek : null;
+    $("#picker").hidden = true;
+    render();
+  }
+});
+
+// noms des persos (Members) filtrés par la frappe
+function fillLootTo(inp) {
+  const q = inp.value.trim().toLowerCase();
+  const names = memberUnits().map(u => u).filter(u => !q || u.display.toLowerCase().includes(q)).slice(0, 40);
+  const list = $("#lootToList");
+  list.innerHTML = names.map(u => `<button data-lootpick="${esc(u.name)}" style="color:${CLASS_COLOR[u.class] || "#fff"}">${nameHtml(u.display)}</button>`).join("")
+    || `<div class="help">${L("No character found.")}</div>`;
+  list.hidden = false;
+}
+document.addEventListener("input", e => { if (e.target.id === "lootToIn") fillLootTo(e.target); });
+document.addEventListener("keydown", e => {
+  if (e.target.id === "lootToIn") {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lootEdit = null; renderLoots(); }
+    else if (e.key === "Enter") { const b = $("#lootToList button"); if (b) b.click(); }
+  }
+  // ligne ajoutée : Entrée = 1er choix de la liste, Échap = annuler
+  if (["lnItem", "lnTo"].includes(e.target.id)) {
+    if (e.key === "Enter") { const b = $(`#${e.target.id}List button`); if (b) b.click(); e.preventDefault(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lootNew = null; renderLoots(); }
+  }
+}, true);
+document.addEventListener("dblclick", e => {
+  if (!canEdit() || !e.target.closest) return;
+  const el = e.target.closest("[data-lootto]"), ek = e.target.closest("[data-lootkind]");
+  if (el) { lootEdit = el.dataset.lootto; lootKindEdit = null; renderLoots(); }
+  else if (ek) { lootKindEdit = ek.dataset.lootkind; lootEdit = null; renderLoots(); }
+});
+document.addEventListener("click", async e => {
+  if (UI.page !== "loots") return;
+  const t = e.target;
+  let el;
+  if ((el = t.closest("[data-lootpick]"))) {
+    const k = lootEdit, name = el.dataset.lootpick;
+    lootEdit = null;
+    const r = await api().loot_edit(k, name, false);
+    if (!r || r.ok === false) toast((r && r.error) || "Error", true);
+    reload(); return;
+  }
+  if ((el = t.closest("[data-lootkpick]"))) {
+    const k = lootKindEdit;
+    lootKindEdit = null;
+    const r = await api().loot_edit(k, null, false, el.dataset.lootkpick);
+    if (!r || r.ok === false) toast((r && r.error) || "Error", true);
+    reload(); return;
+  }
+  if ((el = t.closest("[data-lootdel]"))) {
+    // 1er clic : « Confirm » ; 2e clic : supprimée de la base
+    if (!el.classList.contains("armed")) {
+      el.classList.add("armed"); el.textContent = L("Confirm");
+      setTimeout(() => { if (el.isConnected) { el.classList.remove("armed"); el.textContent = "×"; } }, 4000);
+      return;
+    }
+    const r = await api().loot_edit(el.dataset.lootdel, null, true);
+    if (!r || r.ok === false) toast((r && r.error) || "Error", true);
+    reload(); return;
+  }
+  // ligne ajoutée à la main
+  if (t.closest("[data-lootadd]")) { lootNew = { id: null, to: "", kind: "", t: now() }; renderLoots(); $("#lnItem").focus(); return; }
+  if ((el = t.closest("[data-lnitem]"))) {
+    lootNew.id = +el.dataset.lnitem; lootNew.itemTxt = "";
+    ensureItems([lootNew.id]);
+    renderLoots(); $("#lnTo").focus(); return;
+  }
+  if ((el = t.closest("[data-lnto]"))) { lootNew.to = el.dataset.lnto; renderLoots(); return; }
+  if ((el = t.closest("[data-lnmon]"))) {
+    const d = new Date(lootNew.t * 1000);
+    d.setMonth(d.getMonth() + +el.dataset.lnmon);
+    lnSetT(Math.floor(d.getTime() / 1000)); return;
+  }
+  if ((el = t.closest("[data-lnday]"))) {
+    const d = new Date(lootNew.t * 1000);
+    d.setDate(+el.dataset.lnday);
+    lnSetT(Math.floor(d.getTime() / 1000)); $("#lnCal").hidden = true; return;
+  }
+  if (t.closest("[data-lncancel]")) { lootNew = null; renderLoots(); return; }
+  if (t.closest("[data-lnsave]")) {
+    if (!lootNew.id || !lootNew.to) { toast(L("Choose an item and a character."), true); return; }
+    const kind = $("#lnKind") ? $("#lnKind").value : lootNew.kind;
+    const r = await api().loot_add({ id: lootNew.id, name: itemInfo(lootNew.id).name, to: lootNew.to, kind: kind || null, t: lootNew.t });
+    if (!r || r.ok === false) { toast((r && r.error) || "Error", true); return; }
+    lootNew = null;
+    reload(); return;
+  }
+  if (lootNew) {
+    if (!t.closest("#lnItem") && !t.closest("#lnItemList") && $("#lnItemList")) $("#lnItemList").hidden = true;
+    if (!t.closest("#lnTo") && !t.closest("#lnToList") && $("#lnToList")) $("#lnToList").hidden = true;
+    if (!t.closest("#lnDate") && !t.closest("#lnCal") && $("#lnCal")) $("#lnCal").hidden = true;
+  }
+  if (lootEdit && !t.closest(".lto")) { lootEdit = null; renderLoots(); }
+  if (lootKindEdit && !t.closest(".lkd")) { lootKindEdit = null; renderLoots(); }
+});

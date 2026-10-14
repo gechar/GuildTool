@@ -1,0 +1,46 @@
+# Fabrique GuildTool.zip (CurseForge / partage) : l'addon seul, sans l'exe ni les données de la guilde.
+#   python package_addon.py   ->   Cloud/public/GuildTool.zip
+# Exclus : Bridge/ et Cloud/ (exe, serveur), le résumé, les images propres à la guilde (cartes d'assigns, images de
+# raid recadrées, fond de fenêtre perso) que l'exe télécharge et réécrit lui-même. Import.lua est remplacé par un
+# fichier vide (le vrai contient les compos, events et liaisons de la guilde ; l'exe le réécrit au 1er Sync).
+import os
+import zipfile
+
+ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ADDON, "Cloud", "public", "GuildTool.zip")
+
+# images fournies avec l'addon (référencées par le code), tout le reste de media/ vient de l'exe
+MEDIA = {
+    "assign_icon.tga", "disc.tga", "fade_right.tga", "tri.tga", "history.tga", "eye.tga", "eye_off.tga", "palette.tga", "helmet.tga", "gear.tga", "sync.tga", "bg_tlc.tga", "bg_tlc_blur.tga", "checkall.tga", "menu_dice.tga", "menu_noentry.tga", "menu_trophy.tga", "menu_disenchant.tga", "menu_coin.tga", "fullscreen_in.tga", "fullscreen_out.tga", "tab_calendar.tga", "tab_comps.tga", "tab_members.tga",
+    "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga",
+    "Figtree-Regular.ttf", "Figtree-SemiBold.ttf", "Figtree-Bold.ttf",
+    "bg_barrow.tga", "bg_barrow_blur.tga", "bg_hyjal.tga", "bg_hyjal_blur.tga", "bg_hyjal_fade.tga",
+    "bg_ony.tga", "bg_ony_blur.tga", "bg_ony_fade.tga",
+}
+EMPTY_IMPORT = "-- Written by Guild Tool (.exe) on each Sync. Do not edit.\nGuildToolImport = nil\n"
+
+
+def main():
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name in sorted(os.listdir(ADDON)):
+            path = os.path.join(ADDON, name)
+            if name == "Import.lua":
+                z.writestr("GuildTool/Import.lua", EMPTY_IMPORT)
+            elif os.path.isfile(path) and (name.endswith(".lua") or name.endswith(".toc")):
+                z.write(path, "GuildTool/" + name)
+        media = os.path.join(ADDON, "media")
+        for name in sorted(MEDIA):
+            p = os.path.join(media, name)
+            if os.path.exists(p):
+                z.write(p, "GuildTool/media/" + name)
+            else:
+                print("missing:", name)
+        specs = os.path.join(media, "specs")
+        for name in sorted(os.listdir(specs)) if os.path.isdir(specs) else []:
+            z.write(os.path.join(specs, name), "GuildTool/media/specs/" + name)
+    print("%s  (%.1f MB)" % (OUT, os.path.getsize(OUT) / 1048576))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: Guild Tool
+## Notes: Raid comps from Raid-Helper sign-ups (Discord tag = first word of the guild note). Use with Guild Tool (.exe).
+## Author: Gabriel
+## Version: 1.0
+## SavedVariables: GuildToolDB
+
+Data.lua
+Locale.lua
+Import.lua
+Core.lua
+Autofill.lua
+Comm.lua
+UI.lua
+UI_Settings.lua
+UI_Frame.lua
+UI_Comps.lua
+UI_List.lua
+UI_Calendar.lua
+UI_Assigns.lua
+UI_Members.lua
+UI_Map.lua
+Loot.lua
+UI_Loots.lua
+UI_LootsTools.lua
