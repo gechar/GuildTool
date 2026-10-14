@@ -877,6 +877,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     plus jusqu'à la tuile « New comp » repoussée dessous.
   - Craft (appli) : recettes décalées sous le titre de leur catégorie (début à 52 px au lieu de 36, fin sur l'axe).
 
+- 2026-10-15 : `README.md` global (composants, fonctions, installation, droits, développement, publication, serveur,
+  arborescence, secrets). Bilans pour le CODIR publiés en pages privées (dernières versions, puis projet entier).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
