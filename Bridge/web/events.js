@@ -324,7 +324,9 @@ document.addEventListener("click", async e => {
     if (evw.kind === "main" && !evw.title) evw.title = "Main Raid";
     if (evw.kind === "commu" && evw.title === "Main Raid") evw.title = "";
     renderEventWin();
-    const again = $(`#evWin [data-kind="${evw.kind}"]`); if (again) navNext(again);
+    // ensuite : le titre (même déjà rempli), curseur à la fin
+    const ti = $('#evWin [data-f="title"]');
+    if (ti) { ti.focus(); ti.setSelectionRange(ti.value.length, ti.value.length); }
     return;
   }
   if ((el = t.closest("[data-pickchan]"))) {

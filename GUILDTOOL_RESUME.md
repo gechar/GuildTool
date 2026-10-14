@@ -852,6 +852,17 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Appli : infobulles des boutons d'un jour du calendrier au-dessus du jour (centrées), dessous s'il n'y a pas la place.
   - Test hors jeu de /tlc : scratchpad `test_tlc.py` (mock : seuls les noms de méthode en majuscule existent).
 
+- 2026-10-14 : v2.22.1 (exe + zip publiés).
+  - « Same intention » -> « Same roll » (le choix Bis / Up… d'un joueur, pas le /roll), appli et addon.
+  - Appli Loots : vues Player, Items, History (History en dernier, comme l'addon).
+  - Appli Craft, recherche Player : seulement les recettes connues de ses persos (un métier jamais ouvert en jeu ne
+    montre plus tout le métier) ; métiers dont les recettes ne sont pas relues signalés à côté du compteur.
+  - Appli, création d'event : changer de type place le curseur dans Title (à la fin du texte).
+  - Appli, calendrier : events commu orangés (jaunâtres si compo visible), fond 20 % moins opaque que les Main ;
+    Main archivés bleutés discrets (si pas de compo visible) ; commu archivés sans fond, ligne de gauche seule
+    (classes `commu`, `march`, `carch`).
+  - /tlc : colonnes centrées sur la largeur réelle de la liste (`colLayout` : même marge à gauche et à droite).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

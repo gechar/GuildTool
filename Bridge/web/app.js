@@ -447,7 +447,8 @@ function setPhase(i) {
   render();
 }
 // onglet Loots : boutons de la vue (History = liste, Role, Boss), « View by : » devant, entre le lockout et la phase
-const LOOT_VIEWS = [["all", "History"], ["role", "Player"], ["boss", "Items"]];
+// History en dernier (comme dans l'addon)
+const LOOT_VIEWS = [["role", "Player"], ["boss", "Items"], ["all", "History"]];
 function renderViewBtns() {
   const tab = UI.lootTab || "all";
   $("#viewBtns").innerHTML = `<span class="vlab">${L("View by :")}</span>`
@@ -804,7 +805,9 @@ function renderCalendar() {
       const prevM = new Date(date.getFullYear(), date.getMonth() - 1, 1);
       const mname = thuLine ? `<span class="mname">${esc(prevM.toLocaleString(LOC(), { month: "long", year: prevM.getMonth() === 11 ? "numeric" : undefined }))}</span>`
         + `<span class="mname next">${esc(date.toLocaleString(LOC(), { month: "long", year: date.getMonth() === 0 ? "numeric" : undefined }))}</span>` : "";
-      const lines = evs.slice(0, 4).map(ev => `<div class="ev${eventDone(ev) ? " done" : ""}${eventDone(ev) && myStatus(ev) && myStatus(ev) !== "absence" && myCompSpot(ev) === false ? " benched" : ""}" data-evopen="${ev.id}" title="${esc(eventLabel(ev))}">${new Date(ev.start * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })}  ${esc(ev.title)}${myStatusIcon(ev)}</div>`).join("");
+      // commu : orangé ; archivés : Main bleuté, commu sans fond (classes march / carch)
+      const evCls = ev => (isCommuEvent(ev) ? " commu" : "") + (ev.chId === mainArchive() ? " march" : ev.chId === commuArchive() ? " carch" : "");
+      const lines = evs.slice(0, 4).map(ev => `<div class="ev${evCls(ev)}${eventDone(ev) ? " done" : ""}${eventDone(ev) && myStatus(ev) && myStatus(ev) !== "absence" && myCompSpot(ev) === false ? " benched" : ""}" data-evopen="${ev.id}" title="${esc(eventLabel(ev))}">${new Date(ev.start * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })}  ${esc(ev.title)}${myStatusIcon(ev)}</div>`).join("");
       const note = ((ST.notes || {})[String(key)] || {}).text;
       const acting = calAct && calAct.day === String(key) ? " acting" : "";
       html += `<div class="day${cls}${acting}" data-day="${ts}" data-key="${key}" data-lockout="${lock}">${mname}<span class="dn">${dm}</span>`

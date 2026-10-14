@@ -26,7 +26,7 @@ local FR = {
     ["Background opacity"] = "Opacité du fond", ["Bars opacity"] = "Opacité des barres", ["Columns opacity"] = "Opacité des colonnes",
     ["Loot window appearance"] = "Apparence de la fenêtre de loot", ["All"] = "Tout", ["View"] = "Vue", ["Add {0}"] = "Ajouter {0}", ["Remove from the list"] = "Retirer de la liste", ["Disenchant"] = "Désenchanter",
     ["Vendor"] = "Vendre", ["Back"] = "Retour", ["No enchanter in the raid"] = "Aucun enchanteur dans le raid", ["Loots"] = "Loots",
-    ["All dates"] = "Toutes les dates", ["Same intention: {0}"] = "Même intention : {0}", ["Nobody else"] = "Personne d'autre",
+    ["All dates"] = "Toutes les dates", ["Same roll: {0}"] = "Même roll : {0}", ["Nobody else"] = "Personne d'autre",
     ["Double-click to give it to another character"] = "Double-clic pour le donner à un autre perso",
     ["Attributed loots of the guild · double-click a name to change it"] = "Loots attribués de la guilde · double-clic sur un nom pour le changer",
     ["Loot distribution"] = "Distribution du loot", ["Scan"] = "Scan", ["Reactions open"] = "Réactions ouvertes", ["Reactions closed"] = "Réactions fermées",

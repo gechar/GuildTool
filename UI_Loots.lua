@@ -162,7 +162,7 @@ local function newRow(parent)
     r.dice:SetScript("OnEnter", function(self)
         local same = r.rec.same or {}
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(ns.L("Same intention: {0}", #same > 0 and table.concat(same, ", ") or ns.L("Nobody else")), 1, 1, 1, 1, true)
+        GameTooltip:SetText(ns.L("Same roll: {0}", #same > 0 and table.concat(same, ", ") or ns.L("Nobody else")), 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     r.dice:SetScript("OnLeave", function() GameTooltip:Hide() end)

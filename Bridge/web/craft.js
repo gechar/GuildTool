@@ -61,10 +61,12 @@ function rowMatches(p, c, r) {
   if (CF.name && !has(r[1], CF.name)) return false;
   if (CF.prof && !has(p.n, CF.prof)) return false;
   if (CF.cat && !has(c.n, CF.cat)) return false;
+  // Player : seulement les recettes que ses persos connaissent (métier dont les recettes n'ont pas été relues en jeu :
+  // rien, il est signalé à côté du compteur)
   if (craftScope) {
     const pn = String(p.n).toLowerCase();
     if (!craftScope.profs.has(pn)) return false;
-    if (craftScope.withRecipes.has(pn) && !knowersOf(r).some(n => craftScope.names.has(n))) return false;
+    if (!knowersOf(r).some(n => craftScope.names.has(n))) return false;
   }
   return true;
 }
@@ -206,7 +208,12 @@ function renderCraftList() {
   const scroll = box.scrollTop;
   box.innerHTML = html || `<div class="empty-list">${L(craftTipWords.length && tipLoading ? "Reading the tooltips…" : "No craft matches these searches.")}</div>`;
   box.scrollTop = scroll;
-  $("#craftCount").textContent = L("{0} crafts", count) + (CRAFTS.date ? " · ProfDB " + CRAFTS.date : "");
+  // métiers du joueur cherché dont les recettes n'ont jamais été relues en jeu (métier jamais ouvert)
+  const unread = craftScope ? [...craftScope.profs].filter(pn => !craftScope.withRecipes.has(pn)
+    && CRAFTS.profs.some(p => String(p.n).toLowerCase() === pn)) : [];
+  const profName = pn => (CRAFTS.profs.find(p => String(p.n).toLowerCase() === pn) || {}).n || pn;
+  $("#craftCount").textContent = L("{0} crafts", count) + (CRAFTS.date ? " · ProfDB " + CRAFTS.date : "")
+    + (unread.length ? " · " + L("Recipes not read yet: {0} (the player must open these professions once in game)", unread.map(profName).join(", ")) : "");
   if (craftTipWords.length) loadTips(tipRows);
   watchCraftIcons();
 }

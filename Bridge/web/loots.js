@@ -168,7 +168,7 @@ function renderLoots() {
       <span class="lkd"${off ? ` data-lootkind="${esc(r.k)}" data-help="Double-click to change the reaction"` : ""}>${kEditing
         ? `<span class="efcombo"><span class="eflist kinds">${Object.entries(LOOT_KIND).map(([k, n]) => `<button data-lootkpick="${k}" style="color:${LOOT_KIND_COL[k] || "#ccc"}">${esc(L(n))}</button>`).join("")}</span></span>`
         : lootKindHtml(r)}</span>
-      <span class="ldice" data-help="${esc(L("Same intention: {0}", same))}">${DICE_SVG}</span>
+      <span class="ldice" data-help="${esc(L("Same roll: {0}", same))}">${DICE_SVG}</span>
       <span class="ldate">${lootDateTxt(r.t || 0)}</span>
       ${off ? `<button class="ldel" data-lootdel="${esc(r.k)}" data-help="Remove this attribution from the database">×</button>` : ""}</div>`;
   }).join("");

@@ -36,10 +36,12 @@ ns.lc = lc
 -- plus étroites, la police des noms baissant d'autant (le contenu des colonnes reste le même)
 local function colLayout()
     local n = #columns()
-    local inner = ((lc.win and lc.win:GetWidth()) or 1000) - 12
-    if 43 + n * 150 + 5 <= inner then return 43, 150, 1 end
-    local cw = math.min(150, math.floor((inner - 10) / n))
-    return math.max(5, math.floor((inner - n * cw) / 2)), cw, cw / 150
+    -- largeur utile de la liste (barre de défilement de 5 px à droite comprise)
+    local sw = lc.win and lc.win.scroll and lc.win.scroll:GetWidth()
+    local inner = ((sw and sw > 0) and sw or ((lc.win and lc.win:GetWidth()) or 1000) - 3) - 6
+    local cw = math.min(150, math.floor((inner - 10 + 4) / n))
+    -- colonnes centrées : même marge à gauche et à droite (la dernière bande s'arrête 4 px avant le bord de sa colonne)
+    return math.max(5, math.floor((inner - n * cw + 4) / 2)), cw, cw / 150
 end
 local BG_CROP = {}     -- partie de l'image de fond affichée (coordonnées), pour l'image floutée des barres
 -- apparence de /tlc, indépendante de la fenêtre principale : image de fond, opacités

@@ -7,6 +7,7 @@
   --input: #2f3138; --border: #383a43; --text: #ecedf1; --mute: #9a9ea9; --accent: #6f7cff; --ok: #3fbf7f;
   --bg-rgb: 30,31,36; --head-rgb: 35,36,41; --side-rgb: 37,38,44; --panel-rgb: 42,44,51; --input-rgb: 47,49,56;
   --red: #ff6b6b; --gold: #ffd27a; --evred: 217, 69, 69; --evgreen: 64, 191, 115;
+  --evorange: 226, 132, 48; --evyellow: 224, 192, 58; --evblue: 92, 124, 196;
   --sel: linear-gradient(180deg, rgba(111,124,255,0) 0%, rgba(111,124,255,.22) 100%);
   color-scheme: dark;
 }
@@ -492,6 +493,13 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .ev.done { background: rgba(var(--evgreen), .32); border-left-color: rgb(var(--evgreen)); }
 /* compo visible mais je n'y suis pas : vert deux fois plus léger */
 .ev.done.benched { background: rgba(var(--evgreen), .16); border-left-color: rgba(var(--evgreen), .5); }
+/* events communautaires : orangé (jaunâtre si leur compo est visible), fond 20 % moins opaque que les Main */
+.ev.commu { background: rgba(var(--evorange), .256); border-left-color: rgb(var(--evorange)); }
+.ev.commu.done { background: rgba(var(--evyellow), .256); border-left-color: rgb(var(--evyellow)); }
+.ev.commu.done.benched { background: rgba(var(--evyellow), .128); border-left-color: rgba(var(--evyellow), .5); }
+/* archivés (lockouts passés) : Main bleuté très discret ; commu sans fond, seulement la ligne de gauche */
+.ev.march:not(.done) { background: rgba(var(--evblue), .14); border-left-color: rgba(var(--evblue), .55); }
+.ev.carch, .ev.carch.done, .ev.carch.done.benched { background: none; }
 .evme .benched { color: var(--red); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; line-height: 1; }
 .ev:hover { filter: brightness(1.25); }
 .day .more { margin-top: auto; text-align: right; color: var(--mute); font-size: 10px; font-weight: 600; }
