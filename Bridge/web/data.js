@@ -30,6 +30,11 @@ const SPECS = {
   MAGE: [["Frost", "Ranged"], ["Fire", "Ranged"], ["Arcane", "Ranged"]],
   WARLOCK: [["Affliction", "Ranged"], ["Destruction", "Ranged"], ["Demonology", "Ranged"]],
 };
+// arbres de talents dans l'ordre du jeu -> spé (= TALENT_SPECS d'app.py et ns.TALENT_SPECS de Data.lua)
+const TALENT_SPECS = { WARRIOR: ["Arms", "Fury", "Protection"], PALADIN: ["Holy", "Protection", "Retribution"],
+  DRUID: ["Balance", "Feral", "Restoration"], PRIEST: ["Discipline", "Holy", "Shadow"], SHAMAN: ["Elemental", "Enhancement", "Restoration"],
+  ROGUE: ["Assassination", "Combat", "Subtlety"], HUNTER: ["Beastmastery", "Marksmanship", "Survival"], MAGE: ["Arcane", "Fire", "Frost"],
+  WARLOCK: ["Affliction", "Demonology", "Destruction"] };
 function roleOf(cls, spec) {
   const s = (SPECS[cls] || []).find(x => x[0] === spec);
   return s ? s[1] : null;

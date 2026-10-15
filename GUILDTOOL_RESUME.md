@@ -72,8 +72,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
 - **Autofill** : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un event, par groupe
   (event, raid) chronologique ; un perso par joueur ; pas deux fois le même raid dans la semaine. Compos remplies réduites tant
   qu'il manque tanks/heals (2/2, 2/4, 2/8) ou plus de 10 % des effectifs.
-- **Members** : tous les persos du roster ; icône de classe, nom Discord (dernier nom Raid-Helper du tag), niveau, 2 spés connues
-  (manuelle, historique `charSpecs` de l'exe, inscriptions), métiers, bouton Details (équipement + loot RCLootCouncil).
+- **Members** : tous les persos du roster ; icône de classe, nom Discord (dernier nom Raid-Helper du tag), niveau, spés,
+  métiers, bouton Details (équipement + loot RCLootCouncil). Colonne Specs = spés RELEVÉES dans les talents (arbre le plus
+  rempli de chaque spé de talents, l'active d'abord, sans doublon : `talentSpecs` app.js / UI_Members.lua, table
+  `TALENT_SPECS` dans data.js, Data.lua et app.py) ; sans talents relevés : la spé de référence seule. Spé de référence
+  (`u.spec` : tri Spec, rôle, loot) = Event Class (`mainSpecs`), sinon spé connue. Colonne Attendance et tri = toutes
+  phases ; le sélecteur de phase du détail ne change que le détail (`attendanceOf(u, phase)` / `ns:AttendanceOf(u, phase)`).
 - **Mentions** : `<@userId>` notifie vraiment ; `@tag` sinon. En jeu : fenêtre de copie (Ctrl+C).
 
 - **Apparence** (partagée exe ↔ addon, la plus récente gagne : `config.json appearance` / `GuildToolDB.appearance`) :
@@ -950,6 +954,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     (`UI.postTarget`).
   - Noms des salons à chaque Sync : route `channels`, sinon token de bot de l'exe (lecture directe de Discord).
   - Engrenage de la barre indicateur : sans marge intérieure, icône à la taille de celle des Settings (17 px).
+
+- 2026-10-15 : v2.25.1 (pas encore compilée ni publiée).
+  - Members (appli et jeu) : la colonne Specs montre les spés relevées dans les talents (plus la spé Raid-Helper en
+    plus de la spé jouée : persos à une seule spé affichés avec deux) ; la spé de référence (tri, rôle, loot) reste
+    celle de l'Event Class. Druide farouche relevé = « Feral » (les talents ne distinguent pas Guardian).
+  - Présence : le sélecteur de phase du détail d'un perso ne change plus la colonne Attendance ni le tri (toutes phases).
+  - Equipment sets : le cou passe en tête de la 2e ligne, petit écart puis anneaux | bijoux | armes.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

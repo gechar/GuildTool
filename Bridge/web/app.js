@@ -761,7 +761,7 @@ const HEAD = {
   discord: u => u.discord || L("No Discord name"),
 };
 // Members : Spec = classe puis spé dans l'ordre de la classe (Holy, Protection, Retribution à la suite) ;
-// Attendance = raids faits (phase choisie dans le détail), du plus au moins
+// Attendance = raids faits (toutes phases, comme la colonne), du plus au moins
 const MCMP = Object.assign({}, CMP, {
   spec: u => { const ci = CLASS_ORDER.indexOf(u.class), si = (SPECS[u.class] || []).findIndex(s => s[0] === u.spec);
                return (ci < 0 ? 99 : ci) * 100 + (si < 0 ? 99 : si); },
@@ -1198,16 +1198,25 @@ function memberRoster() {
   const rows = Object.entries(ST.roster).filter(([name, r]) => r && r.c);
   for (const [name, o] of Object.entries(owners)) if (!ST.roster[name] && o && o.c) rows.push([name, { c: o.c, l: o.l, owner: o }]);
   return rows.filter(([name]) => !charGone(name)).map(([name, r]) => {
-    const specs = [];
-    const add = s => { if (s && !specs.includes(s) && specs.length < 2) specs.push(s); };
-    add(ST.specs[name]); add((ST.mainSpecs || {})[name]); add(ST.svSpecs[name]);
-    (ST.charSpecs[name] || []).forEach(add);
-    add(ST.derivedSpecs[name]);
-    add((classEventEntries().byChar[name] || {}).s);
+    // spé de référence (tri, loot...) : Event Class (exe), sinon charSpec ; spés affichées : celles relevées dans les talents
+    const info = ST.chars[name], detected = talentSpecs(r.c, info);
+    const spec = (ST.mainSpecs || {})[name] || charSpec(name) || detected[0] || null;
     const o = owners[name];
     return { name, display: name, class: r.c, level: r.l || 0, tag: r.tag || null, discord: (r.tag && names[r.tag]) || (o && o.name) || null,
-             specs, spec: specs[0], role: roleOf(r.c, specs[0]), info: ST.chars[name] };
+             specs: detected.length ? detected : spec ? [spec] : [], spec, role: roleOf(r.c, spec), info };
   });
+}
+// Spés relevées dans les talents du perso (arbre le plus rempli de chaque spé de talents, l'active d'abord, sans doublon)
+function talentSpecs(cls, info) {
+  const names = TALENT_SPECS[cls], out = [];
+  if (!names) return out;
+  const specs = asList(info && info.talents).slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
+  for (const sp of specs) {
+    const pts = asList(sp.tabs).map(t => +(t && t.p) || 0), m = Math.max(0, ...pts);
+    const s = m > 0 && names[pts.indexOf(m)];
+    if (s && !out.includes(s) && out.length < 2) out.push(s);
+  }
+  return out;
 }
 // Nom Forever « Prénom Nom » : le nom de famille plus discret (gris, normal, plus petit)
 function nameHtml(display) {
@@ -1280,7 +1289,7 @@ function detailHtml(u) {
   };
   const setsHtml = sets.length ? sets.map(s => {
     const line = slots => slots.map(slot => slotItem(s.g, slot)).filter(Boolean).map(smallIcon).join("");
-    const l2 = [[11, 12], [13, 14], [16, 17, 18]].map(line).filter(Boolean).join('<span class="sgap"></span>');
+    const l2 = [[2], [11, 12], [13, 14], [16, 17, 18]].map(line).filter(Boolean).join('<span class="sgap"></span>');
     return `<div class="mset"><b>${esc(s.n)}</b><div>${line(SET_LINE1)}</div>${l2 ? `<div>${l2}</div>` : ""}</div>`;
   }).join("") : `<div class="mute">${L(u.info ? "No equipment set saved (character frame, equipment manager)." : "No data yet: this player has not logged in with Guild Tool.")}</div>`;
   ensureItems(ids);
@@ -1349,21 +1358,22 @@ function attPhaseRange(i) {
   const next = start.slice(i + 1).find(t => t !== null);
   return [start[i], next === undefined ? Infinity : next];
 }
-const attInPhase = t => {
-  if (UI.attPhase === null || UI.attPhase === undefined) return true;
-  const r = attPhaseRange(UI.attPhase);
+// phase = null / undefined : toutes (colonne Attendance, tri) ; le sélecteur de phase du détail ne vaut que pour le détail
+const attInPhase = (t, phase) => {
+  if (phase === null || phase === undefined) return true;
+  const r = attPhaseRange(phase);
   return !!r && t >= r[0] && t < r[1];
 };
-function attendanceOf(u) {
+function attendanceOf(u, phase) {
   ATT = ATT || attendanceIndex();
-  const mine = (ATT[u.name] || []).filter(x => attInPhase(x.t));
+  const mine = (ATT[u.name] || []).filter(x => attInPhase(x.t, phase));
   const alts = u.tag ? memberUnits().filter(x => x.tag === u.tag).map(x => x.name) : [u.name];
   const ids = new Set();
-  for (const n of alts) for (const x of ATT[n] || []) if (attInPhase(x.t)) ids.add(x.id);
+  for (const n of alts) for (const x of ATT[n] || []) if (attInPhase(x.t, phase)) ids.add(x.id);
   return { list: mine, n: mine.length, total: Math.max(ids.size, mine.length) };
 }
 function attendanceHtml(u) {
-  const a = attendanceOf(u), all = (ATT[u.name] || []), days = new Set(a.list.map(x => lootYmd(x.t)));
+  const a = attendanceOf(u, UI.attPhase), all = (ATT[u.name] || []), days = new Set(a.list.map(x => lootYmd(x.t)));
   const nowD = new Date(), first = all.length ? new Date(Math.min(...all.map(x => x.t)) * 1000) : nowD;
   let html = "", y = first.getFullYear(), m = first.getMonth(), k = 0;
   // un mois par bloc, du mois du premier raid au mois actuel (défile, le mois actuel en bas)
@@ -1394,7 +1404,7 @@ const TREE_TINT = { PRIEST: "#b9b4a7" };
 const TREE_ROLE = { WARRIOR: ["Melee", "Melee", "Tank"], PALADIN: ["Healer", "Tank", "Melee"], HUNTER: ["Ranged", "Ranged", "Ranged"],
   ROGUE: ["Melee", "Melee", "Melee"], PRIEST: ["Healer", "Healer", "Ranged"], SHAMAN: ["Ranged", "Melee", "Healer"],
   MAGE: ["Ranged", "Ranged", "Ranged"], WARLOCK: ["Ranged", "Ranged", "Ranged"], DRUID: ["Ranged", "Tank", "Healer"] };
-const SET_LINE1 = [1, 2, 3, 15, 5, 9, 10, 6, 7, 8];
+const SET_LINE1 = [1, 3, 15, 5, 9, 10, 6, 7, 8];
 function setAttPhase(i) {
   i = Math.max(0, Math.min(PHASES.length, i));
   UI.attPhase = i >= PHASES.length ? null : i;

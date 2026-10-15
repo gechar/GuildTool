@@ -50,6 +50,15 @@ ns.SPECS = {
     WARLOCK = { { "Affliction", "Ranged" }, { "Destruction", "Ranged" }, { "Demonology", "Ranged" } },
 }
 
+-- arbres de talents dans l'ordre du jeu -> spé (= TALENT_SPECS d'app.py et de web/data.js)
+ns.TALENT_SPECS = {
+    WARRIOR = { "Arms", "Fury", "Protection" }, PALADIN = { "Holy", "Protection", "Retribution" },
+    DRUID = { "Balance", "Feral", "Restoration" }, PRIEST = { "Discipline", "Holy", "Shadow" },
+    SHAMAN = { "Elemental", "Enhancement", "Restoration" }, ROGUE = { "Assassination", "Combat", "Subtlety" },
+    HUNTER = { "Beastmastery", "Marksmanship", "Survival" }, MAGE = { "Arcane", "Fire", "Frost" },
+    WARLOCK = { "Affliction", "Demonology", "Destruction" },
+}
+
 function ns.RoleOf(class, spec)
     local list = ns.SPECS[class]
     if not (list and spec) then return nil end

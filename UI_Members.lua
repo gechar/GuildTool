@@ -52,15 +52,35 @@ local function knownSpecs(name, fromSignups)
     return out
 end
 
+-- Spés relevées dans les talents (arbre le plus rempli de chaque spé de talents, l'active d'abord, sans doublon)
+local function talentSpecs(class, info)
+    local names, out, seen = ns.TALENT_SPECS[class or ""], {}, {}
+    if not names then return out end
+    local specs = {}
+    for _, s in ipairs((info or {}).talents or {}) do
+        if s.active then table.insert(specs, 1, s) else specs[#specs + 1] = s end
+    end
+    for _, s in ipairs(specs) do
+        local best, bi = 0, nil
+        for ti, tt in ipairs(s.tabs or {}) do if (tt.p or 0) > best then best, bi = tt.p, ti end end
+        local spec = bi and names[bi]
+        if spec and not seen[spec] and #out < 2 then seen[spec] = true out[#out + 1] = spec end
+    end
+    return out
+end
+
 function ns:MembersUnits()
     local list, dn, fromSignups = {}, discordNames(), signupSpecs()
+    local main = self.db.mainSpecs or {}
     for name, r in pairs(self.db.roster) do
-        local specs = knownSpecs(name, fromSignups)
+        -- anciennes versions : infos rangées sous le prénom seul (« Sundance » pour « Sundance Pal »)
+        local info = self.db.chars[name] or self.db.chars[name:match("^(%S+)") or name]
+        -- spé de référence (tri, loot...) : Event Class (exe), sinon spé connue ; spés affichées : celles des talents
+        local detected = talentSpecs(r.c, info)
+        local spec = main[name] or knownSpecs(name, fromSignups)[1] or detected[1]
         list[#list + 1] = {
             name = name, display = name, class = r.c, level = r.l or 0, tag = r.tag, discord = r.tag and dn[r.tag],
-            specs = specs, spec = specs[1], role = ns.RoleOf(r.c, specs[1]),
-            -- anciennes versions : infos rangées sous le prénom seul (« Sundance » pour « Sundance Pal »)
-            info = self.db.chars[name] or self.db.chars[name:match("^(%S+)") or name],
+            specs = #detected > 0 and detected or { spec }, spec = spec, role = ns.RoleOf(r.c, spec), info = info,
         }
     end
     return list
@@ -227,8 +247,8 @@ local TREE_ROLE = { WARRIOR = { "Melee", "Melee", "Tank" }, PALADIN = { "Healer"
     MAGE = { "Ranged", "Ranged", "Ranged" }, WARLOCK = { "Ranged", "Ranged", "Ranged" }, DRUID = { "Ranged", "Tank", "Healer" } }
 
 -- Sets : nom puis icônes des objets, ordre logique : tête, cou, épaules, dos, torse, poignets, mains, taille, jambes,
--- pieds ; à la ligne : anneaux | bijoux | armes (0 = petit écart, -1 = ligne suivante)
-local SET_ORDER = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, -1, 11, 12, 0, 13, 14, 0, 16, 17, 18 }
+-- pieds ; à la ligne : cou | anneaux | bijoux | armes (0 = petit écart, -1 = ligne suivante)
+local SET_ORDER = { 1, 3, 15, 5, 9, 10, 6, 7, 8, -1, 2, 0, 11, 12, 0, 13, 14, 0, 16, 17, 18 }
 local function setRow(d, i)
     local r = d.setRows[i]
     if not r then
@@ -591,11 +611,12 @@ function ns:AttendancePhaseRange(pi)
     for k = pi + 1, #ns.PHASES do local n = start(k) if n then return s, n end end
     return s, math.huge
 end
-function ns:AttendanceOf(u)
+-- phase = nil : toutes (colonne Attendance, tri) ; le sélecteur de phase du détail (ns.attPhase) ne vaut que pour le détail
+function ns:AttendanceOf(u, phase)
     self.attIdx = self.attIdx or self:AttendanceIndex()
     local lo, hi = -math.huge, math.huge
-    if self.attPhase then
-        lo, hi = self:AttendancePhaseRange(self.attPhase)
+    if phase then
+        lo, hi = self:AttendancePhaseRange(phase)
         if not lo then lo, hi = 1, 0 end
     end
     local mine = {}
@@ -700,7 +721,7 @@ end
 local function fillAttendance(d, u)
     local f = d.att
     ns.attUnit = u
-    local _, n, total, list = ns:AttendanceOf(u)
+    local _, n, total, list = ns:AttendanceOf(u, ns.attPhase)
     ns.SetFont(f.title, 10, 700)
     f.title:SetText(strupper(ns.L("Attendance")) .. "   |cffffd27a" .. n .. "|r  |cff9a9ea9(" .. total .. ")|r")
     f.sub:SetText("")
