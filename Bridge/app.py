@@ -25,7 +25,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.24.1"
+APP_VERSION = "2.25.0"
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
@@ -1372,10 +1372,22 @@ class Bridge:
         """Noms des salons du serveur Discord (réglages Admin : nom affiché à la place de l'id) ; sans bot : ignoré."""
         try:
             r = self._cloud.api("channels", guildId=self._cloud.guild_id)
-            if isinstance(r, dict) and isinstance(r.get("channels"), dict):
+            if isinstance(r, dict) and isinstance(r.get("channels"), dict) and r["channels"]:
                 self._data["channelNames"] = r["channels"]
+                return
         except Exception:
             traceback.print_exc()
+        # repli : token de bot de cet exe (Settings > Admin), lecture directe des salons du serveur
+        token = (self._config.get("botToken") or "").strip()
+        if token:
+            try:
+                chans = remote._request("%s/guilds/%s/channels" % (remote.DISCORD_API, self._cloud.guild_id),
+                                        {"Authorization": "Bot " + token}) or []
+                names = {str(c["id"]): c.get("name") or str(c["id"]) for c in chans if c.get("type") in (0, 5, 15)}
+                if names:
+                    self._data["channelNames"] = names
+            except Exception:
+                traceback.print_exc()
 
     def _rh_call(self, route, **body):
         cl = self._cloud
@@ -2960,7 +2972,13 @@ class Bridge:
         except remote.RemoteError as e:
             return {"ok": False, "error": str(e)}
 
-    def post_discord(self, webhook_index, content, user_ids, image_data_url):
+    def post_discord(self, webhook_index, content, user_ids, image_data_url, channel_id="", comp_id=""):
+        """Compo publiée sur Discord : salon du serveur de la guilde (bot du serveur, route « post » ; officiers ou
+        créateur de l'event commu), sinon webhook enregistré dans les Settings."""
+        if channel_id:
+            r = self._rh_call("post", channelId=str(channel_id), content=content or "", users=[str(u) for u in user_ids or []],
+                              image=image_data_url or "", compId=str(comp_id or ""))
+            return {"ok": True} if r.get("ok") else r
         hooks = self._config.get("webhooks") or []
         if not (0 <= webhook_index < len(hooks)):
             return {"ok": False, "error": "Choose a channel (webhook) first."}

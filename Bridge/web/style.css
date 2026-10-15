@@ -937,7 +937,13 @@ input[type=color] { width: 54px; height: 30px; padding: 2px; flex: none; }
 .srow.two .slider .pct { width: 32px; }
 /* apparence d'un onglet : bouton engrenage à droite de la barre indicateur, fenêtre dédiée */
 .sub .tlook { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 26px; }
-.sub .tlook .tico { width: 21px; height: 21px; }
+/* (sans la marge intérieure des boutons à icône, qui ne laissait que 10 px à l'icône) */
+.sub .tlook { padding: 0; display: grid; place-items: center; }
+/* présence : en retard / absent (rouge), incertain (jaune), à droite de la ligne ou de la case */
+.pres { width: 14px; height: 14px; flex: none; margin-left: auto; }
+.pres.late, .pres.absence { color: #ff5c5c; } .pres.tentative { color: #ffd24a; }
+.slot .pres { margin-right: 2px; } .row .pres { margin-right: 4px; }
+.sub .tlook .tico { width: 17px; height: 17px; flex: none; }   /* même taille que l'engrenage des Settings */
 .tlwin { width: 410px; max-height: 70vh; }
 .sub { padding-right: 46px; }
 .tlwin .fwbody { overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }

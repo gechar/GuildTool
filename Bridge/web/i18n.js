@@ -217,7 +217,7 @@ const FR = {
   "Discord channel of the community raids: every community raid created in Guild Tool goes there.": "Salon Discord des raids communautaires : chaque raid commu créé dans Guild Tool y va.",
   "When a new lockout starts, the Main Raid events of the previous lockouts are moved to this channel.": "Au changement de lockout, les events Main Raid des lockouts précédents sont déplacés dans ce salon.",
   "When a new lockout starts, the community raids of the previous lockouts are moved to this channel.": "Au changement de lockout, les raids commu des lockouts précédents sont déplacés dans ce salon.",
-  "Open the Raid Comps of this event.": "Ouvre les compos de cet event.", "not read yet": "pas encore relevés",
+  "Open the Raid Comps of this event.": "Ouvre les compos de cet event.", "Discord server": "Serveur Discord", "Webhooks": "Webhooks", "not read yet": "pas encore relevés",
   "Opacity and blur of the background picture of a character, and opacity of the background of the character details.": "Opacité et flou de l'image de fond d'un perso, et opacité du fond du détail du perso.",
   "Appearance of this tab": "Apparence de cet onglet", "Only this tab · general settings: Settings": "Cet onglet seulement · réglages généraux : Settings",
   "Opacity of the window background image in this tab only.": "Opacité de l'image de fond de la fenêtre, dans cet onglet seulement.",

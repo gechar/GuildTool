@@ -939,6 +939,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Compos (appli) : date et heure de l'event en blanc, 25 % plus grandes (`.evdate`). Engrenage de la barre
     indicateur : icône plus grande.
 
+- 2026-10-15 : v2.25.0 (exe + zip publiés ; FONCTION SERVEUR À REDÉPLOYER pour la route `post`).
+  - Compos (appli) : icônes de présence (`presIcon`, `presOf`) : en retard (rouge) dans Signed, absent (rouge) /
+    incertain (jaune) dans Rest (les incertains passent de Signed à Rest), et à droite de la case dans une compo
+    (inscription du perso ou de son compte Discord à l'event de la compo).
+  - Perso de la liste posé sur une case occupée (appli et jeu) : l'occupant n'est plus écrasé, il passe dans la
+    1re case libre de la compo (entre deux cases, l'échange existait déjà).
+  - Publier une compo sur Discord : choix parmi les salons du serveur (publiés par le bot du serveur, route Edge
+    `post` : officiers ou créateur de l'event commu, PNG en multipart) ou les webhooks ; dernier choix gardé
+    (`UI.postTarget`).
+  - Noms des salons à chaque Sync : route `channels`, sinon token de bot de l'exe (lecture directe de Discord).
+  - Engrenage de la barre indicateur : sans marge intérieure, icône à la taille de celle des Settings (17 px).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

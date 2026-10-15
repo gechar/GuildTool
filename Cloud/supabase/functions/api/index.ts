@@ -318,6 +318,32 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     return { events };
   },
 
+  // compo publiée par le bot dans un salon du serveur de la guilde (texte, mentions, image PNG de la compo) :
+  // officiers, ou créateur de l'event communautaire de la compo
+  async post(req, { guildId, channelId, content, users, image, compId }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    if (!mem.officer) {
+      const { data: cc } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", "ccomp_" + String(compId || "")).maybeSingle();
+      if (!cc || String(cc.data?.owner || "") !== me.discordId) throw new Fail(403, "Officers only (or the creator of the community event).");
+    }
+    if (!/^\d+$/.test(String(channelId))) throw new Fail(400, "Bad channel.");
+    const chans = await asBot(`/guilds/${guildId}/channels`);
+    if (!(chans || []).some((c: any) => String(c.id) === String(channelId))) throw new Fail(400, "This channel is not on the guild server.");
+    const payload: Record<string, unknown> = { content: String(content || "").slice(0, 2000),
+      allowed_mentions: { parse: [], users: (Array.isArray(users) ? users : []).map(String).filter(u => /^\d+$/.test(u)).slice(0, 100) } };
+    let r: any;
+    if (image) {
+      const b64 = String(image).replace(/^data:image\/png;base64,/, "");
+      const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+      const fd = new FormData();
+      fd.append("payload_json", JSON.stringify({ ...payload, attachments: [{ id: 0, filename: "comp.png" }] }));
+      fd.append("files[0]", new Blob([bytes], { type: "image/png" }), "comp.png");
+      r = await call(`${DISCORD}/channels/${channelId}/messages`, { method: "POST", headers: { Authorization: "Bot " + BOT }, body: fd });
+    } else r = await botPost(`/channels/${channelId}/messages`, payload);
+    return { ok: true, id: r?.id };
+  },
+
   // noms des salons du serveur Discord (réglages Admin : nom affiché à la place de l'id)
   async channels(req, { guildId }) {
     const me = await caller(req);

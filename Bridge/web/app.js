@@ -164,21 +164,38 @@ function buildUnits() {
   const roster = ST.roster, sel = selected(), signed = [], rest = [], byName = {};
   const events = new Set();
   if (sel) { if (sel.event) events.add(sel.event); } else weekComps().forEach(c => c.event && events.add(c.event));
+  // inscrits pas présents (absence, incertain) : dans Rest avec leur icône ; par perso, et par compte Discord (une
+  // absence n'est pas toujours liée à un perso)
+  const away = {}, awayTag = {}, awayUnl = [];
+  const worse = (a, b) => (a === "absence" || b === "absence") ? "absence" : a || b;
   for (const ev of eventsInWeek(currentWeek())) {
     if (!events.has(ev.id)) continue;
     for (const s of ev.signups) {
-      if (s.st === "absence") continue;
       const ch = s.ch && roster[s.ch] ? s.ch : null;
       // inscription non liée : clé unique par classe (un joueur peut inscrire 2 persos sous le même nom)
       const name = ch || "~" + s.n + "#" + (s.c || "");
+      if (s.st === "absence" || s.st === "tentative") {
+        if (ch) away[ch] = worse(away[ch], s.st);
+        if (s.tag) awayTag[s.tag] = worse(awayTag[s.tag], s.st);
+        if (!ch && s.st === "tentative" && s.c) awayUnl.push({ s, name });
+        continue;
+      }
       let u = byName[name];
       if (!u) {
         u = { name, display: ch || s.n, class: s.c, spec: s.s, role: s.r, tag: s.tag || (ch && roster[ch].tag) || null,
-              uid: s.uid, status: s.st, signed: true, unlinked: !ch, rhName: s.n, events: new Set() };
+              uid: s.uid, status: s.st, signed: true, unlinked: !ch, rhName: s.n, events: new Set(), pres: s.st === "late" ? "late" : null };
         signed.push(u); byName[name] = u;
       }
+      if (s.st === "late") u.pres = "late";
       u.events.add(ev.id);
     }
+  }
+  // incertains sans perso lié : un perso au nom Discord du joueur dans Rest
+  for (const { s, name } of awayUnl) {
+    if (byName[name]) continue;
+    const u = { name, display: s.n, class: s.c, spec: s.s || null, role: s.r || roleOf(s.c, s.s), tag: s.tag || null, uid: s.uid,
+                unlinked: true, rhName: s.n, pres: "tentative" };
+    rest.push(u); byName[name] = u;
   }
   // « Rest » : spé par défaut = celle de l'inscription à l'Event Class (réglage Admin), sinon spé choisie / relevée
   const cls = classEventEntries();
@@ -186,7 +203,8 @@ function buildUnits() {
     // perso inscrit à l'Event Class : montré même sous le niveau minimum
     if (byName[name] || !r || !r.c || ((r.l || 0) < ST.minLevel && !cls.byChar[name])) continue;
     const spec = charSpec(name);
-    const u = { name, display: name, class: r.c, spec, role: roleOf(r.c, spec), tag: r.tag || null };
+    const u = { name, display: name, class: r.c, spec, role: roleOf(r.c, spec), tag: r.tag || null,
+                pres: away[name] || (r.tag && awayTag[r.tag]) || null };
     rest.push(u); byName[name] = u;
   }
   // inscriptions à l'Event Class sans perso connu (joueur absent de la base, ou classe sans perso du roster) :
@@ -299,6 +317,26 @@ function moveSpec(name, a, b) {
   (b.sp = b.sp || {})[name] = a.sp[name];
   delete a.sp[name];
 }
+// Présence d'un joueur à un event : absent / incertain / en retard (inscription du perso, ou de son compte Discord)
+const PRES_SVG = {
+  late: '<path d="M8 4.6V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  tentative: '<path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.6.3-.8.6-.8 1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.6" r="1" fill="currentColor"/>',
+  absence: '<path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+};
+const PRES_LABEL = { late: "Late", tentative: "Tentative", absence: "Absence" };
+const presIcon = k => `<svg class="pres ${k}" viewBox="0 0 16 16" data-help="${esc(L(PRES_LABEL[k]))}"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/>${PRES_SVG[k]}</svg>`;
+function presOf(evId, name, tag) {
+  const ev = eventById(evId);
+  if (!ev) return null;
+  let st = null;
+  for (const s of ev.signups || []) {
+    if (!PRES_SVG[s.st]) continue;
+    if (s.ch === name || (tag && s.tag === tag) || "~" + s.n + "#" + (s.c || "") === name) {
+      st = st === "absence" || s.st === "absence" ? "absence" : st === "tentative" || s.st === "tentative" ? "tentative" : "late";
+    }
+  }
+  return st;
+}
 function dropOnSlot(name, from, comp, slot) {
   if (!canEditComp(comp) || (from && !canEditComp(from.comp))) { denyEdit(); return; }
   const displaced = comp.c[slot];
@@ -307,6 +345,11 @@ function dropOnSlot(name, from, comp, slot) {
   if (comp.ph) delete comp.ph[slot];      // un perso posé sur une case réservée la remplace
   if (from) moveSpec(name, from.comp, comp);
   if (displaced && displaced !== name && from) { from.comp.c[from.slot] = displaced; moveSpec(displaced, comp, from.comp); }
+  else if (displaced && displaced !== name) {
+    // venu de la liste : l'occupant n'est pas écrasé, il passe dans la 1re case libre de la compo (sinon il en sort)
+    const size = (raidByKey(comp.raid) || {}).size || 40;
+    for (let k = 1; k <= size; k++) if (!comp.c[k] && !(comp.ph || {})[k]) { comp.c[k] = displaced; break; }
+  }
   commit();
 }
 // Compo liée à un autre event : reste dans sa liste, ou passe de celle des officiers aux communautaires (et inversement)
@@ -646,7 +689,8 @@ function compHtml(comp) {
       const lockBtn = lock ? `<button class="lockbtn" data-lock="${lockAttr(lock)}">${LOCK_SVG}</button>` : "";
       // joueur non inscrit à l'event de la compo : avertissement rouge
       const warn = comp.event && !signedFor(comp.event, name, u.tag) ? `<span class="warnsig" data-warn="1">${WARN_SVG}</span>` : "";
-      slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display)}</span>${warn}${lockBtn}</div>`;
+      const pres = comp.event ? presOf(comp.event, name, u.tag) : null;
+      slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display)}</span>${pres ? presIcon(pres) : ""}${warn}${lockBtn}</div>`;
     }
     const gb = groupBuffs(members);
     groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span>${members.length}/5</span></div><div class="buffs">${GROUP_BUFFS.map((b, i) => buffImg(b, gb.on[b.key], "g", i, gb.shamans)).join("")}</div>${slots}</div>`;
@@ -769,7 +813,9 @@ function renderList() {
     if (u.lock) rt = `<span class="rt locked" data-lock="${lockAttr(u.lock)}">${L("locked")}</span>`;
     else if (u.already) rt = `<span class="rt already">${esc(u.alreadyShort)}</span>`;
     else if (u.unlinked) rt = `<span class="rt unlinked">${L("Unlinked")}</span>`;
-    else if (u.status && u.status !== "primary") rt = `<span class="rt ${u.status}">${L(STATUS_TEXT[u.status] || u.status)}</span>`;
+    else if (u.status && u.status !== "primary" && !PRES_SVG[u.status]) rt = `<span class="rt ${u.status}">${L(STATUS_TEXT[u.status] || u.status)}</span>`;
+    // présence : absent / incertain (Rest), en retard (Signed)
+    if (u.pres) rt = presIcon(u.pres) + rt;
     else if (!u.signed && !u.spec) rt = `<span class="rt nospec">${L("no spec")}</span>`;
     html += `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display)}</span><span class="dt">${u.tag ? "@" + esc(u.tag) : ""}</span>${rt}</div>`;
   });
@@ -1972,12 +2018,19 @@ document.addEventListener("mouseover", e => {
 
 // ------------------------------------------------------------------ Discord : publication
 let postComp = null;
+const inGuildPost = () => !!(ST.cloud && ST.cloud.logged && ST.cloud.guild);
 function openPost(id) {
   const hooks = ST.config.webhooks || [];
-  if (!hooks.length) { toast(L("Add a Discord channel (webhook) in Settings first."), true); toggleSettings(true); return; }
+  // salons du serveur Discord de la guilde (relevés à la synchro, publiés par le bot du serveur), puis webhooks
+  const chans = inGuildPost() ? Object.entries(ST.rhChannels || {}).sort((a, b) => String(a[1]).localeCompare(String(b[1]))) : [];
+  if (!hooks.length && !chans.length) { toast(L("Add a Discord channel (webhook) in Settings first."), true); toggleSettings(true); return; }
   postComp = compById(id);
   const r = raidByKey(postComp.raid), ev = eventById(postComp.event);
-  $("#postHook").innerHTML = hooks.map((h, i) => `<option value="${i}">${esc(h.name || L("Channel") + " " + (i + 1))}</option>`).join("");
+  const opts = (chans.length ? `<optgroup label="${esc(L("Discord server"))}">${chans.map(([cid, n]) => `<option value="c:${cid}">#${esc(String(n).replace(/^#/, ""))}</option>`).join("")}</optgroup>` : "")
+    + (hooks.length ? `<optgroup label="${esc(L("Webhooks"))}">${hooks.map((h, i) => `<option value="h:${i}">${esc(h.name || L("Channel") + " " + (i + 1))}</option>`).join("")}</optgroup>` : "");
+  $("#postHook").innerHTML = opts;
+  // dernier salon choisi
+  if (UI.postTarget && [...$("#postHook").options].some(o => o.value === UI.postTarget)) $("#postHook").value = UI.postTarget;
   $("#postText").value = `**${r ? r.name : ""}** · ${ev ? eventLabel(ev) : ""}\n${mentions(postComp).text}`;
   $("#postModal").hidden = false;
 }
@@ -1991,7 +2044,11 @@ $("#postSend").addEventListener("click", async () => {
       const canvas = await html2canvas(el, { backgroundColor: "#1e1f24", scale: 2, logging: false, ignoreElements: x => x.classList && x.classList.contains("ib") });
       image = canvas.toDataURL("image/png");
     }
-    const res = await api().post_discord(+$("#postHook").value, $("#postText").value, mentions(postComp).uids, image);
+    const target = $("#postHook").value;
+    UI.postTarget = target; saveUI();
+    const res = target.startsWith("c:")
+      ? await api().post_discord(-1, $("#postText").value, mentions(postComp).uids, image, target.slice(2), postComp.id)
+      : await api().post_discord(+target.slice(2), $("#postText").value, mentions(postComp).uids, image);
     if (res.ok) { $("#postModal").hidden = true; toast(L("Posted to Discord.")); } else toast(res.error, true);
   } catch (err) { toast(String(err), true); }
   btn.disabled = false; btn.textContent = L("Post");

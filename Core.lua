@@ -839,7 +839,14 @@ function ns:DropOnSlot(name, fromComp, fromSlot, comp, slot)
     local displaced = comp.c[slot]
     if fromComp then fromComp.c[fromSlot] = nil end
     comp.c[slot] = name
-    if displaced and displaced ~= name and fromComp then fromComp.c[fromSlot] = displaced end
+    if displaced and displaced ~= name and fromComp then fromComp.c[fromSlot] = displaced
+    elseif displaced and displaced ~= name then
+        -- venu de la liste : l'occupant n'est pas écrasé, il passe dans la 1re case libre de la compo (sinon il en sort)
+        local raid = self:RaidByKey(comp.raid)
+        for k = 1, (raid and raid.size) or 40 do
+            if not comp.c[k] and not (comp.ph or {})[k] then comp.c[k] = displaced break end
+        end
+    end
     self:Touch()
 end
 
