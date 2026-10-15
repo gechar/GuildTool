@@ -7,7 +7,7 @@ ns.WEEK, ns.DAY = WEEK, DAY
 local DEFAULT_UI = {
     phase = #ns.PHASES, page = "comps", tab = "signed", scale = 1,
     order = { "spec", "class", "player", "alpha" },
-    membersOrder = { "class", "player", "alpha", "spec", "level" },
+    membersOrder = { "spec", "discord", "alpha", "level", "attendance" },
     lootOrder = { "raids", "loots", "class", "alpha", "discord" }, lootRole = "Tank",
 }
 
@@ -69,6 +69,13 @@ function ns:InitDB()
     if not tContains(db.ui.membersOrder, "level") then tinsert(db.ui.membersOrder, "level") end
     if not tContains(db.ui.lootOrder, "discord") then tinsert(db.ui.lootOrder, "discord") end
     if not tContains(db.ui.membersOrder, "discord") then tinsert(db.ui.membersOrder, "discord") end
+    -- Members : « Player » = « Discord », « Class » compris dans « Spec » (classe puis spé) ; « Attendance » ajouté
+    for i = #db.ui.membersOrder, 1, -1 do
+        local k = db.ui.membersOrder[i]
+        if k == "player" or k == "class" then table.remove(db.ui.membersOrder, i) end
+    end
+    if not tContains(db.ui.membersOrder, "spec") then tinsert(db.ui.membersOrder, 1, "spec") end
+    if not tContains(db.ui.membersOrder, "attendance") then tinsert(db.ui.membersOrder, "attendance") end
     self.db = db
     self:MergeImport()
     -- phases éditées dans l'exe (sinon celles de Data.lua)

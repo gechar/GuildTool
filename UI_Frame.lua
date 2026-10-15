@@ -62,7 +62,7 @@ function ns:JustDragged() return self.lastDrag and GetTime() - self.lastDrag < 0
 ---------------------------------------------------------------------------
 -- Barre de critères de tri : le critère glissé suit la souris, une ligne lumineuse montre où il ira
 ---------------------------------------------------------------------------
-local SORT_LABEL = { spec = "Spec", class = "Class", player = "Player", alpha = "A-Z", level = "Level", raids = "Raids", loots = "Loots", discord = "Discord" }
+local SORT_LABEL = { spec = "Spec", class = "Class", player = "Player", alpha = "A-Z", level = "Level", raids = "Raids", loots = "Loots", discord = "Discord", attendance = "Attendance" }
 
 local function chipIndexAt(bar, order, dragKey)
     local x = GetCursorPosition() / bar:GetEffectiveScale()
@@ -127,6 +127,7 @@ function ns.ChipBar(parent, getOrder, onChange)
     -- seuls les critères de cette barre sont affichés (Members a en plus « Level »)
     function bar:Layout()
         local x, order = 0, getOrder()
+        for _, chip in pairs(self.chips) do chip:Hide() end
         for i, key in ipairs(order) do
             local chip = self.chips[key]
             chip:ClearAllPoints()

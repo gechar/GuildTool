@@ -187,8 +187,11 @@ function renderCraftList() {
       }
       if (!shown.length) continue;
       pc += shown.length;
+      // catégorie : bouton dans la marge de sa liste (trait vertical le long de la liste) ; clic = liste repliée en une
+      // seule ligne-bouton portant son nom et son nombre de recettes
       const ck = "c:" + p.n + ":" + c.n, open = !craftCollapsed.has(ck);
-      ph += `<div class="cfcat${open ? " open" : ""}" data-cfcoll="${esc(ck)}"><span class="car"></span>${esc(c.n)}<em>${shown.length}</em></div>`;
+      ph += `<div class="cfblock${open ? "" : " shut"}"><div class="cfgut"><button class="cfcatb" data-cfcoll="${esc(ck)}" data-help="${esc(c.n)} · ${shown.length}">${esc(c.n)}</button></div>`
+        + (open ? '<div class="cfrows">' : `<div class="cfrows"><div class="cfshut" data-cfcoll="${esc(ck)}">${esc(L("{0} crafts", shown.length))}</div>`);
       if (open) ph += shown.map(r => {
         const it = r[4] ? itemInfo(r[4]) : null, sp = !r[4] && (ST.spells || {})[String(r[3])];
         const icon = it && it.icon ? it.icon : sp && sp.icon;
@@ -198,6 +201,7 @@ function renderCraftList() {
           <div class="cfmain"><span class="cfic"${icon ? ` style="background-image:url('${ICON_URL(icon)}')"` : ""}></span><span class="cfn" style="color:${col}">${esc(r[1])}</span><span class="cfk">${kn.length || ""}</span></div><span class="cflv">${r[0] || ""}</span></div>`
           + (ro ? craftDetail(r, kn) : "");
       }).join("");
+      ph += "</div></div>";
     }
     if (!pc) continue;
     count += pc;

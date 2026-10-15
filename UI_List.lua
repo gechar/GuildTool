@@ -40,11 +40,13 @@ ns.SORT_HEAD = {
     discord = function(u) return u.discord or ns.L("No Discord name") end,
 }
 
-function ns.SortUnits(list, order)
+-- over : comparateurs propres à une liste (Members : Spec = classe puis spé, Attendance)
+function ns.SortUnits(list, order, over)
     table.sort(list, function(a, b)
         for _, k in ipairs(order) do
-            if CMP[k] then
-                local x, y = CMP[k](a, b)
+            local cmp = (over and over[k]) or CMP[k]
+            if cmp then
+                local x, y = cmp(a, b)
                 if x ~= y then return x < y end
             end
         end

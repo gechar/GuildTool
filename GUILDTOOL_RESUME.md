@@ -893,6 +893,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Référence : données de Wowhead Forever (nether.wowhead.com/forever/data/talents-classic) : 232 positions
     identiques à celles relevées en jeu ; Retribution s'y appelle « PaladinCombat ».
 
+- 2026-10-15 : v2.23.0 (exe + zip publiés).
+  - Members (appli et jeu) : critères de tri Spec, Discord, A-Z, Level, Attendance (Player = Discord et Class
+    retirés, migration des ordres enregistrés) ; Spec = classe puis spé dans l'ordre de la classe (`MCMP` app.js /
+    UI_Members.lua, `ns.SortUnits(list, order, over)`) ; Attendance = raids faits (phase choisie), du plus au moins.
+    Clic sur le titre d'une colonne (Character = A-Z, Discord, Level, Specs, Attendance ; pas Professions) = critère
+    en tête, titre en couleur Highlight. Raid Comps garde ses critères (Spec = rôle).
+  - Craft : catégories en boutons dans la marge gauche de leur liste (`.cfblock` grille `--cfgut` 118 px + trait
+    vertical), clic = liste repliée en une ligne (bouton + « N crafts ») ; plus de lignes de titre de catégorie.
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

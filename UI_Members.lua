@@ -748,6 +748,20 @@ local COL = {
     { "Attendance", 492, 90 }, { "Professions", 590, LIST_W - 590 },
 }
 local function colCenter(i) return COL[i][2] + COL[i][3] / 2 end
+-- titre de colonne -> critère de tri (clic = ce critère en tête) ; pas de tri par métiers
+local COL_SORT = { "alpha", "discord", "level", "spec", "attendance" }
+-- Members : Spec = classe puis spé dans l'ordre de la classe (Holy, Protection, Retribution à la suite) ;
+-- Attendance = raids faits, du plus au moins
+local function idx(t, v) for i, x in ipairs(t) do if x == v then return i end end return 99 end
+local function specRank(u)
+    local si = 99
+    for i, s in ipairs(ns.SPECS[u.class or ""] or {}) do if s[1] == u.spec then si = i end end
+    return idx(ns.CLASS_ORDER, u.class) * 100 + si
+end
+local MCMP = {
+    spec = function(a, b) return specRank(a), specRank(b) end,
+    attendance = function(a, b) return -(a.att or 0), -(b.att or 0) end,
+}
 
 local function newRow(parent)
     local r = CreateFrame("Button", nil, parent)
@@ -856,11 +870,28 @@ function ns:CreateMembers(page)
     head:SetPoint("TOPRIGHT", -PAD, -PAD - 32)
     head:SetHeight(HEAD_H)
     ns.Fill(head, C.head, 0.8)
+    self.memberColHeads = {}
     for i, col in ipairs(COL) do
         local t = ns.Text(head, 10, 700, C.mute)
         if i == 1 then t:SetPoint("LEFT", col[2] + 6, 0)                                  -- perso : à gauche
         else t:SetPoint("CENTER", head, "LEFT", colCenter(i), 0) end                       -- les autres (niveau compris) : centrés
         t:SetText(strupper(ns.L(col[1])))
+        -- clic sur le titre : ce critère passe en tête de la priorité de tri
+        local key = COL_SORT[i]
+        if key then
+            local b = CreateFrame("Button", nil, head)
+            b:SetPoint("TOPLEFT", head, "TOPLEFT", col[2], 0)
+            b:SetSize(col[3], HEAD_H)
+            b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) end)
+            b:SetScript("OnLeave", function() ns:MemberHeadColors() end)
+            b:SetScript("OnClick", function()
+                local o = ns.db.ui.membersOrder
+                for j = #o, 1, -1 do if o[j] == key then table.remove(o, j) end end
+                tinsert(o, 1, key)
+                ns:RefreshMembers()
+            end)
+            self.memberColHeads[#self.memberColHeads + 1] = { t = t, key = key }
+        end
     end
 
     -- fond de la liste : image de fond floutée + voile
@@ -878,6 +909,15 @@ function ns:CreateMembers(page)
     self.membersArea = sf
     self.memberRows, self.memberHeads = {}, {}
     self.memberDetail = createDetail(sf.child)
+end
+
+-- titres de colonne : critère de tri en tête en couleur Highlight
+function ns:MemberHeadColors()
+    local first = self.db.ui.membersOrder[1]
+    for _, h in ipairs(self.memberColHeads or {}) do
+        local c = h.key == first and C.hl or C.mute
+        h.t:SetTextColor(c[1], c[2], c[3])
+    end
 end
 
 -- cadres des talents et de la présence : opacité et flou (morceau flouté du fond) réglables dans Settings
@@ -903,8 +943,10 @@ function ns:RefreshMembers()
     if bt and bt:IsShown() then bt:SetAlpha((ap.bgAlpha or 0.6) * (ap.membersBlur or 0.6) / 0.6) end
     local order = self.db.ui.membersOrder
     local list = self:MembersUnits()
-    ns.SortUnits(list, order)
+    for _, u in ipairs(list) do u.att = select(2, self:AttendanceOf(u)) or 0 end
+    ns.SortUnits(list, order, MCMP)
     self.membersChips:Layout()
+    self:MemberHeadColors()
     local withAddon = 0
     for _, u in ipairs(list) do if u.info then withAddon = withAddon + 1 end end
     self.membersCount:SetText(ns.L("{0} characters · {1} with Guild Tool data", #list, withAddon))

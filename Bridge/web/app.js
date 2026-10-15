@@ -7,7 +7,7 @@ const api = () => window.pywebview.api;
 const now = () => Math.floor(Date.now() / 1000);
 const ic = n => `icons/${n}.jpg`;
 const STATUS_TEXT = { primary: "Signed", tentative: "Tentative", late: "Late", bench: "Bench" };
-const SORT_LABEL = { spec: "Spec", class: "Class", player: "Player", alpha: "A-Z", level: "Level", raids: "Raids", loots: "Loots", discord: "Discord" };
+const SORT_LABEL = { spec: "Spec", class: "Class", player: "Player", alpha: "A-Z", level: "Level", raids: "Raids", loots: "Loots", discord: "Discord", attendance: "Attendance" };
 const ASSIGN_SVG = '<svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v6.5l-2 2V7h-3V4H5v16h6l-.4 2H3V2zm2 6h8v1.6H7zm0 3.5h8v1.6H7zm0 3.5h5v1.6H7zm13.3-2.6 1.8 1.8-6.9 6.9-2.5.7.7-2.5z"/></svg>';
 const LOCK_SVG = '<svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9h-2zm-8 0V7a3 3 0 0 1 6 0v2H9z"/></svg>';
 const POST_SVG = '<svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>';
@@ -33,13 +33,17 @@ let expanded = null;    // Members : perso dont le volet est ouvert
 const UI = loadUI();
 
 function loadUI() {
-  const d = { page: "comps", phase: PHASES.length - 1, tab: "signed", order: null, membersOrder: ["class", "player", "alpha", "spec", "level"], week: null, selected: null, month: null,
+  const d = { page: "comps", phase: PHASES.length - 1, tab: "signed", order: null, membersOrder: ["spec", "discord", "alpha", "level", "attendance"], week: null, selected: null, month: null,
               aComp: null, aTab: 0, aPhase: 0, setWin: null };
   let ui = d;
   try { ui = Object.assign(d, JSON.parse(localStorage.getItem("rp-ui2") || "{}")); } catch (e) { /* stockage indisponible */ }
   // nouveaux critères de tri ajoutés en fin de liste
   if (!ui.membersOrder.includes("level")) ui.membersOrder.push("level");
   if (!ui.membersOrder.includes("discord")) ui.membersOrder.push("discord");
+  // Members : « Player » = « Discord », « Class » compris dans « Spec » (classe puis spé) ; « Attendance » ajouté
+  ui.membersOrder = ui.membersOrder.filter(k => k !== "player" && k !== "class");
+  if (!ui.membersOrder.includes("spec")) ui.membersOrder.unshift("spec");
+  if (!ui.membersOrder.includes("attendance")) ui.membersOrder.push("attendance");
   return ui;
 }
 function saveUI() { try { localStorage.setItem("rp-ui2", JSON.stringify(UI)); } catch (e) { /* stockage indisponible */ } }
@@ -705,9 +709,16 @@ const HEAD = {
   level: u => L("Level") + " " + (u.level ?? (ST.roster[u.name] || {}).l ?? "?"),
   discord: u => u.discord || L("No Discord name"),
 };
-function sortUnits(list, order) {
+// Members : Spec = classe puis spé dans l'ordre de la classe (Holy, Protection, Retribution à la suite) ;
+// Attendance = raids faits (phase choisie dans le détail), du plus au moins
+const MCMP = Object.assign({}, CMP, {
+  spec: u => { const ci = CLASS_ORDER.indexOf(u.class), si = (SPECS[u.class] || []).findIndex(s => s[0] === u.spec);
+               return (ci < 0 ? 99 : ci) * 100 + (si < 0 ? 99 : si); },
+  attendance: u => -attendanceOf(u).n,
+});
+function sortUnits(list, order, cmp = CMP) {
   list.sort((a, b) => {
-    for (const k of order) { if (!CMP[k]) continue; const x = CMP[k](a), y = CMP[k](b); if (x !== y) return x < y ? -1 : 1; }
+    for (const k of order) { if (!cmp[k]) continue; const x = cmp[k](a), y = cmp[k](b); if (x !== y) return x < y ? -1 : 1; }
     return a.name < b.name ? -1 : 1;
   });
 }
@@ -1337,6 +1348,13 @@ function setAttPhase(i) {
   render();
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-attph]"); if (b) { e.stopPropagation(); setAttPhase(+b.dataset.attph); } });
+// Members : clic sur le titre d'une colonne = ce critère passe en tête de la priorité de tri
+document.addEventListener("click", e => {
+  const h = e.target.closest && e.target.closest("#page-members .mhead [data-msort]");
+  if (!h) return;
+  UI.membersOrder = [h.dataset.msort, ...UI.membersOrder.filter(k => k !== h.dataset.msort)];
+  saveUI(); render();
+});
 document.addEventListener("wheel", e => {
   const w = e.target.closest && e.target.closest(".attph");
   if (!w) return;
@@ -1389,8 +1407,10 @@ function talentsHtml(u) {
 function renderMembers() {
   ATT = null;
   const list = memberUnits();
-  sortUnits(list, UI.membersOrder);
+  sortUnits(list, UI.membersOrder, MCMP);
   document.querySelector('[data-chipbar="membersOrder"]').innerHTML = chipsHtml(UI.membersOrder);
+  // titres de colonne : critère de tri en tête marqué
+  document.querySelectorAll("#page-members .mhead [data-msort]").forEach(h => h.classList.toggle("on", h.dataset.msort === UI.membersOrder[0]));
   $("#mCount").textContent = L("{0} characters · {1} with Guild Tool data", list.length, list.filter(u => u.info).length);
   // pas de ligne d'en-tête par critère : l'ordre de la liste suffit ; officiers : croix pour retirer un perso de la base
   const off = isOfficerUser();
