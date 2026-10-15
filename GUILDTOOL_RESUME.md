@@ -955,7 +955,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Noms des salons à chaque Sync : route `channels`, sinon token de bot de l'exe (lecture directe de Discord).
   - Engrenage de la barre indicateur : sans marge intérieure, icône à la taille de celle des Settings (17 px).
 
-- 2026-10-15 : v2.25.1 (pas encore compilée ni publiée).
+- 2026-10-15 : v2.25.1 (exe + zip dans Cloud\public ; build.bat exclut maintenant numpy, sinon exe de 31 Mo).
   - Members (appli et jeu) : la colonne Specs montre les spés relevées dans les talents (plus la spé Raid-Helper en
     plus de la spé jouée : persos à une seule spé affichés avec deux) ; la spé de référence (tri, rôle, loot) reste
     celle de l'Event Class. Druide farouche relevé = « Feral » (les talents ne distinguent pas Guardian).
