@@ -6,6 +6,7 @@
 ## SavedVariables: GuildToolDB
 
 Data.lua
+TalentRef.lua
 Locale.lua
 Import.lua
 Core.lua

@@ -513,6 +513,8 @@ function ns:CreateFrame()
         if open then showPicker() end   -- liste ouverte : suit l'élément affiché
     end)
     self.sub = sub
+    -- engrenage : apparence de l'onglet affiché
+    self:CreateTabLook()
     -- sélecteur de phase : au milieu de la barre de Raid Comps
     self.phaseWheel = self:CreatePhaseWheel(sub)
     self.phaseWheel:SetHeight(ns.TABS_H)

@@ -206,7 +206,7 @@ function renderCraftList() {
     if (!pc) continue;
     count += pc;
     const pk = "p:" + p.n, popen = !craftCollapsed.has(pk);
-    html += `<div class="cfprof${popen ? " open" : ""}" data-cfcoll="${esc(pk)}"><span class="car"></span>${PROF_ICON[p.n] ? `<img src="${ICON_URL(PROF_ICON[p.n])}" alt="">` : ""}${esc(p.n)}<em>${pc}</em></div>`;
+    html += `<div class="cfprof${popen ? " open" : ""}" data-cfcoll="${esc(pk)}" data-cfprof="${esc(p.n)}" data-help="Right-click: expand / collapse all its categories"><span class="car"></span>${PROF_ICON[p.n] ? `<img src="${ICON_URL(PROF_ICON[p.n])}" alt="">` : ""}${esc(p.n)}<em>${pc}</em></div>`;
     if (popen) html += `<div class="cfcats">${ph}</div>`;
   }
   const scroll = box.scrollTop;
@@ -282,6 +282,19 @@ document.addEventListener("input", e => {
   craftSuggest(el);
 });
 document.addEventListener("focusin", e => { const el = e.target.closest && e.target.closest(".cfin"); if (el) craftSuggest(el); });
+// clic droit sur un métier : toutes ses catégories repliées (si l'une est ouverte), sinon toutes dépliées ;
+// le métier lui-même s'ouvre pour les montrer
+document.addEventListener("contextmenu", e => {
+  const el = e.target.closest && e.target.closest("#craftList [data-cfprof]");
+  if (!el || !CRAFTS) return;
+  e.preventDefault();
+  const prof = CRAFTS.profs.find(p => p.n === el.dataset.cfprof);
+  const keys = (prof ? prof.cats : []).map(c => "c:" + prof.n + ":" + c.n);
+  const anyOpen = keys.some(x => !craftCollapsed.has(x));
+  keys.forEach(x => { if (anyOpen) craftCollapsed.add(x); else craftCollapsed.delete(x); });
+  craftCollapsed.delete(el.dataset.cfcoll);
+  renderCraftList();
+});
 document.addEventListener("click", e => {
   const t = e.target;
   let el;

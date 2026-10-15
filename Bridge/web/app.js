@@ -389,6 +389,7 @@ function render() {
   LOCKS = [];
   SIGNED = {};
   applyAppearance();
+  if (typeof syncTabLook === "function") syncTabLook();
   // le sélecteur (mois / lockouts) ne survit pas à un changement de page
   if (render.page !== UI.page) { $("#picker").hidden = true; render.page = UI.page; }
   renderTop();
@@ -474,16 +475,22 @@ function setHighlight(h) {
 function applyAppearance() {
   const a = ST.appearance || {}, root = document.documentElement.style;
   root.setProperty("--comp-alpha", a.compAlpha ?? 0.3);
+  // réglage propre à l'onglet affiché (fenêtre d'apparence de l'onglet), sinon réglage général
+  const eff = k => ((a.tabs || {})[UI.page] || {})[k] ?? a[k];
   // Assigns : fond thématique (image du raid) à la place de l'image de fond générale
   const noBg = UI.page === "assigns" && a.assignNoBg;
-  root.setProperty("--bg-alpha", a.bg && ST.bgUrl && !noBg ? (a.bgAlpha ?? 0.6) : 0);
+  root.setProperty("--bg-alpha", a.bg && ST.bgUrl && !noBg ? (eff("bgAlpha") ?? 0.6) : 0);
   // couleurs d'alternance des lockouts (opacité 60 %)
   root.setProperty("--lock-a", (a.lockA || "#0e0f12") + "99");
   root.setProperty("--lock-b", (a.lockB || "#34363e") + "99");
-  root.setProperty("--list-glass", a.listGlass ?? 0);
+  root.setProperty("--list-glass", eff("listGlass") ?? 0);
   // fond thématique d'Assigns : même opacité que le fond général qu'il remplace
-  root.setProperty("--assign-alpha", a.bgAlpha ?? 0.6);
-  root.setProperty("--tabs-alpha", a.tabsAlpha ?? 1);
+  root.setProperty("--assign-alpha", eff("bgAlpha") ?? 0.6);
+  root.setProperty("--tabs-alpha", eff("tabsAlpha") ?? 1);
+  // Loots : fond des lignes et cadres ; Members : flou de l'image de fond des persos
+  root.setProperty("--loot-alpha", a.lootAlpha ?? 0.85);
+  root.setProperty("--loot-blur", a.lootBlur ?? 0);
+  root.setProperty("--char-blur", a.charImgBlur ?? 0);
   // Members : fond des arbres de talents, image de fond des persos
   root.setProperty("--tal-bg", a.talentBg ?? 0.35);
   root.setProperty("--char-img", a.charImgA ?? 0.5);
@@ -1365,6 +1372,48 @@ document.addEventListener("wheel", e => {
 // listes venues du Lua : tableau ou objet {1: …, 2: …}
 const asList = v => Array.isArray(v) ? v.filter(Boolean) : v && typeof v === "object" ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : [];
 
+// Place des talents relevés : référence de Wowhead (web/talentref.js, par n° de sort : arbre, rangée, colonne,
+// prérequis) ; le jeu garde des nœuds fantômes hors de la grille (doublons d'anciens talents) : un seul talent par
+// case (le plus avancé), talents inconnus de la référence à leur place relevée (au-delà de maxRow : ignorés).
+// -> [{ n, icon, p, cells: [{ ...talent, row, col, req: [rangée, colonne] }] }] x3
+function placeTalents(cls, tabs, maxRow) {
+  const ref = (typeof TALENT_REF !== "undefined" && TALENT_REF[cls]) || null;
+  const out = (ref ? ref.trees : tabs.map(t => [t.n, null])).map((tr, i) => ({ n: tr[0] || (tabs[i] || {}).n || "?", icon: tr[1], p: 0, byCell: {} }));
+  tabs.forEach((tab, ti) => {
+    for (const t of asList(tab.t)) {
+      const pos = ref && t.s ? ref.s[String(t.s)] : null;
+      const tree = pos ? pos[0] - 1 : ti, row = pos ? pos[1] : t.row, col = pos ? pos[2] : t.col;
+      if (!out[tree] || !row || row > maxRow) continue;
+      const k = row + ":" + col, cur = out[tree].byCell[k];
+      if (cur && (cur.r || 0) >= (t.r || 0)) continue;
+      out[tree].byCell[k] = { ...t, row, col, req: pos && pos[3] ? [pos[3], pos[4]] : null };
+    }
+  });
+  return out.map(t => { const cells = Object.values(t.byCell); return { n: t.n, icon: t.icon, p: cells.reduce((a, c) => a + (c.r || 0), 0), cells }; });
+}
+// Flèches des prérequis (comme la fenêtre de talents) : de la case du prérequis vers le talent, d'abord à
+// l'horizontale puis à la verticale ; dorées une fois le talent pris
+function talentArrows(cells, rows) {
+  const S = 32, H = 14, w = 4 * S - 4, h = rows * S - 4;
+  const at = (r, c) => cells.find(x => x.row === r && x.col === c);
+  let p = "";
+  for (const c of cells) {
+    if (!c.req) continue;
+    const [rr, rc] = c.req;
+    if (!at(rr, rc)) continue;
+    const x1 = (rc - 1) * S + H, y1 = (rr - 1) * S + H, x2 = (c.col - 1) * S + H, y2 = (c.row - 1) * S + H;
+    const on = (c.r || 0) > 0 ? " on" : "";
+    let d;
+    if (rr === c.row) d = `M${x1 + (x2 > x1 ? H : -H)} ${y1}H${x2 + (x2 > x1 ? -H - 3 : H + 3)}`;
+    else if (rc === c.col) d = `M${x1} ${y1 + H}V${y2 - H - 3}`;
+    else d = `M${x1 + (x2 > x1 ? H : -H)} ${y1}H${x2}V${y2 - H - 3}`;
+    p += `<path class="tarr${on}" d="${d}" marker-end="url(#${on ? "tahOn" : "tah"})"/>`;
+  }
+  if (!p) return "";
+  const mk = (id, cls) => `<marker id="${id}" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="3.2" markerHeight="3.2" orient="auto"><path class="${cls}" d="M0 0L6 3L0 6z"/></marker>`;
+  return `<svg class="tarrows" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${mk("tah", "tahd")}${mk("tahOn", "tahd on")}</defs>${p}</svg>`;
+}
+
 // Talents des deux spés : 3 arbres par spé (grille de 4 colonnes sur 7 rangs), rang / max dans chaque case
 function talentsHtml(u) {
   const specs = asList(u.info && u.info.talents);
@@ -1387,11 +1436,9 @@ function talentsHtml(u) {
     : `<button class="off" disabled>${L("Spec {0}", i + 1)} <small>(${L("none")})</small></button>`).join("");
   const note = "";
   return `<div class="mtabs">${btns}${note}</div><div class="mspecs">${[specs[cur]].map((spec, k) => { const si = cur;
-    const tabs = asList(spec.tabs);
-    const pts = tabs.map(t => t.p || 0).join(" / ");
+    const tabs = placeTalents(u.class, asList(spec.tabs), TALENT_MAX_ROW);
     const trees = tabs.map(t => {
-      // talents fantômes relevés par d'anciennes versions de l'addon (hors grille, loin sous l'arbre) : ignorés
-      const cells = asList(t.t).filter(c => (c.row || 1) <= TALENT_MAX_ROW);
+      const cells = t.cells;
       const rows = Math.max(7, ...cells.map(c => c.row || 0));
       let grid = "";
       for (let r = 1; r <= rows; r++) for (let c = 1; c <= 4; c++) {
@@ -1399,7 +1446,8 @@ function talentsHtml(u) {
         const ic = tal && sicon(tal.s);
         grid += tal ? `<span class="tal${tal.r > 0 ? " on" : ""}${tal.r > 0 && tal.r === tal.m ? " max" : ""}${ic ? " ico" : ""}"${tal.s ? ` data-spell="${tal.s}"` : ""} data-tname="${esc(tal.n)}" data-trank="${tal.r}/${tal.m}"${ic ? ` style="background-image:url('${ICON_URL(ic)}')"` : ""}>${ic ? "" : `<em>${esc(String(tal.n).split(" ").map(w => w[0]).join("").slice(0, 3))}</em>`}<i>${tal.r}/${tal.m}</i></span>` : "<span></span>";
       }
-      return `<div class="ttree"><b>${esc(t.n)} <small>${t.p || 0}</small></b><div class="tgrid" style="grid-template-rows:repeat(${rows},28px)">${grid}</div></div>`;
+      return `<div class="ttree"><b>${t.icon ? `<img class="tico" src="${ICON_URL(t.icon)}" alt="">` : ""}${esc(t.n)} <small>${t.p || 0}</small></b>
+        <div class="tgwrap">${talentArrows(cells, rows)}<div class="tgrid" style="grid-template-rows:repeat(${rows},28px)">${grid}</div></div></div>`;
     }).join("");
     return `<div class="mspec"><div class="ttrees">${trees}</div></div>`;
   }).join("")}</div>`;
@@ -2057,6 +2105,7 @@ document.addEventListener("keydown", e => {
   if (modals.length) { modals.forEach(m => { m.hidden = true; }); return; }
   if (UI.page === "assigns" && assignEscape()) return;
   if (!$("#settingsWin").hidden) { toggleSettings(false); return; }
+  if (!$("#tabLookWin").hidden) { toggleTabLook(false); return; }
   addState = null; absMode = false;
   if (ST) render();
 });
@@ -2139,14 +2188,18 @@ $("#grip").addEventListener("pointerdown", e => {
 // ------------------------------------------------------------------ palette dérivée de la couleur de base (gris « Discord » par défaut)
 const PALETTE = { head: 0.022, side: 0.03, panel: 0.055, input: 0.075, slot: 0.085, border: 0.115, hover: 0.125 };
 function applyPalette(hex) {
-  const base = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const base = rgb(hex), def = rgb("#1e1f24");
   const root = document.documentElement.style;
   const set = (name, c) => {
     root.setProperty(`--${name}`, "#" + c.map(v => v.toString(16).padStart(2, "0")).join(""));
     root.setProperty(`--${name}-rgb`, c.join(","));
   };
+  const lift = (c, f) => c.map(v => Math.round(v + (255 - v) * f));
+  // couleur de base : barres (onglets, barre indicateur de chaque onglet) et ce qui a exactement cette couleur ;
+  // panneaux, cases, bordures… gardent les teintes de la couleur par défaut
   set("bg", base);
-  for (const [name, f] of Object.entries(PALETTE)) set(name, base.map(v => Math.round(v + (255 - v) * f)));
+  for (const [name, f] of Object.entries(PALETTE)) set(name, lift(name === "head" ? base : def, f));
 }
 
 // Tuile « + » : grandes lettres « verre » (remplies de l'image floutée, alignée sur celle du morceau)

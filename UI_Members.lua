@@ -196,6 +196,10 @@ local function createDetail(parent)
     d.pic = d:CreateTexture(nil, "BACKGROUND", nil, 2)
     d.pic:SetAllPoints()
     d.pic:Hide()
+    -- version floutée (écrite par l'exe) mélangée à la nette : « Custom Background opac/blur »
+    d.picBlur = d:CreateTexture(nil, "BACKGROUND", nil, 3)
+    d.picBlur:SetAllPoints()
+    d.picBlur:Hide()
     local hb = CreateFrame("Button", nil, d)
     hb:SetSize(110, 18)
     hb:SetPoint("BOTTOMLEFT", 12, 8)
@@ -348,10 +352,102 @@ local function treeFrame(t, i)
     f.shade:SetDrawLayer("BACKGROUND", 2)
     f.shade:SetAllPoints()
     ns.Border(f, { 0.25, 0.26, 0.3 })
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetSize(16, 16)
+    f.icon:SetPoint("TOPLEFT", 8, -6)
+    f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     f.title = ns.Text(f, 11.5, 700, C.white)
-    f.title:SetPoint("TOPLEFT", 8, -7)
+    f.title:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
+    f.arrows, f.heads = {}, {}
     t.trees[i] = f
     return f
+end
+
+-- Place des talents relevés : référence de Wowhead (TalentRef.lua, par n° de sort : arbre, rangée, colonne,
+-- prérequis) ; le jeu garde des nœuds fantômes hors de la grille (doublons d'anciens talents) : un seul talent par
+-- case (le plus avancé), talents inconnus de la référence à leur place relevée (au-delà de maxRow : ignorés).
+-- -> { { n, icon, p, cells = { { tal, row, col, req = { rangée, colonne } } } } } x3
+local function placeTalents(cls, tabs, maxRow)
+    local ref = ns.TALENT_REF and ns.TALENT_REF[cls]
+    local out = {}
+    for i = 1, ref and 3 or #tabs do
+        local tr = ref and ref.trees[i]
+        out[i] = { n = tr and tr[1] or (tabs[i] and tabs[i].n) or "?", icon = tr and tr[2], p = 0, byCell = {}, cells = {} }
+    end
+    for ti, tab in ipairs(tabs) do
+        for _, tal in ipairs(tab.t or {}) do
+            local pos = ref and tal.s and ref.s[tal.s]
+            local tree = pos and pos[1] or ti
+            local row, col = pos and pos[2] or tal.row, pos and pos[3] or tal.col
+            local o = out[tree]
+            if o and row and row <= maxRow then
+                local k = row * 10 + (col or 1)
+                local cur = o.byCell[k]
+                if not cur or (cur.tal.r or 0) < (tal.r or 0) then
+                    o.byCell[k] = { tal = tal, row = row, col = col or 1, req = pos and pos[4] and { pos[4], pos[5] } or nil }
+                end
+            end
+        end
+    end
+    for _, o in ipairs(out) do
+        for _, c in pairs(o.byCell) do o.cells[#o.cells + 1] = c o.p = o.p + (c.tal.r or 0) end
+    end
+    return out
+end
+
+-- Flèches des prérequis (comme la fenêtre de talents) : de la case du prérequis vers le talent, à l'horizontale puis
+-- à la verticale ; dorées une fois le talent pris
+local function drawArrows(f, cells)
+    local at = {}
+    for _, c in ipairs(cells) do at[c.row * 10 + c.col] = c end
+    local nl, nh = 0, 0
+    local function line(x1, y1, x2, y2, on)
+        nl = nl + 1
+        local l = f.arrows[nl] or f:CreateLine(nil, "ARTWORK")
+        f.arrows[nl] = l
+        l:SetThickness(3)
+        local col = on and { 1, 0.82, 0.48, 0.9 } or { 0.8, 0.8, 0.8, 0.5 }
+        l:SetColorTexture(col[1], col[2], col[3], col[4])
+        l:SetStartPoint("TOPLEFT", f, x1, y1)
+        l:SetEndPoint("TOPLEFT", f, x2, y2)
+        l:Show()
+    end
+    local function head(x, y, dir, on)
+        nh = nh + 1
+        local h = f.heads[nh] or ns.Triangle(f, "down", 9)
+        f.heads[nh] = h
+        h:SetDrawLayer("ARTWORK", 2)
+        h:SetRotation(dir == "right" and math.pi / 2 or dir == "left" and -math.pi / 2 or 0)
+        if on then h:SetVertexColor(1, 0.82, 0.48) else h:SetVertexColor(0.8, 0.8, 0.8) end
+        h:ClearAllPoints()
+        h:SetPoint("CENTER", f, "TOPLEFT", x, y)
+        h:Show()
+    end
+    local half, step = CELL / 2, CELL + GAP
+    local cx = function(col) return 8 + (col - 1) * step + half end
+    local cy = function(row) return -26 - (row - 1) * step - half end
+    for _, c in ipairs(cells) do
+        if c.req and at[c.req[1] * 10 + c.req[2]] then
+            local rr, rc = c.req[1], c.req[2]
+            local on = (c.tal.r or 0) > 0
+            local x1, y1, x2, y2 = cx(rc), cy(rr), cx(c.col), cy(c.row)
+            if rr == c.row then
+                local dx = x2 > x1 and half or -half
+                line(x1 + dx, y1, x2 - dx - (x2 > x1 and 4 or -4), y2, on)
+                head(x2 - dx - (x2 > x1 and 2 or -2), y2, x2 > x1 and "right" or "left", on)
+            elseif rc == c.col then
+                line(x1, y1 - half, x2, y2 + half + 4, on)
+                head(x2, y2 + half + 2, "down", on)
+            else
+                local dx = x2 > x1 and half or -half
+                line(x1 + dx, y1, x2, y1, on)
+                line(x2, y1, x2, y2 + half + 4, on)
+                head(x2, y2 + half + 2, "down", on)
+            end
+        end
+    end
+    for i = nl + 1, #f.arrows do f.arrows[i]:Hide() end
+    for i = nh + 1, #f.heads do f.heads[i]:Hide() end
 end
 
 local function fillTalents(d, u, sel)
@@ -369,13 +465,12 @@ local function fillTalents(d, u, sel)
         for _, tt in ipairs(spec.tabs or {}) do pts[#pts + 1] = tt.p or 0 end
         -- au-dessus : les points par arbre (le n° de spé est déjà sur l'onglet)
         t.head:SetText("")
-        -- talents fantômes relevés par d'anciennes versions (hors grille, loin sous l'arbre) : ignorés (rangée > 9 ;
-        -- les arbres de Forever en ont 7)
-        local MAX_ROW = 9
+        -- places de la référence Wowhead ; talents fantômes (hors grille) ignorés (rangée > 9 ; Forever : 7 rangées)
+        local placed = placeTalents(u.class, spec.tabs or {}, 9)
         local rows = 7
-        for _, tt in ipairs(spec.tabs or {}) do for _, tal in ipairs(tt.t or {}) do if (tal.row or 1) <= MAX_ROW then rows = math.max(rows, tal.row or 1) end end end
+        for _, tt in ipairs(placed) do for _, c in ipairs(tt.cells) do rows = math.max(rows, c.row) end end
         local treeH = 28 + rows * (CELL + GAP) + 6
-        for ti, tt in ipairs(spec.tabs or {}) do
+        for ti, tt in ipairs(placed) do
             local f = treeFrame(t, ti)
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", (ti - 1) * (TREE_W + 8), -16)
@@ -387,12 +482,19 @@ local function fillTalents(d, u, sel)
             for _, tx in ipairs(f.bg) do tx:Hide() end
             ns.SetFont(f.title, 11.5, 700)
             f.title:SetText((tt.n or "?") .. "  |cffffd27a" .. (tt.p or 0) .. "|r")
+            -- icône de la spé devant son nom
+            f.icon:SetShown(tt.icon ~= nil)
+            if tt.icon then f.icon:SetTexture("Interface\\Icons\\" .. tt.icon) end
+            f.title:ClearAllPoints()
+            if tt.icon then f.title:SetPoint("LEFT", f.icon, "RIGHT", 6, 0) else f.title:SetPoint("TOPLEFT", 8, -7) end
             f:Show()
-            for _, tal in ipairs(tt.t or {}) do if (tal.row or 1) <= MAX_ROW then
+            drawArrows(f, tt.cells)
+            for _, pc in ipairs(tt.cells) do
+                local tal = pc.tal
                 n = n + 1
                 local c = talentCell(t, n)
                 c:ClearAllPoints()
-                c:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + ((tal.col or 1) - 1) * (CELL + GAP), -26 - ((tal.row or 1) - 1) * (CELL + GAP))
+                c:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + (pc.col - 1) * (CELL + GAP), -26 - (pc.row - 1) * (CELL + GAP))
                 c.tex:SetTexture(tal.i or 134400)
                 c.tex:SetDesaturated((tal.r or 0) == 0)
                 c.tex:SetAlpha((tal.r or 0) == 0 and 0.45 or 1)
@@ -402,11 +504,11 @@ local function fillTalents(d, u, sel)
                 local bc = (tal.r or 0) == 0 and { 0.25, 0.26, 0.3 } or (tal.r == tal.m and { 1, 0.82, 0.25 } or { 0.37, 0.83, 0.55 })
                 c.qbg:SetColorTexture(bc[1], bc[2], bc[3], 1)
                 c.tname, c.r, c.m = tal.n, tal.r, tal.m
-            end end
+            end
         end
-        for i = #(spec.tabs or {}) + 1, #t.trees do t.trees[i]:Hide() end
+        for i = #placed + 1, #t.trees do t.trees[i]:Hide() end
         -- cadre englobant : juste autour des onglets et des arbres
-        local nt = #(spec.tabs or {})
+        local nt = #placed
         d.tpanel:SetSize(20 + nt * TREE_W + math.max(0, nt - 1) * 8, 30 + 16 + treeH + 12)
         d.att:SetHeight(d.tpanel:GetHeight())
     else
@@ -709,7 +811,12 @@ local function fillDetail(d, u)
     local img = not (ns.db.appearance or {}).charImgOff and (ns.db.charImages or {})[u.name] or nil
     local hidden = (ns.db.ui.hideCharImg or {})[u.name]
     d.pic:SetShown(img ~= nil and not hidden)
-    if img then d.pic:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. img) d.pic:SetAlpha((ns.db.appearance or {}).charImgA or 0.5) end
+    local ia, ib = (ns.db.appearance or {}).charImgA or 0.5, (ns.db.appearance or {}).charImgBlur or 0
+    d.picBlur:SetShown(img ~= nil and not hidden and ib > 0)
+    if img then
+        d.pic:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. img) d.pic:SetAlpha(ia * (1 - ib))
+        d.picBlur:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. img .. "_blur") d.picBlur:SetAlpha(ia * ib)
+    end
     local mine = (ns.db.myChars or {})[u.name] ~= nil
     d.picHide:SetShown(img ~= nil and not mine)
     d.picHide.char = u.name
@@ -922,7 +1029,7 @@ end
 
 -- cadres des talents et de la présence : opacité et flou (morceau flouté du fond) réglables dans Settings
 function ns:MemberDetailFrames(d)
-    local a = self.db.appearance or {}
+    local a = self:Look()
     for _, f in ipairs({ d.tpanel, d.att }) do
         f.fill:SetColorTexture(C.panel[1], C.panel[2], C.panel[3], a.detAlpha or 0.22)
         if (a.detBlur or 0) > 0 then
@@ -936,7 +1043,7 @@ function ns:RefreshMembers()
     if not self.membersArea then return end
     self.attIdx = nil
     -- fond de la liste : opacité et flou (Settings > Members Background opac/blur)
-    local ap = self.db.appearance or {}
+    local ap = self:Look()
     self.membersVeil:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], ap.membersAlpha or 0.55)
     self:BlurBehind(self.membersBg)
     local bt = self.membersBg.blurTex

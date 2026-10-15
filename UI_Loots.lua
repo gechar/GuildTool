@@ -105,10 +105,31 @@ local function openPicker(cell, k)
     p.list()
 end
 
+-- lignes (History), cadres de joueurs et de réactions (Player), barres de raid / boss (Items) : opacité de leur
+-- fond réglable (apparence de l'onglet Loots : « List opac/blur ») ; flou : fond flouté derrière la liste
+local LOOK = {}
+local function lookFill(f)
+    ns.Fill(f, C.panel, (ns.db.appearance or {}).lootAlpha or 0.85)
+    LOOK[#LOOK + 1] = f
+    return f.bg
+end
+function ns:LootListLook()
+    local ap = self:Look()
+    for _, f in ipairs(LOOK) do f.bg:SetColorTexture(C.panel[1], C.panel[2], C.panel[3], ap.lootAlpha or 0.85) end
+    for _, area in ipairs({ self.lootsArea, self.lootsRoleArea }) do
+        if area then
+            if (ap.lootBlur or 0) > 0 then
+                self:BlurBehind(area, -6)
+                if area.blurTex and area.blurTex:IsShown() then area.blurTex:SetAlpha((ap.bgAlpha or 0.6) * ap.lootBlur) end
+            elseif area.blurTex then area.blurTex:Hide() end
+        end
+    end
+end
+
 local function newRow(parent)
     local r = CreateFrame("Frame", nil, parent)
     r:SetHeight(ROW_H)
-    ns.Fill(r, C.panel, 0.85)
+    lookFill(r)
     ns.Border(r, C.border)
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(26, 26)
@@ -420,7 +441,7 @@ end
 local function newCol(parent)
     local c = CreateFrame("Frame", nil, parent)
     c:SetWidth(COL_W)
-    ns.Fill(c, C.panel, 0.85)
+    lookFill(c)
     ns.Border(c, C.border)
     c.discord = ns.Text(c, 9.5, 600, C.mute)
     c.discord:SetPoint("TOPLEFT", 8, -6)
@@ -470,7 +491,7 @@ end
 local function newSub(parent)
     local c = CreateFrame("Frame", nil, parent)
     c:SetWidth(COL_W)
-    ns.Fill(c, C.panel, 0.85)
+    lookFill(c)
     ns.Border(c, C.border)
     c.kind = ns.Text(c, 10.5, 700)
     c.kind:SetPoint("TOPRIGHT", -8, -6)
@@ -631,7 +652,7 @@ end
 local function newBar(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetHeight(BAR_H)
-    b.fill = ns.Fill(b, C.panel, 0.9)
+    b.fill = lookFill(b)
     ns.Border(b, C.border)
     b.tri = ns.Triangle(b, "down", 11)
     b.tri:SetPoint("LEFT", 10, 0)
@@ -865,6 +886,7 @@ end
 
 function ns:RefreshLootsPage()
     local sf = self.lootsArea
+    self:LootListLook()
     if not sf then return end
     local ui = self.db.ui
     ui.lootClasses = ui.lootClasses or {}

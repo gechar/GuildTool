@@ -41,6 +41,7 @@
     <button class="btn small ibtn" id="navEditComp" data-help="Open this comp in Raid Comps"><svg viewBox="0 0 24 24"><path d="M9 2h6v13l-3 7-3-7zm1.5 1.5v2h3v-2z"/></svg><span>Edit Comp</span></button>    <span class="subinfo" id="subInfo"></span>
     <div class="phwheel" id="phaseWheel" data-help="Phase of the guild · scroll or click to change (admins)"><span class="phl">Phase</span><div class="phnums" id="phaseNums"></div></div>
     <div class="vbtns" id="viewBtns" hidden></div>
+    <button class="tbtn ico tlook" id="tabLookBtn" data-help="Appearance of this tab"><svg class="tico" viewBox="0 0 24 24"><path d="M10.2 2.5h3.6l.6 2.8 1.6.7 2.4-1.6 2.6 2.6-1.6 2.4.7 1.6 2.8.6v3.6l-2.8.6-.7 1.6 1.6 2.4-2.6 2.6-2.4-1.6-1.6.7-.6 2.8h-3.6l-.6-2.8-1.6-.7-2.4 1.6-2.6-2.6 1.6-2.4-.7-1.6-2.8-.6v-3.6l2.8-.6.7-1.6-1.6-2.4 2.6-2.6 2.4 1.6 1.6-.7z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
     <div class="lsearch" id="lootSearch" hidden><input id="lootQ" autocomplete="off" spellcheck="false"><button class="ltypebtn" id="lootTypeBtn" hidden>Type</button><div class="ltypelist" id="lootTypeList" hidden></div></div>
   </div>
   <main class="pages">
@@ -83,6 +84,12 @@
 <div class="ghost" id="ghost" hidden></div>
 <div class="chipghost" id="chipGhost" hidden></div>
 
+<div class="fwin tlwin" id="tabLookWin" hidden>
+  <div class="fwbar" id="tlBar"><span id="tlTitle">Appearance</span><button class="fwx" id="tlClose" data-help="Close (Esc)">×</button></div>
+  <div class="fwbody" id="tlBody"></div>
+  <div class="fwfoot"><button class="btn small" id="tlUndo" data-help="Ctrl+Z">Undo</button><button class="btn small" id="tlRedo" data-help="Ctrl+Y">Redo</button><span class="help">Only this tab · general settings: Settings</span></div>
+</div>
+
 <div class="fwin" id="settingsWin" hidden>
   <div class="fwbar" id="setBar"><span>Settings</span><button class="fwx" id="setClose" data-help="Close (Esc)">×</button></div>
   <div class="fwtabs" id="setTabs"><button data-stab="appearance">Appearance</button><button data-stab="phases">Phases &amp; Raids</button><button data-stab="admin">Admin</button></div>
@@ -103,7 +110,7 @@
     <div class="srow" data-help="Color of the selections, hovers and selected tabs."><span class="sl">Highlight</span>
       <input type="color" id="apHl"><input type="color" id="apHl2" data-help="Second color of the gradient"><button class="ib" id="apHlReset" data-help="Default color">↺</button></div>
     <div class="srow" data-help="Alternate progressively between two highlight colors."><span class="sl">Gradient</span><button class="switch" id="apHlGrad"><i></i></button></div>
-    <div class="srow" data-help="The other shades (bars, panels, slots, borders) are derived from it."><span class="sl">Base color</span>
+    <div class="srow" data-help="Color of the bars (tab bar, indicator bar of each tab) and of the frames that use exactly this color."><span class="sl">Base color</span>
       <input type="color" id="apBase"><button class="ib" id="apBaseReset" data-help="Default color">↺</button></div>
     <div class="srow" data-help="Alternate lockout weeks in the calendar (Wednesday to Tuesday)."><span class="sl">Lockouts</span>
       <input type="color" id="apLockA"><input type="color" id="apLockB"><button class="ib" id="apLockReset" data-help="Default colors">↺</button></div>
@@ -182,6 +189,7 @@
 
 <script src="html2canvas.min.js"></script>
 <script src="data.js"></script>
+<script src="talentref.js"></script>
 <script src="spells.js"></script>
 <script src="i18n.js"></script>
 <script src="autofill.js"></script>

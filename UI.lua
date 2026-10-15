@@ -16,11 +16,15 @@ ns.C = C
 
 -- Palette dérivée de la couleur de base (gris « Discord » par défaut) : appliquée à la création de la fenêtre
 local PALETTE = { head = 0.022, side = 0.03, panel = 0.055, input = 0.075, slot = 0.085, border = 0.115, hover = 0.125 }
+-- couleur de base : barres (onglets, barre indicateur de chaque onglet) et ce qui a exactement cette couleur ;
+-- panneaux, cases, bordures… gardent les teintes de la couleur par défaut
 function ns.ApplyPalette(hex)
     local b = ns.Hex((hex or "#1e1f24"):gsub("#", ""))
+    local d = ns.Hex("1e1f24")
     C.bg[1], C.bg[2], C.bg[3] = b[1], b[2], b[3]
     for name, f in pairs(PALETTE) do
-        C[name][1], C[name][2], C[name][3] = b[1] + (1 - b[1]) * f, b[2] + (1 - b[2]) * f, b[3] + (1 - b[3]) * f
+        local s = name == "head" and b or d
+        C[name][1], C[name][2], C[name][3] = s[1] + (1 - s[1]) * f, s[2] + (1 - s[2]) * f, s[3] + (1 - s[3]) * f
     end
 end
 

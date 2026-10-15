@@ -15,6 +15,8 @@ function updateUndo() {
   const b = $("#setUndo"), last = UNDO[UNDO.length - 1];
   b.disabled = !last;
   $("#setRedo").disabled = !REDO.length;
+  $("#tlUndo").disabled = !last;
+  $("#tlRedo").disabled = !REDO.length;
   $("#undoInfo").textContent = last ? L("Undo: {0}", L(last.label)) : "";
 }
 async function settingsUndo(redo) {
@@ -30,7 +32,7 @@ $("#setRedo").addEventListener("click", () => settingsUndo(true));
 const typingIn = el => el.tagName === "TEXTAREA" || el.tagName === "SELECT"
   || (el.tagName === "INPUT" && !["range", "color", "checkbox", "radio", "button"].includes(el.type));
 document.addEventListener("keydown", e => {
-  if ($("#settingsWin").hidden || !e.ctrlKey || typingIn(e.target)) return;
+  if (($("#settingsWin").hidden && $("#tabLookWin").hidden) || !e.ctrlKey || typingIn(e.target)) return;
   const k = e.key.toLowerCase();
   if (k === "z" || k === "y") { e.preventDefault(); settingsUndo(k === "y"); }
 });
@@ -101,6 +103,7 @@ function fillSettings() {
   renderPhaseEditor();
   if (!$("#fadeEd").hidden) renderFadeEd();
   updateUndo();
+  if (!$("#tabLookWin").hidden) renderTabLook();
 }
 
 // ---------- onglets : Appearance, Phases & Raids, Admin
@@ -388,22 +391,42 @@ function setAppearance(values, label, noUndo) {
 const SLIDER = { detAlpha: ["Char details opac/blur", 0.22], detBlur: ["Char details opac/blur", 0], membersAlpha: ["Members Background opac/blur", 0.55],
                  membersBlur: ["Members Background opac/blur", 0.6], compAlpha: ["Comp images", 0.3], listGlass: ["List/Tab Blurred", 0], bgAlpha: ["Background opacity", 0.6],
                  assignAlpha: ["Assigns image", 0.5], tabsAlpha: ["List/Tab opacity", 1], talentBg: ["Talent background", 0.35],
-                 charImgA: ["User custom image opacity", 0.5] };
+                 charImgA: ["Custom Background opac/blur", 0.5], charImgBlur: ["Custom Background opac/blur", 0],
+                 lootAlpha: ["List opac/blur", 0.85], lootBlur: ["List opac/blur", 0] };
+// réglage d'un onglet : clé « t.<onglet>.<clé> » (appearance.tabs[onglet][clé]) ; sans valeur propre, le réglage général
+const tabKey = k => { const m = /^t\.([a-z]+)\.(\w+)$/.exec(k || ""); return m ? { page: m[1], key: m[2] } : null; };
+const sliderMeta = k => SLIDER[(tabKey(k) || {}).key || k];
+function aGet(k) {
+  const t = tabKey(k), a = ST.appearance || {};
+  if (t) { const v = ((a.tabs || {})[t.page] || {})[t.key]; return v ?? aGet(t.key); }
+  return a[k] ?? (SLIDER[k] ? SLIDER[k][1] : undefined);
+}
+// valeurs à enregistrer pour une clé (réglage d'un onglet : tout l'objet « tabs », copié)
+function aValues(k, v) {
+  const t = tabKey(k);
+  if (!t) return { [k]: v };
+  const tabs = JSON.parse(JSON.stringify((ST.appearance || {}).tabs || {}));
+  tabs[t.page] = { ...(tabs[t.page] || {}), [t.key]: v };
+  return { tabs };
+}
 function updateSlider(el) {
-  const k = el.dataset.key, v = Math.round((ST.appearance[k] ?? SLIDER[k][1]) * 100);
+  const k = el.dataset.key, meta = sliderMeta(k), v = Math.round((aGet(k) ?? meta[1]) * 100);
   if (!el.firstChild) {
     el.innerHTML = `<span class="pct" tabindex="0"></span><input type="range" min="0" max="100">`;
     const range = el.querySelector("input");
-    range.addEventListener("pointerdown", () => { range._start = ST.appearance[k]; });
+    // champ réellement enregistré (« tabs » pour un réglage d'onglet) : remis tel quel avant l'enregistrement annulable
+    const field = tabKey(k) ? "tabs" : k;
+    const snap = () => JSON.parse(JSON.stringify(ST.appearance[field] ?? null));
+    range.addEventListener("pointerdown", () => { range._start = snap(); range._has = true; });
     range.addEventListener("input", () => {
-      if (range._start === undefined) range._start = ST.appearance[k];
-      ST.appearance[k] = range.value / 100; applyAppearance(); el.querySelector(".pct").textContent = range.value + "%";
+      if (!range._has) { range._start = snap(); range._has = true; }
+      Object.assign(ST.appearance, aValues(k, range.value / 100)); applyAppearance(); el.querySelector(".pct").textContent = range.value + "%";
     });
     range.addEventListener("change", () => {
-      const start = range._start; range._start = undefined;
-      ST.appearance[k] = start;
+      const start = range._start; range._has = false;
+      if (start === null) delete ST.appearance[field]; else ST.appearance[field] = start;
       range.blur();   // les flèches du clavier ne bougent plus le curseur sans annulation
-      setAppearance({ [k]: range.value / 100 }, SLIDER[k][0]);
+      setAppearance(aValues(k, range.value / 100), meta[0]);
     });
     el.querySelector(".pct").addEventListener("click", () => editPct(el));
   }
@@ -413,7 +436,7 @@ function updateSlider(el) {
 function editPct(el) {
   const k = el.dataset.key, pct = el.querySelector(".pct");
   if (pct.querySelector("input")) return;
-  const old = Math.round((ST.appearance[k] ?? 0) * 100);
+  const old = Math.round((aGet(k) ?? 0) * 100);
   pct.innerHTML = `<input value="${old}" maxlength="3">`;
   const inp = pct.querySelector("input");
   inp.focus(); inp.select();
@@ -423,7 +446,7 @@ function editPct(el) {
     done = true;
     const v = Math.max(0, Math.min(100, parseInt(inp.value, 10)));
     pct.textContent = old + "%";
-    if (ok && !isNaN(v) && v !== old) setAppearance({ [k]: v / 100 }, SLIDER[k][0]);
+    if (ok && !isNaN(v) && v !== old) setAppearance(aValues(k, v / 100), sliderMeta(k)[0]);
   };
   inp.addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); finish(true); }
@@ -454,6 +477,98 @@ $("#apHlGrad").addEventListener("click", () => setAppearance({ hlGrad: !ST.appea
 $("#apBaseReset").addEventListener("click", () => setAppearance({ base: "#1e1f24" }, "Base color"));
 $("#apLockReset").addEventListener("click", () => setAppearance({ lockA: "#0e0f12", lockB: "#34363e" }, "Lockout colors"));
 $("#apLang").addEventListener("click", () => setAppearance({ lang: LANG === "fr" ? "en" : "fr" }, "Language"));
+
+// ---------- apparence d'un onglet : engrenage de la barre indicateur -> fenêtre avec les réglages qui touchent cet
+// onglet ; ceux qui touchent tous les onglets (fond, barre d'onglets) y sont propres à l'onglet (appearance.tabs)
+const PAGE_NAME = { calendar: "Calendar", comps: "Compos", assigns: "Assigns", members: "Members", loots: "Loots", craft: "Craft" };
+let tlPage = null;
+function tabLookHtml(page) {
+  const a = ST.appearance || {};
+  const help = t => `data-help="${esc(L(t))}"`;
+  const sl = (label, keys, h) => `<div class="srow${keys.length > 1 ? " two" : ""}" ${help(h)}><span class="sl">${L(label)}</span>${keys.map(k => `<span class="slider" data-key="${k}"></span>`).join("")}</div>`;
+  const sw = (label, key, on, h) => `<div class="srow" ${help(h)}><span class="sl">${L(label)}</span><button class="switch${on ? " on" : ""}" data-tlsw="${key}"><i></i></button></div>`;
+  const own = k => `t.${page}.${k}`;
+  let h = sl("Background opacity", [own("bgAlpha")], "Opacity of the window background image in this tab only.")
+    + sl("List/Tab opac/blur", [own("tabsAlpha"), own("listGlass")], "Opacity and blur of the tab bar (and of the list of this tab) in this tab only.");
+  if (page === "calendar") h += `<div class="srow" ${help("Alternate lockout weeks in the calendar (Wednesday to Tuesday).")}><span class="sl">${L("Lockouts")}</span>
+      <input type="color" data-tlcol="lockA" value="${esc(a.lockA || "#0e0f12")}"><input type="color" data-tlcol="lockB" value="${esc(a.lockB || "#34363e")}"></div>`;
+  if (page === "comps") h += sl("Comp images", ["compAlpha"], "Opacity of the raid image behind each comp.");
+  if (page === "assigns") h += sw("Assign's Thematic Background", "assignNoBg", !!a.assignNoBg, "In the Assigns tab, the window background becomes the image of the raid instead of the general background.")
+    + `<div class="srow" ${help("Place the raid image behind the whole window (blue frame) and the zone that fades out.")}><span class="sl">${L("Assign background")}</span><button class="btn small" data-tlplace="1">${L("Placement")}</button></div>`;
+  if (page === "members") {
+    h += sl("Members Background opac/blur", ["membersAlpha", "membersBlur"], "Members: opacity and blur of the background of the character list.")
+      + sl("Char details opac/blur", ["detAlpha", "detBlur"], "Members, character details: opacity and blur of the frames of the talents and of the attendance.")
+      + sl("Talent background", ["talentBg"], "Opacity of the talent tree backgrounds (Members, character details).")
+      + sw("Members custom background", "charImgOn", !a.charImgOff, "Show the background pictures chosen by the players for their characters (Members, character details).");
+    if (!a.charImgOff) h += sl("Custom Background opac/blur", ["charImgA", "charImgBlur"], "Opacity and blur of the background picture of a character (Members, character details).");
+  }
+  if (page === "loots") h += sl("List opac/blur", ["lootAlpha", "lootBlur"], "Opacity and blur of the item lines (History), of the raid and boss bars (Items) and of the player frames (Player).");
+  return h;
+}
+function renderTabLook() {
+  const w = $("#tabLookWin");
+  tlPage = UI.page;
+  $("#tlTitle").textContent = L("Appearance") + " · " + L(PAGE_NAME[tlPage] || tlPage);
+  if ($("#tlBody").contains(document.activeElement) && document.activeElement.type === "color") return;
+  $("#tlBody").innerHTML = tabLookHtml(tlPage);
+  w.querySelectorAll(".slider").forEach(updateSlider);
+  updateUndo();
+}
+// onglet changé fenêtre ouverte : ses réglages à lui
+function syncTabLook() { if (!$("#tabLookWin").hidden && tlPage !== UI.page) renderTabLook(); }
+function toggleTabLook(show) {
+  const w = $("#tabLookWin");
+  show = show ?? w.hidden;
+  if (show) {
+    const p = UI.tlWin || { x: innerWidth - 430, y: 96 };
+    Object.assign(w.style, { left: Math.max(0, Math.min(p.x, innerWidth - 410)) + "px", top: Math.max(0, Math.min(p.y, innerHeight - 120)) + "px" });
+    w.hidden = false;
+    renderTabLook();
+  } else w.hidden = true;
+  hideTip();
+}
+$("#tabLookBtn").addEventListener("click", () => toggleTabLook());
+$("#tlClose").addEventListener("click", () => toggleTabLook(false));
+$("#tlUndo").addEventListener("click", () => settingsUndo(false));
+$("#tlRedo").addEventListener("click", () => settingsUndo(true));
+$("#tlBar").addEventListener("pointerdown", e => {
+  if (e.target.closest("button")) return;
+  e.preventDefault();
+  const w = $("#tabLookWin"), sx = e.clientX, sy = e.clientY, x0 = w.offsetLeft, y0 = w.offsetTop;
+  const move = ev => { UI.tlWin = { x: x0 + ev.clientX - sx, y: y0 + ev.clientY - sy }; w.style.left = UI.tlWin.x + "px"; w.style.top = UI.tlWin.y + "px"; };
+  const up = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); saveUI(); };
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", up);
+});
+$("#tlBody").addEventListener("click", e => {
+  const s = e.target.closest("[data-tlsw]");
+  if (s) {
+    const k = s.dataset.tlsw;
+    if (k === "charImgOn") setAppearance({ charImgOff: !ST.appearance.charImgOff }, "Members custom background");
+    else setAppearance({ [k]: !ST.appearance[k] }, k === "assignNoBg" ? "Assign's Thematic Background" : k);
+    return;
+  }
+  // placement de l'image du raid : éditeur des Settings (onglet Appearance)
+  if (e.target.closest("[data-tlplace]")) {
+    toggleSettings(true); showSetTab("appearance");
+    $("#fadeEd").hidden = false; renderFadeEd();
+    $("#fadeEd").scrollIntoView({ block: "nearest" });
+  }
+});
+$("#tlBody").addEventListener("input", e => {
+  const c = e.target.closest("[data-tlcol]");
+  if (!c) return;
+  if (c._start === undefined) c._start = ST.appearance[c.dataset.tlcol];
+  ST.appearance[c.dataset.tlcol] = c.value; applyAppearance();
+});
+$("#tlBody").addEventListener("change", e => {
+  const c = e.target.closest("[data-tlcol]");
+  if (!c) return;
+  const k = c.dataset.tlcol, start = c._start ?? ST.appearance[k];
+  c._start = undefined;
+  ST.appearance[k] = start;
+  setAppearance({ [k]: c.value }, "Lockout colors");
+});
 $("#apNoBg").addEventListener("click", () => setAppearance({ assignNoBg: !ST.appearance.assignNoBg }, "Assign's Thematic Background"));
 $("#apCharImg").addEventListener("click", () => setAppearance({ charImgOff: !ST.appearance.charImgOff }, "Members custom background"));
 

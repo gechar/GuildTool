@@ -999,7 +999,7 @@ function ns:RefreshAssigns()
     local file = full and (MEDIA .. full)
     local aspect = raid and (raid.fullAspect or raid.aspect)
     local fade = raid and raid.fade and (MEDIA .. raid.fade)
-    local ap, W, H = self.db.appearance, a.win:GetWidth(), a.win:GetHeight()
+    local ap, W, H = self:Look(), a.win:GetWidth(), a.win:GetHeight()
     local g = ap.listGlass or 0
     local view = raid and raid.view
     -- fond thématique (option « Assign's Thematic Background ») : sinon le fond général reste

@@ -29,7 +29,7 @@ function ns:BlurBehind(region, sublevel)
         region.blurTex = t
         self.blurTextures[#self.blurTextures + 1] = t
     end
-    local a, f = self.db.appearance, self.frame
+    local a, f = self:Look(), self.frame
     -- fond thématique d'Assigns : l'image du raid passe sous les bandeaux, pas le fond général flouté
     if not a.bg or not region:GetLeft() or (a.assignNoBg and self.db.ui.page == "assigns") then t:Hide() return end
     local fl, ft, fw, fh = f:GetLeft() + 1, f:GetTop() - 1, f:GetWidth() - 2, f:GetHeight() - 2
@@ -44,7 +44,7 @@ function ns:BlurBehind(region, sublevel)
 end
 
 function ns:ApplyAppearance()
-    local a = self.db.appearance
+    local a = self:Look()
     -- Assigns : fond thématique (image du raid sur toute la fenêtre) à la place de l'image de fond générale
     if self.asg and (self.db.ui.page ~= "assigns" or not a.assignNoBg) then self.asg.img.clip:Hide() self.asg.bar.glass.clip:Hide() end
     if a.bg and not (a.assignNoBg and self.db.ui.page == "assigns") then
@@ -77,11 +77,14 @@ function ns:ApplyAppearance()
             if self.side.blurTex:IsShown() then self.side.blurTex:SetAlpha((a.bgAlpha or 0.6) * g) end
         elseif self.side.blurTex then self.side.blurTex:Hide() end
     end
+    -- fenêtre d'apparence de l'onglet ouverte et onglet changé : ses réglages à lui
+    if self.tabLook and self.tabLook:IsShown() and self.tabLook.page ~= self.db.ui.page then self:FillTabLook() end
 end
 
 -- Après un curseur d'apparence : fond, images ; la page Assigns (image du raid, barre d'onglets) est redessinée
 function ns:AppearanceChanged()
     self:ApplyAppearance()
+    if self.db.ui.page == "loots" and self.LootListLook then self:LootListLook() end
     if self.db.ui.page == "assigns" and self.RefreshAssigns then self:RefreshAssigns() end
     -- Members : fond de la liste, détail (talents, cadres, image du joueur)
     if self.db.ui.page == "members" and self.RefreshMembers then self:RefreshMembers() end
@@ -94,7 +97,7 @@ end
 local UNDO = {}
 
 function ns:SetAppearanceUndo(key, value, label)
-    local prev = self.db.appearance[key]
+    local prev = self:RawAppearance(key)
     if prev == value then return end
     local last = UNDO[#UNDO]
     if not (last and last.key == key and GetTime() - last.t < 1.5) then
@@ -127,7 +130,9 @@ end
 function ns:UndoSetting()
     local u = table.remove(UNDO)
     if not u then return end
-    for k, v in pairs(u.multi or { [u.key] = u.prev }) do self:SetAppearance(k, v) end
+    -- (réglage d'onglet sans valeur propre avant : prev = nil, remis à nil -> le réglage général reprend)
+    if u.multi then for k, v in pairs(u.multi) do self:SetAppearance(k, v) end
+    else self:SetAppearance(u.key, u.prev) end
     self:UpdateSettings()
     self:Refresh()
 end
@@ -147,10 +152,11 @@ end
 ---------------------------------------------------------------------------
 -- Curseur compact : « 30% » devant un petit curseur ; clic sur le nombre = saisie (Entrée valide, Échap annule)
 ---------------------------------------------------------------------------
-local function miniSlider(row, key, def, label, x)
+local function miniSlider(row, key, def, label, x, w)
+    w = w or 80
     local s = CreateFrame("Slider", nil, row)
     s:SetOrientation("HORIZONTAL")
-    s:SetSize(80, 14)
+    s:SetSize(w, 14)
     s:SetPoint("RIGHT", x or -4, 0)
     s:SetMinMaxValues(0, 100)
     s:SetValueStep(1)
@@ -183,7 +189,7 @@ local function miniSlider(row, key, def, label, x)
     eb:Hide()
     local function show(v)
         pct.text:SetText(math.floor(v + 0.5) .. "%")
-        s.fill:SetWidth(math.max(1, 80 * v / 100))
+        s.fill:SetWidth(math.max(1, w * v / 100))
     end
     s:SetScript("OnValueChanged", function(_, v, user)
         show(v)
@@ -217,7 +223,7 @@ local function miniSlider(row, key, def, label, x)
     eb:SetScript("OnEditFocusLost", close)
     -- plusieurs curseurs sur une ligne : chacun se met à jour
     local prev = row.Update
-    function row:Update() if prev then prev(self) end local v = (ns.db.appearance[key] or def) * 100 s:SetValue(v) show(v) end
+    function row:Update() if prev then prev(self) end local v = ns:AGet(key, def) * 100 s:SetValue(v) show(v) end
     help(s, row.helpText)
     help(pct, row.helpText)
     return s
@@ -228,6 +234,8 @@ end
 -- croix et Échap pour la fermer, Undo à la place de Save
 ---------------------------------------------------------------------------
 local ROW_H = 28
+-- deux curseurs sur une ligne (opac/blur) : plus étroits, le nom du réglage a plus de place
+local TWO_W, TWO_X = 50, -110
 
 local function swatch(parent, key)
     local sw = CreateFrame("Button", nil, parent)
@@ -467,8 +475,8 @@ function ns:CreateSettings(f)
     w.rows[#w.rows + 1] = cr
     -- liste des persos (Compos) et barre des onglets d'Assigns : opacité / flou sur une ligne
     local gr = row("List/Tab opac/blur", "Opacity and blur of the character list (Raid Comps) and of the Assigns tabs bar. Lower the opacity with some blur for a glass look.")
-    miniSlider(gr, "listGlass", 0, "List/Tab opac/blur")
-    miniSlider(gr, "tabsAlpha", 1, "List/Tab opac/blur", -140)
+    miniSlider(gr, "listGlass", 0, "List/Tab opac/blur", nil, TWO_W)
+    miniSlider(gr, "tabsAlpha", 1, "List/Tab opac/blur", TWO_X, TWO_W)
     w.rows[#w.rows + 1] = gr
     -- opacité du fond général, et de l'image du raid quand le fond thématique d'Assigns la remplace
     local bgr = row("Background opacity", "Opacity of the window background image (and of the raid image when the Assigns thematic background is on). The images are chosen in Guild Tool (Settings).")
@@ -480,8 +488,8 @@ function ns:CreateSettings(f)
     w.rows[#w.rows + 1] = tbr
     -- Members : fond de la liste (opacité / flou), images de fond choisies par les joueurs (interrupteur)
     local mbr = row("Members Background opac/blur", "Members: opacity and blur of the background of the character list.")
-    miniSlider(mbr, "membersBlur", 0.6, "Members Background opac/blur")
-    miniSlider(mbr, "membersAlpha", 0.55, "Members Background opac/blur", -140)
+    miniSlider(mbr, "membersBlur", 0.6, "Members Background opac/blur", nil, TWO_W)
+    miniSlider(mbr, "membersAlpha", 0.55, "Members Background opac/blur", TWO_X, TWO_W)
     w.rows[#w.rows + 1] = mbr
     local cir = row("Members custom background", "Show the background pictures chosen by the players for their characters (Members, character details).")
     local csw = CreateFrame("Button", nil, cir)
@@ -507,8 +515,8 @@ function ns:CreateSettings(f)
     w.rows[#w.rows + 1] = cir
     -- détail des persos : opacité et flou des cadres des talents et de la présence (deux curseurs côte à côte)
     local dr = row("Char details opac/blur", "Members, character details: opacity and blur of the frames of the talents and of the attendance.")
-    miniSlider(dr, "detBlur", 0, "Char details opac/blur")
-    miniSlider(dr, "detAlpha", 0.22, "Char details opac/blur", -140)
+    miniSlider(dr, "detBlur", 0, "Char details opac/blur", nil, TWO_W)
+    miniSlider(dr, "detAlpha", 0.22, "Char details opac/blur", TWO_X, TWO_W)
     w.rows[#w.rows + 1] = dr
     -- fond thématique d'Assigns : interrupteur on/off (fond général ↔ image du raid)
     local nr = row("Assign's Thematic Background", "In the Assigns tab, the window background becomes the image of the raid instead of the general background.")
@@ -678,14 +686,172 @@ end
 
 function ns:SaveSettingsRect() end -- la position est déjà dans db.ui.setWin
 
-function ns:UpdateSwatches()
-    for _, sw in ipairs(self.settingsPage.swatches) do
+function ns:UpdateSwatches(win)
+    for _, sw in ipairs((win or self.settingsPage).swatches) do
         local c = ns.Hex((self.db.appearance[sw.key] or "#000000"):gsub("#", ""))
         sw.tex:SetColorTexture(c[1], c[2], c[3])
     end
 end
 
+-- Apparence d'un onglet : engrenage à droite de la barre indicateur -> fenêtre des réglages qui touchent cet onglet ;
+-- ceux qui touchent tous les onglets (fond, barre d'onglets) y sont propres à l'onglet (appearance.tabs)
+local TL_NAME = { calendar = "Calendar", comps = "Raid Comps", assigns = "Assigns", members = "Members", loots = "Loots" }
+local function tlSwitch(row, isOn, onClick)
+    local sw = CreateFrame("Button", nil, row)
+    sw:SetSize(30, 16)
+    sw:SetPoint("RIGHT", -4, 0)
+    sw.track = ns.Tex(sw, C.border, "ARTWORK")
+    sw.track:SetAllPoints()
+    sw.knob = ns.Tex(sw, C.mute, "OVERLAY")
+    sw.knob:SetSize(12, 12)
+    sw:SetScript("OnClick", onClick)
+    local prev = row.Update
+    function row:Update()
+        if prev then prev(self) end
+        local on = isOn()
+        sw.knob:ClearAllPoints()
+        sw.knob:SetPoint(on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+        local c, k = on and C.accent or C.border, on and C.white or C.mute
+        sw.track:SetColorTexture(c[1], c[2], c[3])
+        sw.knob:SetColorTexture(k[1], k[2], k[3])
+    end
+end
+local function tlBuild(w, page)
+    local box = CreateFrame("Frame", nil, w)
+    box:SetPoint("TOPLEFT", 1, -30)
+    box:SetPoint("TOPRIGHT", -1, -30)
+    box.rows = {}
+    local y = 6
+    local function row(label, helpText, cond)
+        local r = CreateFrame("Frame", nil, box)
+        r:SetHeight(ROW_H)
+        r:EnableMouse(true)
+        r.helpText = helpText
+        r.cond = cond
+        r.label = ns.Text(r, 12, 600)
+        r.label:SetPoint("LEFT", 0, 0)
+        r.label:SetText(ns.L(label))
+        help(r, helpText)
+        box.rows[#box.rows + 1] = r
+        return r
+    end
+    local own = function(k) return "t." .. page .. "." .. k end
+    miniSlider(row("Background opacity", "Opacity of the window background image in this tab only."), own("bgAlpha"), 0.6, "Background opacity")
+    local lt = row("List/Tab opac/blur", "Opacity and blur of the tab bar (and of the list of this tab) in this tab only.")
+    miniSlider(lt, own("listGlass"), 0, "List/Tab opac/blur", nil, TWO_W)
+    miniSlider(lt, own("tabsAlpha"), 1, "List/Tab opac/blur", TWO_X, TWO_W)
+    if page == "calendar" then
+        local kr = row("Lockouts", "Alternate lockout weeks in the calendar (Wednesday to Tuesday).")
+        local kb = swatch(kr, "lockB") kb:SetPoint("RIGHT", -4, 0)
+        local ka = swatch(kr, "lockA") ka:SetPoint("RIGHT", kb, "LEFT", -4, 0)
+        w.swatches[#w.swatches + 1] = ka
+        w.swatches[#w.swatches + 1] = kb
+    elseif page == "comps" then
+        miniSlider(row("Comp images", "Opacity of the raid image behind each comp."), "compAlpha", 0.3, "Comp images")
+    elseif page == "assigns" then
+        tlSwitch(row("Assign's Thematic Background", "In the Assigns tab, the window background becomes the image of the raid instead of the general background. The placement of the image is edited in Guild Tool."),
+            function() return ns.db.appearance.assignNoBg and true or false end,
+            function() ns:SetAppearanceUndo("assignNoBg", not ns.db.appearance.assignNoBg, "Assign's Thematic Background") ns:AppearanceChanged() end)
+    elseif page == "members" then
+        local mb = row("Members Background opac/blur", "Members: opacity and blur of the background of the character list.")
+        miniSlider(mb, "membersBlur", 0.6, "Members Background opac/blur", nil, TWO_W)
+        miniSlider(mb, "membersAlpha", 0.55, "Members Background opac/blur", TWO_X, TWO_W)
+        local dr = row("Char details opac/blur", "Members, character details: opacity and blur of the frames of the talents and of the attendance.")
+        miniSlider(dr, "detBlur", 0, "Char details opac/blur", nil, TWO_W)
+        miniSlider(dr, "detAlpha", 0.22, "Char details opac/blur", TWO_X, TWO_W)
+        miniSlider(row("Talent background", "Opacity of the talent tree backgrounds (Members, character details)."), "talentBg", 0.35, "Talent background")
+        tlSwitch(row("Members custom background", "Show the background pictures chosen by the players for their characters (Members, character details)."),
+            function() return not ns.db.appearance.charImgOff end,
+            function() ns:SetAppearanceUndo("charImgOff", not ns.db.appearance.charImgOff, "Members custom background") ns:AppearanceChanged() end)
+        -- seulement si l'interrupteur est actif
+        local cb = row("Custom Background opac/blur", "Opacity and blur of the background picture of a character (Members, character details).",
+            function() return not ns.db.appearance.charImgOff end)
+        miniSlider(cb, "charImgBlur", 0, "Custom Background opac/blur", nil, TWO_W)
+        miniSlider(cb, "charImgA", 0.5, "Custom Background opac/blur", TWO_X, TWO_W)
+    elseif page == "loots" then
+        local lr = row("List opac/blur", "Opacity and blur of the item lines (History), of the raid and boss bars (Items) and of the player frames (Player).")
+        miniSlider(lr, "lootBlur", 0, "List opac/blur", nil, TWO_W)
+        miniSlider(lr, "lootAlpha", 0.85, "List opac/blur", TWO_X, TWO_W)
+    end
+    function box:Layout()
+        local yy = 6
+        for _, r in ipairs(self.rows) do
+            local show = not r.cond or r.cond()
+            r:SetShown(show)
+            if show then
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", 10, -yy) r:SetPoint("TOPRIGHT", -10, -yy)
+                yy = yy + ROW_H
+            end
+        end
+        self:SetHeight(yy + 6)
+        return yy + 6
+    end
+    return box
+end
+function ns:CreateTabLook()
+    local w = CreateFrame("Frame", nil, self.frame)
+    w:SetFrameLevel(self.frame:GetFrameLevel() + 80)
+    w:SetSize(380, 200)
+    w:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -10, -ns.BODY_TOP - 6)
+    w:EnableMouse(true)
+    ns.Fill(w, C.bg, 0.97)
+    ns.Border(w, C.hl)
+    ns.HighlightBorder(w)
+    w:Hide()
+    local bar = CreateFrame("Frame", nil, w)
+    bar:SetPoint("TOPLEFT", 1, -1) bar:SetPoint("TOPRIGHT", -1, -1)
+    bar:SetHeight(28)
+    ns.Fill(bar, C.head)
+    w.title = ns.Text(bar, 12.5, 700, C.white)
+    w.title:SetPoint("LEFT", 10, 0)
+    local close = ns.IconButton(bar, "×", 22, ns.L("Close (Esc)"))
+    close:SetPoint("RIGHT", -3, 0)
+    close:SetScript("OnClick", function() w:Hide() end)
+    w.note = ns.Text(w, 10, 400, C.mute)
+    w.note:SetPoint("BOTTOMLEFT", 10, 8)
+    w.swatches, w.boxes = {}, {}
+    w:EnableKeyboard(true)
+    w:SetScript("OnKeyDown", function(f, key)
+        if InCombatLockdown() then return end
+        if key == "ESCAPE" then f:SetPropagateKeyboardInput(false) f:Hide() else f:SetPropagateKeyboardInput(true) end
+    end)
+    self.tabLook = w
+    -- engrenage à droite de la barre indicateur ; le texte d'info de la barre passe à sa gauche
+    local b = ns.IconBox(self.sub, "Interface\\AddOns\\GuildTool\\media\\gear", "Appearance of this tab", 28, 24)
+    b:SetPoint("RIGHT", -6, 0)
+    b:SetScript("OnClick", function() if w:IsShown() and w.page == ns.db.ui.page then w:Hide() else ns:FillTabLook() end end)
+    self.sub.info:ClearAllPoints()
+    self.sub.info:SetPoint("RIGHT", b, "LEFT", -10, 0)
+    self.tabLookBtn = b
+end
+-- contenu de la fenêtre pour l'onglet affiché (construit une fois par onglet)
+function ns:FillTabLook()
+    local w = self.tabLook
+    if not w then return end
+    local page = self.db.ui.page
+    w.page = page
+    for p, box in pairs(w.boxes) do box:SetShown(p == page) end
+    w.boxes[page] = w.boxes[page] or tlBuild(w, page)
+    local box = w.boxes[page]
+    box:Show()
+    ns.SetFont(w.title, 12.5, 700)
+    w.title:SetText(ns.L("Appearance") .. "  ·  " .. ns.L(TL_NAME[page] or page))
+    ns.SetFont(w.note, 10, 400)
+    w.note:SetText(ns.L("Only this tab · general settings: Settings"))
+    local h = box:Layout()
+    w:SetHeight(30 + h + 26)
+    w:Show()
+    self:UpdateSwatches(w)
+    for _, r in ipairs(box.rows) do if r.Update then r:Update() end end
+end
+
 function ns:UpdateSettings()
+    -- fenêtre d'apparence de l'onglet ouverte : ses curseurs suivent (Undo, changements)
+    local tl = self.tabLook
+    if tl and tl:IsShown() then
+        if tl.page ~= self.db.ui.page then tl:Hide() else self:FillTabLook() end
+    end
     local w = self.settingsPage
     if not (w and w:IsShown()) then return end
     self:UpdateSwatches()

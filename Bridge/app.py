@@ -25,7 +25,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.23.0"
+APP_VERSION = "2.24.0"
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
@@ -61,7 +61,9 @@ DEFAULT_CONFIG = {
     "appearance": {"compAlpha": 0.3, "bgAlpha": 0.6, "bg": False, "lockA": "#0e0f12", "lockB": "#34363e",
                    # Members : fond des arbres de talents, image de fond des persos
                    "talentBg": 0.35, "charImgA": 0.5, "detAlpha": 0.22, "detBlur": 0.0, "membersAlpha": 0.55, "membersBlur": 0.6,
-                   "charImgOff": False,
+                   "charImgOff": False, "charImgBlur": 0.0,
+                   # Loots : fond des lignes et cadres ; réglages propres à un onglet {onglet: {bgAlpha, tabsAlpha, listGlass}}
+                   "lootAlpha": 0.85, "lootBlur": 0.0, "tabs": {},
                    "listGlass": 0.0, "base": "#1e1f24", "lang": "en",
                    # Assigns : opacité de l'image du raid et du fond de la barre des sous-onglets ; couleur du surlignage des onglets
                    "assignAlpha": 0.5, "tabsAlpha": 1.0, "hl": "#6f7cff", "hl2": "#3fc7eb", "hlGrad": False,
@@ -225,6 +227,21 @@ def _signature(value):
     return hashlib.sha1(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
+TAB_PAGES = ("calendar", "comps", "assigns", "members", "loots", "craft")
+TAB_KEYS = ("bgAlpha", "tabsAlpha", "listGlass")
+
+
+def _clean_tabs(tabs):
+    """Réglages d'apparence propres à un onglet : {onglet: {bgAlpha, tabsAlpha, listGlass}} (0 à 1)."""
+    out = {}
+    for page, vals in (tabs or {}).items():
+        if page in TAB_PAGES and isinstance(vals, dict):
+            v = {k: max(0.0, min(1.0, float(vals[k]))) for k in TAB_KEYS if isinstance(vals.get(k), (int, float))}
+            if v:
+                out[page] = v
+    return out
+
+
 def _version_tuple(v):
     try:
         return tuple(int(x) for x in str(v or "0").split("."))
@@ -307,6 +324,16 @@ class Bridge:
                 dst = self._media(name + "_blur.tga")
                 if os.path.exists(src) and not os.path.exists(dst):
                     Image.open(src).convert("RGB").resize((512, 512), Image.LANCZOS).save(dst)
+        # images de fond des persos d'avant la version floutée
+        from PIL import ImageFilter
+        cdir = self._media("chars")
+        for f in os.listdir(cdir) if os.path.isdir(cdir) else []:
+            if f.endswith(".tga") and not f.endswith("_blur.tga") and not os.path.exists(os.path.join(cdir, f[:-4] + "_blur.tga")):
+                try:
+                    Image.open(os.path.join(cdir, f)).convert("RGB").filter(ImageFilter.GaussianBlur(6)).resize((512, 128), Image.LANCZOS) \
+                        .save(os.path.join(cdir, f[:-4] + "_blur.tga"))
+                except Exception:
+                    traceback.print_exc()
 
     def _drop_empty_comps(self):
         """Une fois : supprime les compos sans aucun joueur (avant, chaque semaine en créait 2 par défaut)."""
@@ -1896,7 +1923,11 @@ class Bridge:
         from PIL import Image
         if os.path.isdir(self._media()):
             os.makedirs(self._media("chars"), exist_ok=True)
-            img.convert("RGB").resize((1024, 256), Image.LANCZOS).save(self._media("chars", stem + ".tga"))
+            small = img.convert("RGB").resize((1024, 256), Image.LANCZOS)
+            small.save(self._media("chars", stem + ".tga"))
+            # version floutée (Members, « Custom Background opac/blur » en jeu : mélange des deux textures)
+            from PIL import ImageFilter
+            small.filter(ImageFilter.GaussianBlur(6)).resize((512, 128), Image.LANCZOS).save(self._media("chars", stem + "_blur.tga"))
 
     def _char_images(self, game=False):
         """{perso: url (appli) ou texture (addon)} des images de fond ; nom du fichier = <compte>_<nom en hexa>.jpg."""
@@ -2214,7 +2245,8 @@ class Bridge:
             a.setdefault(k, v)
         sv = self._sv.get("appearance") if isinstance(self._sv.get("appearance"), dict) else None
         if sv and int(sv.get("t") or 0) > int(a.get("t") or 0):
-            for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur"):
+            for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur",
+                      "charImgBlur", "lootAlpha", "lootBlur"):
                 if sv.get(k) is not None:
                     a[k] = float(sv[k])
             for k in ("lockA", "lockB", "base", "lang", "hl", "hl2"):
@@ -2226,6 +2258,8 @@ class Bridge:
                 a["assignNoBg"] = bool(sv["assignNoBg"])
             if sv.get("charImgOff") is not None:
                 a["charImgOff"] = bool(sv["charImgOff"])
+            if isinstance(sv.get("tabs"), dict):
+                a["tabs"] = _clean_tabs(sv["tabs"])
             # changé en jeu : ce PC garde son apparence (une apparence publiée par la guilde ne l'écrase plus)
             a["local"] = True
             a["t"] = int(sv["t"])
@@ -2245,7 +2279,8 @@ class Bridge:
     def save_appearance(self, values):
         with self._lock:
             a = self._appearance()
-            for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur"):
+            for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur",
+                      "charImgBlur", "lootAlpha", "lootBlur"):
                 if k in values:
                     a[k] = max(0.0, min(1.0, float(values[k])))
             for k in ("lockA", "lockB", "base", "hl", "hl2"):
@@ -2259,6 +2294,8 @@ class Bridge:
                 a["hlGrad"] = bool(values["hlGrad"])
             if "charImgOff" in values:
                 a["charImgOff"] = bool(values["charImgOff"])
+            if isinstance(values.get("tabs"), dict):
+                a["tabs"] = _clean_tabs(values["tabs"])
             # un réglage changé ici : ce PC garde son apparence (celle de la guilde ne l'écrase plus)
             if any(k != "lang" for k in values):
                 a["local"] = True

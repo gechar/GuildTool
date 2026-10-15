@@ -902,6 +902,31 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Craft : catégories en boutons dans la marge gauche de leur liste (`.cfblock` grille `--cfgut` 118 px + trait
     vertical), clic = liste repliée en une ligne (bouton + « N crafts ») ; plus de lignes de titre de catégorie.
 
+- 2026-10-15 : v2.24.0 (exe + zip publiés).
+  - Talents (appli et jeu) : référence Wowhead Forever générée par `Bridge/talents_ref.py` -> `web/talentref.js`
+    (`TALENT_REF`) et `TalentRef.lua` (`ns.TALENT_REF`, dans le .toc après Data.lua) : par classe, les 3 arbres
+    (nom, icône de spé moderne de Wowhead) et, par n° de sort (indépendant de la langue du jeu), arbre / rangée /
+    colonne / prérequis. `placeTalents` (app.js, UI_Members.lua) place chaque talent relevé à sa vraie place, un seul
+    par case (le plus avancé : supprime les doublons fantômes, ex. « Lightning Reflexes » du chasseur), talents inconnus
+    à leur place relevée. Icône de la spé devant le nom de l'arbre ; flèches des prérequis (appli : SVG `talentArrows`
+    sous les cases ; jeu : `drawArrows`, CreateLine + triangle), dorées une fois le talent pris. Relancer
+    talents_ref.py après une mise à jour des talents de Forever.
+  - Craft : clic droit sur un métier = toutes ses catégories repliées (si l'une est ouverte), sinon dépliées.
+  - Apparence par onglet (appli et jeu) : engrenage à droite de la barre indicateur -> fenêtre des réglages de
+    l'onglet (appli `#tabLookWin` / settings.js `renderTabLook` ; jeu `ns:CreateTabLook` / `ns:FillTabLook`).
+    Fond (bgAlpha) et barre d'onglets / liste (tabsAlpha, listGlass) propres à l'onglet : `appearance.tabs[onglet]`
+    (clés « t.<onglet>.<clé> » des curseurs ; app `aGet` / `aValues`, jeu `ns:AGet`, `ns:RawAppearance`, `ns:Look()`
+    = apparence vue de l'onglet affiché ; exe `_clean_tabs`). Assigns : fond thématique + Placement (appli) ;
+    Members : fonds, détails, talents, interrupteur image perso, « Custom Background opac/blur » (charImgA,
+    charImgBlur ; jeu : version `_blur.tga` des images de persos écrite par l'exe) visible seulement interrupteur
+    actif ; Loots : « List opac/blur » (lootAlpha, lootBlur : lignes History, barres Items, cadres Player) ;
+    Calendar : couleurs des lockouts ; Compos : images de compo. Undo / Redo communs avec Settings.
+  - Curseurs opac/blur (deux par ligne) plus étroits.
+  - Couleur de base : seulement les barres (onglets, barre indicateur : `head`) et ce qui a exactement cette couleur
+    (`bg`) ; panneaux, cases, bordures gardent les teintes de la couleur par défaut (app `applyPalette`, jeu
+    `ns.ApplyPalette`).
+  - Tests hors jeu : scratchpad `test_tablook.py` (fenêtre d'apparence d'onglet en jeu, mock).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

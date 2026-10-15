@@ -106,9 +106,12 @@ function ns:MergeImport()
             db.appearance.listGlass = a.listGlass or db.appearance.listGlass
             db.appearance.lang = a.lang or db.appearance.lang
             db.appearance.hlGrad = a.hlGrad and true or false
-            for _, k in ipairs({ "assignAlpha", "tabsAlpha", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff" }) do
+            for _, k in ipairs({ "assignAlpha", "tabsAlpha", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff",
+                                 "charImgBlur", "lootAlpha", "lootBlur" }) do
                 if a[k] ~= nil then db.appearance[k] = a[k] end
             end
+            -- réglages propres à un onglet (fond, barre d'onglets)
+            if type(a.tabs) == "table" then db.appearance.tabs = CopyTable(a.tabs) end
             db.appearance.assignNoBg = a.assignNoBg and true or false
         end
         db.appearance.bg = a.bg and true or false -- l'image n'existe que si l'exe l'a écrite
@@ -422,7 +425,49 @@ end
 -- Perso caché dans l'exe : ses infos ne sont jamais envoyées à la guilde
 function ns:IsHidden(name) return self.db.hidden and self.db.hidden[name] and true or false end
 
+-- réglage propre à un onglet : clé « t.<onglet>.<clé> » (appearance.tabs[onglet][clé]) ; sans valeur propre, le
+-- réglage général s'applique
+local function tabKey(key)
+    local page, k = tostring(key):match("^t%.(%a+)%.(%w+)$")
+    return page, k
+end
+ns.TabKey = tabKey
+-- valeur enregistrée telle quelle (nil pour un réglage d'onglet pas encore propre à l'onglet)
+function ns:RawAppearance(key)
+    local a = self.db.appearance
+    local page, k = tabKey(key)
+    if page then return type(a.tabs) == "table" and type(a.tabs[page]) == "table" and a.tabs[page][k] or nil end
+    return a[key]
+end
+-- valeur affichée (réglage d'onglet : sinon le réglage général)
+function ns:AGet(key, def)
+    local v = self:RawAppearance(key)
+    if v == nil then
+        local _, k = tabKey(key)
+        if k then v = self.db.appearance[k] end
+    end
+    if v == nil then v = def end
+    return v
+end
+-- apparence vue depuis l'onglet affiché : ses réglages propres (fond, barre d'onglets), sinon les généraux
+function ns:Look()
+    local a = self.db.appearance or {}
+    local own = type(a.tabs) == "table" and a.tabs[self.db.ui.page or ""]
+    if type(own) ~= "table" or not next(own) then return a end
+    return setmetatable({}, { __index = function(_, k) local v = own[k] if v ~= nil then return v end return a[k] end })
+end
+
 function ns:SetAppearance(key, value)
+    local page, k = tabKey(key)
+    if page then
+        local a = self.db.appearance
+        a.tabs = type(a.tabs) == "table" and a.tabs or {}
+        a.tabs[page] = a.tabs[page] or {}
+        a.tabs[page][k] = value
+        a.t = time()
+        self:LogPending(ns.L("Appearance") .. " · " .. tostring(key))
+        return
+    end
     self.db.appearance[key] = value
     self.db.appearance.t = time()
     self:LogPending(ns.L("Appearance") .. " · " .. tostring(key))

@@ -564,7 +564,8 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .mdetail { position: relative; display: grid; grid-template-columns: 238px 220px max-content 190px; justify-content: start; gap: 12px; padding: 12px 14px; margin: 2px 0 6px; background: rgba(var(--panel-rgb),.9); border: 1px solid var(--border); height: 392px; overflow: hidden; }
 .mdetail > * { position: relative; z-index: 1; }
 /* image de fond choisie par le joueur pour ce perso */
-.mdetail > .mdbg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; opacity: var(--char-img, .5); pointer-events: none; }
+.mdetail > .mdbg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; opacity: var(--char-img, .5); pointer-events: none;
+  filter: blur(calc(var(--char-blur, 0) * 12px)); }
 .mdctl { position: absolute !important; bottom: 2px; left: 6px; z-index: 3 !important; display: flex; align-items: center; gap: 6px; }
 .mchk { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--mute); cursor: pointer; background: rgba(var(--panel-rgb), .8); padding: 2px 8px; border: 1px solid var(--border); }
 /* talents : cadre, arbres en cartes au fond de la couleur de la classe */
@@ -587,6 +588,14 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .tpanel .ttree + .ttree { border-left: 1px solid rgba(255,255,255,.08); padding-left: 10px; }
 .tpanel .ttree b { font-size: 12px; margin-bottom: 8px; letter-spacing: .02em; }
 .tpanel .tgrid { grid-template-columns: repeat(4, 28px); grid-auto-rows: 28px; gap: 4px; }
+/* icône de la spé devant le nom de l'arbre ; flèches des prérequis sous les cases */
+.ttree b .tico { width: 16px; height: 16px; border-radius: 50%; vertical-align: -3px; margin-right: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+.tgwrap { position: relative; }
+.tgwrap .tgrid { position: relative; z-index: 1; }
+.tarrows { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; overflow: visible; }
+.tarr { fill: none; stroke: rgba(205, 205, 205, .55); stroke-width: 3; }
+.tarr.on { stroke: rgba(255, 210, 122, .9); }
+.tahd { fill: rgba(205, 205, 205, .75); } .tahd.on { fill: rgba(255, 210, 122, .95); }
 .tpanel .tal { border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .tpanel .tal i { font-size: 9px; right: 2px; bottom: 0; }
 /* présence : mini calendrier (raids 20 joueurs en doré) */
@@ -923,6 +932,18 @@ input[type=color] { width: 54px; height: 30px; padding: 2px; flex: none; }
 .slider .pct:hover { background: var(--input); }
 .slider .pct input { width: 34px; padding: 0 2px; text-align: right; height: 18px; }
 .slider input[type=range] { width: 70px; }
+/* deux curseurs sur une ligne (opac/blur) : plus étroits, le nom du réglage a plus de place */
+.srow.two .slider input[type=range] { width: 40px; }
+.srow.two .slider .pct { width: 32px; }
+/* apparence d'un onglet : bouton engrenage à droite de la barre indicateur, fenêtre dédiée */
+.sub .tlook { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 26px; }
+.sub .tlook .tico { width: 16px; height: 16px; }
+.tlwin { width: 410px; max-height: 70vh; }
+.sub { padding-right: 46px; }
+.tlwin .fwbody { overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+.tlwin .fwfoot .help { margin-left: auto; color: var(--mute); font-size: 10.5px; }
+/* Loots : fond des lignes (History), des barres de raid / boss (Items) et des cadres de joueurs (Player) */
+.lootrow, .lcol, .lbar { background: rgba(var(--panel-rgb), var(--loot-alpha, .85)) !important; backdrop-filter: blur(calc(var(--loot-blur, 0) * 14px)); }
 .switch { width: 30px; height: 16px; border-radius: 8px; background: var(--border); position: relative; flex: none; }
 .switch i { position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--mute); transition: left .15s; }
 .switch.on { background: var(--accent); }
