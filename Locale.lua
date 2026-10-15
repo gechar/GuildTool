@@ -39,6 +39,8 @@ local FR = {
     ["Not a softres.it CSV export."] = "Ce n'est pas un export CSV de softres.it.", ["Paste CSV"] = "Coller le CSV", ["{0} reserves"] = "{0} réservations",
     ["Paste the CSV export of softres.it here (Ctrl+V)."] = "Colle ici l'export CSV de softres.it (Ctrl+V).",    ["Click: open ({0})"] = "Clic : ouvrir ({0})", ["Shift + click: loot council (/tlc)"] = "Maj + clic : loot council (/tlc)",
     ["Alt + click: tradeable loots (/tlc trade)"] = "Alt + clic : loots échangeables (/tlc trade)", ["Drag: move"] = "Glisser : déplacer",
+    ["Talents not read yet: this player has not logged in with Guild Tool."] = "Talents pas encore relevés : ce joueur ne s'est pas connecté avec Guild Tool.",
+    ["Color of the bars (tab bar, indicator bar of each tab) and of the buttons. The window background keeps its color. Applies after /reload."] = "Couleur des barres (barre d'onglets, barre indicateur de chaque onglet) et des boutons. Le fond de la fenêtre garde sa couleur. Appliquée après /reload.",
     ["Appearance of this tab"] = "Apparence de cet onglet", ["Only this tab · general settings: Settings"] = "Cet onglet seulement · réglages généraux : Paramètres",
     ["Opacity of the window background image in this tab only."] = "Opacité de l'image de fond de la fenêtre, dans cet onglet seulement.",
     ["Opacity and blur of the tab bar (and of the list of this tab) in this tab only."] = "Opacité et flou de la barre d'onglets (et de la liste de cet onglet), dans cet onglet seulement.",

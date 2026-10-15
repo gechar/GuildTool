@@ -1,7 +1,7 @@
 # Référence des arbres de talents de WoW Forever, tirée du calculateur de Wowhead :
 #   python talents_ref.py   ->   web/talentref.js (appli) et ../TalentRef.lua (addon)
 # Pour chaque classe : les 3 arbres dans l'ordre de la fenêtre de talents (nom, icône de spé) et, par n° de sort
-# de talent, sa place (arbre, rangée, colonne) et le talent prérequis (flèche). Sert à placer les talents relevés en
+# de talent, sa place (arbre, rangée, colonne), son nombre de rangs et le talent prérequis (flèche). Sert à placer les talents relevés en
 # jeu (le jeu garde des nœuds fantômes hors de la grille) et à dessiner les flèches.
 # Relancer après une mise à jour des talents de Forever chez Wowhead, puis recompiler / repackager.
 import json
@@ -74,7 +74,7 @@ def build(data):
                 if rt:
                     req = [rt["row"] + 1, rt["col"] + 1]
             for s in sorted(set(t["ranks"])):
-                c["s"][str(s)] = [idx, t["row"] + 1, t["col"] + 1] + (req or [])
+                c["s"][str(s)] = [idx, t["row"] + 1, t["col"] + 1, len(t["ranks"])] + (req or [])
     return out
 
 
@@ -82,7 +82,7 @@ def write_js(ref):
     path = os.path.join(HERE, "web", "talentref.js")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write('"use strict";\n// Généré par Bridge/talents_ref.py (calculateur Wowhead Forever) : ne pas modifier à la main.\n')
-        f.write("// TALENT_REF[classe] = { trees: [[nom, icône]] x3, s: { n° de sort: [arbre, rangée, colonne, rangée et colonne du prérequis] } }\n")
+        f.write("// TALENT_REF[classe] = { trees: [[nom, icône]] x3, s: { n° de sort: [arbre, rangée, colonne, rangs, rangée et colonne du prérequis] } }\n")
         f.write("const TALENT_REF = " + json.dumps(ref, separators=(",", ":"), sort_keys=True) + ";\n")
     return path
 
@@ -90,7 +90,7 @@ def write_js(ref):
 def write_lua(ref):
     path = os.path.join(os.path.dirname(HERE), "TalentRef.lua")
     lines = ["-- Généré par Bridge/talents_ref.py (calculateur Wowhead Forever) : ne pas modifier à la main.",
-             "-- ns.TALENT_REF[classe] = { trees = { {nom, icône} x3 }, s = { [n° de sort] = { arbre, rangée, colonne, rangée et colonne du prérequis } } }",
+             "-- ns.TALENT_REF[classe] = { trees = { {nom, icône} x3 }, s = { [n° de sort] = { arbre, rangée, colonne, rangs, rangée et colonne du prérequis } } }",
              "local _, ns = ...", "ns.TALENT_REF = {"]
     for cls in sorted(ref):
         c = ref[cls]

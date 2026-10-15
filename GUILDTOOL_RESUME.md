@@ -927,6 +927,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     `ns.ApplyPalette`).
   - Tests hors jeu : scratchpad `test_tablook.py` (fenêtre d'apparence d'onglet en jeu, mock).
 
+- 2026-10-15 : v2.24.1 (exe + zip publiés).
+  - Couleur de base (appli et jeu) : barres (`head`) et boutons (`input`, `hover`) ; le fond de la fenêtre (`bg`),
+    les panneaux, cases et bordures gardent la couleur par défaut.
+  - Talents pas encore relevés (perso vu par les autres) : arbres vides de la classe (tous à 0) tirés de la
+    référence (appli `emptyTalents`, onglet « Spec 1 (not read yet) » ; jeu `emptySpec`, noms / icônes lus dans le
+    jeu) : le cadre des talents et celui de la présence gardent leur taille. La référence porte le nombre de rangs
+    (index 4 ; prérequis en 5-6 : `talents_ref.py` relancé).
+  - Members (appli) : le fond du détail d'un perso suit le curseur d'opacité « Custom Background opac/blur »
+    (`--char-img`), avec ou sans image perso.
+  - Compos (appli) : date et heure de l'event en blanc, 25 % plus grandes (`.evdate`). Engrenage de la barre
+    indicateur : icône plus grande.
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

@@ -580,7 +580,7 @@ function ns:CreateSettings(f)
     end
     w.rows[#w.rows + 1] = gr2
 
-    local br = row("Base color", "The other shades (bars, panels, slots, borders) are derived from it. Applies after /reload.")
+    local br = row("Base color", "Color of the bars (tab bar, indicator bar of each tab) and of the buttons. The window background keeps its color. Applies after /reload.")
     local breset = ns.IconButton(br, "R", 20, L("Default color"))
     breset:SetPoint("RIGHT", -4, 0)
     breset:SetScript("OnClick", function() ns:SetAppearanceUndo("base", "#1e1f24", "Base color") end)

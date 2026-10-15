@@ -561,7 +561,7 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .mrow .pf { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mrow .pf em { font-style: normal; color: var(--mute); margin: 0 14px 0 5px; font-size: 13px; line-height: 18px; }
 .mrow .btn { padding: 3px 0; }
-.mdetail { position: relative; display: grid; grid-template-columns: 238px 220px max-content 190px; justify-content: start; gap: 12px; padding: 12px 14px; margin: 2px 0 6px; background: rgba(var(--panel-rgb),.9); border: 1px solid var(--border); height: 392px; overflow: hidden; }
+.mdetail { position: relative; display: grid; grid-template-columns: 238px 220px max-content 190px; justify-content: start; gap: 12px; padding: 12px 14px; margin: 2px 0 6px; background: rgba(var(--panel-rgb), var(--char-img, .5)); border: 1px solid var(--border); height: 392px; overflow: hidden; }
 .mdetail > * { position: relative; z-index: 1; }
 /* image de fond choisie par le joueur pour ce perso */
 .mdetail > .mdbg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; opacity: var(--char-img, .5); pointer-events: none;
@@ -816,7 +816,7 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .evhit { position: absolute; left: -3px; top: 0; width: 92px; height: 22px; }
 .evhit:hover { background: rgba(255,255,255,.06); }
 .evwrap:has(.evhit:hover) .tri { border-top-color: #fff; }
-.evdate { color: var(--mute); font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-left: 16px; }
+.evdate { color: #fff; font-size: 13.75px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-left: 16px; }
 .comp-l2 .roles { margin-left: auto; flex: none; }
 .comp.narrow .roles { gap: 3px; } .comp.narrow .roles img { width: 15px; height: 15px; } .comp.narrow .evdate { padding-left: 2px; }
 .warnsig { width: 15px; height: 15px; display: grid; place-items: center; color: var(--red); flex: none; cursor: help; }
@@ -937,7 +937,7 @@ input[type=color] { width: 54px; height: 30px; padding: 2px; flex: none; }
 .srow.two .slider .pct { width: 32px; }
 /* apparence d'un onglet : bouton engrenage à droite de la barre indicateur, fenêtre dédiée */
 .sub .tlook { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 26px; }
-.sub .tlook .tico { width: 16px; height: 16px; }
+.sub .tlook .tico { width: 21px; height: 21px; }
 .tlwin { width: 410px; max-height: 70vh; }
 .sub { padding-right: 46px; }
 .tlwin .fwbody { overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }

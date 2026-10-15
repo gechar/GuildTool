@@ -384,7 +384,7 @@ local function placeTalents(cls, tabs, maxRow)
                 local k = row * 10 + (col or 1)
                 local cur = o.byCell[k]
                 if not cur or (cur.tal.r or 0) < (tal.r or 0) then
-                    o.byCell[k] = { tal = tal, row = row, col = col or 1, req = pos and pos[4] and { pos[4], pos[5] } or nil }
+                    o.byCell[k] = { tal = tal, row = row, col = col or 1, req = pos and pos[5] and { pos[5], pos[6] } or nil }
                 end
             end
         end
@@ -450,11 +450,34 @@ local function drawArrows(f, cells)
     for i = nh + 1, #f.heads do f.heads[i]:Hide() end
 end
 
+-- arbres vides de la classe (tous les talents à 0, icônes et noms lus dans le jeu) : talents pas encore relevés
+local function emptySpec(cls)
+    local ref = ns.TALENT_REF and ns.TALENT_REF[cls]
+    if not ref then return nil end
+    local tabs = {}
+    for i, tr in ipairs(ref.trees) do tabs[i] = { n = tr[1], t = {} } end
+    for s, pos in pairs(ref.s) do
+        local name, icon
+        if C_Spell and C_Spell.GetSpellInfo then
+            local info = C_Spell.GetSpellInfo(s)
+            if info then name, icon = info.name, info.iconID end
+        elseif GetSpellInfo then
+            local nm, _, ic = GetSpellInfo(s)
+            name, icon = nm, ic
+        end
+        local list = tabs[pos[1]].t
+        list[#list + 1] = { s = s, r = 0, m = pos[4] or 1, n = name or "?", i = icon, row = pos[2], col = pos[3] }
+    end
+    return { active = true, empty = true, tabs = tabs }
+end
+
 local function fillTalents(d, u, sel)
     d.tpanel:SetSize(math.max(300, d.tpanel:GetWidth()), 80)
     local t = d.talents
     local specs = (u.info or {}).talents or {}
     local spec = specs[sel]
+    -- talents pas encore relevés (perso vu par les autres, joueur sans Guild Tool) : arbres vides de sa classe
+    if not spec and sel == 1 and not next(specs) then spec = emptySpec(u.class) end
     local n = 0
     local TREE_W = 4 * CELL + 3 * GAP + 16
     local a = ns.db.appearance or {}
@@ -463,8 +486,8 @@ local function fillTalents(d, u, sel)
     if spec then
         local pts = {}
         for _, tt in ipairs(spec.tabs or {}) do pts[#pts + 1] = tt.p or 0 end
-        -- au-dessus : les points par arbre (le n° de spé est déjà sur l'onglet)
-        t.head:SetText("")
+        -- au-dessus : les points par arbre (le n° de spé est déjà sur l'onglet) ; arbres vides : pas encore relevés
+        t.head:SetText(spec.empty and ns.L("Talents not read yet: this player has not logged in with Guild Tool.") or "")
         -- places de la référence Wowhead ; talents fantômes (hors grille) ignorés (rangée > 9 ; Forever : 7 rangées)
         local placed = placeTalents(u.class, spec.tabs or {}, 9)
         local rows = 7

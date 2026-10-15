@@ -1386,7 +1386,7 @@ function placeTalents(cls, tabs, maxRow) {
       if (!out[tree] || !row || row > maxRow) continue;
       const k = row + ":" + col, cur = out[tree].byCell[k];
       if (cur && (cur.r || 0) >= (t.r || 0)) continue;
-      out[tree].byCell[k] = { ...t, row, col, req: pos && pos[3] ? [pos[3], pos[4]] : null };
+      out[tree].byCell[k] = { ...t, row, col, req: pos && pos[4] ? [pos[4], pos[5]] : null };
     }
   });
   return out.map(t => { const cells = Object.values(t.byCell); return { n: t.n, icon: t.icon, p: cells.reduce((a, c) => a + (c.r || 0), 0), cells }; });
@@ -1415,8 +1415,22 @@ function talentArrows(cells, rows) {
 }
 
 // Talents des deux spés : 3 arbres par spé (grille de 4 colonnes sur 7 rangs), rang / max dans chaque case
+// arbres vides de la classe (tous les talents à 0) : perso dont les talents n'ont pas encore été relevés
+function emptyTalents(cls) {
+  const ref = (typeof TALENT_REF !== "undefined" && TALENT_REF[cls]) || null;
+  if (!ref) return [];
+  const tabs = ref.trees.map(tr => ({ n: tr[0], t: [] }));
+  for (const [s, pos] of Object.entries(ref.s)) {
+    const sp = (ST.spells || {})[s];
+    tabs[pos[0] - 1].t.push({ s: +s, r: 0, m: pos[3] || 1, n: (sp && sp.n) || "", row: pos[1], col: pos[2] });
+  }
+  return [{ active: true, empty: true, tabs }];
+}
 function talentsHtml(u) {
-  const specs = asList(u.info && u.info.talents);
+  let specs = asList(u.info && u.info.talents);
+  // pas encore relevés (perso vu par les autres, joueur sans Guild Tool) : arbres vides de sa classe
+  const none = !specs.length;
+  if (none) specs = emptyTalents(u.class);
   if (!specs.length) return `<div class="mute">${L("No talents yet: this player has not logged in with Guild Tool.")}</div>`;
   // icônes et infobulles des talents : sorts Wowhead (relevés Forever : n° de sort « s »)
   const sids = specs.flatMap(sp => asList(sp.tabs).flatMap(t => asList(t.t).map(x => x.s).filter(Boolean)));
@@ -1432,7 +1446,7 @@ function talentsHtml(u) {
   };
   const TALENT_MAX_ROW = 9;   // arbres de Forever : 7 rangées
   const btns = [0, 1].map(i => i < specs.length
-    ? `<button data-mspec="${i}" class="${i === cur ? "on" : ""}">${roleIco(specs[i])}${L("Spec {0}", i + 1)}${specs[i].active ? ` <small>(${L("active")})</small>` : ""}</button>`
+    ? `<button data-mspec="${i}" class="${i === cur ? "on" : ""}">${roleIco(specs[i])}${L("Spec {0}", i + 1)}${specs[i].empty ? ` <small>(${L("not read yet")})</small>` : specs[i].active ? ` <small>(${L("active")})</small>` : ""}</button>`
     : `<button class="off" disabled>${L("Spec {0}", i + 1)} <small>(${L("none")})</small></button>`).join("");
   const note = "";
   return `<div class="mtabs">${btns}${note}</div><div class="mspecs">${[specs[cur]].map((spec, k) => { const si = cur;
@@ -2196,10 +2210,11 @@ function applyPalette(hex) {
     root.setProperty(`--${name}-rgb`, c.join(","));
   };
   const lift = (c, f) => c.map(v => Math.round(v + (255 - v) * f));
-  // couleur de base : barres (onglets, barre indicateur de chaque onglet) et ce qui a exactement cette couleur ;
-  // panneaux, cases, bordures… gardent les teintes de la couleur par défaut
-  set("bg", base);
-  for (const [name, f] of Object.entries(PALETTE)) set(name, lift(name === "head" ? base : def, f));
+  // couleur de base : barres (onglets, barre indicateur de chaque onglet) et boutons (fond, survol) ; le fond de la
+  // fenêtre, les panneaux, cases et bordures gardent les teintes de la couleur par défaut
+  const FROM_BASE = { head: 1, input: 1, hover: 1 };
+  set("bg", def);
+  for (const [name, f] of Object.entries(PALETTE)) set(name, lift(FROM_BASE[name] ? base : def, f));
 }
 
 // Tuile « + » : grandes lettres « verre » (remplies de l'image floutée, alignée sur celle du morceau)

@@ -500,7 +500,7 @@ function tabLookHtml(page) {
       + sl("Char details opac/blur", ["detAlpha", "detBlur"], "Members, character details: opacity and blur of the frames of the talents and of the attendance.")
       + sl("Talent background", ["talentBg"], "Opacity of the talent tree backgrounds (Members, character details).")
       + sw("Members custom background", "charImgOn", !a.charImgOff, "Show the background pictures chosen by the players for their characters (Members, character details).");
-    if (!a.charImgOff) h += sl("Custom Background opac/blur", ["charImgA", "charImgBlur"], "Opacity and blur of the background picture of a character (Members, character details).");
+    if (!a.charImgOff) h += sl("Custom Background opac/blur", ["charImgA", "charImgBlur"], "Opacity and blur of the background picture of a character, and opacity of the background of the character details.");
   }
   if (page === "loots") h += sl("List opac/blur", ["lootAlpha", "lootBlur"], "Opacity and blur of the item lines (History), of the raid and boss bars (Items) and of the player frames (Player).");
   return h;
