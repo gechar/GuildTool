@@ -880,6 +880,19 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
 - 2026-10-15 : `README.md` global (composants, fonctions, installation, droits, développement, publication, serveur,
   arborescence, secrets). Bilans pour le CODIR publiés en pages privées (dernières versions, puis projet entier).
 
+- 2026-10-15 : v2.22.4 (exe + zip publiés). Talents des prêtres et chasseurs.
+  - Cause : l'arbre de traits de Forever garde des nœuds fantômes hors de la grille (anciens talents remplacés,
+    cachés par le jeu) : « Holy Specialization » en double chez le prêtre (le vrai est dans Holy, rangée 1),
+    « Improved Serpent Sting » chez le chasseur (remplacé par « Improved Stings »). Relevés quand même : rangée 33 / 63
+    (cadre du détail très haut) ; celui du prêtre rejoignait l'arbre Shadow et décalait toutes ses colonnes.
+  - Relevé (Comm.lua `traitTabs`) : hauteurs distinctes triées, coupure quand un écart dépasse 4 fois l'écart médian,
+    seul le plus gros groupe de nœuds est gardé.
+  - Affichage (appli `TALENT_MAX_ROW`, jeu `MAX_ROW` dans UI_Members.lua) : talents au-delà de la rangée 9 ignorés
+    (arbres de Forever : 7 rangées), pour les relevés déjà enregistrés. Les colonnes de Shadow d'un prêtre relevé
+    avant la 2.22.4 restent décalées jusqu'à sa prochaine connexion avec le nouvel addon.
+  - Référence : données de Wowhead Forever (nether.wowhead.com/forever/data/talents-classic) : 232 positions
+    identiques à celles relevées en jeu ; Retribution s'y appelle « PaladinCombat ».
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

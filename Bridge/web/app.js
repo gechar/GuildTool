@@ -1363,6 +1363,7 @@ function talentsHtml(u) {
     const ro = m > 0 && (TREE_ROLE[u.class] || [])[pts.indexOf(m)];
     return ro ? `<img class="msrole" src="${ROLE_ICON[ro]}" alt="" title="${esc(L(ro))}">` : "";
   };
+  const TALENT_MAX_ROW = 9;   // arbres de Forever : 7 rangées
   const btns = [0, 1].map(i => i < specs.length
     ? `<button data-mspec="${i}" class="${i === cur ? "on" : ""}">${roleIco(specs[i])}${L("Spec {0}", i + 1)}${specs[i].active ? ` <small>(${L("active")})</small>` : ""}</button>`
     : `<button class="off" disabled>${L("Spec {0}", i + 1)} <small>(${L("none")})</small></button>`).join("");
@@ -1371,7 +1372,8 @@ function talentsHtml(u) {
     const tabs = asList(spec.tabs);
     const pts = tabs.map(t => t.p || 0).join(" / ");
     const trees = tabs.map(t => {
-      const cells = asList(t.t);
+      // talents fantômes relevés par d'anciennes versions de l'addon (hors grille, loin sous l'arbre) : ignorés
+      const cells = asList(t.t).filter(c => (c.row || 1) <= TALENT_MAX_ROW);
       const rows = Math.max(7, ...cells.map(c => c.row || 0));
       let grid = "";
       for (let r = 1; r <= rows; r++) for (let c = 1; c <= 4; c++) {

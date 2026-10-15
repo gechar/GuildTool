@@ -369,8 +369,11 @@ local function fillTalents(d, u, sel)
         for _, tt in ipairs(spec.tabs or {}) do pts[#pts + 1] = tt.p or 0 end
         -- au-dessus : les points par arbre (le n° de spé est déjà sur l'onglet)
         t.head:SetText("")
+        -- talents fantômes relevés par d'anciennes versions (hors grille, loin sous l'arbre) : ignorés (rangée > 9 ;
+        -- les arbres de Forever en ont 7)
+        local MAX_ROW = 9
         local rows = 7
-        for _, tt in ipairs(spec.tabs or {}) do for _, tal in ipairs(tt.t or {}) do rows = math.max(rows, tal.row or 1) end end
+        for _, tt in ipairs(spec.tabs or {}) do for _, tal in ipairs(tt.t or {}) do if (tal.row or 1) <= MAX_ROW then rows = math.max(rows, tal.row or 1) end end end
         local treeH = 28 + rows * (CELL + GAP) + 6
         for ti, tt in ipairs(spec.tabs or {}) do
             local f = treeFrame(t, ti)
@@ -385,7 +388,7 @@ local function fillTalents(d, u, sel)
             ns.SetFont(f.title, 11.5, 700)
             f.title:SetText((tt.n or "?") .. "  |cffffd27a" .. (tt.p or 0) .. "|r")
             f:Show()
-            for _, tal in ipairs(tt.t or {}) do
+            for _, tal in ipairs(tt.t or {}) do if (tal.row or 1) <= MAX_ROW then
                 n = n + 1
                 local c = talentCell(t, n)
                 c:ClearAllPoints()
@@ -399,7 +402,7 @@ local function fillTalents(d, u, sel)
                 local bc = (tal.r or 0) == 0 and { 0.25, 0.26, 0.3 } or (tal.r == tal.m and { 1, 0.82, 0.25 } or { 0.37, 0.83, 0.55 })
                 c.qbg:SetColorTexture(bc[1], bc[2], bc[3], 1)
                 c.tname, c.r, c.m = tal.n, tal.r, tal.m
-            end
+            end end
         end
         for i = #(spec.tabs or {}) + 1, #t.trees do t.trees[i]:Hide() end
         -- cadre englobant : juste autour des onglets et des arbres

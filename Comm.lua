@@ -193,6 +193,40 @@ local function traitTabs()
         end
     end
     if #nodes == 0 then return nil end
+    -- nœuds fantômes (anciens talents remplacés, cachés hors de la grille par le jeu : « Holy Specialization » en
+    -- double du prêtre, « Improved Serpent Sting » du chasseur) : très loin sous / au-dessus du bloc des autres.
+    -- Hauteurs distinctes triées : un écart de plus de 4 fois l'écart habituel coupe un groupe ; seul le plus
+    -- gros groupe est gardé (sinon ils décalaient les rangées et les colonnes de l'arbre qu'ils rejoignaient)
+    do
+        local ys, seen = {}, {}
+        for _, n in ipairs(nodes) do if not seen[n.y] then seen[n.y] = true ys[#ys + 1] = n.y end end
+        table.sort(ys)
+        if #ys >= 3 then
+            local gaps = {}
+            for k = 2, #ys do gaps[#gaps + 1] = ys[k] - ys[k - 1] end
+            local sorted = {}
+            for k, g in ipairs(gaps) do sorted[k] = g end
+            table.sort(sorted)
+            local med = math.max(100, sorted[math.ceil(#sorted / 2)])
+            local cluster, clusters = { lo = ys[1], hi = ys[1] }, {}
+            for k = 2, #ys do
+                if gaps[k - 1] > 4 * med then clusters[#clusters + 1] = cluster cluster = { lo = ys[k], hi = ys[k] }
+                else cluster.hi = ys[k] end
+            end
+            clusters[#clusters + 1] = cluster
+            if #clusters > 1 then
+                local best, bestN
+                for _, c in ipairs(clusters) do
+                    local cnt = 0
+                    for _, n in ipairs(nodes) do if n.y >= c.lo and n.y <= c.hi then cnt = cnt + 1 end end
+                    if not bestN or cnt > bestN then best, bestN = c, cnt end
+                end
+                local kept = {}
+                for _, n in ipairs(nodes) do if n.y >= best.lo and n.y <= best.hi then kept[#kept + 1] = n end end
+                nodes = kept
+            end
+        end
+    end
     table.sort(nodes, function(a, b) return a.x < b.x end)
     local groups = {}
     for _, n in ipairs(nodes) do
