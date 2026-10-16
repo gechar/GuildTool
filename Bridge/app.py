@@ -7,6 +7,7 @@
 """
 import base64
 import ctypes
+import io
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import traceback
 import unicodedata
 import urllib.request
 import webbrowser
+import zipfile
 
 import webview
 
@@ -25,7 +27,9 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.25.3"
+APP_VERSION = "2.26.0"
+# addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
+ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/GuildTool.zip"
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
@@ -2889,6 +2893,61 @@ class Bridge:
         return self._online()
 
     # ------------------------------------------------------------ mise à jour automatique de l'exe
+    # ------------------------------------------------------------ mise à jour automatique de l'addon
+    def _addon_version(self, folder):
+        try:
+            with open(os.path.join(folder, "GuildTool.toc"), encoding="utf-8", errors="replace") as f:
+                m = re.search(r"^## Version:\s*(\S+)", f.read(), re.M)
+            return m.group(1) if m else None
+        except OSError:
+            return None
+
+    def update_addon(self):
+        """Addon au numéro de l'exe : si celui installé est plus ancien (ou absent), installe GuildTool.zip de la
+        release GitHub vAPP_VERSION (même version que l'exe). Import.lua et les images écrites par l'exe ne sont pas
+        touchés (le zip ne les remplace pas), le .toc est écrit en dernier (= version marquée seulement si tout est
+        copié). Dossier de développement (.git) ou exe non compilé : rien."""
+        if not getattr(sys, "frozen", False):
+            return {"ok": True, "skip": "dev"}
+        addons = os.path.join(self._config.get("wowPath") or "", "Interface", "AddOns")
+        folder = os.path.join(addons, "GuildTool")
+        if not os.path.isdir(addons) or os.path.exists(os.path.join(folder, ".git")):
+            return {"ok": True, "skip": "folder"}
+        cur = self._addon_version(folder)
+        if cur and _version_tuple(cur) >= _version_tuple(APP_VERSION):
+            return {"ok": True, "current": cur}
+        try:
+            req = urllib.request.Request(ADDON_ZIP_URL % APP_VERSION, headers={"User-Agent": "GuildTool/" + APP_VERSION})
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = r.read()
+            z = zipfile.ZipFile(io.BytesIO(data))
+            root = os.path.realpath(folder)
+            files, toc = [], None
+            for info in z.infolist():
+                rel = info.filename[len("GuildTool/"):] if info.filename.startswith("GuildTool/") else None
+                if not rel or info.is_dir():
+                    continue
+                dest = os.path.realpath(os.path.join(folder, *rel.split("/")))
+                if not dest.startswith(root + os.sep):
+                    continue
+                if rel == "Import.lua" and os.path.exists(dest):
+                    continue
+                if rel == "GuildTool.toc":
+                    toc = (info, dest)
+                else:
+                    files.append((info, dest))
+            if not toc:
+                raise RuntimeError("GuildTool.toc missing from the archive")
+            for info, dest in files + [toc]:
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with open(dest + ".gtnew", "wb") as f:
+                    f.write(z.read(info))
+                os.replace(dest + ".gtnew", dest)
+        except Exception as e:
+            traceback.print_exc()
+            return {"ok": False, "error": "Addon update failed: %s" % e}
+        return {"ok": True, "updated": APP_VERSION, "from": cur}
+
     def check_update(self):
         cl = self._cloud
         latest = cl.latest_version()

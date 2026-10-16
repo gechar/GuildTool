@@ -4,6 +4,7 @@
 # raid recadrées, fond de fenêtre perso) que l'exe télécharge et réécrit lui-même. Import.lua est remplacé par un
 # fichier vide (le vrai contient les compos, events et liaisons de la guilde ; l'exe le réécrit au 1er Sync).
 import os
+import re
 import zipfile
 
 ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +18,8 @@ MEDIA = {
     "bg_barrow.tga", "bg_barrow_blur.tga", "bg_hyjal.tga", "bg_hyjal_blur.tga", "bg_hyjal_fade.tga",
     "bg_ony.tga", "bg_ony_blur.tga", "bg_ony_fade.tga",
 }
+# version de l'addon = APP_VERSION de l'exe, écrite dans le .toc du zip : l'exe compare et met l'addon à jour
+APP_VERSION = re.search(r'^APP_VERSION = "([^"]+)"', open(os.path.join(ADDON, "Bridge", "app.py"), encoding="utf-8").read(), re.M).group(1)
 EMPTY_IMPORT = "-- Written by Guild Tool (.exe) on each Sync. Do not edit.\nGuildToolImport = nil\n"
 
 
@@ -27,7 +30,10 @@ def main():
             path = os.path.join(ADDON, name)
             if name == "Import.lua":
                 z.writestr("GuildTool/Import.lua", EMPTY_IMPORT)
-            elif os.path.isfile(path) and (name.endswith(".lua") or name.endswith(".toc")):
+            elif name.endswith(".toc"):
+                toc = open(path, encoding="utf-8").read()
+                z.writestr("GuildTool/" + name, re.sub(r"^## Version:.*$", "## Version: " + APP_VERSION, toc, flags=re.M))
+            elif os.path.isfile(path) and name.endswith(".lua"):
                 z.write(path, "GuildTool/" + name)
         media = os.path.join(ADDON, "media")
         for name in sorted(MEDIA):
@@ -39,6 +45,7 @@ def main():
         specs = os.path.join(media, "specs")
         for name in sorted(os.listdir(specs)) if os.path.isdir(specs) else []:
             z.write(os.path.join(specs, name), "GuildTool/media/specs/" + name)
+    print("addon %s" % APP_VERSION)
     print("%s  (%.1f MB)" % (OUT, os.path.getsize(OUT) / 1048576))
 
 

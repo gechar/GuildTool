@@ -103,7 +103,8 @@ Sans `--exclude-module numpy`, l'exe passe de 21 à 31 Mo.
    `Cloud/public/version.json`.
 3. `python Bridge/package_addon.py` → `Cloud/public/GuildTool.zip` (addon sans données de la guilde).
 4. Créer la release sur le dépôt PUBLIC `gechar/GuildTool-releases` (exe + version.json, gratuits en téléchargement) :
-   `gh release create vX.Y.Z Cloud/public/GuildTool.exe Cloud/public/version.json -R gechar/GuildTool-releases`.
+   `gh release create vX.Y.Z Cloud/public/GuildTool.exe Cloud/public/version.json Cloud/public/GuildTool.zip -R gechar/GuildTool-releases`
+   (le zip sert à la mise à jour automatique de l'addon par l'exe : obligatoire).
    L'exe lit `releases/latest/download/version.json` (cloud.py `GITHUB_RELEASES`), Supabase > Storage > releases
    seulement en secours (plus besoin d'y déposer chaque version).
 5. Mettre à jour `GUILDTOOL_RESUME.md` (historique daté), commit, tag `vX.Y.Z`, push.

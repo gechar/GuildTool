@@ -983,6 +983,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Transition : les exe <= 2.25.1 lisent Supabase -> y déposer une DERNIÈRE fois la 2.25.2 (exe + version.json +
     index.html) ; ensuite Supabase ne sert plus aux mises à jour.
 
+- 2026-10-16 : v2.26.0 (compilée, release GitHub à créer).
+  - Mise à jour automatique de l'addon par l'exe : chaque release GitHub contient aussi `GuildTool.zip`, dont le .toc
+    porte `## Version: <APP_VERSION>` (`package_addon.py` le lit dans app.py). Au lancement (`update_addon`, appelé
+    par app.js après checkUpdate) : addon installé plus ancien ou absent -> zip de la release vAPP_VERSION
+    (`ADDON_ZIP_URL`, même numéro que l'exe) extrait dans Interface/AddOns/GuildTool ; Import.lua existant et images
+    écrites par l'exe gardés (pas dans le zip), fichiers écrits via « .gtnew » + os.replace, .toc en dernier.
+    Ignoré : exe non compilé, dossier AddOns absent, dossier avec `.git` (développement). Toast « /reload en jeu ».
+    Sert aussi d'installation de l'addon au premier lancement. Test : scratchpad `test_update_addon.py`.
+  - Supabase `releases` : laissé en 2.25.3 (plus mis à jour) = passerelle des anciens exe vers GitHub.
+  - Publier : `gh release create vX.Y.Z Cloud/public/GuildTool.exe Cloud/public/version.json Cloud/public/GuildTool.zip
+    -R gechar/GuildTool-releases` (le zip est OBLIGATOIRE, sinon l'addon des joueurs n'est pas mis à jour).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

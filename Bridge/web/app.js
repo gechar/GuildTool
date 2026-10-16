@@ -2172,6 +2172,11 @@ window.addEventListener("pywebviewready", async () => {
     try { if (await api().live(full)) reload(); else if (full) refreshOnline(); } finally { liveBusy = false; }
   }, 1000);
   checkUpdate();
+  // addon du même numéro que l'exe : mis à jour par l'exe s'il est plus ancien (après une mise à jour de l'exe)
+  api().update_addon().then(r => {
+    if (r && r.updated) toast(L("Guild Tool addon updated to {0}: type /reload in game (restart the game if new files were added).", r.updated));
+    else if (r && r.ok === false) toast(r.error, true);
+  }).catch(() => {});
   setInterval(() => {
     const m = ST.config.autoSyncMinutes || 0;
     if (m > 0 && now() - (ST.lastSync || 0) > m * 60) doSync();

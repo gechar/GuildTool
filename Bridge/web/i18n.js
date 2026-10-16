@@ -263,6 +263,7 @@ const FR = {
   "Guild Tool users online": "Utilisateurs de Guild Tool en ligne", "Nobody": "Personne", "Update available": "Mise à jour disponible",
   "Guild Tool {0} is ready (you have {1}).": "Guild Tool {0} est prêt (tu as la {1}).", "Update now": "Mettre à jour", "Later": "Plus tard",
   "Downloading…": "Téléchargement…", "Guild Tool closes, installs the new version and restarts by itself.": "Guild Tool se ferme, installe la nouvelle version et se relance tout seul.",
+  "Guild Tool addon updated to {0}: type /reload in game (restart the game if new files were added).": "Addon Guild Tool mis à jour en {0} : tape /reload en jeu (redémarre le jeu si de nouveaux fichiers ont été ajoutés).",
   "Download page opened: replace GuildTool.exe with the new file.": "Page de téléchargement ouverte : remplace GuildTool.exe par le nouveau fichier.",
   "Log in with your Discord account to use Guild Tool with your guild.": "Connecte-toi avec ton compte Discord pour utiliser Guild Tool avec ta guilde.", "Absent": "Absents", "Me": "Moi",
   "{0} player(s) marked absent (absence days).": "{0} joueur(s) inscrit(s) absent(s) (jours d'absence).", "Date": "Date", "Not linked": "Non lié",
