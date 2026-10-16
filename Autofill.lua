@@ -1,8 +1,9 @@
 -- GuildTool : autofill des compos (miroir exact de Bridge/web/autofill.js)
 -- 1. compos équilibrées : autant que les candidats (+ déjà placés) permettent d'en remplir à 80 % ; les autres
 --    reçoivent le surplus, une à la fois (pas d'équilibrage sous 80 %)
--- 2. buffs : tour à tour, chaque compo équilibrée prend le candidat qui ajoute le plus de buffs / debuffs de raid
---    (les buffs de groupe sont ignorés) ; « Autofill Buffs » s'arrête là et garde les joueurs déjà placés
+-- 2. buffs : à chaque étape, le couple (compo équilibrée, candidat) qui ajoute le plus de buffs / debuffs de raid,
+--    à égalité la compo la moins buffée (un 3e paladin ne va pas dans une compo si un paladin apporte plus ailleurs) ;
+--    les buffs de groupe sont ignorés ; « Autofill Buffs » s'arrête là et garde les joueurs déjà placés
 -- 3. remplissage : tanks et heals requis, puis les dps (statut : Signed > Late > Tentative > Bench), puis les
 --    tanks / heals en surplus, dans la compo la moins remplie ; le reste dans les compos suivantes
 -- 4. dans chaque compo, groupes : mêlées autour d'un chaman, casters et heals dans les autres groupes
@@ -162,14 +163,14 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
     local k = math.max(1, #out)
     while k > 1 and total < math.ceil(k * size * MIN_FILL) do k = k - 1 end
 
-    -- 2. buffs : à tour de rôle, le candidat qui ajoute le plus (gain calculé une fois par classe / spé / rôle)
-    local progress = true
-    while progress and #pool > 0 do
-        progress = false
+    -- 2. buffs : meilleur gain sur toutes les compos (gain calculé une fois par compo et par classe / spé / rôle) ;
+    --    à égalité : compo la moins buffée, puis la première, puis le candidat le mieux placé (statut)
+    while #pool > 0 do
+        local bc, bu, bg, bbase
         for i = 1, math.min(k, #out) do
             local c = out[i]
-            if #c < size and #pool > 0 then
-                local base, memo, best, bestGain = score(c), {}, nil, 0
+            if #c < size then
+                local base, memo = score(c), {}
                 for _, u in ipairs(pool) do
                     local rk = roleKey(u)
                     if roleCount(c, rk) < roleCap[rk] then
@@ -179,12 +180,15 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
                             memo[key] = score(c) - base
                             c[#c] = nil
                         end
-                        if memo[key] > bestGain then best, bestGain = u, memo[key] end
+                        local g = memo[key]
+                        if g > 0 and (not bc or g > bg or (g == bg and base < bbase)) then bc, bu, bg, bbase = c, u, g, base end
                     end
                 end
-                if best then c[#c + 1] = best removeFrom(pool, best) progress = true end
             end
         end
+        if not bc then break end
+        bc[#bc + 1] = bu
+        removeFrom(pool, bu)
     end
     if not buffsOnly then
         -- 3a. tanks et heals requis, une compo à la fois en tournant

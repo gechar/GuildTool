@@ -1,8 +1,9 @@
 // Autofill : répartit les inscrits entre les compos d'un event (miroir exact de Autofill.lua)
 // 1. compos équilibrées : autant que les candidats (+ déjà placés) permettent d'en remplir à 80 % ; les autres
 //    reçoivent le surplus, une à la fois (pas d'équilibrage sous 80 %)
-// 2. buffs : tour à tour, chaque compo équilibrée prend le candidat qui ajoute le plus de buffs / debuffs de raid
-//    (les buffs de groupe sont ignorés) ; « Autofill Buffs » s'arrête là et garde les joueurs déjà placés
+// 2. buffs : à chaque étape, le couple (compo équilibrée, candidat) qui ajoute le plus de buffs / debuffs de raid,
+//    à égalité la compo la moins buffée (un 3e paladin ne va pas dans une compo si un paladin apporte plus ailleurs) ;
+//    les buffs de groupe sont ignorés ; « Autofill Buffs » s'arrête là et garde les joueurs déjà placés
 // 3. remplissage : tanks et heals requis, puis les dps (statut : Signed > Late > Tentative > Bench), puis les
 //    tanks / heals en surplus, dans la compo la moins remplie ; le reste dans les compos suivantes
 // 4. dans chaque compo, groupes : mêlées autour d'un chaman, casters et heals dans les autres groupes
@@ -47,23 +48,24 @@ function afPlan(candidates, size, comps, buffsOnly) {
   const roleCount = (c, rk) => c.filter(m => afRoleKey(m) === rk).length;
   const takeOut = u => { pool = pool.filter(x => x !== u); };
 
-  // 2. buffs : à tour de rôle, le candidat qui ajoute le plus (gain calculé une fois par classe / spé / rôle)
-  let progress = true;
-  while (progress && pool.length) {
-    progress = false;
-    for (const c of bal) {
-      if (c.length >= size || !pool.length) continue;
+  // 2. buffs : meilleur gain sur toutes les compos (gain calculé une fois par compo et par classe / spé / rôle) ;
+  //    à égalité : compo la moins buffée, puis la première, puis le candidat le mieux placé (statut)
+  while (pool.length) {
+    let best = null;
+    bal.forEach((c, ci) => {
+      if (c.length >= size) return;
       const base = afScore(c), memo = {};
-      let best = null, bestGain = 0;
       for (const u of pool) {
         const rk = afRoleKey(u);
         if (roleCount(c, rk) >= roleCap[rk]) continue;
         const key = u.class + ":" + (u.spec || "") + ":" + rk;
         if (memo[key] === undefined) memo[key] = afScore(c.concat([u])) - base;
-        if (memo[key] > bestGain) { best = u; bestGain = memo[key]; }
+        const g = memo[key];
+        if (g > 0 && (!best || g > best.g || (g === best.g && base < best.base))) best = { c, u, g, base };
       }
-      if (best) { c.push(best); takeOut(best); progress = true; }
-    }
+    });
+    if (!best) break;
+    best.c.push(best.u); takeOut(best.u);
   }
   if (!buffsOnly) {
     // 3a. tanks et heals requis, une compo à la fois en tournant

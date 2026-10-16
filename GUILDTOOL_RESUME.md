@@ -95,8 +95,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   groupe (event, raid) chronologique. Un perso jamais dans deux compos du même raid (`used[raid]`) ; un joueur peut
   avoir plusieurs persos dans des compos du même raid mais jamais deux sur le même event (`busy[event]`, même horaire).
   `afPlan(cands, size, comps, buffsOnly)` : compos équilibrées k = autant que les candidats (+ déjà placés)
-  remplissent à 80 % (`AF_MIN_FILL`) ; phase buffs : tour à tour, chaque compo équilibrée prend le candidat au
-  plus grand gain de buffs + debuffs de raid (`afScore`, buffs de groupe ignorés, plafonds de rôle) ; puis tanks /
+  remplissent à 80 % (`AF_MIN_FILL`) ; phase buffs (depuis 2.27.1) : à chaque étape le couple (compo équilibrée,
+  candidat) au plus grand gain de buffs + debuffs de raid sur TOUTES les compos, à égalité la compo la moins buffée
+  (`afScore`, buffs de groupe ignorés, plafonds de rôle) — l'ancien tour de rôle mettait 3 paladins d'un côté ; puis tanks /
   heals requis (2 ; 2/4/8), dps, surplus de tanks / heals dans la moins remplie ; le reste dans les compos suivantes
   une à une (pas d'équilibrage sous 80 %). « Autofill Buffs » (`autofill(true)` / `ns:Autofill(true)`) : phase buffs
   seule, joueurs déjà placés gardés, nouveaux dans les cases libres. Boutons : Autofill Buffs | Autofill | Clear
@@ -1055,6 +1056,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     curseur ; survol = Opacity, combat prioritaire sur sans survol ; `ApplyMapAlpha` 10 fois / s), Scale (fenêtre,
     coin haut-gauche fixe), Assigns scale (`a.elemScale` dans `DrawAssignMap` : icônes, noms, textes ; positions,
     flèches, lignes et formes inchangées).
+
+- 2026-10-16 : v2.27.1 (poussée sur GitHub, pas encore publiée en release).
+  - Autofill / Autofill Buffs (appli et jeu) : phase buffs en choix global (meilleur gain sur toutes les compos, à
+    égalité la moins buffée) au lieu du tour de rôle par compo, qui donnait 3 bénédictions de paladin à une compo et
+    1 à l'autre. Test : 34 joueurs dont 4 paladins, 2 compos de 20 -> 2 / 2 paladins, 19/23 buffs chacune.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
