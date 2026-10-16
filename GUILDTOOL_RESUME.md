@@ -1057,7 +1057,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     coin haut-gauche fixe), Assigns scale (`a.elemScale` dans `DrawAssignMap` : icônes, noms, textes ; positions,
     flèches, lignes et formes inchangées).
 
-- 2026-10-16 : v2.27.1 (poussée sur GitHub, pas encore publiée en release).
+- 2026-10-16 : v2.27.1 (publiée : release GitHub v2.27.1, exe + version.json + zip).
   - Autofill / Autofill Buffs (appli et jeu) : phase buffs en choix global (meilleur gain sur toutes les compos, à
     égalité la moins buffée) au lieu du tour de rôle par compo, qui donnait 3 bénédictions de paladin à une compo et
     1 à l'autre. Test : 34 joueurs dont 4 paladins, 2 compos de 20 -> 2 / 2 paladins, 19/23 buffs chacune.
