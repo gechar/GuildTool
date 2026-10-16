@@ -7,7 +7,7 @@ local C = ns.C
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local ROW_H, PAD = 34, 10
-local TAB_LABEL = { all = "History", role = "Player", boss = "Items" }
+local TAB_LABEL = { all = "History", role = "Player", boss = "Boss" }
 local KIND = { bis = "Bis", upp = "Up+", up = "Up", os = "Off Spec", pvp = "PvP", mog = "Mog", de = "Disenchant", vendor = "Vendor" }
 
 local function first(n) return n and (n:match("^(%S+)") or n) or "" end

@@ -72,14 +72,15 @@ const RAID_BUFFS = [
   { key: "GBW", icon: "spell_holy_greaterblessingofwisdom", name: "Greater Blessing of Wisdom", effect: "+Mana every 5 sec", provider: "3rd Paladin", paladins: 3 },
   { key: "GBL", icon: "spell_holy_greaterblessingoflight", name: "Greater Blessing of Light", effect: "+Healing received", provider: "4th Paladin", paladins: 4 },
 ];
-// debuffs sur les boss ; alt = variante quand seule la classe de secours est là
+// debuffs sur les boss ; vars = variantes selon la classe qui l'apporte (icône / nom remplacés)
 const RAID_DEBUFFS = [
   { key: "COE", icon: "spell_shadow_chilltouch", name: "Curse of the Elements", effect: "+10% mage damage", provider: "Warlock" },
   { key: "SUN", icon: "ability_warrior_sunder", name: "Sunder Armor", effect: "Reduces armor", provider: "Warrior, or Rogue (Expose Armor)",
-    alt: { icon: "ability_warrior_riposte", name: "Expose Armor" } },
+    vars: { expose: { icon: "ability_warrior_riposte", name: "Expose Armor" } } },
   { key: "FF", icon: "spell_nature_faeriefire", name: "Faerie Fire", effect: "Reduces armor (minor)", provider: "Druid, or a 2nd Warlock (Curse of Recklessness)",
-    alt: { icon: "spell_shadow_unholystrength", name: "Curse of Recklessness" } },
-  { key: "PURGE", icon: "spell_nature_purge", name: "Purge", effect: "Removes 2 buffs", provider: "Priest, Shaman, or Warlock (1 buff only)" },
+    vars: { cor: { icon: "spell_shadow_unholystrength", name: "Curse of Recklessness" } } },
+  { key: "PURGE", icon: "spell_nature_purge", name: "Purge", effect: "Removes 2 buffs", provider: "Shaman (Purge), Priest (Dispel Magic), or Warlock pet (Devour Magic, 1 buff)",
+    vars: { priest: { icon: "spell_holy_dispelmagic", name: "Dispel Magic" }, lock: { icon: "spell_nature_purge", name: "Devour Magic" } } },
   { key: "TRQ", icon: "spell_nature_drowsy", name: "Tranquilizing Shot", effect: "Removes 1 frenzy effect", provider: "Hunter" },
 ];
 // Mêlées (Autofill)
@@ -98,15 +99,15 @@ function raidBuffs(members) {
   return on;
 }
 
-// -> clé -> { on, alt (variante de secours), effect (texte remplacé) }
+// -> clé -> { on, v (variante : clé de vars), effect (texte remplacé) } ; Purge : chaman > prêtre > familier du démoniste
 function raidDebuffs(members) {
   const n = classCount(members), c = k => n[k] || 0;
   const wl = c("WARLOCK"), war = c("WARRIOR"), rog = c("ROGUE"), dru = c("DRUID"), pri = c("PRIEST"), sha = c("SHAMAN");
   return {
     COE: { on: wl > 0 },
-    SUN: { on: war + rog > 0, alt: !war && rog > 0 },
-    FF: { on: dru > 0 || wl >= 2, alt: !dru && wl >= 2 },
-    PURGE: { on: pri + sha + wl > 0, effect: !pri && !sha && wl > 0 ? "Removes 1 buff" : null },
+    SUN: { on: war + rog > 0, v: !war && rog > 0 ? "expose" : null },
+    FF: { on: dru > 0 || wl >= 2, v: !dru && wl >= 2 ? "cor" : null },
+    PURGE: { on: pri + sha + wl > 0, v: sha ? null : pri ? "priest" : wl ? "lock" : null, effect: !pri && !sha && wl > 0 ? "Removes 1 buff" : null },
     TRQ: { on: c("HUNTER") > 0 },
   };
 }

@@ -769,7 +769,7 @@ local function tlBuild(w, page)
         miniSlider(cb, "charImgBlur", 0, "Custom Background opac/blur", nil, TWO_W)
         miniSlider(cb, "charImgA", 0.5, "Custom Background opac/blur", TWO_X, TWO_W)
     elseif page == "loots" then
-        local lr = row("List opac/blur", "Opacity and blur of the item lines (History), of the raid and boss bars (Items) and of the player frames (Player).")
+        local lr = row("List opac/blur", "Opacity and blur of the item lines (History), of the raid and boss bars (Boss) and of the player frames (Player).")
         miniSlider(lr, "lootBlur", 0, "List opac/blur", nil, TWO_W)
         miniSlider(lr, "lootAlpha", 0.85, "List opac/blur", TWO_X, TWO_W)
     end

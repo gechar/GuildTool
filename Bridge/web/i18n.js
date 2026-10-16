@@ -86,7 +86,7 @@ const FR = {
   "Any Paladin": "N'importe quel paladin", "1st Paladin (talent)": "1er paladin (talent)", "2nd Paladin": "2e paladin",
   "Warrior, or Rogue (Expose Armor)": "Guerrier, ou voleur (Exposer l'armure)",
   "Druid, or a 2nd Warlock (Curse of Recklessness)": "Druide, ou un 2e démoniste (Malédiction de témérité)",
-  "Priest, Shaman, or Warlock (1 buff only)": "Prêtre, chaman ou démoniste (1 seul buff)",
+  "Shaman (Purge), Priest (Dispel Magic), or Warlock pet (Devour Magic, 1 buff)": "Chaman (Purge), prêtre (Dissipation de la magie) ou familier du démoniste (Dévorer la magie, 1 buff)",
   "1st Paladin": "1er paladin", "2nd Paladin (talent)": "2e paladin (talent)", "3rd Paladin": "3e paladin", "4th Paladin": "4e paladin", "5th Paladin": "5e paladin",
   // members
   "Character": "Personnage", "Discord": "Discord", "Specs": "Spés", "Professions": "Métiers",
@@ -234,7 +234,7 @@ const FR = {
   "Opacity and blur of the tab bar (and of the list of this tab) in this tab only.": "Opacité et flou de la barre d'onglets (et de la liste de cet onglet), dans cet onglet seulement.",
   "Custom Background opac/blur": "Fond perso opac./flou", "List opac/blur": "Liste opac./flou",
   "Opacity and blur of the background picture of a character (Members, character details).": "Opacité et flou de l'image de fond d'un perso (Members, détail du perso).",
-  "Opacity and blur of the item lines (History), of the raid and boss bars (Items) and of the player frames (Player).": "Opacité et flou des lignes d'objets (History), des barres de raid et de boss (Items) et des cadres de joueurs (Player).",
+  "Opacity and blur of the item lines (History), of the raid and boss bars (Boss) and of the player frames (Player).": "Opacité et flou des lignes d'objets (History), des barres de raid et de boss (Boss) et des cadres de joueurs (Player).",
   "Color of the bars (tab bar, indicator bar of each tab) and of the buttons. The window background keeps its color.": "Couleur des barres (barre d'onglets, barre indicateur de chaque onglet) et des boutons. Le fond de la fenêtre garde sa couleur.", "Sort by this column first": "Trier d'abord par cette colonne", "Right-click: expand / collapse all its categories": "Clic droit : déplier / replier toutes ses catégories",
   "Recipes not read yet: {0} (the player must open these professions once in game)": "Recettes pas encore relues : {0} (le joueur doit ouvrir ces métiers une fois en jeu)",
   "Saved.": "Enregistré.", "Officer channel": "Salon officier", "Compos": "Compos", "Attribs": "Attribs",

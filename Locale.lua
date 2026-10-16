@@ -46,7 +46,7 @@ local FR = {
     ["Opacity and blur of the tab bar (and of the list of this tab) in this tab only."] = "Opacité et flou de la barre d'onglets (et de la liste de cet onglet), dans cet onglet seulement.",
     ["Custom Background opac/blur"] = "Fond perso opac./flou", ["List opac/blur"] = "Liste opac./flou",
     ["Opacity and blur of the background picture of a character (Members, character details)."] = "Opacité et flou de l'image de fond d'un perso (Members, détail du perso).",
-    ["Opacity and blur of the item lines (History), of the raid and boss bars (Items) and of the player frames (Player)."] = "Opacité et flou des lignes d'objets (History), des barres de raid et de boss (Items) et des cadres de joueurs (Player).",
+    ["Opacity and blur of the item lines (History), of the raid and boss bars (Boss) and of the player frames (Player)."] = "Opacité et flou des lignes d'objets (History), des barres de raid et de boss (Boss) et des cadres de joueurs (Player).",
     ["In the Assigns tab, the window background becomes the image of the raid instead of the general background. The placement of the image is edited in Guild Tool."] = "Dans l'onglet Assigns, le fond de la fenêtre devient l'image du raid au lieu du fond général. Le placement de l'image se règle dans Guild Tool.",
     ["Temporary officers"] = "Officiers temporaires", ["Add a member..."] = "Ajouter un membre...", ["Reload to send"] = "Recharger pour envoyer",
     ["Removal pending"] = "Retrait en attente", ["Give the officer rights"] = "Donner les droits d'officier", ["Remove the officer rights"] = "Retirer les droits d'officier",

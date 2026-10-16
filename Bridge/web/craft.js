@@ -60,7 +60,7 @@ const tipTried = new Set();   // une seule demande par infobulle (sinon une erre
 function rowMatches(p, c, r) {
   if (CF.name && !has(r[1], CF.name)) return false;
   if (CF.prof && !has(p.n, CF.prof)) return false;
-  if (CF.cat && !has(c.n, CF.cat)) return false;
+  if (CF.cat && !has(c.n, CF.cat) && !has(c.g, CF.cat)) return false;
   // Player : seulement les recettes que ses persos connaissent (métier dont les recettes n'ont pas été relues en jeu :
   // rien, il est signalé à côté du compteur)
   if (craftScope) {
@@ -168,6 +168,8 @@ function craftDetail(r, kn) {
   }
   return `<div class="cfdet">${h || `<div class="cfline"><div class="cfl"><span class="mute">${L("No reagents known.")}</span></div></div>`}</div>`;
 }
+// clé de repli d'une catégorie (sous-catégorie : avec son groupe, « Plate » existe sous Helm, Legs…)
+const catKey = (p, c) => "c:" + p.n + ":" + (c.g ? c.g + ":" : "") + c.n;
 function renderCraftList() {
   const box = $("#craftList");
   if (!box || !CRAFTS) return;
@@ -175,8 +177,27 @@ function renderCraftList() {
   craftScope = craftPlayerScope();
   const tipRows = [];
   let html = "", count = 0;
+  // une ligne de recette
+  const rowHtml = (p, r) => {
+    const it = r[4] ? itemInfo(r[4]) : null, sp = !r[4] && (ST.spells || {})[String(r[3])];
+    const icon = it && it.icon ? it.icon : sp && sp.icon;
+    const col = r[2] >= 0 ? (QUALITY_COLOR[r[2]] || "#fff") : "#ffd100";
+    const key = rowKey(p, r), kn = knowersOf(r), ro = craftOpen.has(key);
+    return `<div class="cfrow${ro ? " open" : ""}" data-cfrow="${esc(key)}" ${r[4] ? `data-item="${r[4]}"` : `data-spell="${r[3]}"`} data-cficon="${r[4] ? "i" + r[4] : "s" + r[3]}">
+      <div class="cfmain"><span class="cfic"${icon ? ` style="background-image:url('${ICON_URL(icon)}')"` : ""}></span><span class="cfn" style="color:${col}">${esc(r[1])}</span><span class="cfk">${kn.length || ""}</span></div><span class="cflv">${r[0] || ""}</span></div>`
+      + (ro ? craftDetail(r, kn) : "");
+  };
+  // catégorie : bouton dans la marge de sa liste (trait vertical le long de la liste) ; clic = liste repliée en une seule
+  // ligne-bouton portant son nom et son nombre de recettes. sub = sous-catégorie (dans un groupe : 2H Weapons, Helm…)
+  const block = (key, name, n, inner, sub) => {
+    const open = !craftCollapsed.has(key);
+    return `<div class="cfblock${sub ? " sub" : ""}${open ? "" : " shut"}"><div class="cfgut"><button class="cfcatb" data-cfcoll="${esc(key)}" data-help="${esc(name)} · ${n}">${esc(name)}</button></div>`
+      + `<div class="cfrows">${open ? inner() : `<div class="cfshut" data-cfcoll="${esc(key)}">${esc(L("{0} crafts", n))}</div>`}</div></div>`;
+  };
   for (const p of CRAFTS.profs) {
     let ph = "", pc = 0;
+    // recettes visibles de chaque catégorie
+    const cats = [];
     for (const c of p.cats) {
       const rows = c.r.filter(r => rowMatches(p, c, r));
       // infobulle : seulement sur les recettes qui passent déjà les trois autres barres
@@ -185,23 +206,18 @@ function renderCraftList() {
         tipRows.push(...rows);
         shown = rows.filter(r => { const t = tipOf(r); return t !== null && craftTipWords.every(w => t.includes(w)); });
       }
-      if (!shown.length) continue;
-      pc += shown.length;
-      // catégorie : bouton dans la marge de sa liste (trait vertical le long de la liste) ; clic = liste repliée en une
-      // seule ligne-bouton portant son nom et son nombre de recettes
-      const ck = "c:" + p.n + ":" + c.n, open = !craftCollapsed.has(ck);
-      ph += `<div class="cfblock${open ? "" : " shut"}"><div class="cfgut"><button class="cfcatb" data-cfcoll="${esc(ck)}" data-help="${esc(c.n)} · ${shown.length}">${esc(c.n)}</button></div>`
-        + (open ? '<div class="cfrows">' : `<div class="cfrows"><div class="cfshut" data-cfcoll="${esc(ck)}">${esc(L("{0} crafts", shown.length))}</div>`);
-      if (open) ph += shown.map(r => {
-        const it = r[4] ? itemInfo(r[4]) : null, sp = !r[4] && (ST.spells || {})[String(r[3])];
-        const icon = it && it.icon ? it.icon : sp && sp.icon;
-        const col = r[2] >= 0 ? (QUALITY_COLOR[r[2]] || "#fff") : "#ffd100";
-        const key = rowKey(p, r), kn = knowersOf(r), ro = craftOpen.has(key);
-        return `<div class="cfrow${ro ? " open" : ""}" data-cfrow="${esc(key)}" ${r[4] ? `data-item="${r[4]}"` : `data-spell="${r[3]}"`} data-cficon="${r[4] ? "i" + r[4] : "s" + r[3]}">
-          <div class="cfmain"><span class="cfic"${icon ? ` style="background-image:url('${ICON_URL(icon)}')"` : ""}></span><span class="cfn" style="color:${col}">${esc(r[1])}</span><span class="cfk">${kn.length || ""}</span></div><span class="cflv">${r[0] || ""}</span></div>`
-          + (ro ? craftDetail(r, kn) : "");
-      }).join("");
-      ph += "</div></div>";
+      if (shown.length) cats.push({ c, shown });
+    }
+    // catégories d'un même groupe (à la suite) réunies sous un bloc parent
+    for (let i = 0; i < cats.length; i++) {
+      const { c, shown } = cats[i];
+      if (!c.g) { pc += shown.length; ph += block(catKey(p, c), c.n, shown.length, () => shown.map(r => rowHtml(p, r)).join("")); continue; }
+      const subs = [cats[i]];
+      while (i + 1 < cats.length && cats[i + 1].c.g === c.g) subs.push(cats[++i]);
+      const n = subs.reduce((t, x) => t + x.shown.length, 0);
+      pc += n;
+      ph += block("c:" + p.n + ":" + c.g, c.g, n, () => subs.map(x =>
+        block(catKey(p, x.c), x.c.n, x.shown.length, () => x.shown.map(r => rowHtml(p, r)).join(""), true)).join(""));
     }
     if (!pc) continue;
     count += pc;
@@ -255,7 +271,7 @@ function craftSuggest(el) {
   else if (el.id === "cfCat") {
     // ordre logique : celui des catégories de la liste (ProfDB)
     const set = new Set();
-    CRAFTS.profs.filter(p => !CF.prof || has(p.n, CF.prof)).forEach(p => p.cats.forEach(c => set.add(c.n)));
+    CRAFTS.profs.filter(p => !CF.prof || has(p.n, CF.prof)).forEach(p => p.cats.forEach(c => { if (c.g) set.add(c.g); set.add(c.n); }));
     opts = [...set];
   } else { list.hidden = true; return; }
   opts = opts.filter(o => !q || o.toLowerCase().includes(q));
@@ -316,7 +332,7 @@ document.addEventListener("contextmenu", e => {
   if (!el || !CRAFTS) return;
   e.preventDefault();
   const prof = CRAFTS.profs.find(p => p.n === el.dataset.cfprof);
-  const keys = (prof ? prof.cats : []).map(c => "c:" + prof.n + ":" + c.n);
+  const keys = [...new Set((prof ? prof.cats : []).flatMap(c => [catKey(prof, c), c.g && "c:" + prof.n + ":" + c.g].filter(Boolean)))];
   const anyOpen = keys.some(x => !craftCollapsed.has(x));
   keys.forEach(x => { if (anyOpen) craftCollapsed.add(x); else craftCollapsed.delete(x); });
   craftCollapsed.delete(el.dataset.cfcoll);

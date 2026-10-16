@@ -59,9 +59,11 @@ local function spellExists(id)
     return GetSpellInfo and GetSpellInfo(id) ~= nil
 end
 
+-- variante affichée d'un buff / debuff (debuffs : selon la classe qui l'apporte)
+local function variant(self) local b = self.buff return self.var and b.vars and b.vars[self.var] or b end
+
 local function buffEnter(self)
-    local b = self.buff
-    local v = self.alt and b.alt or b
+    local b, v = self.buff, variant(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if v.spell and spellExists(v.spell) then
         GameTooltip:SetSpellByID(v.spell)
@@ -79,12 +81,22 @@ local function buffEnter(self)
     GameTooltip:Show()
 end
 
+-- icône du sort lue dans le jeu (sinon le fichier de Interface\Icons)
+local function spellIcon(v)
+    local t = v.spell and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(v.spell))
+        or (GetSpellTexture and GetSpellTexture(v.spell)))
+    return t or ("Interface\\Icons\\" .. v.icon)
+end
+
+-- icône toujours en couleur, cadre fin vert (présent) / rouge (absent)
 function ns.BuffIcon(parent, buff, size)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(size, size)
+    ns.Border(f, C.red)
     f.tex = f:CreateTexture(nil, "ARTWORK")
-    f.tex:SetAllPoints()
-    f.tex:SetTexture("Interface\\Icons\\" .. buff.icon)
+    f.tex:SetPoint("TOPLEFT", 1, -1)
+    f.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+    f.tex:SetTexture(spellIcon(buff))
     f.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     f.buff = buff
     f:EnableMouse(true)
@@ -95,28 +107,29 @@ end
 
 local function setBuff(icon, on)
     icon.on = on
-    icon.tex:SetDesaturated(not on)
-    icon:SetAlpha(on and 1 or 0.4)
+    ns.SetBorderColor(icon, on and C.ok or C.red)
 end
--- debuff : d = { on, alt, effect } (ns.RaidDebuffs)
+-- debuff : d = { on, v (variante), effect } (ns.RaidDebuffs)
 local function setDebuff(icon, d)
-    local b = icon.buff
-    icon.alt, icon.effect = d.alt, d.effect
-    icon.tex:SetTexture("Interface\\Icons\\" .. (d.alt and b.alt.icon or b.icon))
+    icon.var, icon.effect = d.v, d.effect
+    icon.tex:SetTexture(spellIcon(variant(icon)))
     setBuff(icon, d.on)
 end
 
--- Disposition des blocs : buffs (retour à la ligne si besoin), debuffs à la suite s'ils tiennent sur la même ligne,
--- sinon en dessous. -> { perRow, bufRows, bufW, debW, same, rows }
+-- Disposition : buffs en lignes (retour à la ligne si besoin) ; debuffs serrés à droite de la dernière ligne de buffs
+-- s'il y reste la place (avec un écart), sinon sur une ligne en dessous, à droite.
+-- -> { perRow, bufRows, lastN (icônes de la dernière ligne), debW, same, rows }
+local DEB_GAP = 10
 local function buffFlow(width, nb, nd)
     local avail = width - 2 * PAD
     local perRow = math.max(1, math.floor((avail - 2 * BUF_PAD + 2) / ICON_STEP))
     local bufRows = math.max(1, math.ceil(nb / perRow))
-    local bufW = math.min(nb, perRow) * ICON_STEP - 2 + 2 * BUF_PAD
+    local lastN = nb - (bufRows - 1) * perRow
+    local lastW = lastN * ICON_STEP - 2 + 2 * BUF_PAD
     local debW = math.min(nd, perRow) * ICON_STEP - 2 + 2 * BUF_PAD
-    local same = bufRows == 1 and bufW + 8 + debW <= avail
+    local same = lastW + DEB_GAP + debW <= avail
     local rows = bufRows + (same and 0 or math.ceil(nd / perRow))
-    return { perRow = perRow, bufRows = bufRows, bufW = bufW, debW = debW, same = same, rows = rows }
+    return { perRow = perRow, bufRows = bufRows, lastN = lastN, debW = debW, same = same, rows = rows, avail = avail }
 end
 -- nombre de lignes réservées pour une largeur (toutes les icônes, même celles cachées quand absentes)
 local function buffRows(width) return buffFlow(width, #ns.RAID_BUFFS, #ns.RAID_DEBUFFS).rows end
@@ -445,12 +458,17 @@ function ns:NewCompWidget()
     w.date:SetPoint("RIGHT", w.roles, "LEFT", -6, 0)
 
     -- buffs de raid puis debuffs, chacun sur un fond gris comme les groupes (placés par placeBuffs)
-    w.rbBg, w.dbBg = CreateFrame("Frame", nil, w), CreateFrame("Frame", nil, w)
-    for _, bg in ipairs({ w.rbBg, w.dbBg }) do ns.Fill(bg, C.panel, 0.82) end
+    -- fonds : un par ligne de buffs (la dernière peut être plus courte), un pour les debuffs
+    local function bg()
+        local f = CreateFrame("Frame", nil, w)
+        ns.Fill(f, C.panel, 0.82)
+        return f
+    end
+    w.rbBgs, w.dbBg = { bg(), bg(), bg() }, bg()
     w.rbuffs, w.dbuffs = {}, {}
     for i, b in ipairs(ns.RAID_BUFFS) do
         w.rbuffs[i] = ns.BuffIcon(w, b, ICON_R)
-        w.rbuffs[i]:SetFrameLevel(w.rbBg:GetFrameLevel() + 1)
+        w.rbuffs[i]:SetFrameLevel(w.dbBg:GetFrameLevel() + 1)
     end
     for i, b in ipairs(ns.RAID_DEBUFFS) do
         w.dbuffs[i] = ns.BuffIcon(w, b, ICON_R)
@@ -479,10 +497,17 @@ local function placeBuffs(w, vis, rows)
         ic:ClearAllPoints()
         ic:SetPoint("TOPLEFT", PAD + BUF_PAD + c * ICON_STEP, y0 - BUF_PAD - r * rstep)
     end
-    w.rbBg:ClearAllPoints()
-    w.rbBg:SetPoint("TOPLEFT", PAD, y0)
-    w.rbBg:SetSize(f.bufW, f.bufRows * rstep - BROW_GAP)
-    local dx, dr = f.same and (PAD + f.bufW + 8) or PAD, f.same and 0 or f.bufRows
+    for r, bgf in ipairs(w.rbBgs) do
+        local n = r < f.bufRows and f.perRow or r == f.bufRows and f.lastN or 0
+        bgf:SetShown(n > 0)
+        if n > 0 then
+            bgf:ClearAllPoints()
+            bgf:SetPoint("TOPLEFT", PAD, y0 - (r - 1) * rstep)
+            bgf:SetSize(n * ICON_STEP - 2 + 2 * BUF_PAD, BROW_H)
+        end
+    end
+    -- debuffs serrés à droite : sur la dernière ligne de buffs, sinon en dessous
+    local dx, dr = PAD + f.avail - f.debW, f.same and (f.bufRows - 1) or f.bufRows
     for k, ic in ipairs(w.dbuffs) do
         local r, c = math.floor((k - 1) / f.perRow), (k - 1) % f.perRow
         ic:ClearAllPoints()

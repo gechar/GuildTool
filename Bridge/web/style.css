@@ -89,17 +89,21 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ib.valid { color: var(--red); }
 .ib.valid.on { color: var(--ok); }
 /* buffs de raid puis debuffs, fond gris comme les groupes ; debuffs à la suite s'ils tiennent, sinon dessous */
-.rbuffs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 3px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-.rbicons { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: rgba(var(--panel-rgb),.82); }
-.rbicons:empty { display: none; }
-.rbicons.rdeb { flex-wrap: nowrap; }
+/* buffs : une icône par élément, chacune dans son fond (les lignes forment des bandes continues) ; debuffs : bloc insécable
+   serré à droite, sur la dernière ligne des buffs s'il y tient (écart de 10 px minimum), sinon dessous */
+.rbuffs { display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 3px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.rbicons { display: contents; }
+.rbuffs .bw { display: block; padding: 3px 1px; background: rgba(var(--panel-rgb),.82); }
+.rbuffs .bw:first-child { padding-left: 3px; }
+.rbicons.rdeb { display: flex; gap: 2px; padding: 3px; margin-left: auto; background: rgba(var(--panel-rgb),.82);
+  border-left: 10px solid transparent; background-clip: padding-box; }
 .rbuffs .bf { width: 16px; height: 16px; }
 .groups { display: grid; gap: 6px; }
 .grp { background: rgba(var(--panel-rgb),.82); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .grp-h { display: flex; justify-content: space-between; color: var(--mute); font-size: 10px; text-transform: uppercase; letter-spacing: .09em; font-weight: 600; padding: 0 2px 1px; }
 .buffs { display: flex; flex-wrap: wrap; gap: 1px; padding: 1px 0 4px; margin-bottom: 2px; border-bottom: 1px solid var(--border); }
-.bf { width: 13px; height: 13px; display: block; filter: grayscale(1) brightness(.6); opacity: .45; cursor: help; object-fit: cover; }
-.bf.on { filter: none; opacity: 1; }
+.bf { width: 13px; height: 13px; display: block; cursor: help; object-fit: cover; outline: 1px solid var(--red); outline-offset: -1px; }
+.bf.on { outline-color: var(--ok); }
 .slot { display: flex; align-items: center; gap: 6px; height: 21px; padding-right: 6px; background: var(--slot); cursor: pointer; min-width: 0; overflow: hidden; border: 1px solid transparent; }
 .slot .bar { width: 3px; align-self: stretch; background: var(--c); }
 .slot .nm { color: var(--c); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; font-size: 12px; }
@@ -476,6 +480,13 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .cfcatb:hover { border-color: var(--gold); background: linear-gradient(rgba(255,210,122,.16), rgba(255,210,122,.16)), rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); }
 .cfblock.shut .cfcatb { color: var(--mute); border-color: var(--border); background: rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); }
 .cfblock.shut .cfcatb:hover { color: var(--gold); border-color: rgba(255,210,122,.5); }
+/* sous-catégorie (dans un groupe : 2H Weapons > Axe 2H, Helm > Plate) : marge plus étroite, bouton argenté */
+.cfblock.sub { grid-template-columns: 86px minmax(0, 1fr); margin: 1px 0 4px; }
+.cfblock.sub .cfgut::after { left: 8px; background: rgba(205,210,220,.22); }
+.cfblock.sub .cfcatb { width: calc(100% - 8px); margin-left: 0; color: #d9dce3; border-color: rgba(205,210,220,.28);
+  background: linear-gradient(rgba(205,210,220,.06), rgba(205,210,220,.06)), rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); }
+.cfblock.sub .cfcatb:hover { color: #fff; border-color: rgba(205,210,220,.6); }
+.cfblock.sub.shut .cfcatb { color: var(--mute); border-color: var(--border); }
 .cfshut { height: 24px; display: flex; align-items: center; padding-left: 4px; color: var(--mute); font-size: 11px; cursor: pointer; }
 .cfshut:hover { color: #fff; }
 /* ligne : [icône nom … nombre de persos] jusqu'à l'axe (fin de la barre « Profession »), niveau à droite */

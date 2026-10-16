@@ -496,7 +496,7 @@ function setPhase(i) {
 }
 // onglet Loots : boutons de la vue (History = liste, Role, Boss), « View by : » devant, entre le lockout et la phase
 // History en dernier (comme dans l'addon)
-const LOOT_VIEWS = [["role", "Player"], ["boss", "Items"], ["all", "History"]];
+const LOOT_VIEWS = [["role", "Player"], ["boss", "Boss"], ["all", "History"]];
 function renderViewBtns() {
   const tab = UI.lootTab || "all";
   $("#viewBtns").innerHTML = `<span class="vlab">${L("View by :")}</span>`
@@ -614,8 +614,9 @@ function renderTop() {
 }
 
 // ---------- Raid Comps
-// extra (debuffs) : « a » = variante de secours (alt), « p » = Purge d'un seul buff
-const buffImg = (b, on, kind, i, extra) => `<img class="bf${on ? " on" : ""}" src="${ic((extra || "").includes("a") && b.alt ? b.alt.icon : b.icon)}" alt="" data-tip="${kind}:${i}:${on ? 1 : 0}:${extra || 0}">`;
+// icône toujours en couleur, cadre vert (présent) / rouge (absent) ; d (debuffs) = { v : variante, effect : texte remplacé }
+const buffVar = (b, v) => (v && b.vars && b.vars[v]) || b;
+const buffImg = (b, on, kind, i, d) => `<img class="bf${on ? " on" : ""}" src="${ic(buffVar(b, d && d.v).icon)}" alt="" data-tip="${kind}:${i}:${on ? 1 : 0}:${(d && d.v) || ""}:${d && d.effect ? 1 : 0}">`;
 const specImg = (u, fallback, spec) => {
   spec = spec || u.spec;
   const src = spec && ST.specIcons[`${u.class}:${spec}`];
@@ -699,8 +700,9 @@ function compHtml(comp) {
   // buffs de raid (Trueshot Aura cachée sans chasseur Beastmastery / Survival), puis debuffs : à la suite s'ils tiennent
   // sur la même ligne, sinon en dessous (flex-wrap, bloc de debuffs insécable)
   const rb = raidBuffs(all), db = raidDebuffs(all);
-  const rbHtml = RAID_BUFFS.map((b, i) => b.hideOff && !rb[b.key] ? "" : buffImg(b, rb[b.key], "r", i)).join("");
-  const dbHtml = RAID_DEBUFFS.map((b, i) => { const d = db[b.key] || {}; return buffImg(b, d.on, "d", i, (d.alt ? "a" : "") + (d.effect ? "p" : "")); }).join("");
+  // buffs : chaque icône dans son fond (lignes continues) ; debuffs serrés à droite de la dernière ligne s'ils tiennent
+  const rbHtml = RAID_BUFFS.map((b, i) => b.hideOff && !rb[b.key] ? "" : `<span class="bw">${buffImg(b, rb[b.key], "r", i)}</span>`).join("");
+  const dbHtml = RAID_DEBUFFS.map((b, i) => { const d = db[b.key] || {}; return buffImg(b, d.on, "d", i, d); }).join("");
   const roleHtml = ROLE_ORDER.map(ro => `<span title="${L(ro)}"><img src="${ROLE_ICON[ro]}" alt="${ro}">${roles[ro]}</span>`).join("");
   const narrow = LAY.span === 1;
   return `<div class="comp${UI.selected === comp.id ? " selected" : ""}${narrow ? " narrow" : ""}${canEditComp(comp) ? " mine" : ""}" data-comp="${comp.id}" style="grid-column:span ${LAY.span};--bg-img:${r.bg ? `url('${r.bg}')` : "none"}">
@@ -1610,10 +1612,10 @@ function unitTip(u) {
   return h;
 }
 function buffTip(el) {
-  const [k, i, on, x] = el.dataset.tip.split(":");
+  const [k, i, on, vk, one] = el.dataset.tip.split(":");
   const b = (k === "g" ? GROUP_BUFFS : k === "d" ? RAID_DEBUFFS : RAID_BUFFS)[+i];
-  const v = x.includes("a") && b.alt ? b.alt : b;
-  const h = `<b>${esc(v.name)}</b><div class="e">${esc(L(x.includes("p") ? "Removes 1 buff" : b.effect))}</div>`;
+  const v = buffVar(b, vk);
+  const h = `<b>${esc(v.name)}</b><div class="e">${esc(L(one === "1" ? "Removes 1 buff" : b.effect))}</div>`;
   return h + (on === "1" ? `<div class="ok">${L("Active")}</div><div class="p">${L("Provided by:")} ${esc(L(b.provider))}</div>`
     : `<div class="ko">${L("Missing - brought by:")} ${esc(L(b.provider))}</div>`);
 }

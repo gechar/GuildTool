@@ -109,14 +109,15 @@ ns.RAID_BUFFS = {
     { key = "GBL",  spell = 25890, icon = "spell_holy_greaterblessingoflight",     name = "Greater Blessing of Light",   effect = "+Healing received",           provider = "4th Paladin",             paladins = 4 },
 }
 
--- debuffs sur les boss ; alt = variante quand seule la classe de secours est là (icône / nom / sort remplacés)
+-- debuffs sur les boss ; vars = variantes selon la classe qui l'apporte (icône / nom / sort remplacés)
 ns.RAID_DEBUFFS = {
     { key = "COE",   spell = 11722, icon = "spell_shadow_chilltouch", name = "Curse of the Elements", effect = "+10% mage damage",   provider = "Warlock" },
     { key = "SUN",   spell = 11597, icon = "ability_warrior_sunder",  name = "Sunder Armor",          effect = "Reduces armor",      provider = "Warrior, or Rogue (Expose Armor)",
-      alt = { spell = 11198, icon = "ability_warrior_riposte", name = "Expose Armor" } },
+      vars = { expose = { spell = 11198, icon = "ability_warrior_riposte", name = "Expose Armor" } } },
     { key = "FF",    spell = 9907,  icon = "spell_nature_faeriefire", name = "Faerie Fire",           effect = "Reduces armor (minor)", provider = "Druid, or a 2nd Warlock (Curse of Recklessness)",
-      alt = { spell = 11717, icon = "spell_shadow_unholystrength", name = "Curse of Recklessness" } },
-    { key = "PURGE", spell = 8012,  icon = "spell_nature_purge",      name = "Purge",                 effect = "Removes 2 buffs",    provider = "Priest, Shaman, or Warlock (1 buff only)" },
+      vars = { cor = { spell = 11717, icon = "spell_shadow_unholystrength", name = "Curse of Recklessness" } } },
+    { key = "PURGE", spell = 8012,  icon = "spell_nature_purge",      name = "Purge",                 effect = "Removes 2 buffs",    provider = "Shaman (Purge), Priest (Dispel Magic), or Warlock pet (Devour Magic, 1 buff)",
+      vars = { priest = { spell = 988, icon = "spell_holy_dispelmagic", name = "Dispel Magic" }, lock = { spell = 19736, icon = "spell_nature_purge", name = "Devour Magic" } } },
     { key = "TRQ",   spell = 19801, icon = "spell_nature_drowsy",     name = "Tranquilizing Shot",    effect = "Removes 1 frenzy effect", provider = "Hunter" },
 }
 
@@ -156,15 +157,16 @@ function ns.RaidBuffs(members)
     return on
 end
 
--- -> clé -> { on, alt (variante de secours), effect (texte remplacé) }
+-- -> clé -> { on, v (variante : clé de vars), effect (texte remplacé) } ; Purge : chaman > prêtre > familier du démoniste
 function ns.RaidDebuffs(members)
     local n = countClasses(members)
     local wl, war, rog, dru, pri, sha, hun = n.WARLOCK or 0, n.WARRIOR or 0, n.ROGUE or 0, n.DRUID or 0, n.PRIEST or 0, n.SHAMAN or 0, n.HUNTER or 0
     return {
         COE = { on = wl > 0 },
-        SUN = { on = war + rog > 0, alt = war == 0 and rog > 0 },
-        FF = { on = dru > 0 or wl >= 2, alt = dru == 0 and wl >= 2 },
-        PURGE = { on = pri + sha + wl > 0, effect = pri + sha == 0 and wl > 0 and "Removes 1 buff" or nil },
+        SUN = { on = war + rog > 0, v = war == 0 and rog > 0 and "expose" or nil },
+        FF = { on = dru > 0 or wl >= 2, v = dru == 0 and wl >= 2 and "cor" or nil },
+        PURGE = { on = pri + sha + wl > 0, v = sha == 0 and (pri > 0 and "priest" or wl > 0 and "lock") or nil,
+                  effect = pri + sha == 0 and wl > 0 and "Removes 1 buff" or nil },
         TRQ = { on = hun > 0 },
     }
 end

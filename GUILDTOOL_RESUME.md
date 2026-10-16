@@ -74,12 +74,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   Earth, Flametongue (tout chaman), Salvation (dès un paladin, en plus des blessings) puis une Greater Blessing par
   paladin : Kings, Might, Wisdom, Light. Debuffs (`RAID_DEBUFFS`, `RaidDebuffs` / `raidDebuffs` -> {on, alt, effect}) :
   Curse of the Elements (démoniste), Sunder Armor (guerrier ; Expose Armor si voleur sans guerrier), Faerie Fire
-  (druide ; Curse of Recklessness si pas de druide et 2+ démonistes), Purge (prêtre / chaman / démoniste ; « Removes 1
-  buff » avec seulement des démonistes), Tranquilizing Shot (chasseur). Affichage : bloc de buffs de raid puis bloc
-  de debuffs, fonds gris comme les groupes, debuffs à la suite s'ils tiennent sur la ligne sinon dessous (jeu :
-  `buffFlow` / `placeBuffs`, hauteur de rangée = compo la plus haute de la rangée ; appli : flex-wrap, `.rdeb`
-  insécable). Plus de « raid · effectif ». Infobulle : « Missing - brought by: <classes / spés> ». Autofill répartit
-  encore les chamans dans les groupes de mêlée (ancienne règle Windfury de groupe, pas modifiée).
+  (druide ; Curse of Recklessness si pas de druide et 2+ démonistes), Purge (chaman > prêtre « Dispel Magic » >
+  familier du démoniste « Devour Magic », 1 seul buff), Tranquilizing Shot (chasseur). Variantes : `vars` + `v`.
+  Affichage : icônes toujours en couleur, cadre fin vert (présent) / rouge (absent), aussi dans les groupes.
+  Buffs de raid en lignes sur fond gris (un fond par ligne : jeu `rbBgs`, appli `.bw` par icône) ; debuffs (bloc à
+  fond gris) serrés à DROITE de la dernière ligne de buffs s'ils y tiennent avec 10 px d'écart, sinon sur une ligne
+  dessous, à droite (jeu : `buffFlow` / `placeBuffs`, hauteur de rangée = compo la plus haute ; appli : flex-wrap,
+  `.rdeb` margin-left auto). Icônes : jeu = texture du sort lue dans le jeu (`spellIcon`), sinon Interface\Icons ;
+  appli = fichiers locaux `web/icons/<nom>.jpg` (36×36, zamimg medium) : AJOUTER le fichier pour toute nouvelle icône.
+  Plus de « raid · effectif ». Infobulle : « Missing - brought by: <classes / spés> ». Autofill répartit encore les
+  chamans dans les groupes de mêlée (ancienne règle Windfury de groupe, pas modifiée).
 - **Autofill** : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un event, par groupe
   (event, raid) chronologique ; un perso par joueur ; pas deux fois le même raid dans la semaine. Compos remplies réduites tant
   qu'il manque tanks/heals (2/2, 2/4, 2/8) ou plus de 10 % des effectifs.
@@ -1013,6 +1017,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Craft (appli) : lignes de métier et boutons de catégorie suivent « List/Tab opac/blur » de l'onglet
     (`--tabs-alpha`, `--list-glass`) ; listes des barres de recherche fermées par un clic n'importe où (sauf leur
     barre, `pointerdown` en capture), Échap, ou 1 s sans survol (sauf pendant la frappe) : `hideCraftSug`.
+  - Compos (suite) : icônes en couleur + cadre vert / rouge ; debuffs serrés à droite de la dernière ligne de buffs ;
+    Purge chaman > prêtre > familier ; icônes manquantes de l'appli ajoutées dans web/icons.
+  - Craft (appli) : métiers d'armure (Blacksmithing, Leatherworking, Tailoring) : catégories regroupées
+    (`crafts_json.py` : champ `g` = groupe) : « 1H Weapons » (Axe 1H, Mace 1H, Sword 1H, Dagger, Fist Weapon),
+    « 2H Weapons » (Axe 2H, Mace 2H, Sword 2H, Polearm, Staff), emplacements d'armure découpés par type
+    (Blacksmithing : Helm > Plate / Mail ; Leatherworking : Helm > Mail / Leather ; inconnu : Other). Type lu dans
+    l'infobulle Wowhead, cache `Bridge/armor_types.json`. craft.js : catégories de même `g` à la suite = bloc parent +
+    sous-blocs (`.cfblock.sub`, bouton argenté), clé de repli `c:<métier>:<groupe>:<sous-catégorie>` (`catKey`) ;
+    Craft type cherche aussi le groupe.
+  - Loots (appli et jeu) : vue « Items » renommée « Boss ».
   - Mini-carte /two map (jeu) : « Force » (message « F » : ouvre la carte chez tout le raid sur cette vue) ; « Push »
     ne fait plus que changer la vue chez ceux qui ont la carte ouverte (sinon gardée pour la prochaine ouverture).
     Engrenage -> « Map settings » (`ui.mapLook`) : Opacity / Opacity no mouseover / Opacity combat (interrupteur +
