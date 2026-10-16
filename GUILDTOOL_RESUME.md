@@ -983,7 +983,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Transition : les exe <= 2.25.1 lisent Supabase -> y déposer une DERNIÈRE fois la 2.25.2 (exe + version.json +
     index.html) ; ensuite Supabase ne sert plus aux mises à jour.
 
-- 2026-10-16 : v2.26.0 (compilée, release GitHub à créer).
+- 2026-10-16 : v2.26.0 (publiée : release GitHub v2.26.0 avec exe, version.json et GuildTool.zip).
   - Mise à jour automatique de l'addon par l'exe : chaque release GitHub contient aussi `GuildTool.zip`, dont le .toc
     porte `## Version: <APP_VERSION>` (`package_addon.py` le lit dans app.py). Au lancement (`update_addon`, appelé
     par app.js après checkUpdate) : addon installé plus ancien ou absent -> zip de la release vAPP_VERSION
