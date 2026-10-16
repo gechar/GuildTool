@@ -25,7 +25,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.25.2"
+APP_VERSION = "2.25.3"
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
@@ -2908,6 +2908,14 @@ class Bridge:
             return {"ok": True, "manual": True}
         folder = os.path.dirname(exe)
         new = os.path.join(folder, "GuildTool.new.exe")
+        # garde-fou : la même version vient d'être installée et on tourne toujours sur l'ancienne (remplacement raté)
+        # -> page de téléchargement au lieu de recommencer en boucle
+        last = self._config.get("lastUpdate") or {}
+        if last.get("version") == up["version"] and time.time() - (last.get("t") or 0) < 600:
+            self._config.pop("lastUpdate", None)
+            _save(CONFIG_PATH, self._config)
+            webbrowser.open(up["url"])
+            return {"ok": True, "manual": True, "error": "The previous update could not replace the app: download it manually."}
         try:
             req = urllib.request.Request(up["url"], headers={"User-Agent": "GuildTool/" + APP_VERSION})
             with urllib.request.urlopen(req, timeout=180) as r, open(new, "wb") as f:
@@ -2915,15 +2923,26 @@ class Bridge:
             if os.path.getsize(new) < 1_000_000:
                 raise RuntimeError("download incomplete")
             bat = os.path.join(folder, "GuildTool_update.bat")
-            with open(bat, "w", encoding="ascii", errors="replace") as f:
-                f.write('@echo off\r\n:wait\r\ntimeout /t 1 /nobreak >nul\r\n'
-                        'tasklist /FI "PID eq %d" | find "%d" >nul && goto wait\r\n'
-                        'move /y "%s" "%s" >nul\r\n'
-                        # variables internes de PyInstaller vidées : sinon le nouvel exe cherche python311.dll dans le
-                        # dossier temporaire (_MEI...) de l'ancien, supprimé à sa fermeture (« Failed to load Python DLL »)
-                        'set "_MEIPASS2="\r\nset "_PYI_APPLICATION_HOME_DIR="\r\nset "_PYI_ARCHIVE_FILE="\r\n'
-                        'set "_PYI_PARENT_PROCESS_LEVEL="\r\nset "_PYI_SPLASH_IPC="\r\nset "PYINSTALLER_RESET_ENVIRONMENT=1"\r\n'
-                        'start "" "%s"\r\ndel "%%~f0"\r\n' % (os.getpid(), os.getpid(), new, exe, exe))
+            # Chemins passés par variables d'environnement (Unicode) : écrits dans le .bat en ASCII, un accent du
+            # chemin devenait « ? » et le move échouait (l'ancien exe relancé redemandait la mise à jour).
+            # Exe PyInstaller « onefile » = 2 processus : on attend aussi le lanceur (parent), qui verrouille l'exe ;
+            # move réessayé 30 s (antivirus qui analyse le nouvel exe), sinon on lance le nouvel exe tel quel.
+            # Outils de System32 en chemin complet (%S%) : avec Git / MSYS dans le PATH, « find » désignait un autre
+            # programme. Pause = ping (timeout.exe échoue sans console : aucune attente, d'où l'exe encore verrouillé).
+            with open(bat, "w", encoding="ascii") as f:
+                f.write("\r\n".join([
+                    "@echo off", "set n=0", r'set "S=%SystemRoot%\System32"', ":wait", '"%S%\\PING.EXE" -n 2 127.0.0.1 >nul',
+                    '"%S%\\tasklist.exe" /FI "PID eq %GT_PID%" 2>nul | "%S%\\find.exe" "%GT_PID%" >nul && goto wait',
+                    '"%S%\\tasklist.exe" /FI "PID eq %GT_PPID%" /FI "IMAGENAME eq %GT_IMG%" 2>nul | "%S%\\find.exe" "%GT_PPID%" >nul && goto wait',
+                    ":move", 'move /y "%GT_NEW%" "%GT_EXE%" >nul 2>&1',
+                    'if not exist "%GT_NEW%" goto run', "set /a n+=1",
+                    'if %n% lss 30 ("%S%\\PING.EXE" -n 2 127.0.0.1 >nul & goto move)',
+                    'set "GT_EXE=%GT_NEW%"', ":run",
+                    # variables internes de PyInstaller vidées : sinon le nouvel exe cherche python311.dll dans le
+                    # dossier temporaire (_MEI...) de l'ancien, supprimé à sa fermeture (« Failed to load Python DLL »)
+                    'set "_MEIPASS2="', 'set "_PYI_APPLICATION_HOME_DIR="', 'set "_PYI_ARCHIVE_FILE="',
+                    'set "_PYI_PARENT_PROCESS_LEVEL="', 'set "_PYI_SPLASH_IPC="', 'set "PYINSTALLER_RESET_ENVIRONMENT=1"',
+                    'start "" "%GT_EXE%"', 'del "%~f0"', ""]))
         except Exception as e:
             try:
                 os.remove(new)
@@ -2934,8 +2953,11 @@ class Bridge:
         import subprocess
         # environnement propre (sans les variables _MEI / _PYI de cet exe) pour le script et le nouvel exe
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("_MEI", "_PYI"))}
-        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        env.update({"PYINSTALLER_RESET_ENVIRONMENT": "1", "GT_PID": str(os.getpid()), "GT_PPID": str(os.getppid()),
+                    "GT_IMG": os.path.basename(exe), "GT_NEW": new, "GT_EXE": exe})
         subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000, env=env, cwd=folder)   # CREATE_NO_WINDOW
+        self._config["lastUpdate"] = {"version": up["version"], "t": time.time()}
+        _save(CONFIG_PATH, self._config)
         self._presence(out=True)
         threading.Timer(0.5, lambda: webview.windows[0].destroy()).start()
         return {"ok": True}

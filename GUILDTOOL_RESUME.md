@@ -962,7 +962,17 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Présence : le sélecteur de phase du détail d'un perso ne change plus la colonne Attendance ni le tri (toutes phases).
   - Equipment sets : le cou passe en tête de la 2e ligne, petit écart puis anneaux | bijoux | armes.
 
-- 2026-10-16 : v2.25.2 (exe + zip compilés dans Cloud\public ; PAS ENCORE PUBLIÉE).
+- 2026-10-16 : v2.25.3 (exe + zip compilés dans Cloud\public ; PAS ENCORE PUBLIÉE ; la 2.25.2 n'a jamais été publiée).
+  - Boucle de mise à jour (« Update » -> l'appli redémarre et redemande la même version, vu avec la 2.25.1) : le .bat
+    de `self_update` faisait un seul `move` dès la fin du processus Python, mais (1) `timeout.exe` échoue sans console
+    (« la redirection de l'entrée n'est pas prise en charge ») -> aucune attente, (2) l'exe PyInstaller onefile a un
+    2e processus (le lanceur, parent) qui garde l'exe verrouillé, (3) chemins écrits en ASCII (accent -> « ? »).
+    Le move échouait sans message et l'ancien exe était relancé. Correctif : chemins par variables d'environnement
+    (GT_NEW, GT_EXE, GT_PID, GT_PPID, GT_IMG), attente du processus ET du lanceur, pause = `PING.EXE -n 2`, outils
+    de System32 en chemin complet (Git dans le PATH), move réessayé 30 s puis lancement du nouvel exe tel quel ;
+    garde-fou `config.lastUpdate` : même version retentée < 10 min -> page de téléchargement au lieu de boucler.
+    Test hors appli : scratchpad `test_update_bat.py` (dossier accentué, exe verrouillé 4 s, Git dans le PATH).
+    Les exe <= 2.25.1 gardent l'ancien script : leurs joueurs peuvent devoir télécharger la 2.25.3 à la main.
   - Mises à jour de l'exe hébergées sur GitHub Releases (dépôt PUBLIC `gechar/GuildTool-releases`, à créer :
     exe + version.json seulement) au lieu du dossier `releases` de Supabase : les téléchargements (21 Mo par membre et
     par version) ne comptent plus dans la data du forfait gratuit. `cloud.py` : `GITHUB_RELEASES`
