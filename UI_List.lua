@@ -242,18 +242,29 @@ function ns:CreateSide(page)
     local sb = ns.Tex(side, C.border, "ARTWORK")
     sb:SetPoint("TOPLEFT", 1, -102) sb:SetPoint("TOPRIGHT", 0, -102) sb:SetHeight(1)
 
-    -- pied : Autofill / Scan / Clear
-    local bw = (ns.SIDE_W - 32) / 3
+    -- pied : Autofill Buffs / Autofill / Scan / Clear (balai), largeurs proportionnelles à leur texte
     local L = ns.L
-    local fill = ns.Button(side, L("Autofill"), bw, 26, true)
-    fill:SetPoint("BOTTOMLEFT", 10, 9)
-    fill:SetScript("OnEnter", function(b)
-        GameTooltip:SetOwner(b, "ANCHOR_TOP")
-        GameTooltip:SetText(L("Autofill"), 1, 1, 1)
-        GameTooltip:AddLine(L("Fill the selected comp (or every comp of the week linked to an event) with its sign-ups"), 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    fill:SetScript("OnLeave", GameTooltip_Hide)
+    local GAP_B, W_ALL = 6, ns.SIDE_W - 20
+    local weights = { 13, 8, 10, 4 }
+    local wsum = 0
+    for _, v in ipairs(weights) do wsum = wsum + v end
+    local function bw(i) return math.floor((W_ALL - 3 * GAP_B) * weights[i] / wsum) end
+    local function tip(b, title, text)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(title, 1, 1, 1)
+            if text then GameTooltip:AddLine(text, 0.8, 0.8, 0.8, true) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+    end
+    local buffs = ns.Button(side, L("Autofill Buffs"), bw(1), 26)
+    buffs:SetPoint("BOTTOMLEFT", 10, 9)
+    tip(buffs, L("Autofill Buffs"), L("Add only the sign-ups that bring missing raid buffs / debuffs to each comp that can be filled at 80% (players already placed stay)"))
+    buffs:SetScript("OnClick", function() ns:Autofill(true) ns:Refresh() end)
+    local fill = ns.Button(side, L("Autofill"), bw(2), 26, true)
+    fill:SetPoint("LEFT", buffs, "RIGHT", GAP_B, 0)
+    tip(fill, L("Autofill"), L("Fill the selected comp (or every comp of the week linked to an event) with its sign-ups"))
     fill:SetScript("OnClick", function(b)
         if b.armed then
             b.armed = nil
@@ -266,27 +277,27 @@ function ns:CreateSide(page)
             C_Timer.After(3, function() b.armed = nil b.label:SetText(L("Autofill")) end)
         end
     end)
-    local scan = ns.Button(side, L("Scan guild"), bw, 26)
-    scan:SetPoint("LEFT", fill, "RIGHT", 6, 0)
+    local scan = ns.Button(side, L("Scan guild"), bw(3), 26)
+    scan:SetPoint("LEFT", fill, "RIGHT", GAP_B, 0)
     scan:SetScript("OnClick", function() ns:RequestRoster() end)
-    local clear = ns.Button(side, L("Clear"), bw, 26)
+    -- Clear : balai ; 1er clic = balai rouge (confirmer), 2e clic = vide
+    local clear = ns.Button(side, "", bw(4), 26)
     clear:SetPoint("BOTTOMRIGHT", -10, 9)
-    clear:SetScript("OnEnter", function(b)
-        GameTooltip:SetOwner(b, "ANCHOR_TOP")
-        GameTooltip:SetText(L("Empty the selected comp, or every comp of the week"), 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    clear:SetScript("OnLeave", GameTooltip_Hide)
+    clear.icon = clear:CreateTexture(nil, "OVERLAY")
+    clear.icon:SetSize(16, 16)
+    clear.icon:SetPoint("CENTER")
+    clear.icon:SetTexture("Interface\\AddOns\\GuildTool\\media\\broom")
+    tip(clear, L("Clear"), L("Empty the selected comp, or every comp of the week"))
     clear:SetScript("OnClick", function(b)
         if b.armed then
             b.armed = nil
-            b.label:SetText(L("Clear"))
+            b.icon:SetVertexColor(1, 1, 1)
             ns:ClearComps()
             ns:Refresh()
         else
             b.armed = true
-            b.label:SetText(L("Confirm?"))
-            C_Timer.After(3, function() b.armed = nil b.label:SetText(L("Clear")) end)
+            b.icon:SetVertexColor(C.red[1], C.red[2], C.red[3])
+            C_Timer.After(3, function() b.armed = nil b.icon:SetVertexColor(1, 1, 1) end)
         end
     end)
     local fl = ns.Tex(side, C.border, "ARTWORK")

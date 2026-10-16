@@ -1,17 +1,15 @@
-// Autofill : répartit les inscrits entre les compos d'un onglet (miroir exact de Autofill.lua)
-// 1. nombre de compos remplies : on en retire tant qu'il manque tanks/heals ou plus de 10 % des effectifs
-// 2. sélection : tanks et heals requis d'abord, puis le reste par statut (Signed > Late > Tentative > Bench)
-// 3. répartition équitable, buffs de raid prioritaires : Salvation > Kings (paladins), puis Windfury (chamans)
+// Autofill : répartit les inscrits entre les compos d'un event (miroir exact de Autofill.lua)
+// 1. compos équilibrées : autant que les candidats (+ déjà placés) permettent d'en remplir à 80 % ; les autres
+//    reçoivent le surplus, une à la fois (pas d'équilibrage sous 80 %)
+// 2. buffs : tour à tour, chaque compo équilibrée prend le candidat qui ajoute le plus de buffs / debuffs de raid
+//    (les buffs de groupe sont ignorés) ; « Autofill Buffs » s'arrête là et garde les joueurs déjà placés
+// 3. remplissage : tanks et heals requis, puis les dps (statut : Signed > Late > Tentative > Bench), puis les
+//    tanks / heals en surplus, dans la compo la moins remplie ; le reste dans les compos suivantes
 // 4. dans chaque compo, groupes : mêlées autour d'un chaman, casters et heals dans les autres groupes
 const AF_TANKS = 2;
 const AF_HEALS = { 10: 2, 20: 4, 40: 8 };
 const AF_STATUS = { primary: 0, late: 1, tentative: 2, bench: 3 };
-
-// comparaison lexicographique de deux listes de nombres
-function afLess(a, b) {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
-  return false;
-}
+const AF_MIN_FILL = 0.8;
 
 function afRoleKey(u) { return u.role === "Tank" ? "Tank" : u.role === "Healer" ? "Healer" : "Dps"; }
 
@@ -26,40 +24,77 @@ function afPhase(u) {
   return 60;
 }
 
-function afPlan(candidates, size, nComps) {
-  const hReq = AF_HEALS[size];
-  const units = [...candidates].sort((a, b) => (AF_STATUS[a.status] ?? 0) - (AF_STATUS[b.status] ?? 0));
-  const tanks = units.filter(u => u.role === "Tank"), heals = units.filter(u => u.role === "Healer");
-  let k = Math.max(1, nComps);
-  while (k > 1 && (units.length < Math.ceil(k * size * 0.9) || tanks.length < AF_TANKS * k || heals.length < hReq * k)) k--;
+// nombre de buffs + debuffs de raid présents
+function afScore(members) {
+  const rb = raidBuffs(members), db = raidDebuffs(members);
+  return RAID_BUFFS.filter(b => rb[b.key]).length + RAID_DEBUFFS.filter(b => (db[b.key] || {}).on).length;
+}
 
-  const cap = k * size, chosen = [], used = new Set();
-  const take = (list, n) => {
-    for (const u of list) {
-      if (n <= 0 || chosen.length >= cap) return;
-      if (!used.has(u)) { used.add(u); chosen.push(u); n--; }
+// tri stable par clé numérique
+const afSort = (list, key) => list.map((u, i) => [u, i]).sort((a, b) => key(a[0]) - key(b[0]) || a[1] - b[1]).map(x => x[0]);
+
+// comps = membres déjà placés de chaque compo (dans l'ordre chronologique) ; buffsOnly = « Autofill Buffs »
+// -> membres de chaque compo (déjà placés d'abord)
+function afPlan(candidates, size, comps, buffsOnly) {
+  const hReq = AF_HEALS[size], roleCap = { Tank: AF_TANKS, Healer: hReq, Dps: size - AF_TANKS - hReq };
+  let pool = afSort(candidates, u => AF_STATUS[u.status] ?? 0);
+  const out = comps.map(c => c.slice());
+  // compos équilibrées : au moins 80 % de chacune remplissable
+  const total = pool.length + out.reduce((t, c) => t + c.length, 0);
+  let k = Math.max(1, out.length);
+  while (k > 1 && total < Math.ceil(k * size * AF_MIN_FILL)) k--;
+  const bal = out.slice(0, k);
+  const roleCount = (c, rk) => c.filter(m => afRoleKey(m) === rk).length;
+  const takeOut = u => { pool = pool.filter(x => x !== u); };
+
+  // 2. buffs : à tour de rôle, le candidat qui ajoute le plus (gain calculé une fois par classe / spé / rôle)
+  let progress = true;
+  while (progress && pool.length) {
+    progress = false;
+    for (const c of bal) {
+      if (c.length >= size || !pool.length) continue;
+      const base = afScore(c), memo = {};
+      let best = null, bestGain = 0;
+      for (const u of pool) {
+        const rk = afRoleKey(u);
+        if (roleCount(c, rk) >= roleCap[rk]) continue;
+        const key = u.class + ":" + (u.spec || "") + ":" + rk;
+        if (memo[key] === undefined) memo[key] = afScore(c.concat([u])) - base;
+        if (memo[key] > bestGain) { best = u; bestGain = memo[key]; }
+      }
+      if (best) { c.push(best); takeOut(best); progress = true; }
     }
-  };
-  take(tanks, AF_TANKS * k);
-  take(heals, hReq * k);
-  take(units.filter(u => afRoleKey(u) === "Dps"), cap);  // les dps avant les tanks/heals en surplus
-  take(units, cap);
-
-  const comps = Array.from({ length: k }, () => []);
-  const roleCap = { Tank: AF_TANKS, Healer: hReq, Dps: size - AF_TANKS - hReq };
-  const ordered = chosen.map((u, i) => [u, i]).sort((a, b) => afPhase(a[0]) - afPhase(b[0]) || a[1] - b[1]).map(x => x[0]);
-  for (const u of ordered) {
-    let best = null, bestKey = null;
-    comps.forEach(c => {
-      if (c.length >= size) return;
-      const rk = afRoleKey(u);
-      const roleCount = c.filter(m => afRoleKey(m) === rk).length;
-      const key = [roleCount >= roleCap[rk] ? 1 : 0, c.filter(m => m.class === u.class).length, roleCount, c.length];
-      if (!bestKey || afLess(key, bestKey)) { best = c; bestKey = key; }
-    });
-    if (best) best.push(u);
   }
-  return comps.map(c => afGroups(c, size));
+  if (!buffsOnly) {
+    // 3a. tanks et heals requis, une compo à la fois en tournant
+    for (const [rk, req] of [["Tank", AF_TANKS], ["Healer", hReq]]) {
+      let added = true;
+      while (added) {
+        added = false;
+        for (const c of bal) {
+          if (c.length >= size || roleCount(c, rk) >= req) continue;
+          const u = pool.find(x => afRoleKey(x) === rk);
+          if (u) { c.push(u); takeOut(u); added = true; }
+        }
+      }
+    }
+    // 3b. dps puis tanks / heals en surplus, dans la compo équilibrée la moins remplie (rôle sous son plafond d'abord)
+    const order = pool.filter(u => afRoleKey(u) === "Dps").concat(pool.filter(u => afRoleKey(u) !== "Dps"));
+    for (const u of order) {
+      let best = null, bestKey = null;
+      for (const c of bal) {
+        if (c.length >= size) continue;
+        const rk = afRoleKey(u), key = [roleCount(c, rk) >= roleCap[rk] ? 1 : 0, c.length];
+        if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { best = c; bestKey = key; }
+      }
+      if (best) { best.push(u); takeOut(u); }
+    }
+    // 3c. le reste dans les compos suivantes, une à la fois
+    for (const c of out.slice(k)) {
+      while (c.length < size && pool.length) c.push(pool.shift());
+    }
+  }
+  return out;
 }
 
 // Place les membres d'une compo dans ses groupes ; retourne { slot: unité }

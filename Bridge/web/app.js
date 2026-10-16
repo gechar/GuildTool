@@ -388,8 +388,13 @@ function mentions(comp) {
   return { text: out.join(" "), uids };
 }
 
-// Autofill (miroir de ns:Autofill) : groupes (event, raid), un perso par joueur, pas deux fois le même raid dans la semaine
-function autofill() {
+// bouton Clear : balai (texte « Confirm? » le temps de la confirmation)
+const CLEAR_HTML = '<img class="broom" src="icons/broom.png" alt="Clear">';
+// Autofill (miroir de ns:Autofill) : compos de la semaine (ou celles de l'event + raid de la compo sélectionnée), par groupe
+// (event, raid) dans l'ordre chronologique. Un perso n'est jamais dans deux compos du même raid ; un joueur peut avoir
+// plusieurs persos dans des compos du même raid, mais jamais deux persos sur le même event (même horaire).
+// buffsOnly (« Autofill Buffs ») : garde les joueurs placés, ajoute seulement ceux qui apportent des buffs / debuffs.
+function autofill(buffsOnly) {
   const all = weekComps(), sel = selected(), groups = new Map();
   for (const comp of all) {
     if (!comp.event || !canEditComp(comp) || (sel && !(comp.event === sel.event && comp.raid === sel.raid))) continue;
@@ -399,30 +404,49 @@ function autofill() {
   }
   const list = [...groups.values()].map((g, i) => [g, i])
     .sort((a, b) => ((eventById(a[0].event) || {}).start || 0) - ((eventById(b[0].event) || {}).start || 0) || a[1] - b[1]).map(x => x[0]);
-  const filling = new Set(list.flatMap(g => g.comps)), used = {};
-  for (const comp of all) {
-    used[comp.raid] = used[comp.raid] || new Set();
-    if (!filling.has(comp)) Object.values(comp.c).forEach(n => used[comp.raid].add(n));
-  }
+  const filling = new Set(list.flatMap(g => g.comps)), used = {}, busy = {};
+  const pkOf = u => u.tag || u.uid || u.name;
+  const mark = (comp, name) => {
+    (used[comp.raid] = used[comp.raid] || new Set()).add(name);
+    if (comp.event) (busy[comp.event] = busy[comp.event] || new Set()).add(pkOf(unitFor(name)));
+  };
+  // déjà pris : compos qu'on ne remplit pas, et (Autofill Buffs) les joueurs déjà placés dans celles qu'on complète
+  for (const comp of all) if (!filling.has(comp) || buffsOnly) Object.values(comp.c).forEach(n => n && mark(comp, n));
   let placed = 0, total = 0;
   for (const g of list) {
     const raid = raidByKey(g.raid), seen = new Set(), cands = [];
     for (const u of U.signed) {
-      const pk = u.tag || u.uid || u.name;
-      if (u.events.has(g.event) && !used[g.raid].has(u.name) && !seen.has(pk)) { seen.add(pk); cands.push(u); }
+      const pk = pkOf(u);
+      if (u.events.has(g.event) && !(used[g.raid] || new Set()).has(u.name) && !(busy[g.event] || new Set()).has(pk) && !seen.has(pk)) {
+        seen.add(pk); cands.push(u);
+      }
     }
     total += cands.length;
-    const plan = afPlan(cands, raid.size, g.comps.length);
+    const current = g.comps.map(comp => buffsOnly ? Object.values(comp.c).filter(Boolean).map(n => compUnit(comp, n)) : []);
+    const plan = afPlan(cands, raid.size, current, buffsOnly);
     g.comps.forEach((comp, i) => {
+      const members = plan[i] || [];
+      if (buffsOnly) {
+        // nouveaux venus dans les cases libres, les autres ne bougent pas
+        for (const u of members.slice(current[i].length)) {
+          let s = 1;
+          while (comp.c[s] && s <= raid.size) s++;
+          if (s > raid.size) break;
+          comp.c[s] = u.name; mark(comp, u.name); placed++;
+          if (comp.ph) delete comp.ph[s];
+        }
+        return;
+      }
       comp.c = {}; comp.sp = {};
-      for (const [s, u] of Object.entries(plan[i] || {})) {
-        comp.c[s] = u.name; used[g.raid].add(u.name); placed++;
+      for (const [s, u] of Object.entries(afGroups(members, raid.size))) {
+        comp.c[s] = u.name; mark(comp, u.name); placed++;
         if (comp.ph) delete comp.ph[s];
       }
     });
   }
   commit();
-  toast(L("Autofill: {0} placed in {1} comp(s), {2} left on the bench.", placed, filling.size, total - placed));
+  toast(L(buffsOnly ? "Autofill Buffs: {0} placed in {1} comp(s), {2} left on the bench." : "Autofill: {0} placed in {1} comp(s), {2} left on the bench.",
+    placed, filling.size, total - placed));
 }
 
 // ------------------------------------------------------------------ rendu
@@ -711,7 +735,7 @@ function compHtml(comp) {
   // absents d'abord (serrés à gauche), puis présents, dans chaque bloc
   const absentFirst = list => list.filter(x => !x.on).concat(list.filter(x => x.on));
   const rbHtml = absentFirst(RAID_BUFFS.map((b, i) => ({ b, i, on: !!rb[b.key] })).filter(x => !(x.b.hideOff && !x.on)))
-    .map(x => `<span class="bw">${buffImg(x.b, x.on, "r", x.i)}</span>`).join("");
+    .map(x => buffImg(x.b, x.on, "r", x.i)).join("");
   const dbHtml = absentFirst(RAID_DEBUFFS.map((b, i) => ({ b, i, d: db[b.key] || {} })).map(x => ({ ...x, on: !!x.d.on })))
     .map(x => buffImg(x.b, x.on, "d", x.i, x.d)).join("");
   const roleHtml = ROLE_ORDER.map(ro => `<span title="${L(ro)}"><img src="${ROLE_ICON[ro]}" alt="${ro}">${roles[ro]}</span>`).join("");
@@ -753,10 +777,39 @@ function renderComps() {
   const box = $("#comps"), scroll = box.scrollTop;
   // compos cachées (œil barré) : visibles des officiers (et du créateur de l'event, compo communautaire) seulement
   box.innerHTML = weekComps().filter(canSeeComp).map(compHtml).join("") + tileHtml();
+  flowRaidBuffs(box);
   document.body.classList.toggle("cc-mine", weekComps().some(canEditComp));
   box.scrollTop = scroll;
   flash = null;
 }
+
+// Buffs de raid en lignes (comme l'addon) : chaque ligne a son fond, ajusté à ses icônes (3 px de marge de chaque
+// côté) ; debuffs serrés à droite de la dernière ligne s'ils y tiennent avec 10 px d'écart, sinon sur une ligne dessous
+function flowRaidBuffs(root) {
+  for (const el of root.querySelectorAll(".rbuffs:not(.flowed)")) {
+    const [bsrc, dsrc] = el.querySelectorAll(".rbicons");
+    const bufs = [...bsrc.children], debs = [...dsrc.children];
+    const W = el.clientWidth, size = (bufs[0] || debs[0]) ? (bufs[0] || debs[0]).getBoundingClientRect().width : 16;
+    const step = size + 2, pad = 3, perRow = Math.max(1, Math.floor((W - 2 * pad + 2) / step));
+    const rows = [];
+    for (let i = 0; i < bufs.length; i += perRow) rows.push(bufs.slice(i, i + perRow));
+    const w = n => n * step - 2 + 2 * pad, last = rows.length ? rows[rows.length - 1].length : 0;
+    const same = rows.length && w(last) + 10 + w(Math.min(debs.length, perRow)) <= W;
+    el.innerHTML = "";
+    const block = (imgs, cls) => { const s = document.createElement("span"); s.className = cls; imgs.forEach(i => s.appendChild(i)); return s; };
+    rows.forEach((r, i) => {
+      const row = document.createElement("div");
+      row.className = "rbrow";
+      row.appendChild(block(r, "rbbg"));
+      if (same && i === rows.length - 1) row.appendChild(block(debs, "rbbg rdeb"));
+      el.appendChild(row);
+    });
+    if (!same) { const row = document.createElement("div"); row.className = "rbrow"; row.appendChild(block(debs, "rbbg rdeb")); el.appendChild(row); }
+    el.classList.add("flowed");
+  }
+}
+let flowTimer = null;
+window.addEventListener("resize", () => { clearTimeout(flowTimer); flowTimer = setTimeout(() => { if (UI.page === "comps") renderComps(); }, 150); });
 
 // ---------- liste de droite
 const CMP = {
@@ -1820,7 +1873,7 @@ document.addEventListener("click", async e => {
     if (ce && !canEditComp(compById(ce.dataset.comp))) { if (!t.closest(".slot.empty")) denyEdit(); return; }
   }
   if ((t.closest("[data-addraid],[data-addev]") && !canAddComp())
-      || (t.closest("#list .row,#autofillBtn,#clearBtn") && !weekComps().some(canEditComp))) { denyEdit(); return; }
+      || (t.closest("#list .row,#autofillBtn,#afBuffBtn,#clearBtn") && !weekComps().some(canEditComp))) { denyEdit(); return; }
   if ((el = t.closest("[data-lock]"))) { goToLock(LOCKS[+el.dataset.lock]); return; }
   if ((el = t.closest(".ptab"))) { UI.page = el.dataset.page; render(); return; }
   if ((el = t.closest("[data-phase]"))) { setPhase(+el.dataset.phase); return; }
@@ -1968,6 +2021,7 @@ document.addEventListener("click", async e => {
       : u.signed ? "No comp with a free slot for an event this player signed up for." : "No free slot: add a comp with +."), true);
     render(); return;
   }
+  if ((el = t.closest("#afBuffBtn"))) { autofill(true); render(); return; }
   if ((el = t.closest("#autofillBtn"))) {
     if (el.dataset.armed) { delete el.dataset.armed; el.textContent = L("Autofill"); autofill(); render(); }
     else { el.dataset.armed = "1"; el.textContent = L("Replace?"); setTimeout(() => { delete el.dataset.armed; el.textContent = L("Autofill"); }, 3000); }
@@ -1975,11 +2029,11 @@ document.addEventListener("click", async e => {
   }
   if ((el = t.closest("#clearBtn"))) {
     if (el.dataset.armed) {
-      delete el.dataset.armed; el.textContent = L("Clear");
+      delete el.dataset.armed; el.innerHTML = CLEAR_HTML;
       const sel = selected();
       (sel ? [sel] : weekComps()).filter(canEditComp).forEach(c => { c.c = {}; c.sp = {}; });
       commit(); render();
-    } else { el.dataset.armed = "1"; el.textContent = L("Confirm?"); setTimeout(() => { delete el.dataset.armed; el.textContent = L("Clear"); }, 3000); }
+    } else { el.dataset.armed = "1"; el.textContent = L("Confirm?"); setTimeout(() => { delete el.dataset.armed; el.innerHTML = CLEAR_HTML; }, 3000); }
   }
 });
 

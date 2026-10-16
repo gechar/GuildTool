@@ -189,9 +189,10 @@ function renderCraftList() {
   };
   // catégorie : bouton dans la marge de sa liste (trait vertical le long de la liste) ; clic = liste repliée en une seule
   // ligne-bouton portant son nom et son nombre de recettes. sub = sous-catégorie (dans un groupe : 2H Weapons, Helm…)
-  const block = (key, name, n, inner, sub) => {
+  // grp = « métier|groupe » sur le bouton d'un groupe : clic droit = toutes ses sous-catégories ouvertes / fermées
+  const block = (key, name, n, inner, sub, grp) => {
     const open = !craftCollapsed.has(key);
-    return `<div class="cfblock${sub ? " cfsub" : ""}${open ? "" : " shut"}"><div class="cfgut"><button class="cfcatb" data-cfcoll="${esc(key)}" data-help="${esc(name)} · ${n}">${esc(name)}</button></div>`
+    return `<div class="cfblock${sub ? " cfsub" : ""}${open ? "" : " shut"}"><div class="cfgut"><button class="cfcatb" data-cfcoll="${esc(key)}"${grp ? ` data-cfgrp="${esc(grp)}"` : ""} data-help="${esc(name)} · ${n}${grp ? " · " + esc(L("Right-click: expand / collapse all its sub-categories")) : ""}">${esc(name)}</button></div>`
       + `<div class="cfrows">${open ? inner() : `<div class="cfshut" data-cfcoll="${esc(key)}">${esc(L("{0} crafts", n))}</div>`}</div></div>`;
   };
   for (const p of CRAFTS.profs) {
@@ -217,7 +218,7 @@ function renderCraftList() {
       const n = subs.reduce((t, x) => t + x.shown.length, 0);
       pc += n;
       ph += block("c:" + p.n + ":" + c.g, c.g, n, () => subs.map(x =>
-        block(catKey(p, x.c), x.c.n, x.shown.length, () => x.shown.map(r => rowHtml(p, r)).join(""), true)).join(""));
+        block(catKey(p, x.c), x.c.n, x.shown.length, () => x.shown.map(r => rowHtml(p, r)).join(""), true)).join(""), false, p.n + "|" + c.g);
     }
     if (!pc) continue;
     count += pc;
@@ -327,6 +328,21 @@ document.addEventListener("mouseover", e => {
 });
 // clic droit sur un métier : toutes ses catégories repliées (si l'une est ouverte), sinon toutes dépliées ;
 // le métier lui-même s'ouvre pour les montrer
+// clic droit sur une catégorie qui a des sous-catégories (2H Weapons, Helm…) : toutes ses sous-catégories fermées (si
+// l'une est ouverte), sinon toutes ouvertes ; la catégorie elle-même s'ouvre pour les montrer
+document.addEventListener("contextmenu", e => {
+  const el = e.target.closest && e.target.closest("#craftList [data-cfgrp]");
+  if (!el || !CRAFTS) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const [pn, g] = el.dataset.cfgrp.split("|");
+  const prof = CRAFTS.profs.find(p => p.n === pn);
+  const keys = (prof ? prof.cats : []).filter(c => c.g === g).map(c => catKey(prof, c));
+  const anyOpen = keys.some(x => !craftCollapsed.has(x));
+  keys.forEach(x => { if (anyOpen) craftCollapsed.add(x); else craftCollapsed.delete(x); });
+  craftCollapsed.delete(el.dataset.cfcoll);
+  renderCraftList();
+}, true);
 document.addEventListener("contextmenu", e => {
   const el = e.target.closest && e.target.closest("#craftList [data-cfprof]");
   if (!el || !CRAFTS) return;

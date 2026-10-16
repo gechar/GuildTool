@@ -7,6 +7,7 @@ local HEADER_H, LINE2_H = 22, 20
 local SLOT_H, SLOT_GAP, GROUP_GAP = 21, 3, 6
 -- buffs / debuffs de raid : blocs d'icônes sur fond gris (comme les groupes), retour à la ligne si la compo est étroite
 local BUF_PAD, BROW_GAP, DEB_GAP = 3, 3, 10
+local BPAD = 2   -- marge entre le bord de la compo et les blocs de buffs (plus petite que PAD : plus d'icônes par ligne)
 -- Réglages d'apparence (fenêtre d'apparence de Raid Comps) : taille des icônes de raid / de groupe, épaisseur du cadre
 -- vert / rouge, intensité de la couleur du cadre et des icônes (1 = normale, 0 = noir)
 local function M()
@@ -144,7 +145,7 @@ end
 -- s'il y reste la place (avec un écart), sinon sur une ligne en dessous, à droite.
 -- -> { perRow, bufRows, lastN (icônes de la dernière ligne), debW, same, rows }
 local function buffFlow(width, nb, nd, m)
-    local avail = width - 2 * PAD
+    local avail = width - 2 * BPAD
     local perRow = math.max(1, math.floor((avail - 2 * BUF_PAD + 2) / m.step))
     local bufRows = math.max(1, math.ceil(nb / perRow))
     local lastN = nb - (bufRows - 1) * perRow
@@ -407,9 +408,8 @@ function ns:NewCompWidget()
     w.asg.tex:SetSize(14, 14)
     w.asg.tex:SetPoint("CENTER")
     w.asg.tex:SetTexture("Interface\\AddOns\\GuildTool\\media\\assign_icon")
-    w.asg.tex:SetVertexColor(C.mute[1], C.mute[2], C.mute[3])
-    w.asg:HookScript("OnEnter", function(b) b.tex:SetVertexColor(1, 1, 1) end)
-    w.asg:HookScript("OnLeave", function(b) b.tex:SetVertexColor(C.mute[1], C.mute[2], C.mute[3]) end)
+    -- en blanc comme le titre
+    w.asg.tex:SetVertexColor(1, 1, 1)
     w.asg:SetScript("OnClick", function(b) ns:OpenAssigns(b:GetParent().comp.id) end)
     w.evBtn = CreateFrame("Button", nil, w)
     w.evBtn:SetSize(96, HEADER_H)
@@ -433,6 +433,9 @@ function ns:NewCompWidget()
     -- croix 50 % plus grande ; compo avec des joueurs : elle grossit encore et demande un 2e clic
     w.del = ns.IconButton(w, "×", 22, ns.L("Remove this comp"))
     ns.SetFont(w.del.label, 18, 600)
+    -- croix en blanc comme le titre (rouge pendant la confirmation)
+    w.del.label:SetTextColor(1, 1, 1)
+    w.del:HookScript("OnLeave", function(b) if not b.armed then b.label:SetTextColor(1, 1, 1) end end)
     w.del:SetPoint("TOPRIGHT", -PAD + 3, -PAD + 2)
     w.del:SetScript("OnClick", function(b)
         local comp = b:GetParent().comp
@@ -442,7 +445,7 @@ function ns:NewCompWidget()
             scaleCross(b.label, 1.45)
             b.label:SetTextColor(C.red[1], C.red[2], C.red[3])
             C_Timer.After(3, function()
-                if b.armed then b.armed = nil scaleCross(b.label, 1) b.label:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) end
+                if b.armed then b.armed = nil scaleCross(b.label, 1) b.label:SetTextColor(1, 1, 1) end
             end)
             return
         end
@@ -537,19 +540,19 @@ local function placeBuffs(w, vis, rows)
     for k, ic in ipairs(list) do
         local r, c = math.floor((k - 1) / f.perRow), (k - 1) % f.perRow
         ic:ClearAllPoints()
-        ic:SetPoint("TOPLEFT", PAD + BUF_PAD + c * m.step, y0 - BUF_PAD - r * rstep)
+        ic:SetPoint("TOPLEFT", BPAD + BUF_PAD + c * m.step, y0 - BUF_PAD - r * rstep)
     end
     for r, bgf in ipairs(w.rbBgs) do
         local n = r < f.bufRows and f.perRow or r == f.bufRows and f.lastN or 0
         bgf:SetShown(n > 0)
         if n > 0 then
             bgf:ClearAllPoints()
-            bgf:SetPoint("TOPLEFT", PAD, y0 - (r - 1) * rstep)
+            bgf:SetPoint("TOPLEFT", BPAD, y0 - (r - 1) * rstep)
             bgf:SetSize(n * m.step - 2 + 2 * BUF_PAD, m.browH)
         end
     end
     -- debuffs serrés à droite : sur la dernière ligne de buffs, sinon en dessous ; absents à gauche du bloc
-    local dx, dr = PAD + f.avail - f.debW, f.same and (f.bufRows - 1) or f.bufRows
+    local dx, dr = BPAD + f.avail - f.debW, f.same and (f.bufRows - 1) or f.bufRows
     for k, ic in ipairs(absentFirst(w.dbuffs)) do
         styleIcon(ic, m.ir, m)
         local r, c = math.floor((k - 1) / f.perRow), (k - 1) % f.perRow
@@ -604,6 +607,7 @@ local function fillComp(self, w, comp, index)
     w.title:SetText(self:EventTitle(comp.event))
     w.del.armed = nil
     scaleCross(w.del.label, 1)
+    w.del.label:SetTextColor(1, 1, 1)
     local ev = comp.event and self:EventById(comp.event)
     w.date:SetText(ev and ev.start and date("%d/%m - %H:%M", ev.start) or "")
     w.title:SetTextColor(comp.event and 1 or C.mute[1], comp.event and 1 or C.mute[2], comp.event and 1 or C.mute[3])

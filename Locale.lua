@@ -147,6 +147,8 @@ local FR = {
     ["Thickness of the green / red frame around the buff icons (pixels)."] = "Épaisseur du cadre vert / rouge autour des icônes de buffs (pixels).",
     ["Intensity of the green / red frame color: 100% = normal, 0% = black."] = "Intensité de la couleur du cadre vert / rouge : 100 % = normale, 0 % = noir.",
     ["Intensity of the buff icon colors: 100% = normal, 0% = black."] = "Intensité des couleurs des icônes de buffs : 100 % = normale, 0 % = noir.",
+    ["Autofill Buffs"] = "Autofill Buffs",
+    ["Add only the sign-ups that bring missing raid buffs / debuffs to each comp that can be filled at 80% (players already placed stay)"] = "Ajoute seulement les inscrits qui apportent des buffs / debuffs de raid manquants à chaque compo remplissable à 80 % (les joueurs déjà placés restent)",
     ["Force"] = "Forcer", ["Open this map for the whole raid, on this view"] = "Ouvrir cette carte chez tout le raid, sur cette vue",
     ["Switch to this view for the raid members who have the map open"] = "Passer sur cette vue chez les membres du raid qui ont la carte ouverte",
     ["Map settings"] = "Réglages de la carte", ["Opacity"] = "Opacité", ["Opacity no mouseover"] = "Opacité sans survol",

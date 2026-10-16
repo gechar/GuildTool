@@ -89,14 +89,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ib.valid { color: var(--red); }
 .ib.valid.on { color: var(--ok); }
 /* buffs de raid puis debuffs, fond gris comme les groupes ; debuffs à la suite s'ils tiennent, sinon dessous */
-/* buffs : une icône par élément, chacune dans son fond (les lignes forment des bandes continues) ; debuffs : bloc insécable
-   serré à droite, sur la dernière ligne des buffs s'il y tient (écart de 10 px minimum), sinon dessous */
-.rbuffs { display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 3px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-.rbicons { display: contents; }
-.rbuffs .bw { display: block; padding: 3px 1px; background: rgba(var(--panel-rgb),.82); }
-.rbuffs .bw:first-child { padding-left: 3px; }
-.rbicons.rdeb { display: flex; gap: 2px; padding: 3px; margin-left: auto; background: rgba(var(--panel-rgb),.82);
-  border-left: 10px solid transparent; background-clip: padding-box; }
+/* buffs de raid en lignes (flowRaidBuffs) : fond ajusté à chaque ligne, debuffs serrés à droite ; marge réduite (2 px
+   du bord de la compo) pour loger plus d'icônes */
+.rbuffs { display: flex; flex-direction: column; gap: 3px; margin: 0 -6px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.rbuffs:not(.flowed) { flex-direction: row; flex-wrap: wrap; }
+.rbrow { display: flex; align-items: flex-start; }
+.rbicons, .rbbg { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: rgba(var(--panel-rgb),.82); }
+.rbicons:empty, .rbbg:empty { display: none; }
+.rdeb { margin-left: auto; flex-wrap: nowrap; }
 .rbuffs .bf { width: var(--bf-r, 16px); height: var(--bf-r, 16px); }
 .groups { display: grid; gap: 6px; }
 .grp { background: rgba(var(--panel-rgb),.82); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -156,6 +156,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ib.armed { color: var(--red); background: rgba(255,107,107,.15); }
 /* croix de suppression : seule la croix grossit (centrée) quand un 2e clic est demandé, le bouton garde sa taille */
 .ib.del { font-size: 18px; font-weight: 600; }
+/* en-tête de compo : Assigns, @, Discord, croix en blanc comme le titre */
+.comp-h .ib:not(.valid) { color: #fff; }
 .ib.del span { display: block; line-height: 1; transform: translateY(-1px); transition: transform .12s; }
 .ib.del.armed span { transform: translateY(-1px) scale(1.45); }
 
@@ -194,6 +196,9 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .rt.locked { cursor: pointer; } .rt.locked:hover { text-decoration: underline; }
 .empty-list { color: var(--mute); padding: 12px 6px; }
 .foot { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
+/* Autofill Buffs / Autofill / Clear : largeurs proportionnelles à leur texte (flex-grow dans index.html) */
+.foot .btn { flex-basis: 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; overflow: hidden; }
+.foot .broom { width: 16px; height: 16px; display: block; margin: 0 auto; }
 .btn { flex: 1; text-align: center; padding: 6px 12px; border: 1px solid var(--border); background: var(--input); font-weight: 600; font-size: 11.5px; }
 .btn:hover { background: var(--hover); }
 .btn.small { flex: none; padding: 3px 10px; }
@@ -484,15 +489,13 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .cfcatb:hover { border-color: var(--gold); background: linear-gradient(rgba(255,210,122,.16), rgba(255,210,122,.16)), rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); }
 .cfblock.shut .cfcatb { color: var(--mute); border-color: var(--border); background: rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); }
 .cfblock.shut .cfcatb:hover { color: var(--gold); border-color: rgba(255,210,122,.5); }
-/* sous-catégorie (dans un groupe : 2H Weapons > Axe 2H, Helm > Plate) : marge plus étroite, bouton argenté ; ses lignes
-   commencent 86 px plus loin : nom et détail raccourcis d'autant (le niveau reste aligné) */
+/* sous-catégorie (dans un groupe : 2H Weapons > Axe 2H, Helm > Plate) : marge plus étroite, mêmes couleurs que les
+   catégories (dorées ouvertes, grises fermées) ; ses lignes commencent 86 px plus loin : nom et détail raccourcis
+   d'autant (le niveau reste aligné) */
 .cfblock.cfsub { grid-template-columns: 86px minmax(0, 1fr); margin: 1px 0 4px; }
+.cfblock.cfsub .cfgut::after { left: 8px; }
+.cfblock.cfsub .cfcatb { width: calc(100% - 8px); margin-left: 0; }
 .cfblock.cfsub .cfmain, .cfblock.cfsub .cfl { width: calc(var(--axis, 50%) - var(--cfgut) - 86px); }
-.cfblock.cfsub .cfgut::after { left: 8px; background: rgba(205,210,220,.22); }
-.cfblock.cfsub .cfcatb { width: calc(100% - 8px); margin-left: 0; color: #d9dce3; border-color: rgba(205,210,220,.28);
-  background: linear-gradient(rgba(205,210,220,.06), rgba(205,210,220,.06)), rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); }
-.cfblock.cfsub .cfcatb:hover { color: #fff; border-color: rgba(205,210,220,.6); }
-.cfblock.cfsub.shut .cfcatb { color: var(--mute); border-color: var(--border); }
 .cfshut { height: 24px; display: flex; align-items: center; padding-left: 4px; color: var(--mute); font-size: 11px; cursor: pointer; }
 .cfshut:hover { color: #fff; }
 /* ligne : [icône nom … nombre de persos] jusqu'à l'axe (fin de la barre « Profession »), niveau à droite */
@@ -969,7 +972,7 @@ input[type=color] { width: 54px; height: 30px; padding: 2px; flex: none; }
 .sub .tlook { padding: 0; display: grid; place-items: center; }
 /* présence : en retard / absent (rouge), incertain (jaune), à droite de la ligne ou de la case */
 .pres { width: 14px; height: 14px; flex: none; margin-left: auto; }
-.pres.late, .pres.absence { color: #ff5c5c; } .pres.tentative { color: #ffd24a; }
+.pres.absence { color: #ff5c5c; } .pres.late { color: rgb(255, 117, 0); } .pres.tentative { color: #ffd24a; }
 .slot .pres { margin-right: 2px; } .row .pres { margin-right: 4px; }
 .sub .tlook .tico { width: 17px; height: 17px; flex: none; }   /* même taille que l'engrenage des Settings */
 .tlwin { width: 410px; max-height: 70vh; }

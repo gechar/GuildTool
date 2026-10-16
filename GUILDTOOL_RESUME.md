@@ -90,9 +90,17 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   appli = fichiers locaux `web/icons/<nom>.jpg` (36×36, zamimg medium) : AJOUTER le fichier pour toute nouvelle icône.
   Plus de « raid · effectif ». Infobulle : « Missing - brought by: <classes / spés> ». Autofill répartit encore les
   chamans dans les groupes de mêlée (ancienne règle Windfury de groupe, pas modifiée).
-- **Autofill** : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un event, par groupe
-  (event, raid) chronologique ; un perso par joueur ; pas deux fois le même raid dans la semaine. Compos remplies réduites tant
-  qu'il manque tanks/heals (2/2, 2/4, 2/8) ou plus de 10 % des effectifs.
+- **Autofill** (depuis 2.27.0, autofill.js = Autofill.lua, testés identiques : scratchpad 6600ab14…/t_autofill.js) :
+  compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos de la semaine liées à un event, par
+  groupe (event, raid) chronologique. Un perso jamais dans deux compos du même raid (`used[raid]`) ; un joueur peut
+  avoir plusieurs persos dans des compos du même raid mais jamais deux sur le même event (`busy[event]`, même horaire).
+  `afPlan(cands, size, comps, buffsOnly)` : compos équilibrées k = autant que les candidats (+ déjà placés)
+  remplissent à 80 % (`AF_MIN_FILL`) ; phase buffs : tour à tour, chaque compo équilibrée prend le candidat au
+  plus grand gain de buffs + debuffs de raid (`afScore`, buffs de groupe ignorés, plafonds de rôle) ; puis tanks /
+  heals requis (2 ; 2/4/8), dps, surplus de tanks / heals dans la moins remplie ; le reste dans les compos suivantes
+  une à une (pas d'équilibrage sous 80 %). « Autofill Buffs » (`autofill(true)` / `ns:Autofill(true)`) : phase buffs
+  seule, joueurs déjà placés gardés, nouveaux dans les cases libres. Boutons : Autofill Buffs | Autofill | Clear
+  (balai `icons/broom.png` / `media/broom.tga`, 2e clic pour vider), largeurs proportionnelles au texte.
 - **Members** : tous les persos du roster ; icône de classe, nom Discord (dernier nom Raid-Helper du tag), niveau, spés,
   métiers, bouton Details (équipement + loot RCLootCouncil). Colonne Specs = spés RELEVÉES dans les talents (arbre le plus
   rempli de chaque spé de talents, l'active d'abord, sans doublon : `talentSpecs` app.js / UI_Members.lua, table
@@ -1016,7 +1024,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Publier : `gh release create vX.Y.Z Cloud/public/GuildTool.exe Cloud/public/version.json Cloud/public/GuildTool.zip
     -R gechar/GuildTool-releases` (le zip est OBLIGATOIRE, sinon l'addon des joueurs n'est pas mis à jour).
 
-- 2026-10-16 : v2.27.0 (compilée ; release GitHub à créer).
+- 2026-10-16 : v2.27.0 (publiée : release GitHub v2.27.0, exe + version.json + zip).
   - Compos (appli et jeu) : nouveaux buffs de raid / de groupe et ligne de debuffs (voir Règles métier > Buffs).
   - Loots (appli) : menu de modification d'une attribution (nom / roll) au premier plan (`.lootrow.editing`, z-index :
     chaque ligne floutée est un plan à part) ; « Reaction » -> « Roll » dans l'onglet Loot (appli et jeu).
@@ -1035,6 +1043,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     hauteur fixe 38 px -> blocs superposés) ; nom raccourci de 86 px pour garder le niveau aligné.
     Test hors appli : scratchpad viz/craft_make.js + Edge headless (--screenshot / --dump-dom).
   - Loots (appli et jeu) : vue « Items » renommée « Boss ».
+  - Compos (suite 2) : marge des buffs réduite (2 px du bord ; jeu `BPAD`), appli : lignes de buffs découpées en JS
+    (`flowRaidBuffs` après le rendu et au redimensionnement : fond par ligne ajusté, debuffs à droite de la dernière
+    ligne s'ils tiennent) ; icônes Assigns / @ / Discord / croix en blanc ; icône « Late » orange (255, 117, 0).
+  - Craft (suite) : clic droit sur une catégorie à sous-catégories = toutes ouvertes / fermées (`data-cfgrp`) ;
+    sous-catégories ouvertes en doré comme les catégories.
+  - Autofill réécrit + bouton « Autofill Buffs » (voir Règles métier > Autofill).
   - Mini-carte /two map (jeu) : « Force » (message « F » : ouvre la carte chez tout le raid sur cette vue) ; « Push »
     ne fait plus que changer la vue chez ceux qui ont la carte ouverte (sinon gardée pour la prochaine ouverture).
     Engrenage -> « Map settings » (`ui.mapLook`) : Opacity / Opacity no mouseover / Opacity combat (interrupteur +

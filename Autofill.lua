@@ -1,7 +1,10 @@
--- GuildTool : autofill d'un onglet (miroir exact de Bridge/web/autofill.js)
--- 1. nombre de compos remplies : on en retire tant qu'il manque tanks/heals ou plus de 10 % des effectifs
--- 2. sélection : tanks et heals requis d'abord, puis le reste par statut (Signed > Late > Tentative > Bench)
--- 3. répartition équitable, buffs de raid prioritaires : Salvation > Kings (paladins), puis Windfury (chamans)
+-- GuildTool : autofill des compos (miroir exact de Bridge/web/autofill.js)
+-- 1. compos équilibrées : autant que les candidats (+ déjà placés) permettent d'en remplir à 80 % ; les autres
+--    reçoivent le surplus, une à la fois (pas d'équilibrage sous 80 %)
+-- 2. buffs : tour à tour, chaque compo équilibrée prend le candidat qui ajoute le plus de buffs / debuffs de raid
+--    (les buffs de groupe sont ignorés) ; « Autofill Buffs » s'arrête là et garde les joueurs déjà placés
+-- 3. remplissage : tanks et heals requis, puis les dps (statut : Signed > Late > Tentative > Bench), puis les
+--    tanks / heals en surplus, dans la compo la moins remplie ; le reste dans les compos suivantes
 -- 4. dans chaque compo, groupes : mêlées autour d'un chaman, casters et heals dans les autres groupes
 local _, ns = ...
 
@@ -120,54 +123,115 @@ local function groupsOf(members, size)
     return slots
 end
 
-function ns.AutofillPlan(candidates, size, nComps)
-    local hReq = HEALS[size]
-    local units = {}
-    for i, u in ipairs(candidates) do units[i] = u end
-    stableSort(units, function(u) return STATUS[u.status or ""] or 0 end)
-    local tanks = filter(units, function(u) return u.role == "Tank" end)
-    local heals = filter(units, function(u) return u.role == "Healer" end)
-    local k = math.max(1, nComps)
-    while k > 1 and (#units < math.ceil(k * size * 0.9) or #tanks < TANKS * k or #heals < hReq * k) do k = k - 1 end
+local MIN_FILL = 0.8
 
-    local cap, chosen, used = k * size, {}, {}
-    local function take(list, n)
-        for _, u in ipairs(list) do
-            if n <= 0 or #chosen >= cap then return end
-            if not used[u] then used[u] = true chosen[#chosen + 1] = u n = n - 1 end
-        end
-    end
-    take(tanks, TANKS * k)
-    take(heals, hReq * k)
-    take(filter(units, function(u) return roleKey(u) == "Dps" end), cap) -- les dps avant les tanks/heals en surplus
-    take(units, cap)
-
-    local comps = {}
-    for i = 1, k do comps[i] = {} end
-    local roleCap = { Tank = TANKS, Healer = hReq, Dps = size - TANKS - hReq }
-    stableSort(chosen, phase)
-    for _, u in ipairs(chosen) do
-        local best, bestKey
-        for _, c in ipairs(comps) do
-            if #c < size then
-                local rk = roleKey(u)
-                local roleCount = #filter(c, function(m) return roleKey(m) == rk end)
-                local classCount = #filter(c, function(m) return m.class == u.class end)
-                local key = { roleCount >= roleCap[rk] and 1 or 0, classCount, roleCount, #c }
-                if not bestKey or less(key, bestKey) then best, bestKey = c, key end
-            end
-        end
-        if best then best[#best + 1] = u end
-    end
-    local plan = {}
-    for i, c in ipairs(comps) do plan[i] = groupsOf(c, size) end
-    return plan
+-- nombre de buffs + debuffs de raid présents
+local function score(members)
+    local rb, db, n = ns.RaidBuffs(members), ns.RaidDebuffs(members), 0
+    for _, b in ipairs(ns.RAID_BUFFS) do if rb[b.key] then n = n + 1 end end
+    for _, b in ipairs(ns.RAID_DEBUFFS) do if (db[b.key] or {}).on then n = n + 1 end end
+    return n
 end
 
--- Autofill de la semaine : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un event.
--- Les compos sont traitées par groupe (event, raid) dans l'ordre chronologique ; un perso déjà dans un raid
--- cette semaine n'est pas repris pour le même raid (lockout). Un perso par joueur et par groupe.
-function ns:Autofill()
+local function roleCount(c, rk)
+    local n = 0
+    for _, m in ipairs(c) do if roleKey(m) == rk then n = n + 1 end end
+    return n
+end
+
+local function copy(list)
+    local out = {}
+    for i, u in ipairs(list) do out[i] = u end
+    return out
+end
+
+local function removeFrom(list, u)
+    for i, x in ipairs(list) do if x == u then table.remove(list, i) return end end
+end
+
+-- comps = membres déjà placés de chaque compo (ordre chronologique) ; buffsOnly = « Autofill Buffs »
+-- -> membres de chaque compo (déjà placés d'abord)
+function ns.AutofillPlan(candidates, size, comps, buffsOnly)
+    local hReq = HEALS[size]
+    local roleCap = { Tank = TANKS, Healer = hReq, Dps = size - TANKS - hReq }
+    local pool = copy(candidates)
+    stableSort(pool, function(u) return STATUS[u.status or ""] or 0 end)
+    local out, total = {}, #pool
+    for i, c in ipairs(comps) do out[i] = copy(c) total = total + #c end
+    -- compos équilibrées : au moins 80 % de chacune remplissable
+    local k = math.max(1, #out)
+    while k > 1 and total < math.ceil(k * size * MIN_FILL) do k = k - 1 end
+
+    -- 2. buffs : à tour de rôle, le candidat qui ajoute le plus (gain calculé une fois par classe / spé / rôle)
+    local progress = true
+    while progress and #pool > 0 do
+        progress = false
+        for i = 1, math.min(k, #out) do
+            local c = out[i]
+            if #c < size and #pool > 0 then
+                local base, memo, best, bestGain = score(c), {}, nil, 0
+                for _, u in ipairs(pool) do
+                    local rk = roleKey(u)
+                    if roleCount(c, rk) < roleCap[rk] then
+                        local key = (u.class or "") .. ":" .. (u.spec or "") .. ":" .. rk
+                        if memo[key] == nil then
+                            c[#c + 1] = u
+                            memo[key] = score(c) - base
+                            c[#c] = nil
+                        end
+                        if memo[key] > bestGain then best, bestGain = u, memo[key] end
+                    end
+                end
+                if best then c[#c + 1] = best removeFrom(pool, best) progress = true end
+            end
+        end
+    end
+    if not buffsOnly then
+        -- 3a. tanks et heals requis, une compo à la fois en tournant
+        for _, req in ipairs({ { "Tank", TANKS }, { "Healer", hReq } }) do
+            local added = true
+            while added do
+                added = false
+                for i = 1, math.min(k, #out) do
+                    local c = out[i]
+                    if #c < size and roleCount(c, req[1]) < req[2] then
+                        for _, u in ipairs(pool) do
+                            if roleKey(u) == req[1] then c[#c + 1] = u removeFrom(pool, u) added = true break end
+                        end
+                    end
+                end
+            end
+        end
+        -- 3b. dps puis tanks / heals en surplus, dans la compo équilibrée la moins remplie (rôle sous son plafond d'abord)
+        local order = filter(pool, function(u) return roleKey(u) == "Dps" end)
+        for _, u in ipairs(filter(pool, function(u) return roleKey(u) ~= "Dps" end)) do order[#order + 1] = u end
+        for _, u in ipairs(order) do
+            local best, bestKey
+            for i = 1, math.min(k, #out) do
+                local c = out[i]
+                if #c < size then
+                    local rk = roleKey(u)
+                    local key = { roleCount(c, rk) >= roleCap[rk] and 1 or 0, #c }
+                    if not bestKey or less(key, bestKey) then best, bestKey = c, key end
+                end
+            end
+            if best then best[#best + 1] = u removeFrom(pool, u) end
+        end
+        -- 3c. le reste dans les compos suivantes, une à la fois
+        for i = k + 1, #out do
+            local c = out[i]
+            while #c < size and #pool > 0 do c[#c + 1] = table.remove(pool, 1) end
+        end
+    end
+    return out
+end
+ns.AutofillGroups = groupsOf
+
+-- Autofill de la semaine : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un
+-- event, par groupe (event, raid) dans l'ordre chronologique. Un perso n'est jamais dans deux compos du même raid ; un
+-- joueur peut avoir plusieurs persos dans des compos du même raid, jamais deux sur le même event (même horaire).
+-- buffsOnly (« Autofill Buffs ») : garde les joueurs placés, ajoute seulement ceux qui apportent des buffs / debuffs.
+function ns:Autofill(buffsOnly)
     if not self:CanEdit() then return end   -- membre sans droits d'officier
     local week, sel = self:GetWeek(), self:Selected()
     local groups, list = {}, {}
@@ -184,15 +248,23 @@ function ns:Autofill()
     local function start(g) local ev = self:EventById(g.event) return ev and ev.start or 0 end
     stableSort(list, start)
 
-    -- persos déjà pris, par raid, dans les compos qu'on ne remplit pas
-    local filling, used, nComps = {}, {}, 0
+    local filling, used, busy, nComps = {}, {}, {}, 0
     for _, g in ipairs(list) do
         for _, c in ipairs(g.comps) do filling[c] = true nComps = nComps + 1 end
     end
-    for _, comp in ipairs(week.comps) do
+    local function pkOf(u) return u.tag or u.uid or u.name end
+    local function mark(comp, name)
         used[comp.raid] = used[comp.raid] or {}
-        if not filling[comp] then
-            for _, n in pairs(comp.c) do used[comp.raid][n] = true end
+        used[comp.raid][name] = true
+        if comp.event then
+            busy[comp.event] = busy[comp.event] or {}
+            busy[comp.event][pkOf(self:UnitFor(name))] = true
+        end
+    end
+    -- déjà pris : compos qu'on ne remplit pas, et (Autofill Buffs) les joueurs déjà placés dans celles qu'on complète
+    for _, comp in ipairs(week.comps) do
+        if not filling[comp] or buffsOnly then
+            for _, n in pairs(comp.c) do if type(n) == "string" then mark(comp, n) end end
         end
     end
 
@@ -201,25 +273,49 @@ function ns:Autofill()
     for _, g in ipairs(list) do
         local raid = self:RaidByKey(g.raid)
         local seen, cands = {}, {}
+        local u_, b_ = used[g.raid] or {}, busy[g.event] or {}
         for _, u in ipairs(signed) do
-            local pk = u.tag or u.uid or u.name
-            if u.events[g.event] and not used[g.raid][u.name] and not seen[pk] then
+            local pk = pkOf(u)
+            if u.events[g.event] and not u_[u.name] and not b_[pk] and not seen[pk] then
                 seen[pk] = true
                 cands[#cands + 1] = u
             end
         end
         total = total + #cands
-        local plan = ns.AutofillPlan(cands, raid.size, #g.comps)
+        local current = {}
         for i, comp in ipairs(g.comps) do
-            local slots = {}
-            for s, u in pairs(plan[i] or {}) do
-                slots[s] = u.name
-                used[g.raid][u.name] = true
-                placed = placed + 1
+            current[i] = {}
+            if buffsOnly then
+                for s = 1, raid.size do
+                    local n = comp.c[s]
+                    if type(n) == "string" then current[i][#current[i] + 1] = self:CompUnit(comp, n) end
+                end
             end
-            comp.c = slots
+        end
+        local plan = ns.AutofillPlan(cands, raid.size, current, buffsOnly)
+        for i, comp in ipairs(g.comps) do
+            local members = plan[i] or {}
+            if buffsOnly then
+                -- nouveaux venus dans les cases libres, les autres ne bougent pas
+                for j = #current[i] + 1, #members do
+                    local s = 1
+                    while comp.c[s] and s <= raid.size do s = s + 1 end
+                    if s > raid.size then break end
+                    comp.c[s] = members[j].name
+                    mark(comp, members[j].name)
+                    placed = placed + 1
+                end
+            else
+                local slots = {}
+                for s, u in pairs(groupsOf(members, raid.size)) do
+                    slots[s] = u.name
+                    mark(comp, u.name)
+                    placed = placed + 1
+                end
+                comp.c = slots
+            end
         end
     end
     self:Touch(week)
-    print(("|cff6f7cffGuildTool|r: autofill placed %d players in %d comp(s), %d left on the bench."):format(placed, nComps, total - placed))
+    print(("|cff6f7cffGuildTool|r: %s placed %d players in %d comp(s), %d left on the bench."):format(buffsOnly and "autofill buffs" or "autofill", placed, nComps, total - placed))
 end
