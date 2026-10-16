@@ -390,6 +390,39 @@ function mentions(comp) {
 
 // bouton Clear : balai (texte « Confirm? » le temps de la confirmation)
 const CLEAR_HTML = '<img class="broom" src="icons/broom.png" alt="Clear">';
+// Addon du même numéro que l'exe : installé / mis à jour par l'exe s'il est absent ou plus ancien ; dossier du jeu
+// introuvable (nouvel utilisateur qui n'a téléchargé que l'exe) : fenêtre pour le choisir, puis installation
+async function checkAddon() {
+  let st;
+  try { st = await api().addon_status(); } catch (e) { return; }
+  if (!st.wowOk) { addonGate(); return; }
+  const r = await api().update_addon();
+  if (r && r.updated) toast(L(r.from ? "Guild Tool addon updated to {0}: type /reload in game (restart the game if new files were added)."
+    : "Guild Tool addon {0} installed: restart the game (or /reload if it is running).", r.updated));
+  else if (r && r.ok === false) toast(r.error, true);
+}
+function addonGate(error) {
+  let g = $("#addonGate");
+  if (!g) { g = document.createElement("div"); g.id = "addonGate"; g.className = "gate"; document.body.appendChild(g); }
+  g.innerHTML = `<div class="gatebox"><h2>${esc(L("Install the Guild Tool addon"))}</h2>
+    <p>${esc(L("Guild Tool works with its World of Warcraft addon. Choose your WoW Forever game folder (the one that contains Interface and WTF, for example _classic_beta_): Guild Tool installs the addon there and keeps it up to date."))}</p>
+    ${error ? `<p class="ko">${esc(error)}</p>` : ""}
+    <button class="btn pri" id="addonPick">${esc(L("Choose the game folder"))}</button>
+    <button class="btn" id="addonLater">${esc(L("Later"))}</button>
+    <div class="help">${esc(L("You can change this folder later in the account menu (top right)."))}</div></div>`;
+}
+document.addEventListener("click", async e => {
+  if (e.target.closest("#addonLater")) { const g = $("#addonGate"); if (g) g.remove(); return; }
+  if (!e.target.closest("#addonPick")) return;
+  const r = await api().pick_wow_folder();
+  if (!r || (r.ok && !r.path)) return;
+  if (r.ok === false) { addonGate(r.error); return; }
+  const g = $("#addonGate");
+  if (g) g.remove();
+  await reload();
+  checkAddon();
+});
+
 // Autofill (miroir de ns:Autofill) : compos de la semaine (ou celles de l'event + raid de la compo sélectionnée), par groupe
 // (event, raid) dans l'ordre chronologique. Un perso n'est jamais dans deux compos du même raid ; un joueur peut avoir
 // plusieurs persos dans des compos du même raid, mais jamais deux persos sur le même event (même horaire).
@@ -2245,11 +2278,7 @@ window.addEventListener("pywebviewready", async () => {
     try { if (await api().live(full)) reload(); else if (full) refreshOnline(); } finally { liveBusy = false; }
   }, 1000);
   checkUpdate();
-  // addon du même numéro que l'exe : mis à jour par l'exe s'il est plus ancien (après une mise à jour de l'exe)
-  api().update_addon().then(r => {
-    if (r && r.updated) toast(L("Guild Tool addon updated to {0}: type /reload in game (restart the game if new files were added).", r.updated));
-    else if (r && r.ok === false) toast(r.error, true);
-  }).catch(() => {});
+  checkAddon();
   setInterval(() => {
     const m = ST.config.autoSyncMinutes || 0;
     if (m > 0 && now() - (ST.lastSync || 0) > m * 60) doSync();

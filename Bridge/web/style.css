@@ -744,6 +744,7 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .gatebox { width: 380px; padding: 26px 28px; background: var(--panel); border: 1px solid var(--hl); text-align: center; display: flex; flex-direction: column; gap: 12px; }
 .gatebox h2 { margin: 0; font-size: 22px; }
 .gatebox p { margin: 0; color: var(--text); }
+.gatebox p.ko { color: var(--red); }
 .gatebox .btn { padding: 10px; font-size: 13px; }
 .ugrip { width: 12px; height: 18px; display: grid; place-items: center; cursor: grab; color: var(--mute); flex: none; }
 .ugrip svg { width: 8px; height: 13px; fill: currentColor; }

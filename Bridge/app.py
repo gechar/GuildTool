@@ -27,7 +27,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.27.1"
+APP_VERSION = "2.27.2"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/GuildTool.zip"
 
@@ -2395,18 +2395,39 @@ class Bridge:
     def _media(self, *parts):
         return os.path.join(self._config["wowPath"], "Interface", "AddOns", "GuildTool", "media", *parts)
 
+    @staticmethod
+    def _is_wow_dir(p):
+        """Dossier d'une version du jeu : Interface ou WTF dedans, ou l'exe du jeu (installation jamais lancée)."""
+        if not p or not os.path.isdir(p):
+            return False
+        if os.path.isdir(os.path.join(p, "Interface")) or os.path.isdir(os.path.join(p, "WTF")):
+            return True
+        return any(f.lower().endswith(".exe") and "wow" in f.lower() for f in os.listdir(p))
+
+    def addon_status(self):
+        """Pour la fenêtre d'installation : dossier du jeu trouvé ? addon installé (version) ?"""
+        p = self._config.get("wowPath") or ""
+        toc = os.path.join(p, "Interface", "AddOns", "GuildTool", "GuildTool.toc")
+        return {"wowOk": self._is_wow_dir(p), "path": p, "installed": os.path.exists(toc),
+                "version": self._addon_version(os.path.dirname(toc)), "app": APP_VERSION}
+
     def pick_wow_folder(self):
-        """Choix du dossier de la version du jeu (celui qui contient WTF et Interface, ex. _classic_beta_)."""
+        """Choix du dossier de la version du jeu (celui qui contient WTF et Interface, ex. _classic_beta_). Dossier
+        parent choisi (World of Warcraft) : la version qui contient déjà Guild Tool, sinon la seule version trouvée."""
         mode = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
         paths = webview.windows[0].create_file_dialog(mode, directory=self._config.get("wowPath") or "")
         if not paths:
             return {"ok": True, "path": None}
         p = paths[0] if isinstance(paths, (list, tuple)) else paths
-        if not (os.path.isdir(os.path.join(p, "Interface")) or os.path.isdir(os.path.join(p, "WTF"))):
+        if not self._is_wow_dir(p):
             versions = [d for d in (os.listdir(p) if os.path.isdir(p) else [])
-                        if d.startswith("_") and os.path.isdir(os.path.join(p, d, "WTF"))]
-            hint = (" Choose one of: " + ", ".join(versions)) if versions else ""
-            return {"ok": False, "error": "This is not a game version folder (no WTF / Interface inside)." + hint}
+                        if self._is_wow_dir(os.path.join(p, d)) and d.startswith("_")]
+            with_addon = [d for d in versions if os.path.isdir(os.path.join(p, d, "Interface", "AddOns", "GuildTool"))]
+            if len(with_addon) == 1 or len(versions) == 1:
+                p = os.path.join(p, (with_addon or versions)[0])
+            else:
+                hint = (" Choose one of: " + ", ".join(versions)) if versions else ""
+                return {"ok": False, "error": "This is not a game version folder (no WTF / Interface inside)." + hint}
         with self._lock:
             self._config["wowPath"] = p
             _save(CONFIG_PATH, self._config)
@@ -2919,9 +2940,11 @@ class Bridge:
         copié). Dossier de développement (.git) ou exe non compilé : rien."""
         if not getattr(sys, "frozen", False):
             return {"ok": True, "skip": "dev"}
-        addons = os.path.join(self._config.get("wowPath") or "", "Interface", "AddOns")
+        wow = self._config.get("wowPath") or ""
+        addons = os.path.join(wow, "Interface", "AddOns")
         folder = os.path.join(addons, "GuildTool")
-        if not os.path.isdir(addons) or os.path.exists(os.path.join(folder, ".git")):
+        # dossier du jeu inconnu : la fenêtre « Install the addon » demande où il est ; dossier de développement : rien
+        if not self._is_wow_dir(wow) or os.path.exists(os.path.join(folder, ".git")):
             return {"ok": True, "skip": "folder"}
         cur = self._addon_version(folder)
         if cur and _version_tuple(cur) >= _version_tuple(APP_VERSION):

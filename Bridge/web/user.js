@@ -158,7 +158,8 @@ $("#userMenu").addEventListener("click", async e => {
   if (t.closest("[data-ubrowse]")) {
     const r = await api().pick_wow_folder();
     if (r && r.ok === false) { toast(r.error, true); return; }
-    if (r && r.path) { await reload(); renderUserMenu(); toast(L("World of Warcraft folder: {0}", r.path)); }
+    // nouveau dossier : l'addon y est installé / mis à jour s'il manque
+    if (r && r.path) { await reload(); renderUserMenu(); toast(L("World of Warcraft folder: {0}", r.path)); checkAddon(); }
     return;
   }
   if (t.closest("[data-upick]")) { pickingGuild = true; renderUserMenu(); return; }

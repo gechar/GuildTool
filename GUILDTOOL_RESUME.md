@@ -1062,6 +1062,14 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     égalité la moins buffée) au lieu du tour de rôle par compo, qui donnait 3 bénédictions de paladin à une compo et
     1 à l'autre. Test : 34 joueurs dont 4 paladins, 2 compos de 20 -> 2 / 2 paladins, 19/23 buffs chacune.
 
+- 2026-10-16 : v2.27.2 (poussée sur GitHub, pas encore publiée en release).
+  - Installation de l'addon par l'exe : au lancement `checkAddon()` (app.js) -> `addon_status()` ; dossier du jeu
+    introuvable (`_is_wow_dir` : Interface ou WTF dedans, ou un exe « wow » = installation jamais lancée) -> fenêtre
+    « Install the Guild Tool addon » (`#addonGate`, Choose the game folder / Later) -> `pick_wow_folder` (dossier
+    parent World of Warcraft accepté : la version qui contient déjà Guild Tool, sinon la seule trouvée) -> addon
+    installé (`update_addon`, crée Interface/AddOns au besoin). Changer de dossier dans le menu du compte installe
+    aussi l'addon. Test : scratchpad (dossier neuf avec seulement WowClassic.exe -> addon 2.27.2 installé).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
