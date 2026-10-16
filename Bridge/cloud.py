@@ -25,6 +25,9 @@ REDIRECT = "http://127.0.0.1:%d/callback" % PORT
 SCOPES = "identify guilds guilds.members.read"
 DISCORD = "https://discord.com/api/v10"
 UA = "GuildTool/2.0"
+# versions de l'exe : dépôt GitHub PUBLIC (téléchargements gratuits, ne comptent pas dans la data de Supabase) ;
+# le dossier public « releases » de Supabase reste un secours (et sert aux exe d'avant la 2.25.2)
+GITHUB_RELEASES = "https://github.com/gechar/GuildTool-releases/releases/latest/download"
 
 
 class CloudError(Exception):
@@ -326,13 +329,22 @@ class Cloud:
                        "Content-Type": "image/jpeg", "x-upsert": "true"}, method="POST", timeout=120)
 
     # ---------------------------------------------------------- mise à jour de l'exe
-    def releases_url(self, name):
-        return "%s/storage/v1/object/public/releases/%s" % (self.conf.get("url", ""), name)
+    def releases_url(self, name, base=None):
+        base = base or self.conf.get("releases") or GITHUB_RELEASES
+        if base == "supabase":
+            base = "%s/storage/v1/object/public/releases" % self.conf.get("url", "")
+        return "%s/%s" % (base.rstrip("/"), name)
 
     def latest_version(self):
+        """version.json de la dernière version (GitHub, sinon Supabase) ; « _url » = lien de l'exe au même endroit."""
         if not self.configured:
             return None
-        try:
-            return _http(self.releases_url("version.json"), timeout=10)
-        except CloudError:
-            return None
+        for base in (None, "supabase"):
+            try:
+                v = _http(self.releases_url("version.json", base), timeout=10)
+            except CloudError:
+                continue
+            if isinstance(v, dict) and v.get("version"):
+                v["_url"] = self.releases_url(v.get("file") or "GuildTool.exe", base)
+                return v
+        return None

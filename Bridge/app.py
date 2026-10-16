@@ -25,7 +25,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.25.1"
+APP_VERSION = "2.25.2"
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
@@ -1123,7 +1123,7 @@ class Bridge:
                 return {"ok": False, "error": str(e)}
             latest = cl.latest_version()
             if latest and _version_tuple(latest.get("version")) > _version_tuple(APP_VERSION):
-                result["update"] = {"version": latest["version"], "url": cl.releases_url(latest.get("file", "GuildTool.exe"))}
+                result["update"] = {"version": latest["version"], "url": latest["_url"]}
             return result
 
     # ------------------------------------------------------------ compte Discord et guilde (Supabase)
@@ -2893,7 +2893,7 @@ class Bridge:
         cl = self._cloud
         latest = cl.latest_version()
         if latest and _version_tuple(latest.get("version")) > _version_tuple(APP_VERSION):
-            return {"version": latest["version"], "url": cl.releases_url(latest.get("file", "GuildTool.exe"))}
+            return {"version": latest["version"], "url": latest["_url"]}
         return None
 
     def self_update(self):

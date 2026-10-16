@@ -57,7 +57,7 @@ Version actuelle : voir `APP_VERSION` dans `Bridge/app.py` et `Cloud/public/vers
 
 ## Installer (membres)
 
-1. Télécharger `GuildTool.exe` (lien donné par la guilde, dossier `releases` du serveur) et le lancer.
+1. Télécharger `GuildTool.exe` (https://github.com/gechar/GuildTool-releases/releases/latest/download/GuildTool.exe) et le lancer.
 2. **Log in with Discord** : le serveur de la guilde est choisi tout seul.
 3. Indiquer le dossier de WoW si l'appli ne le trouve pas.
 4. Installer l'addon (archive `GuildTool.zip` ou ce dossier) dans `Interface/AddOns`, puis `/reload` en jeu.
@@ -102,7 +102,10 @@ Sans `--exclude-module numpy`, l'exe passe de 21 à 31 Mo.
 2. Compiler, copier `Bridge/dist/GuildTool.exe` dans `Cloud/public/`, mettre la version et la date dans
    `Cloud/public/version.json`.
 3. `python Bridge/package_addon.py` → `Cloud/public/GuildTool.zip` (addon sans données de la guilde).
-4. Déposer `GuildTool.exe` et `version.json` dans **Supabase > Storage > releases**.
+4. Créer la release sur le dépôt PUBLIC `gechar/GuildTool-releases` (exe + version.json, gratuits en téléchargement) :
+   `gh release create vX.Y.Z Cloud/public/GuildTool.exe Cloud/public/version.json -R gechar/GuildTool-releases`.
+   L'exe lit `releases/latest/download/version.json` (cloud.py `GITHUB_RELEASES`), Supabase > Storage > releases
+   seulement en secours (plus besoin d'y déposer chaque version).
 5. Mettre à jour `GUILDTOOL_RESUME.md` (historique daté), commit, tag `vX.Y.Z`, push.
 
 Ne jamais remplacer l'exe pendant qu'il tourne : le fermer d'abord.

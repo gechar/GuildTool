@@ -962,12 +962,23 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Présence : le sélecteur de phase du détail d'un perso ne change plus la colonne Attendance ni le tri (toutes phases).
   - Equipment sets : le cou passe en tête de la 2e ligne, petit écart puis anneaux | bijoux | armes.
 
+- 2026-10-16 : v2.25.2 (exe + zip compilés dans Cloud\public ; PAS ENCORE PUBLIÉE).
+  - Mises à jour de l'exe hébergées sur GitHub Releases (dépôt PUBLIC `gechar/GuildTool-releases`, à créer :
+    exe + version.json seulement) au lieu du dossier `releases` de Supabase : les téléchargements (21 Mo par membre et
+    par version) ne comptent plus dans la data du forfait gratuit. `cloud.py` : `GITHUB_RELEASES`
+    (`.../releases/latest/download`), `releases_url(name, base)` (`conf.releases` peut le changer, « supabase » =
+    l'ancien dossier), `latest_version` essaie GitHub puis Supabase et renvoie `_url` = lien de l'exe au même endroit.
+    `Cloud/public/index.html` : bouton de téléchargement vers GitHub.
+  - Transition : les exe <= 2.25.1 lisent Supabase -> y déposer une DERNIÈRE fois la 2.25.2 (exe + version.json +
+    index.html) ; ensuite Supabase ne sert plus aux mises à jour.
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
 - Pas dans le dépôt (`.gitignore`) : exe et zip compilés, `Import.lua` (données de la guilde), images de `media/` écrites
   par l'exe (seules celles de `package_addon.py` + `media/specs/` sont suivies). Fins de ligne gardées telles quelles
   (`.gitattributes`).
+- Versions publiques de l'exe : dépôt public `gechar/GuildTool-releases` (releases seulement, pas de code).
 - Après chaque lot de modifications : commit (message en français, version en tête) + push ; à chaque version publiée,
   tag `vX.Y.Z`. Revenir en arrière : `git log --oneline`, `git diff <commit>`, `git checkout <commit> -- fichier`
   (un fichier) ou `git revert <commit>` (annule un commit en gardant l'historique).
