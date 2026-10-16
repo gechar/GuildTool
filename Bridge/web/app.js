@@ -518,6 +518,12 @@ function setHighlight(h) {
 function applyAppearance() {
   const a = ST.appearance || {}, root = document.documentElement.style;
   root.setProperty("--comp-alpha", a.compAlpha ?? 0.3);
+  // icônes de buffs des compos : épaisseur du cadre, tailles raid / groupe, intensités (cadre, icône)
+  root.setProperty("--bf-th", (a.buffBorder ?? 1) + "px");
+  root.setProperty("--bf-r", (a.buffSizeR ?? 16) + "px");
+  root.setProperty("--bf-g", (a.buffSizeG ?? 13) + "px");
+  root.setProperty("--bf-int", a.buffInt ?? 1);
+  root.setProperty("--bfi-int", a.buffIconInt ?? 1);
   // réglage propre à l'onglet affiché (fenêtre d'apparence de l'onglet), sinon réglage général
   const eff = k => ((a.tabs || {})[UI.page] || {})[k] ?? a[k];
   // Assigns : fond thématique (image du raid) à la place de l'image de fond générale
@@ -695,14 +701,19 @@ function compHtml(comp) {
       slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display)}</span>${pres ? presIcon(pres) : ""}${warn}${lockBtn}</div>`;
     }
     const gb = groupBuffs(members);
-    groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span>${members.length}/5</span></div><div class="buffs">${GROUP_BUFFS.map((b, i) => buffImg(b, gb.on[b.key], "g", i)).join("")}</div>${slots}</div>`;
+    // titre à gauche, buffs du groupe à droite sur la même ligne (plus de « x/5 »)
+    groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span class="buffs">${GROUP_BUFFS.map((b, i) => buffImg(b, gb.on[b.key], "g", i)).join("")}</span></div>${slots}</div>`;
   }
   // buffs de raid (Trueshot Aura cachée sans chasseur Beastmastery / Survival), puis debuffs : à la suite s'ils tiennent
   // sur la même ligne, sinon en dessous (flex-wrap, bloc de debuffs insécable)
   const rb = raidBuffs(all), db = raidDebuffs(all);
   // buffs : chaque icône dans son fond (lignes continues) ; debuffs serrés à droite de la dernière ligne s'ils tiennent
-  const rbHtml = RAID_BUFFS.map((b, i) => b.hideOff && !rb[b.key] ? "" : `<span class="bw">${buffImg(b, rb[b.key], "r", i)}</span>`).join("");
-  const dbHtml = RAID_DEBUFFS.map((b, i) => { const d = db[b.key] || {}; return buffImg(b, d.on, "d", i, d); }).join("");
+  // absents d'abord (serrés à gauche), puis présents, dans chaque bloc
+  const absentFirst = list => list.filter(x => !x.on).concat(list.filter(x => x.on));
+  const rbHtml = absentFirst(RAID_BUFFS.map((b, i) => ({ b, i, on: !!rb[b.key] })).filter(x => !(x.b.hideOff && !x.on)))
+    .map(x => `<span class="bw">${buffImg(x.b, x.on, "r", x.i)}</span>`).join("");
+  const dbHtml = absentFirst(RAID_DEBUFFS.map((b, i) => ({ b, i, d: db[b.key] || {} })).map(x => ({ ...x, on: !!x.d.on })))
+    .map(x => buffImg(x.b, x.on, "d", x.i, x.d)).join("");
   const roleHtml = ROLE_ORDER.map(ro => `<span title="${L(ro)}"><img src="${ROLE_ICON[ro]}" alt="${ro}">${roles[ro]}</span>`).join("");
   const narrow = LAY.span === 1;
   return `<div class="comp${UI.selected === comp.id ? " selected" : ""}${narrow ? " narrow" : ""}${canEditComp(comp) ? " mine" : ""}" data-comp="${comp.id}" style="grid-column:span ${LAY.span};--bg-img:${r.bg ? `url('${r.bg}')` : "none"}">

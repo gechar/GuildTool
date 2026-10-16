@@ -88,6 +88,8 @@ function ns:AppearanceChanged()
     if self.db.ui.page == "assigns" and self.RefreshAssigns then self:RefreshAssigns() end
     -- Members : fond de la liste, détail (talents, cadres, image du joueur)
     if self.db.ui.page == "members" and self.RefreshMembers then self:RefreshMembers() end
+    -- Raid Comps : taille / cadre / intensité des icônes de buffs
+    if self.db.ui.page == "comps" and self.RefreshComps then self:RefreshComps() end
 end
 
 ---------------------------------------------------------------------------
@@ -110,7 +112,7 @@ function ns:SetAppearanceUndo(key, value, label)
 end
 
 -- Réglages par défaut : apparence publiée par la guilde (exe), sinon celle d'origine ; annulable (Undo)
-local APP_DEF = { membersAlpha = 0.55, membersBlur = 0.6, charImgOff = false, compAlpha = 0.3, bgAlpha = 0.6, listGlass = 0, tabsAlpha = 1, assignAlpha = 0.5, assignNoBg = false, talentBg = 0.35, charImgA = 0.5, detAlpha = 0.22, detBlur = 0,
+local APP_DEF = { buffBorder = 1, buffInt = 1, buffIconInt = 1, buffSizeR = 16, buffSizeG = 13, membersAlpha = 0.55, membersBlur = 0.6, charImgOff = false, compAlpha = 0.3, bgAlpha = 0.6, listGlass = 0, tabsAlpha = 1, assignAlpha = 0.5, assignNoBg = false, talentBg = 0.35, charImgA = 0.5, detAlpha = 0.22, detBlur = 0,
                   hl = "#6f7cff", hl2 = "#3fc7eb", hlGrad = false, base = "#1e1f24", lockA = "#0e0f12", lockB = "#34363e" }
 function ns:DefaultAppearance()
     local g = type(self.db.guildAppearance) == "table" and self.db.guildAppearance or {}
@@ -696,6 +698,40 @@ end
 -- Apparence d'un onglet : engrenage à droite de la barre indicateur -> fenêtre des réglages qui touchent cet onglet ;
 -- ceux qui touchent tous les onglets (fond, barre d'onglets) y sont propres à l'onglet (appearance.tabs)
 local TL_NAME = { calendar = "Calendar", comps = "Raid Comps", assigns = "Assigns", members = "Members", loots = "Loots" }
+-- Champ numérique (px) à droite de la ligne : Entrée valide (borné lo..hi), Échap annule
+local function numBox(row, key, def, lo, hi, label)
+    local eb = CreateFrame("EditBox", nil, row)
+    eb:SetSize(42, 20)
+    eb:SetPoint("RIGHT", -4, 0)
+    eb:SetFont(ns.FONT[600], 12, "")
+    eb:SetJustifyH("CENTER")
+    eb:SetAutoFocus(false)
+    eb:SetNumeric(true)
+    eb:SetMaxLetters(2)
+    ns.Fill(eb, C.input)
+    ns.Border(eb, C.border)
+    local px = ns.Text(row, 11, 600, C.mute)
+    px:SetPoint("RIGHT", eb, "LEFT", -4, 0)
+    px:SetText("px")
+    local function show() eb:SetText(tostring(math.floor(ns:AGet(key, def) + 0.5))) end
+    eb:SetScript("OnEnterPressed", function(self)
+        local v = tonumber(self:GetText())
+        self:ClearFocus()
+        if v then
+            v = math.max(lo, math.min(hi, math.floor(v)))
+            ns:SetAppearanceUndo(key, v, label)
+            ns:AppearanceChanged()
+        end
+        show()
+    end)
+    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() show() end)
+    eb:SetScript("OnEditFocusGained", function(self) ns.SetBorderColor(self, C.accent) self:HighlightText() end)
+    eb:SetScript("OnEditFocusLost", function(self) ns.SetBorderColor(self, C.border) show() end)
+    local prev = row.Update
+    function row:Update() if prev then prev(self) end show() end
+    help(eb, row.helpText)
+    return eb
+end
 local function tlSwitch(row, isOn, onClick)
     local sw = CreateFrame("Button", nil, row)
     sw:SetSize(30, 16)
@@ -748,6 +784,11 @@ local function tlBuild(w, page)
         w.swatches[#w.swatches + 1] = kb
     elseif page == "comps" then
         miniSlider(row("Comp images", "Opacity of the raid image behind each comp."), "compAlpha", 0.3, "Comp images")
+        numBox(row("Raid buff icons size", "Size of the raid buff and debuff icons (pixels)."), "buffSizeR", 16, 10, 32, "Raid buff icons size")
+        numBox(row("Group buff icons size", "Size of the buff icons of each group (pixels)."), "buffSizeG", 13, 8, 28, "Group buff icons size")
+        numBox(row("Buff frame thickness", "Thickness of the green / red frame around the buff icons (pixels)."), "buffBorder", 1, 1, 4, "Buff frame thickness")
+        miniSlider(row("Buff frame color", "Intensity of the green / red frame color: 100% = normal, 0% = black."), "buffInt", 1, "Buff frame color")
+        miniSlider(row("Buff icons color", "Intensity of the buff icon colors: 100% = normal, 0% = black."), "buffIconInt", 1, "Buff icons color")
     elseif page == "assigns" then
         tlSwitch(row("Assign's Thematic Background", "In the Assigns tab, the window background becomes the image of the raid instead of the general background. The placement of the image is edited in Guild Tool."),
             function() return ns.db.appearance.assignNoBg and true or false end,

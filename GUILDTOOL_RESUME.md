@@ -76,7 +76,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   Curse of the Elements (démoniste), Sunder Armor (guerrier ; Expose Armor si voleur sans guerrier), Faerie Fire
   (druide ; Curse of Recklessness si pas de druide et 2+ démonistes), Purge (chaman > prêtre « Dispel Magic » >
   familier du démoniste « Devour Magic », 1 seul buff), Tranquilizing Shot (chasseur). Variantes : `vars` + `v`.
-  Affichage : icônes toujours en couleur, cadre fin vert (présent) / rouge (absent), aussi dans les groupes.
+  Affichage : icônes toujours en couleur, cadre fin vert (présent) / rouge (absent), aussi dans les groupes ; dans
+  chaque bloc (buffs de raid, debuffs) les ABSENTS d'abord, serrés à gauche (`absentFirst`). Groupes : buffs de groupe
+  à droite sur la ligne du titre, plus de « x/5 » (cadres de groupe moins hauts : jeu `layoutGroup` / `groupH`).
+  Réglages (fenêtre d'apparence de Raid Comps, clés générales partagées exe <-> addon) : `buffSizeR` / `buffSizeG`
+  (px, champs numériques), `buffBorder` (épaisseur du cadre, px), `buffInt` / `buffIconInt` (intensité du cadre / de
+  l'icône, curseur : 100 % normal, 0 % noir). Jeu : `M()` / `LOOK` lus à chaque RefreshComps, `styleIcon` ; appli :
+  variables CSS --bf-r, --bf-g, --bf-th, --bf-int, --bfi-int ; exe : `BUFF_PX` (bornes des px).
   Buffs de raid en lignes sur fond gris (un fond par ligne : jeu `rbBgs`, appli `.bw` par icône) ; debuffs (bloc à
   fond gris) serrés à DROITE de la dernière ligne de buffs s'ils y tiennent avec 10 px d'écart, sinon sur une ligne
   dessous, à droite (jeu : `buffFlow` / `placeBuffs`, hauteur de rangée = compo la plus haute ; appli : flex-wrap,
@@ -1025,7 +1031,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     (Blacksmithing : Helm > Plate / Mail ; Leatherworking : Helm > Mail / Leather ; inconnu : Other). Type lu dans
     l'infobulle Wowhead, cache `Bridge/armor_types.json`. craft.js : catégories de même `g` à la suite = bloc parent +
     sous-blocs (`.cfblock.sub`, bouton argenté), clé de repli `c:<métier>:<groupe>:<sous-catégorie>` (`catKey`) ;
-    Craft type cherche aussi le groupe.
+    Craft type cherche aussi le groupe. Sous-blocs : classe `cfsub` (PAS « sub » : classe de la barre indicateur,
+    hauteur fixe 38 px -> blocs superposés) ; nom raccourci de 86 px pour garder le niveau aligné.
+    Test hors appli : scratchpad viz/craft_make.js + Edge headless (--screenshot / --dump-dom).
   - Loots (appli et jeu) : vue « Items » renommée « Boss ».
   - Mini-carte /two map (jeu) : « Force » (message « F » : ouvre la carte chez tout le raid sur cette vue) ; « Push »
     ne fait plus que changer la vue chez ceux qui ont la carte ouverte (sinon gardée pour la prochaine ouverture).

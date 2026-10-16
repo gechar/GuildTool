@@ -392,7 +392,10 @@ const SLIDER = { detAlpha: ["Char details opac/blur", 0.22], detBlur: ["Char det
                  membersBlur: ["Members Background opac/blur", 0.6], compAlpha: ["Comp images", 0.3], listGlass: ["List/Tab Blurred", 0], bgAlpha: ["Background opacity", 0.6],
                  assignAlpha: ["Assigns image", 0.5], tabsAlpha: ["List/Tab opacity", 1], talentBg: ["Talent background", 0.35],
                  charImgA: ["Custom Background opac/blur", 0.5], charImgBlur: ["Custom Background opac/blur", 0],
-                 lootAlpha: ["List opac/blur", 0.85], lootBlur: ["List opac/blur", 0] };
+                 lootAlpha: ["List opac/blur", 0.85], lootBlur: ["List opac/blur", 0],
+                 buffInt: ["Buff frame color", 1], buffIconInt: ["Buff icons color", 1] };
+// réglages en pixels (champ numérique) : clé -> [libellé, défaut, min, max]
+const PXSET = { buffSizeR: ["Raid buff icons size", 16, 10, 32], buffSizeG: ["Group buff icons size", 13, 8, 28], buffBorder: ["Buff frame thickness", 1, 1, 4] };
 // réglage d'un onglet : clé « t.<onglet>.<clé> » (appearance.tabs[onglet][clé]) ; sans valeur propre, le réglage général
 const tabKey = k => { const m = /^t\.([a-z]+)\.(\w+)$/.exec(k || ""); return m ? { page: m[1], key: m[2] } : null; };
 const sliderMeta = k => SLIDER[(tabKey(k) || {}).key || k];
@@ -492,7 +495,13 @@ function tabLookHtml(page) {
     + sl("List/Tab opac/blur", [own("tabsAlpha"), own("listGlass")], "Opacity and blur of the tab bar (and of the list of this tab) in this tab only.");
   if (page === "calendar") h += `<div class="srow" ${help("Alternate lockout weeks in the calendar (Wednesday to Tuesday).")}><span class="sl">${L("Lockouts")}</span>
       <input type="color" data-tlcol="lockA" value="${esc(a.lockA || "#0e0f12")}"><input type="color" data-tlcol="lockB" value="${esc(a.lockB || "#34363e")}"></div>`;
-  if (page === "comps") h += sl("Comp images", ["compAlpha"], "Opacity of the raid image behind each comp.");
+  const px = (key, h) => { const [label, def, lo, hi] = PXSET[key];
+    return `<div class="srow" ${help(h)}><span class="sl">${L(label)}</span><span class="tlpx"><input type="number" class="tlnum" data-tlnum="${key}" min="${lo}" max="${hi}" value="${esc(a[key] ?? def)}"> px</span></div>`; };
+  if (page === "comps") h += sl("Comp images", ["compAlpha"], "Opacity of the raid image behind each comp.")
+    + px("buffSizeR", "Size of the raid buff and debuff icons (pixels).") + px("buffSizeG", "Size of the buff icons of each group (pixels).")
+    + px("buffBorder", "Thickness of the green / red frame around the buff icons (pixels).")
+    + sl("Buff frame color", ["buffInt"], "Intensity of the green / red frame color: 100% = normal, 0% = black.")
+    + sl("Buff icons color", ["buffIconInt"], "Intensity of the buff icon colors: 100% = normal, 0% = black.");
   if (page === "assigns") h += sw("Assign's Thematic Background", "assignNoBg", !!a.assignNoBg, "In the Assigns tab, the window background becomes the image of the raid instead of the general background.")
     + `<div class="srow" ${help("Place the raid image behind the whole window (blue frame) and the zone that fades out.")}><span class="sl">${L("Assign background")}</span><button class="btn small" data-tlplace="1">${L("Placement")}</button></div>`;
   if (page === "members") {
@@ -568,6 +577,15 @@ $("#tlBody").addEventListener("change", e => {
   c._start = undefined;
   ST.appearance[k] = start;
   setAppearance({ [k]: c.value }, "Lockout colors");
+});
+// champs en pixels (Raid Comps) : Entrée / sortie du champ = enregistré, borné
+$("#tlBody").addEventListener("change", e => {
+  const c = e.target.closest("[data-tlnum]");
+  if (!c) return;
+  const [label, def, lo, hi] = PXSET[c.dataset.tlnum];
+  const v = Math.max(lo, Math.min(hi, Math.round(+c.value || def)));
+  c.value = v;
+  setAppearance({ [c.dataset.tlnum]: v }, label);
 });
 $("#apNoBg").addEventListener("click", () => setAppearance({ assignNoBg: !ST.appearance.assignNoBg }, "Assign's Thematic Background"));
 $("#apCharImg").addEventListener("click", () => setAppearance({ charImgOff: !ST.appearance.charImgOff }, "Members custom background"));

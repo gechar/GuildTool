@@ -4,13 +4,25 @@ local C = ns.C
 
 local PAD, GAP = 8, 10
 local HEADER_H, LINE2_H = 22, 20
-local SLOT_H, SLOT_GAP, GROUP_H, GROUP_GAP = 21, 3, 161, 6
-local ICON_G, ICON_R = 13, 16
+local SLOT_H, SLOT_GAP, GROUP_GAP = 21, 3, 6
 -- buffs / debuffs de raid : blocs d'icônes sur fond gris (comme les groupes), retour à la ligne si la compo est étroite
-local ICON_STEP, BUF_PAD, BROW_GAP = ICON_R + 2, 3, 3
-local BROW_H = ICON_R + 2 * BUF_PAD
-local function rbuffH(rows) return rows * (BROW_H + BROW_GAP) + 3 end
-local function compHeight(rows) return PAD + HEADER_H + LINE2_H + 4 + rbuffH(rows) + 2 * GROUP_H + GROUP_GAP + PAD end
+local BUF_PAD, BROW_GAP, DEB_GAP = 3, 3, 10
+-- Réglages d'apparence (fenêtre d'apparence de Raid Comps) : taille des icônes de raid / de groupe, épaisseur du cadre
+-- vert / rouge, intensité de la couleur du cadre et des icônes (1 = normale, 0 = noir)
+local function M()
+    local a = ns.db and ns.db.appearance or {}
+    local ir = math.max(10, math.min(32, tonumber(a.buffSizeR) or 16))
+    local ig = math.max(8, math.min(28, tonumber(a.buffSizeG) or 13))
+    return { ir = ir, ig = ig, step = ir + 2, browH = ir + 2 * BUF_PAD, th = math.max(1, math.min(4, tonumber(a.buffBorder) or 1)),
+             bint = math.max(0, math.min(1, tonumber(a.buffInt) or 1)), iint = math.max(0, math.min(1, tonumber(a.buffIconInt) or 1)) }
+end
+local LOOK = M()   -- recalculé à chaque rafraîchissement des compos
+-- cadre de groupe : ligne du titre (buffs de groupe à droite), séparateur, 5 cases
+local function groupHead(m) return math.max(16, m.ig + 4) end
+local function groupSlotsY(m) return 4 + groupHead(m) + 6 end
+local function groupH(m) return groupSlotsY(m) + 5 * (SLOT_H + SLOT_GAP) - SLOT_GAP + 6 end
+local function rbuffH(m, rows) return rows * (m.browH + BROW_GAP) + 3 end
+local function compHeight(m, rows) return PAD + HEADER_H + LINE2_H + 4 + rbuffH(m, rows) + 2 * groupH(m) + GROUP_GAP + PAD end
 local TILE_BORDER = { 0.29, 0.30, 0.345 }
 
 ---------------------------------------------------------------------------
@@ -105,9 +117,21 @@ function ns.BuffIcon(parent, buff, size)
     return f
 end
 
+-- taille, épaisseur du cadre (icône rentrée d'autant), intensité de l'icône
+local function styleIcon(f, size, m)
+    f:SetSize(size, size)
+    local e = f.edges
+    e[1]:SetHeight(m.th) e[2]:SetHeight(m.th) e[3]:SetWidth(m.th) e[4]:SetWidth(m.th)
+    f.tex:ClearAllPoints()
+    f.tex:SetPoint("TOPLEFT", m.th, -m.th)
+    f.tex:SetPoint("BOTTOMRIGHT", -m.th, m.th)
+    f.tex:SetVertexColor(m.iint, m.iint, m.iint)
+end
+
 local function setBuff(icon, on)
     icon.on = on
-    ns.SetBorderColor(icon, on and C.ok or C.red)
+    local c, k = on and C.ok or C.red, LOOK.bint
+    ns.SetBorderColor(icon, { c[1] * k, c[2] * k, c[3] * k })
 end
 -- debuff : d = { on, v (variante), effect } (ns.RaidDebuffs)
 local function setDebuff(icon, d)
@@ -119,20 +143,26 @@ end
 -- Disposition : buffs en lignes (retour à la ligne si besoin) ; debuffs serrés à droite de la dernière ligne de buffs
 -- s'il y reste la place (avec un écart), sinon sur une ligne en dessous, à droite.
 -- -> { perRow, bufRows, lastN (icônes de la dernière ligne), debW, same, rows }
-local DEB_GAP = 10
-local function buffFlow(width, nb, nd)
+local function buffFlow(width, nb, nd, m)
     local avail = width - 2 * PAD
-    local perRow = math.max(1, math.floor((avail - 2 * BUF_PAD + 2) / ICON_STEP))
+    local perRow = math.max(1, math.floor((avail - 2 * BUF_PAD + 2) / m.step))
     local bufRows = math.max(1, math.ceil(nb / perRow))
     local lastN = nb - (bufRows - 1) * perRow
-    local lastW = lastN * ICON_STEP - 2 + 2 * BUF_PAD
-    local debW = math.min(nd, perRow) * ICON_STEP - 2 + 2 * BUF_PAD
+    local lastW = lastN * m.step - 2 + 2 * BUF_PAD
+    local debW = math.min(nd, perRow) * m.step - 2 + 2 * BUF_PAD
     local same = lastW + DEB_GAP + debW <= avail
     local rows = bufRows + (same and 0 or math.ceil(nd / perRow))
     return { perRow = perRow, bufRows = bufRows, lastN = lastN, debW = debW, same = same, rows = rows, avail = avail }
 end
 -- nombre de lignes réservées pour une largeur (toutes les icônes, même celles cachées quand absentes)
-local function buffRows(width) return buffFlow(width, #ns.RAID_BUFFS, #ns.RAID_DEBUFFS).rows end
+local function buffRows(width, m) return buffFlow(width, #ns.RAID_BUFFS, #ns.RAID_DEBUFFS, m).rows end
+-- absents d'abord (serrés à gauche), puis présents, chacun dans l'ordre de la liste
+local function absentFirst(list)
+    local out = {}
+    for _, ic in ipairs(list) do if not ic.on then out[#out + 1] = ic end end
+    for _, ic in ipairs(list) do if ic.on then out[#out + 1] = ic end end
+    return out
+end
 
 ---------------------------------------------------------------------------
 -- Slots
@@ -291,26 +321,35 @@ end
 local function newGroup(parent)
     local g = CreateFrame("Frame", nil, parent)
     ns.Fill(g, C.panel, 0.82)
+    -- titre à gauche, buffs de groupe à droite sur la même ligne (placés par layoutGroup)
     g.title = ns.Text(g, 10, 600, C.mute)
-    g.title:SetPoint("TOPLEFT", 8, -6)
-    g.count = ns.Text(g, 10, 400, C.mute)
-    g.count:SetPoint("TOPRIGHT", -8, -6)
     g.buffs = {}
-    for i, b in ipairs(ns.GROUP_BUFFS) do
-        local ic = ns.BuffIcon(g, b, ICON_G)
-        ic:SetPoint("TOPLEFT", 6 + (i - 1) * (ICON_G + 1), -21)
-        g.buffs[i] = ic
-    end
-    local sep = ns.Tex(g, C.border, "ARTWORK")
-    sep:SetPoint("TOPLEFT", 6, -38) sep:SetPoint("TOPRIGHT", -6, -38) sep:SetHeight(1)
+    for i, b in ipairs(ns.GROUP_BUFFS) do g.buffs[i] = ns.BuffIcon(g, b, 13) end
+    g.sep = ns.Tex(g, C.border, "ARTWORK")
+    g.sep:SetHeight(1)
     g.slots = {}
-    for k = 1, 5 do
-        local s = newSlot(g)
-        s:SetPoint("TOPLEFT", 6, -42 - (k - 1) * (SLOT_H + SLOT_GAP))
-        s:SetPoint("TOPRIGHT", -6, -42 - (k - 1) * (SLOT_H + SLOT_GAP))
-        g.slots[k] = s
-    end
+    for k = 1, 5 do g.slots[k] = newSlot(g) end
     return g
+end
+
+local function layoutGroup(g, m)
+    local head = groupHead(m)
+    g.title:ClearAllPoints()
+    g.title:SetPoint("LEFT", g, "TOPLEFT", 8, -4 - head / 2)
+    local n = #g.buffs
+    for i, ic in ipairs(g.buffs) do
+        styleIcon(ic, m.ig, m)
+        ic:ClearAllPoints()
+        ic:SetPoint("RIGHT", g, "TOPRIGHT", -6 - (n - i) * (m.ig + 1), -4 - head / 2)
+    end
+    g.sep:ClearAllPoints()
+    g.sep:SetPoint("TOPLEFT", 6, -4 - head - 2) g.sep:SetPoint("TOPRIGHT", -6, -4 - head - 2)
+    for k, sl in ipairs(g.slots) do
+        local y = -groupSlotsY(m) - (k - 1) * (SLOT_H + SLOT_GAP)
+        sl:ClearAllPoints()
+        sl:SetPoint("TOPLEFT", 6, y)
+        sl:SetPoint("TOPRIGHT", -6, y)
+    end
 end
 
 -- Menu ▼ : lier la compo à un event de la semaine
@@ -467,11 +506,11 @@ function ns:NewCompWidget()
     w.rbBgs, w.dbBg = { bg(), bg(), bg() }, bg()
     w.rbuffs, w.dbuffs = {}, {}
     for i, b in ipairs(ns.RAID_BUFFS) do
-        w.rbuffs[i] = ns.BuffIcon(w, b, ICON_R)
+        w.rbuffs[i] = ns.BuffIcon(w, b, 16)
         w.rbuffs[i]:SetFrameLevel(w.dbBg:GetFrameLevel() + 1)
     end
     for i, b in ipairs(ns.RAID_DEBUFFS) do
-        w.dbuffs[i] = ns.BuffIcon(w, b, ICON_R)
+        w.dbuffs[i] = ns.BuffIcon(w, b, 16)
         w.dbuffs[i]:SetFrameLevel(w.dbBg:GetFrameLevel() + 1)
     end
     w.rsep = ns.Tex(w, C.border, "ARTWORK")
@@ -483,19 +522,22 @@ end
 
 -- Place les icônes de buffs (seulement celles de vis = { [i] = true }) et de debuffs ; rows = lignes réservées
 local function placeBuffs(w, vis, rows)
+    local m = LOOK
     local width = w:GetWidth()
     local list = {}
     for i, ic in ipairs(w.rbuffs) do
         ic:SetShown(vis[i] ~= false)
+        styleIcon(ic, m.ir, m)
         if vis[i] ~= false then list[#list + 1] = ic end
     end
-    local f = buffFlow(width, #list, #w.dbuffs)
+    list = absentFirst(list)
+    local f = buffFlow(width, #list, #w.dbuffs, m)
     local y0 = -PAD - HEADER_H - LINE2_H - 4
-    local rstep = BROW_H + BROW_GAP
+    local rstep = m.browH + BROW_GAP
     for k, ic in ipairs(list) do
         local r, c = math.floor((k - 1) / f.perRow), (k - 1) % f.perRow
         ic:ClearAllPoints()
-        ic:SetPoint("TOPLEFT", PAD + BUF_PAD + c * ICON_STEP, y0 - BUF_PAD - r * rstep)
+        ic:SetPoint("TOPLEFT", PAD + BUF_PAD + c * m.step, y0 - BUF_PAD - r * rstep)
     end
     for r, bgf in ipairs(w.rbBgs) do
         local n = r < f.bufRows and f.perRow or r == f.bufRows and f.lastN or 0
@@ -503,23 +545,24 @@ local function placeBuffs(w, vis, rows)
         if n > 0 then
             bgf:ClearAllPoints()
             bgf:SetPoint("TOPLEFT", PAD, y0 - (r - 1) * rstep)
-            bgf:SetSize(n * ICON_STEP - 2 + 2 * BUF_PAD, BROW_H)
+            bgf:SetSize(n * m.step - 2 + 2 * BUF_PAD, m.browH)
         end
     end
-    -- debuffs serrés à droite : sur la dernière ligne de buffs, sinon en dessous
+    -- debuffs serrés à droite : sur la dernière ligne de buffs, sinon en dessous ; absents à gauche du bloc
     local dx, dr = PAD + f.avail - f.debW, f.same and (f.bufRows - 1) or f.bufRows
-    for k, ic in ipairs(w.dbuffs) do
+    for k, ic in ipairs(absentFirst(w.dbuffs)) do
+        styleIcon(ic, m.ir, m)
         local r, c = math.floor((k - 1) / f.perRow), (k - 1) % f.perRow
         ic:ClearAllPoints()
-        ic:SetPoint("TOPLEFT", dx + BUF_PAD + c * ICON_STEP, y0 - BUF_PAD - (dr + r) * rstep)
+        ic:SetPoint("TOPLEFT", dx + BUF_PAD + c * m.step, y0 - BUF_PAD - (dr + r) * rstep)
     end
     local drows = math.ceil(#w.dbuffs / f.perRow)
     w.dbBg:ClearAllPoints()
     w.dbBg:SetPoint("TOPLEFT", dx, y0 - dr * rstep)
     w.dbBg:SetSize(f.debW, drows * rstep - BROW_GAP)
     w.rsep:ClearAllPoints()
-    w.rsep:SetPoint("TOPLEFT", PAD, y0 - rbuffH(rows) + 2)
-    w.rsep:SetPoint("TOPRIGHT", -PAD, y0 - rbuffH(rows) + 2)
+    w.rsep:SetPoint("TOPLEFT", PAD, y0 - rbuffH(m, rows) + 2)
+    w.rsep:SetPoint("TOPRIGHT", -PAD, y0 - rbuffH(m, rows) + 2)
 end
 
 local function layoutComp(w, raid, width, height, rows)
@@ -536,15 +579,18 @@ local function layoutComp(w, raid, width, height, rows)
         w.img:SetTexCoord(0, 1, 0.5 - fh / 2, 0.5 + fh / 2)
     end
     w.img:SetTexture(raid.bg and ("Interface\\AddOns\\GuildTool\\media\\" .. raid.bg) or nil)
-    local y = -PAD - HEADER_H - LINE2_H - 4 - rbuffH(rows)
+    local m = LOOK
+    local gh = groupH(m)
+    local y = -PAD - HEADER_H - LINE2_H - 4 - rbuffH(m, rows)
     local ng = raid.size / 5
     local gw = (width - 2 * PAD - (L.gcols - 1) * GROUP_GAP) / L.gcols
     for g, gf in ipairs(w.groups) do
         if g <= ng then
             local col, row = (g - 1) % L.gcols, math.floor((g - 1) / L.gcols)
             gf:ClearAllPoints()
-            gf:SetSize(gw, GROUP_H)
-            gf:SetPoint("TOPLEFT", PAD + col * (gw + GROUP_GAP), y - row * (GROUP_H + GROUP_GAP))
+            gf:SetSize(gw, gh)
+            gf:SetPoint("TOPLEFT", PAD + col * (gw + GROUP_GAP), y - row * (gh + GROUP_GAP))
+            layoutGroup(gf, m)
             gf:Show()
         else
             gf:Hide()
@@ -590,7 +636,6 @@ local function fillComp(self, w, comp, index)
                 if u.role and roles[u.role] then roles[u.role] = roles[u.role] + 1 end
             end
         end
-        gf.count:SetText(#members .. "/5")
         local on = ns.GroupBuffs(members)
         for i, b in ipairs(ns.GROUP_BUFFS) do setBuff(gf.buffs[i], on[b.key]) end
     end
@@ -849,6 +894,7 @@ function ns:SignedFor(eventId, name, tag)
 end
 
 function ns:RefreshComps()
+    LOOK = M()
     self.signedCache = {}
     local week = self:GetWeek()
     self.activeSlots, self.widgetOf = {}, {}
@@ -871,8 +917,8 @@ function ns:RefreshComps()
     for _, it in ipairs(items) do
         if col + it.span > 4 then col, row = 0, row + 1 end
         it.col, it.row = col, row
-        it.rows = it.tile and 1 or buffRows(spanW(it.span))
-        rowH[row] = math.max(rowH[row] or 0, compHeight(it.rows))
+        it.rows = it.tile and 1 or buffRows(spanW(it.span), LOOK)
+        rowH[row] = math.max(rowH[row] or 0, compHeight(LOOK, it.rows))
         col = col + it.span
     end
     local top, y = {}, 0

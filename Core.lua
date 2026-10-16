@@ -107,7 +107,7 @@ function ns:MergeImport()
             db.appearance.lang = a.lang or db.appearance.lang
             db.appearance.hlGrad = a.hlGrad and true or false
             for _, k in ipairs({ "assignAlpha", "tabsAlpha", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff",
-                                 "charImgBlur", "lootAlpha", "lootBlur" }) do
+                                 "charImgBlur", "lootAlpha", "lootBlur", "buffBorder", "buffInt", "buffIconInt", "buffSizeR", "buffSizeG" }) do
                 if a[k] ~= nil then db.appearance[k] = a[k] end
             end
             -- réglages propres à un onglet (fond, barre d'onglets)

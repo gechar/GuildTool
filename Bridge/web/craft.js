@@ -191,7 +191,7 @@ function renderCraftList() {
   // ligne-bouton portant son nom et son nombre de recettes. sub = sous-catégorie (dans un groupe : 2H Weapons, Helm…)
   const block = (key, name, n, inner, sub) => {
     const open = !craftCollapsed.has(key);
-    return `<div class="cfblock${sub ? " sub" : ""}${open ? "" : " shut"}"><div class="cfgut"><button class="cfcatb" data-cfcoll="${esc(key)}" data-help="${esc(name)} · ${n}">${esc(name)}</button></div>`
+    return `<div class="cfblock${sub ? " cfsub" : ""}${open ? "" : " shut"}"><div class="cfgut"><button class="cfcatb" data-cfcoll="${esc(key)}" data-help="${esc(name)} · ${n}">${esc(name)}</button></div>`
       + `<div class="cfrows">${open ? inner() : `<div class="cfshut" data-cfcoll="${esc(key)}">${esc(L("{0} crafts", n))}</div>`}</div></div>`;
   };
   for (const p of CRAFTS.profs) {

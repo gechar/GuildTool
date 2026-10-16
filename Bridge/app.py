@@ -106,6 +106,10 @@ def _load(path, default):
     return out
 
 
+# icônes de buffs des compos (apparence) : épaisseur du cadre, taille raid / groupe, en pixels (clé, min, max)
+BUFF_PX = (("buffBorder", 1, 4), ("buffSizeR", 10, 32), ("buffSizeG", 8, 28))
+
+
 def _save(path, data):
     os.makedirs(APP_DIR, exist_ok=True)
     tmp = path + ".tmp"
@@ -2262,9 +2266,12 @@ class Bridge:
         sv = self._sv.get("appearance") if isinstance(self._sv.get("appearance"), dict) else None
         if sv and int(sv.get("t") or 0) > int(a.get("t") or 0):
             for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur",
-                      "charImgBlur", "lootAlpha", "lootBlur"):
+                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt"):
                 if sv.get(k) is not None:
                     a[k] = float(sv[k])
+            for k, lo, hi in BUFF_PX:
+                if sv.get(k) is not None:
+                    a[k] = max(lo, min(hi, int(sv[k])))
             for k in ("lockA", "lockB", "base", "lang", "hl", "hl2"):
                 if isinstance(sv.get(k), str):
                     a[k] = sv[k]
@@ -2296,9 +2303,12 @@ class Bridge:
         with self._lock:
             a = self._appearance()
             for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur",
-                      "charImgBlur", "lootAlpha", "lootBlur"):
+                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt"):
                 if k in values:
                     a[k] = max(0.0, min(1.0, float(values[k])))
+            for k, lo, hi in BUFF_PX:
+                if k in values:
+                    a[k] = max(lo, min(hi, int(values[k])))
             for k in ("lockA", "lockB", "base", "hl", "hl2"):
                 if isinstance(values.get(k), str) and re.match(r"^#[0-9a-fA-F]{6}$", values[k]):
                     a[k] = values[k].lower()
