@@ -1069,6 +1069,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     parent World of Warcraft accepté : la version qui contient déjà Guild Tool, sinon la seule trouvée) -> addon
     installé (`update_addon`, crée Interface/AddOns au besoin). Changer de dossier dans le menu du compte installe
     aussi l'addon. Test : scratchpad (dossier neuf avec seulement WowClassic.exe -> addon 2.27.2 installé).
+  - Members (appli et jeu) : colonne Professions de largeur fixe (220 px) juste après Attendance (appli : grille
+    `.mhead, .mrow` ; jeu : `COL[6]`), elle était centrée sur tout le reste de la ligne, trop loin à droite.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

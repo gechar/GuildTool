@@ -896,7 +896,8 @@ end
 local LIST_W = ns.W - 2 - 2 * PAD - 8
 local COL = {
     { "Character", 0, 190 }, { "Discord", 198, 150 }, { "Level", 356, 50 }, { "Specs", 414, 70 },
-    { "Attendance", 492, 90 }, { "Professions", 590, LIST_W - 590 },
+    -- Professions : largeur fixe juste après Attendance (centré sur tout le reste de la ligne, il était trop loin)
+    { "Attendance", 492, 90 }, { "Professions", 590, 220 },
 }
 local function colCenter(i) return COL[i][2] + COL[i][3] / 2 end
 -- titre de colonne -> critère de tri (clic = ce critère en tête) ; pas de tri par métiers

@@ -559,7 +559,8 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .mhead > :nth-child(3), .mrow > .lv { justify-self: end; text-align: right; padding-right: 6px; }
 .mrow { cursor: pointer; }
 /* officiers : croix tout à droite pour retirer un perso de la base partagée */
-.mhead, .mrow { grid-template-columns: 190px 150px 50px 70px 90px 1fr auto !important; }
+/* Professions : largeur fixe juste après Attendance (avant : tout le reste de la ligne, contenu centré trop loin) */
+.mhead, .mrow { grid-template-columns: 190px 150px 50px 70px 90px 220px 1fr !important; }
 .mrow .at { font-weight: 700; } .mrow .at em { font-style: normal; font-weight: 500; color: var(--mute); }
 .mhead::after { content: ""; }
 .mrow .mx { justify-self: end; display: flex; align-items: center; gap: 8px; }
