@@ -281,7 +281,34 @@ document.addEventListener("input", e => {
   craftChanged(el);
   craftSuggest(el);
 });
-document.addEventListener("focusin", e => { const el = e.target.closest && e.target.closest(".cfin"); if (el) craftSuggest(el); });
+document.addEventListener("focusin", e => { const el = e.target.closest && e.target.closest(".cfin"); if (el) { hideCraftSug(el.closest(".cfbox")); craftSuggest(el); } });
+// Listes de suggestions : fermées par un clic n'importe où (sauf dans leur barre), par Échap, ou 1 s après que la
+// souris a quitté leur barre (sauf pendant la frappe dans la barre)
+let cfSugTimer = null;
+function hideCraftSug(except) {
+  document.querySelectorAll(".cfsug").forEach(l => { if (!except || !except.contains(l)) l.hidden = true; });
+}
+document.addEventListener("pointerdown", e => hideCraftSug(e.target.closest && e.target.closest(".cfbox")), true);
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  const open = [...document.querySelectorAll(".cfsug")].some(l => !l.hidden);
+  if (!open) return;
+  hideCraftSug();
+  if (document.activeElement && document.activeElement.classList.contains("cfin")) document.activeElement.blur();
+  e.stopPropagation();
+}, true);
+document.addEventListener("mouseover", e => {
+  const open = [...document.querySelectorAll(".cfsug")].filter(l => !l.hidden);
+  if (!open.length) { clearTimeout(cfSugTimer); cfSugTimer = null; return; }
+  const box = e.target.closest && e.target.closest(".cfbox");
+  if (box && open.some(l => box.contains(l))) { clearTimeout(cfSugTimer); cfSugTimer = null; return; }
+  if (cfSugTimer) return;
+  cfSugTimer = setTimeout(() => {
+    cfSugTimer = null;
+    const a = document.activeElement, typing = a && a.classList.contains("cfin") && a.value.trim();
+    hideCraftSug(typing ? a.closest(".cfbox") : null);
+  }, 1000);
+});
 // clic droit sur un métier : toutes ses catégories repliées (si l'une est ouverte), sinon toutes dépliées ;
 // le métier lui-même s'ouvre pour les montrer
 document.addEventListener("contextmenu", e => {

@@ -876,6 +876,8 @@ function ns.DrawAssignMap(self, a, comp, tab, phIndex, holder, W, H, top)
     local zkey = tostring(tab.id or tab.name) .. ":" .. (phIndex or 1)
     if zm.key ~= zkey then zm.key, zm.z, zm.x, zm.y = zkey, 1, 0, 0 end
     local s = mw * zm.z / MAP_W
+    -- es = taille des icônes, noms et textes (« Assigns scale » de la mini-carte) ; positions et formes gardent s
+    local es = s * (a.elemScale or 1)
     local clip, map = a.mapClip, a.map
     clip:ClearAllPoints()
     clip:SetSize(mw, mw * MAP_H / MAP_W)
@@ -911,7 +913,7 @@ function ns.DrawAssignMap(self, a, comp, tab, phIndex, holder, W, H, top)
         elseif ICON_SIZE[it.type] then
             ni = ni + 1
             local b = getIcon(a, ni)
-            local size = (it.size or ICON_SIZE[it.type]) * s
+            local size = (it.size or ICON_SIZE[it.type]) * es
             b:SetSize(size, size)
             b:ClearAllPoints()
             b:SetPoint("CENTER", map, "TOPLEFT", it.x * s, -it.y * s)
@@ -926,9 +928,9 @@ function ns.DrawAssignMap(self, a, comp, tab, phIndex, holder, W, H, top)
                     if r then
                         nn = nn + 1
                         local nb = getName(a, nn)
-                        drawName(a, nb, r, { size = math.max(11, (it.size or ICON_SIZE.spell) * 0.42) }, s, comp)
+                        drawName(a, nb, r, { size = math.max(11, (it.size or ICON_SIZE.spell) * 0.42) }, es, comp)
                         nb:ClearAllPoints()
-                        nb:SetPoint(side[2], b, side[3], side[4] * s * 2, 0)
+                        nb:SetPoint(side[2], b, side[3], side[4] * es * 2, 0)
                     end
                 end
             elseif it.type == "role" then
@@ -945,7 +947,7 @@ function ns.DrawAssignMap(self, a, comp, tab, phIndex, holder, W, H, top)
         elseif it.type == "text" then
             nt = nt + 1
             local t = getText(a, nt)
-            ns.SetFont(t, math.max(6, (it.size or 20) * s), 700)
+            ns.SetFont(t, math.max(6, (it.size or 20) * es), 700)
             local c = rgb(it.color or "#ffffff")
             t:SetTextColor(c[1], c[2], c[3])
             t:SetText(it.text or "")
@@ -954,7 +956,7 @@ function ns.DrawAssignMap(self, a, comp, tab, phIndex, holder, W, H, top)
         elseif it.type == "name" then
             nn = nn + 1
             local b = getName(a, nn)
-            drawName(a, b, res[it.id], it, s, comp)
+            drawName(a, b, res[it.id], it, es, comp)
             b:ClearAllPoints()
             b:SetPoint("CENTER", map, "TOPLEFT", it.x * s, -it.y * s)
         end

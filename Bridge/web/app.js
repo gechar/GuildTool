@@ -614,7 +614,8 @@ function renderTop() {
 }
 
 // ---------- Raid Comps
-const buffImg = (b, on, kind, i, extra) => `<img class="bf${on ? " on" : ""}" src="${ic(b.icon)}" alt="" data-tip="${kind}:${i}:${on ? 1 : 0}:${extra || 0}">`;
+// extra (debuffs) : « a » = variante de secours (alt), « p » = Purge d'un seul buff
+const buffImg = (b, on, kind, i, extra) => `<img class="bf${on ? " on" : ""}" src="${ic((extra || "").includes("a") && b.alt ? b.alt.icon : b.icon)}" alt="" data-tip="${kind}:${i}:${on ? 1 : 0}:${extra || 0}">`;
 const specImg = (u, fallback, spec) => {
   spec = spec || u.spec;
   const src = spec && ST.specIcons[`${u.class}:${spec}`];
@@ -693,9 +694,13 @@ function compHtml(comp) {
       slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display)}</span>${pres ? presIcon(pres) : ""}${warn}${lockBtn}</div>`;
     }
     const gb = groupBuffs(members);
-    groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span>${members.length}/5</span></div><div class="buffs">${GROUP_BUFFS.map((b, i) => buffImg(b, gb.on[b.key], "g", i, gb.shamans)).join("")}</div>${slots}</div>`;
+    groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span>${members.length}/5</span></div><div class="buffs">${GROUP_BUFFS.map((b, i) => buffImg(b, gb.on[b.key], "g", i)).join("")}</div>${slots}</div>`;
   }
-  const rb = raidBuffs(all);
+  // buffs de raid (Trueshot Aura cachée sans chasseur Beastmastery / Survival), puis debuffs : à la suite s'ils tiennent
+  // sur la même ligne, sinon en dessous (flex-wrap, bloc de debuffs insécable)
+  const rb = raidBuffs(all), db = raidDebuffs(all);
+  const rbHtml = RAID_BUFFS.map((b, i) => b.hideOff && !rb[b.key] ? "" : buffImg(b, rb[b.key], "r", i)).join("");
+  const dbHtml = RAID_DEBUFFS.map((b, i) => { const d = db[b.key] || {}; return buffImg(b, d.on, "d", i, (d.alt ? "a" : "") + (d.effect ? "p" : "")); }).join("");
   const roleHtml = ROLE_ORDER.map(ro => `<span title="${L(ro)}"><img src="${ROLE_ICON[ro]}" alt="${ro}">${roles[ro]}</span>`).join("");
   const narrow = LAY.span === 1;
   return `<div class="comp${UI.selected === comp.id ? " selected" : ""}${narrow ? " narrow" : ""}${canEditComp(comp) ? " mine" : ""}" data-comp="${comp.id}" style="grid-column:span ${LAY.span};--bg-img:${r.bg ? `url('${r.bg}')` : "none"}">
@@ -708,7 +713,7 @@ function compHtml(comp) {
       <button class="ib del" data-del="${comp.id}" title="${L("Remove this comp")}"><span>×</span></button>
     </div>
     <div class="comp-l2"><span class="evdate">${esc(eventDate(comp.event))}</span><span class="roles">${roleHtml}</span></div>
-    <div class="rbuffs"><span class="rbicons">${RAID_BUFFS.map((b, i) => buffImg(b, rb[b.key], "r", i)).join("")}</span><span class="cinfo">${narrow ? "" : esc(r.name) + " · "}${all.length}/${r.size}</span></div>
+    <div class="rbuffs"><span class="rbicons">${rbHtml}</span><span class="rbicons rdeb">${dbHtml}</span></div>
     <div class="groups" style="grid-template-columns:repeat(${LAY.gcols},minmax(0,1fr))">${groups}</div></div>`;
 }
 
@@ -1605,11 +1610,12 @@ function unitTip(u) {
   return h;
 }
 function buffTip(el) {
-  const [k, i, on, sh] = el.dataset.tip.split(":");
-  const b = (k === "g" ? GROUP_BUFFS : RAID_BUFFS)[+i];
-  let h = `<b>${esc(b.name)}</b><div class="e">${esc(L(b.effect))}</div><div class="p">${L("Provided by:")} ${esc(L(b.provider))}</div>`;
-  if (b.air) h += `<div class="p">${L("One air totem per shaman ({0} in group)", sh)}</div>`;
-  return h + (on === "1" ? `<div class="ok">${L("Active")}</div>` : `<div class="ko">${L("Missing")}</div>`);
+  const [k, i, on, x] = el.dataset.tip.split(":");
+  const b = (k === "g" ? GROUP_BUFFS : k === "d" ? RAID_DEBUFFS : RAID_BUFFS)[+i];
+  const v = x.includes("a") && b.alt ? b.alt : b;
+  const h = `<b>${esc(v.name)}</b><div class="e">${esc(L(x.includes("p") ? "Removes 1 buff" : b.effect))}</div>`;
+  return h + (on === "1" ? `<div class="ok">${L("Active")}</div><div class="p">${L("Provided by:")} ${esc(L(b.provider))}</div>`
+    : `<div class="ko">${L("Missing - brought by:")} ${esc(L(b.provider))}</div>`);
 }
 function itemTip(id) {
   const it = itemInfo(id);

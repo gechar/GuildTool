@@ -67,84 +67,83 @@ function ns.RoleOf(class, spec)
     end
 end
 
--- Buffs. test(m) reçoit un membre { class, spec, role }.
--- air = totem d'air : un chaman ne pose qu'un seul totem d'air (Windfury, Grace of Air, Tranquil Air).
+-- Buffs. test(m) reçoit un membre { class, spec, role }. (= web/data.js, GARDER SYNCHRONISÉS)
 local function isClass(c) return function(m) return m.class == c end end
-local function isSpec(c, s) return function(m) return m.class == c and m.spec == s end end
+local function isSpec(c, ...)
+    local specs = { ... }
+    return function(m)
+        if m.class ~= c then return false end
+        for _, s in ipairs(specs) do if m.spec == s then return true end end
+        return false
+    end
+end
 
+-- buffs de groupe (par groupe de 5)
 ns.GROUP_BUFFS = {
-    { key = "BS",   spell = 25289, icon = "ability_warrior_battleshout",    name = "Battle Shout",            effect = "+Attack power",                       provider = "Warrior",              test = isClass("WARRIOR") },
-    { key = "WF",   spell = 10614, icon = "spell_nature_windfury",          name = "Windfury Totem",          effect = "Chance of an extra melee attack",     provider = "Enhancement shaman with 2+ other melee, or any shaman with 3+ melee (air totem)", air = true },
-    { key = "GOA",  spell = 25359, icon = "spell_nature_invisibilitytotem", name = "Grace of Air Totem",      effect = "+Agility",                            provider = "Shaman (air totem)",   air = true },
-    { key = "TA",   spell = 25908, icon = "spell_nature_brilliance",        name = "Tranquil Air Totem",      effect = "-20% threat",                         provider = "Shaman (air totem)",   air = true },
-    { key = "SOE",  spell = 25361, icon = "spell_nature_earthbindtotem",    name = "Strength of Earth Totem", effect = "+Strength",                           provider = "Shaman",               test = isClass("SHAMAN") },
-    { key = "MS",   spell = 10497, icon = "spell_nature_manaregentotem",    name = "Mana Spring Totem",       effect = "Restores mana every 2 sec",           provider = "Shaman",               test = isClass("SHAMAN") },
-    { key = "TSA",  spell = 20906, icon = "ability_trueshot",               name = "Trueshot Aura",           effect = "+Attack power",                       provider = "Hunter Marksmanship",  test = isSpec("HUNTER", "Marksmanship") },
-    { key = "LOTP", spell = 17007, icon = "spell_nature_unyeildingstamina", name = "Leader of the Pack",      effect = "+3% melee and ranged crit",           provider = "Druid Feral",          test = isSpec("DRUID", "Feral") },
-    { key = "MK",   spell = 24907, icon = "spell_nature_moonglow",          name = "Moonkin Aura",            effect = "+3% spell crit",                      provider = "Druid Balance",        test = isSpec("DRUID", "Balance") },
-    { key = "BP",   spell = 11767, icon = "spell_shadow_bloodboil",         name = "Blood Pact",              effect = "+Stamina (Imp)",                      provider = "Warlock",              test = isClass("WARLOCK") },
-    { key = "AUR",  spell = 10293, icon = "spell_holy_devotionaura",        name = "Paladin Aura",            effect = "Devotion, Concentration or resistance", provider = "Paladin",            test = isClass("PALADIN") },
-    { key = "SAN",  spell = 20218, icon = "spell_holy_mindvision",          name = "Sanctity Aura",           effect = "+10% Holy damage",                    provider = "Paladin Retribution",  test = isSpec("PALADIN", "Retribution") },
-    { key = "VE",   spell = 15286, icon = "spell_shadow_unsummonbuilding",  name = "Vampiric Embrace",        effect = "Heals the party from Shadow damage",  provider = "Priest Shadow",        test = isSpec("PRIEST", "Shadow") },
+    { key = "TA",  spell = 25908, icon = "spell_nature_brilliance",          name = "Tranquil Air Totem", effect = "-20% threat",                        provider = "Shaman",             test = isClass("SHAMAN") },
+    { key = "MS",  spell = 10497, icon = "spell_nature_manaregentotem",      name = "Mana Spring Totem",  effect = "Restores mana every 2 sec",          provider = "Shaman",             test = isClass("SHAMAN") },
+    { key = "MTT", spell = 17359, icon = "spell_frost_summonwaterelemental", name = "Mana Tide Totem",    effect = "Restores mana to the party",         provider = "Restoration Shaman", test = isSpec("SHAMAN", "Restoration") },
+    { key = "VE",  spell = 15286, icon = "spell_shadow_unsummonbuilding",    name = "Vampiric Embrace",   effect = "Heals the party from Shadow damage", provider = "Shadow Priest",      test = isSpec("PRIEST", "Shadow") },
 }
 
--- paladins = rang du paladin requis (une Greater Blessing par paladin, dans cet ordre)
+-- buffs de raid (toute la compo). paladins = nombre de paladins requis : Salvation dès un paladin, puis une
+-- Greater Blessing par paladin dans cet ordre. hideOff = caché (pas grisé) quand absent.
 ns.RAID_BUFFS = {
-    { key = "AB",   spell = 23028, icon = "spell_holy_magicalsentry",              name = "Arcane Brilliance",            effect = "+Intellect",                 provider = "Mage",                     test = isClass("MAGE") },
-    { key = "GOTW", spell = 21850, icon = "spell_nature_giftofthewild",            name = "Gift of the Wild",             effect = "+All stats and resistances", provider = "Druid",                    test = isClass("DRUID") },
-    { key = "POF",  spell = 21564, icon = "spell_holy_prayeroffortitude",          name = "Prayer of Fortitude",          effect = "+Stamina",                   provider = "Priest",                   test = isClass("PRIEST") },
-    { key = "POS",  spell = 27681, icon = "spell_holy_prayerofspirit",             name = "Prayer of Spirit",             effect = "+Spirit",                    provider = "Priest Discipline",        test = isSpec("PRIEST", "Discipline") },
-    { key = "PSP",  spell = 27683, icon = "spell_holy_prayerofshadowprotection",   name = "Prayer of Shadow Protection",  effect = "+Shadow resistance",         provider = "Priest",                   test = isClass("PRIEST") },
-    { key = "GBS",  spell = 25895, icon = "spell_holy_greaterblessingofsalvation", name = "Greater Blessing of Salvation", effect = "-30% threat",               provider = "1st Paladin",              paladins = 1 },
-    { key = "GBK",  spell = 25898, icon = "spell_magic_greaterblessingofkings",    name = "Greater Blessing of Kings",    effect = "+10% all stats",             provider = "2nd Paladin (talent)",     paladins = 2 },
-    { key = "GBM",  spell = 25916, icon = "spell_holy_greaterblessingofkings",     name = "Greater Blessing of Might",    effect = "+Attack power",              provider = "3rd Paladin",              paladins = 3 },
-    { key = "GBW",  spell = 25918, icon = "spell_holy_greaterblessingofwisdom",    name = "Greater Blessing of Wisdom",   effect = "+Mana every 5 sec",          provider = "4th Paladin",              paladins = 4 },
-    { key = "GBL",  spell = 25890, icon = "spell_holy_greaterblessingoflight",     name = "Greater Blessing of Light",    effect = "+Healing received",          provider = "5th Paladin",              paladins = 5 },
+    { key = "AB",   spell = 23028, icon = "spell_holy_magicalsentry",              name = "Arcane Brilliance",           effect = "+Intellect",                  provider = "Mage",                    test = isClass("MAGE") },
+    { key = "GOTW", spell = 21850, icon = "spell_nature_giftofthewild",            name = "Gift of the Wild",            effect = "+All stats and resistances",  provider = "Druid",                   test = isClass("DRUID") },
+    { key = "POF",  spell = 21564, icon = "spell_holy_prayeroffortitude",          name = "Prayer of Fortitude",         effect = "+Stamina",                    provider = "Priest",                  test = isClass("PRIEST") },
+    { key = "POS",  spell = 27681, icon = "spell_holy_prayerofspirit",             name = "Prayer of Spirit",            effect = "+Spirit",                     provider = "Discipline Priest",       test = isSpec("PRIEST", "Discipline") },
+    { key = "PSP",  spell = 27683, icon = "spell_holy_prayerofshadowprotection",   name = "Prayer of Shadow Protection", effect = "+Shadow resistance",          provider = "Priest",                  test = isClass("PRIEST") },
+    { key = "BS",   spell = 25289, icon = "ability_warrior_battleshout",           name = "Battle Shout",                effect = "+Attack power",               provider = "Warrior",                 test = isClass("WARRIOR") },
+    { key = "TSA",  spell = 20906, icon = "ability_trueshot",                      name = "Trueshot Aura",               effect = "+Attack power",               provider = "Beastmastery or Survival Hunter", test = isSpec("HUNTER", "Beastmastery", "Survival"), hideOff = true },
+    { key = "LOTP", spell = 17007, icon = "spell_nature_unyeildingstamina",        name = "Leader of the Pack",          effect = "+3% melee and ranged crit",   provider = "Feral or Guardian Druid", test = isSpec("DRUID", "Feral", "Guardian") },
+    { key = "MK",   spell = 24907, icon = "spell_nature_moonglow",                 name = "Moonkin Aura",                effect = "+3% spell crit",              provider = "Balance Druid",           test = isSpec("DRUID", "Balance") },
+    { key = "WF",   spell = 10614, icon = "spell_nature_windfury",                 name = "Windfury Totem",              effect = "Chance of an extra melee attack", provider = "Shaman",              test = isClass("SHAMAN") },
+    { key = "GOA",  spell = 25359, icon = "spell_nature_invisibilitytotem",        name = "Grace of Air Totem",          effect = "+Agility",                    provider = "Shaman",                  test = isClass("SHAMAN") },
+    { key = "SOE",  spell = 25361, icon = "spell_nature_earthbindtotem",           name = "Strength of Earth Totem",     effect = "+Strength",                   provider = "Shaman",                  test = isClass("SHAMAN") },
+    { key = "FT",   spell = 16387, icon = "spell_nature_guardianward",             name = "Flametongue Totem",           effect = "Fire damage on weapon hits",  provider = "Shaman",                  test = isClass("SHAMAN") },
+    { key = "SAL",  spell = 25895, icon = "spell_holy_greaterblessingofsalvation", name = "Salvation",                   effect = "-30% threat",                 provider = "Any Paladin",             paladins = 1 },
+    { key = "GBK",  spell = 25898, icon = "spell_magic_greaterblessingofkings",    name = "Greater Blessing of Kings",   effect = "+10% all stats",              provider = "1st Paladin (talent)",    paladins = 1 },
+    { key = "GBM",  spell = 25916, icon = "spell_holy_greaterblessingofkings",     name = "Greater Blessing of Might",   effect = "+Attack power",               provider = "2nd Paladin",             paladins = 2 },
+    { key = "GBW",  spell = 25918, icon = "spell_holy_greaterblessingofwisdom",    name = "Greater Blessing of Wisdom",  effect = "+Mana every 5 sec",           provider = "3rd Paladin",             paladins = 3 },
+    { key = "GBL",  spell = 25890, icon = "spell_holy_greaterblessingoflight",     name = "Greater Blessing of Light",   effect = "+Healing received",           provider = "4th Paladin",             paladins = 4 },
 }
 
--- Mêlées qui profitent de Windfury (hors chamans et chasseurs)
+-- debuffs sur les boss ; alt = variante quand seule la classe de secours est là (icône / nom / sort remplacés)
+ns.RAID_DEBUFFS = {
+    { key = "COE",   spell = 11722, icon = "spell_shadow_chilltouch", name = "Curse of the Elements", effect = "+10% mage damage",   provider = "Warlock" },
+    { key = "SUN",   spell = 11597, icon = "ability_warrior_sunder",  name = "Sunder Armor",          effect = "Reduces armor",      provider = "Warrior, or Rogue (Expose Armor)",
+      alt = { spell = 11198, icon = "ability_warrior_riposte", name = "Expose Armor" } },
+    { key = "FF",    spell = 9907,  icon = "spell_nature_faeriefire", name = "Faerie Fire",           effect = "Reduces armor (minor)", provider = "Druid, or a 2nd Warlock (Curse of Recklessness)",
+      alt = { spell = 11717, icon = "spell_shadow_unholystrength", name = "Curse of Recklessness" } },
+    { key = "PURGE", spell = 8012,  icon = "spell_nature_purge",      name = "Purge",                 effect = "Removes 2 buffs",    provider = "Priest, Shaman, or Warlock (1 buff only)" },
+    { key = "TRQ",   spell = 19801, icon = "spell_nature_drowsy",     name = "Tranquilizing Shot",    effect = "Removes 1 frenzy effect", provider = "Hunter" },
+}
+
+-- Mêlées (Autofill)
 function ns.IsMelee(m)
     return (m.role == "Melee" or m.role == "Tank") and m.class ~= "SHAMAN" and m.class ~= "HUNTER"
 end
 
-local AIR_PHYSICAL = { "GOA", "TA" }
-local AIR_CASTER = { "TA", "GOA" }
+local function countClasses(members)
+    local n = {}
+    for _, m in ipairs(members) do if m.class then n[m.class] = (n[m.class] or 0) + 1 end end
+    return n
+end
 
 -- members = liste de { class, spec, role } ; retourne set clé -> true
--- Un totem d'air par chaman. Windfury : chaman Enhancement + 2 mêlées, ou n'importe quel chaman + 3 mêlées.
 function ns.GroupBuffs(members)
-    local on, shamans, enh, melee, physical, casters = {}, 0, 0, 0, 0, 0
-    for _, m in ipairs(members) do
-        if m.class == "SHAMAN" then
-            shamans = shamans + 1
-            if m.spec == "Enhancement" then enh = enh + 1 end
-        end
-        if ns.IsMelee(m) then melee = melee + 1 end
-        if ns.IsMelee(m) or m.class == "HUNTER" then physical = physical + 1
-        elseif m.role and m.class ~= "SHAMAN" then casters = casters + 1 end
-    end
+    local on = {}
     for _, b in ipairs(ns.GROUP_BUFFS) do
-        if b.test then
-            for _, m in ipairs(members) do
-                if b.test(m) then on[b.key] = true break end
-            end
+        for _, m in ipairs(members) do
+            if b.test(m) then on[b.key] = true break end
         end
     end
-    local free = shamans
-    if shamans > 0 and ((enh > 0 and melee >= 2) or melee >= 3) then
-        on.WF = true
-        free = free - 1
-    end
-    local order = physical >= casters and AIR_PHYSICAL or AIR_CASTER
-    for i = 1, math.min(free, 2) do on[order[i]] = true end
-    return on, shamans
+    return on
 end
 
 function ns.RaidBuffs(members)
-    local on, paladins = {}, 0
-    for _, m in ipairs(members) do
-        if m.class == "PALADIN" then paladins = paladins + 1 end
-    end
+    local on, paladins = {}, countClasses(members).PALADIN or 0
     for _, b in ipairs(ns.RAID_BUFFS) do
         if b.paladins then
             on[b.key] = paladins >= b.paladins
@@ -155,4 +154,17 @@ function ns.RaidBuffs(members)
         end
     end
     return on
+end
+
+-- -> clé -> { on, alt (variante de secours), effect (texte remplacé) }
+function ns.RaidDebuffs(members)
+    local n = countClasses(members)
+    local wl, war, rog, dru, pri, sha, hun = n.WARLOCK or 0, n.WARRIOR or 0, n.ROGUE or 0, n.DRUID or 0, n.PRIEST or 0, n.SHAMAN or 0, n.HUNTER or 0
+    return {
+        COE = { on = wl > 0 },
+        SUN = { on = war + rog > 0, alt = war == 0 and rog > 0 },
+        FF = { on = dru > 0 or wl >= 2, alt = dru == 0 and wl >= 2 },
+        PURGE = { on = pri + sha + wl > 0, effect = pri + sha == 0 and wl > 0 and "Removes 1 buff" or nil },
+        TRQ = { on = hun > 0 },
+    }
 end

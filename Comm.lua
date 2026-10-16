@@ -702,11 +702,11 @@ local function onMessage(msg, sender)
         end
         return
     end
-    if kind == "M" then
-        -- mini-carte poussée par un officier (raid / groupe) : compo, onglet, phase
+    if kind == "M" or kind == "F" then
+        -- mini-carte poussée par un officier (raid / groupe) : compo, onglet, phase ; F (Force) = l'ouvre chez tous
         local cid, tabIdx, phIdx = rest:match("^([^\t]+)\t(%d+)\t(%d+)$")
         if cid and fromOfficer(name, sender) and ns.MapApplyPush then
-            ns:MapApplyPush(cid, tabIdx, phIdx)
+            ns:MapApplyPush(cid, tabIdx, phIdx, kind == "F")
             ns:LogReceived(name, ns.L("Minimap"))
         end
         return

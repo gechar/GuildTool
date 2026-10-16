@@ -159,13 +159,13 @@ function renderLoots() {
     const cls = lootClass(r.to);
     const same = (r.same || []).length ? (r.same || []).join(", ") : L("Nobody else");
     const editing = lootEdit === r.k, kEditing = lootKindEdit === r.k;
-    return `<div class="lootrow">
+    return `<div class="lootrow${editing || kEditing ? " editing" : ""}">
       <span class="lic"${it.icon ? ` style="background-image:url('${ICON_URL(it.icon, "medium")}')"` : ""} data-item="${r.id || ""}"></span>
       <span class="lnm" data-item="${r.id || ""}" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${esc(it.name || r.name || "?")}</span>
       <span class="lto"${off ? ` data-lootto="${esc(r.k)}" data-help="Double-click to give it to another character"` : ""}>${editing
         ? `<span class="efcombo"><input class="ef" id="lootToIn" value="" placeholder="${esc(L("Type a name"))}" autocomplete="off"><span class="eflist" id="lootToList"></span></span>`
         : `<b style="color:${CLASS_COLOR[cls] || "#fff"}">${nameHtml(r.to || "?")}</b>`}</span>
-      <span class="lkd"${off ? ` data-lootkind="${esc(r.k)}" data-help="Double-click to change the reaction"` : ""}>${kEditing
+      <span class="lkd"${off ? ` data-lootkind="${esc(r.k)}" data-help="Double-click to change the roll"` : ""}>${kEditing
         ? `<span class="efcombo"><span class="eflist kinds">${Object.entries(LOOT_KIND).map(([k, n]) => `<button data-lootkpick="${k}" style="color:${LOOT_KIND_COL[k] || "#ccc"}">${esc(L(n))}</button>`).join("")}</span></span>`
         : lootKindHtml(r)}</span>
       <span class="ldice" data-help="${esc(L("Same roll: {0}", same))}">${DICE_SVG}</span>
@@ -191,7 +191,7 @@ function lootNewRow() {
       ${it ? ` style="color:${QUALITY_COLOR[it.q] || "#fff"}"` : ""}><span class="eflist" id="lnItemList" hidden></span></span>
     <span class="efcombo"><input class="ef" id="lnTo" value="${esc(n.to || "")}" placeholder="${esc(L("Character"))}" autocomplete="off"
       ${cls ? ` style="color:${CLASS_COLOR[cls]}"` : ""}><span class="eflist" id="lnToList" hidden></span></span>
-    <select class="lootsel" id="lnKind"><option value="">${L("Reaction")}</option>${Object.entries(LOOT_KIND).map(([k, v]) =>
+    <select class="lootsel" id="lnKind"><option value="">${L("Roll")}</option>${Object.entries(LOOT_KIND).map(([k, v]) =>
       `<option value="${k}"${n.kind === k ? " selected" : ""}>${esc(L(v))}</option>`).join("")}</select>
     <span></span>
     <span class="efcombo"><input class="ef" id="lnDate" value="${lootDateTxt(n.t)}" autocomplete="off" data-help="Type the date and hour, or pick a day (wheel: next / previous day)">

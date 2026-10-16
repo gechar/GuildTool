@@ -3,11 +3,14 @@ local _, ns = ...
 local C = ns.C
 
 local PAD, GAP = 8, 10
-local HEADER_H, LINE2_H, RBUFF_H = 22, 20, 24
+local HEADER_H, LINE2_H = 22, 20
 local SLOT_H, SLOT_GAP, GROUP_H, GROUP_GAP = 21, 3, 161, 6
 local ICON_G, ICON_R = 13, 16
-local COMP_H = PAD + HEADER_H + LINE2_H + 4 + RBUFF_H + 2 * GROUP_H + GROUP_GAP + PAD
-local NARROW = 300
+-- buffs / debuffs de raid : blocs d'icônes sur fond gris (comme les groupes), retour à la ligne si la compo est étroite
+local ICON_STEP, BUF_PAD, BROW_GAP = ICON_R + 2, 3, 3
+local BROW_H = ICON_R + 2 * BUF_PAD
+local function rbuffH(rows) return rows * (BROW_H + BROW_GAP) + 3 end
+local function compHeight(rows) return PAD + HEADER_H + LINE2_H + 4 + rbuffH(rows) + 2 * GROUP_H + GROUP_GAP + PAD end
 local TILE_BORDER = { 0.29, 0.30, 0.345 }
 
 ---------------------------------------------------------------------------
@@ -58,17 +61,21 @@ end
 
 local function buffEnter(self)
     local b = self.buff
+    local v = self.alt and b.alt or b
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if b.spell and spellExists(b.spell) then
-        GameTooltip:SetSpellByID(b.spell)
+    if v.spell and spellExists(v.spell) then
+        GameTooltip:SetSpellByID(v.spell)
         GameTooltip:AddLine(" ")
     else
-        GameTooltip:SetText(b.name, 1, 1, 1)
-        GameTooltip:AddLine(b.effect, 1, 0.82, 0.48)
+        GameTooltip:SetText(v.name or b.name, 1, 1, 1)
     end
-    GameTooltip:AddLine("Provided by: " .. b.provider, 0.6, 0.62, 0.66, true)
-    if b.air then GameTooltip:AddLine("One air totem per shaman (" .. (self.shamans or 0) .. " in group)", 0.6, 0.62, 0.66) end
-    if self.on then GameTooltip:AddLine("Active", 0.37, 0.83, 0.55) else GameTooltip:AddLine("Missing", 1, 0.48, 0.48) end
+    GameTooltip:AddLine(self.effect or b.effect, 1, 0.82, 0.48)
+    if self.on then
+        GameTooltip:AddLine("Active", 0.37, 0.83, 0.55)
+        GameTooltip:AddLine("Provided by: " .. b.provider, 0.6, 0.62, 0.66, true)
+    else
+        GameTooltip:AddLine("Missing - brought by: " .. b.provider, 1, 0.48, 0.48, true)
+    end
     GameTooltip:Show()
 end
 
@@ -86,12 +93,33 @@ function ns.BuffIcon(parent, buff, size)
     return f
 end
 
-local function setBuff(icon, on, shamans)
+local function setBuff(icon, on)
     icon.on = on
-    icon.shamans = shamans
     icon.tex:SetDesaturated(not on)
     icon:SetAlpha(on and 1 or 0.4)
 end
+-- debuff : d = { on, alt, effect } (ns.RaidDebuffs)
+local function setDebuff(icon, d)
+    local b = icon.buff
+    icon.alt, icon.effect = d.alt, d.effect
+    icon.tex:SetTexture("Interface\\Icons\\" .. (d.alt and b.alt.icon or b.icon))
+    setBuff(icon, d.on)
+end
+
+-- Disposition des blocs : buffs (retour à la ligne si besoin), debuffs à la suite s'ils tiennent sur la même ligne,
+-- sinon en dessous. -> { perRow, bufRows, bufW, debW, same, rows }
+local function buffFlow(width, nb, nd)
+    local avail = width - 2 * PAD
+    local perRow = math.max(1, math.floor((avail - 2 * BUF_PAD + 2) / ICON_STEP))
+    local bufRows = math.max(1, math.ceil(nb / perRow))
+    local bufW = math.min(nb, perRow) * ICON_STEP - 2 + 2 * BUF_PAD
+    local debW = math.min(nd, perRow) * ICON_STEP - 2 + 2 * BUF_PAD
+    local same = bufRows == 1 and bufW + 8 + debW <= avail
+    local rows = bufRows + (same and 0 or math.ceil(nd / perRow))
+    return { perRow = perRow, bufRows = bufRows, bufW = bufW, debW = debW, same = same, rows = rows }
+end
+-- nombre de lignes réservées pour une largeur (toutes les icônes, même celles cachées quand absentes)
+local function buffRows(width) return buffFlow(width, #ns.RAID_BUFFS, #ns.RAID_DEBUFFS).rows end
 
 ---------------------------------------------------------------------------
 -- Slots
@@ -416,33 +444,65 @@ function ns:NewCompWidget()
     end
     w.date:SetPoint("RIGHT", w.roles, "LEFT", -6, 0)
 
-    -- buffs de raid sur un léger fond gris + raid / effectif à droite
-    w.rbuffs = {}
-    local y = -PAD - HEADER_H - LINE2_H - 4
-    local rbg = ns.Tex(w, C.white, "BORDER", 0.09)
-    rbg:SetPoint("TOPLEFT", PAD - 2, y + 2)
-    rbg:SetSize(#ns.RAID_BUFFS * (ICON_R + 2) + 2, ICON_R + 4)
+    -- buffs de raid puis debuffs, chacun sur un fond gris comme les groupes (placés par placeBuffs)
+    w.rbBg, w.dbBg = CreateFrame("Frame", nil, w), CreateFrame("Frame", nil, w)
+    for _, bg in ipairs({ w.rbBg, w.dbBg }) do ns.Fill(bg, C.panel, 0.82) end
+    w.rbuffs, w.dbuffs = {}, {}
     for i, b in ipairs(ns.RAID_BUFFS) do
         w.rbuffs[i] = ns.BuffIcon(w, b, ICON_R)
-        w.rbuffs[i]:SetPoint("TOPLEFT", PAD + (i - 1) * (ICON_R + 2), y)
+        w.rbuffs[i]:SetFrameLevel(w.rbBg:GetFrameLevel() + 1)
     end
-    w.info = ns.Text(w, 11, 600, C.mute)
-    w.info:SetPoint("TOPRIGHT", -PAD - 2, y - 3)
-    w.info:SetJustifyH("RIGHT")
-    local rsep = ns.Tex(w, C.border, "ARTWORK")
-    rsep:SetHeight(1)
-    rsep:SetPoint("TOPLEFT", PAD, y - ICON_R - 6)
-    rsep:SetPoint("TOPRIGHT", -PAD, y - ICON_R - 6)
+    for i, b in ipairs(ns.RAID_DEBUFFS) do
+        w.dbuffs[i] = ns.BuffIcon(w, b, ICON_R)
+        w.dbuffs[i]:SetFrameLevel(w.dbBg:GetFrameLevel() + 1)
+    end
+    w.rsep = ns.Tex(w, C.border, "ARTWORK")
+    w.rsep:SetHeight(1)
     w.groups = {}
     for g = 1, 8 do w.groups[g] = newGroup(w) end
     return w
 end
 
-local function layoutComp(w, raid, width)
+-- Place les icônes de buffs (seulement celles de vis = { [i] = true }) et de debuffs ; rows = lignes réservées
+local function placeBuffs(w, vis, rows)
+    local width = w:GetWidth()
+    local list = {}
+    for i, ic in ipairs(w.rbuffs) do
+        ic:SetShown(vis[i] ~= false)
+        if vis[i] ~= false then list[#list + 1] = ic end
+    end
+    local f = buffFlow(width, #list, #w.dbuffs)
+    local y0 = -PAD - HEADER_H - LINE2_H - 4
+    local rstep = BROW_H + BROW_GAP
+    for k, ic in ipairs(list) do
+        local r, c = math.floor((k - 1) / f.perRow), (k - 1) % f.perRow
+        ic:ClearAllPoints()
+        ic:SetPoint("TOPLEFT", PAD + BUF_PAD + c * ICON_STEP, y0 - BUF_PAD - r * rstep)
+    end
+    w.rbBg:ClearAllPoints()
+    w.rbBg:SetPoint("TOPLEFT", PAD, y0)
+    w.rbBg:SetSize(f.bufW, f.bufRows * rstep - BROW_GAP)
+    local dx, dr = f.same and (PAD + f.bufW + 8) or PAD, f.same and 0 or f.bufRows
+    for k, ic in ipairs(w.dbuffs) do
+        local r, c = math.floor((k - 1) / f.perRow), (k - 1) % f.perRow
+        ic:ClearAllPoints()
+        ic:SetPoint("TOPLEFT", dx + BUF_PAD + c * ICON_STEP, y0 - BUF_PAD - (dr + r) * rstep)
+    end
+    local drows = math.ceil(#w.dbuffs / f.perRow)
+    w.dbBg:ClearAllPoints()
+    w.dbBg:SetPoint("TOPLEFT", dx, y0 - dr * rstep)
+    w.dbBg:SetSize(f.debW, drows * rstep - BROW_GAP)
+    w.rsep:ClearAllPoints()
+    w.rsep:SetPoint("TOPLEFT", PAD, y0 - rbuffH(rows) + 2)
+    w.rsep:SetPoint("TOPRIGHT", -PAD, y0 - rbuffH(rows) + 2)
+end
+
+local function layoutComp(w, raid, width, height, rows)
     local L = ns.LAYOUT[raid.size]
-    w:SetSize(width, COMP_H)
+    w:SetSize(width, height)
+    w.rows = rows
     -- image recadrée au format du cadre
-    local a = width / COMP_H
+    local a = width / height
     if raid.aspect and a < raid.aspect then
         local fw = a / raid.aspect
         w.img:SetTexCoord(0.5 - fw / 2, 0.5 + fw / 2, 0, 1)
@@ -451,7 +511,7 @@ local function layoutComp(w, raid, width)
         w.img:SetTexCoord(0, 1, 0.5 - fh / 2, 0.5 + fh / 2)
     end
     w.img:SetTexture(raid.bg and ("Interface\\AddOns\\GuildTool\\media\\" .. raid.bg) or nil)
-    local y = -PAD - HEADER_H - LINE2_H - 4 - RBUFF_H
+    local y = -PAD - HEADER_H - LINE2_H - 4 - rbuffH(rows)
     local ng = raid.size / 5
     local gw = (width - 2 * PAD - (L.gcols - 1) * GROUP_GAP) / L.gcols
     for g, gf in ipairs(w.groups) do
@@ -506,14 +566,19 @@ local function fillComp(self, w, comp, index)
             end
         end
         gf.count:SetText(#members .. "/5")
-        local on, shamans = ns.GroupBuffs(members)
-        for i, b in ipairs(ns.GROUP_BUFFS) do setBuff(gf.buffs[i], on[b.key], shamans) end
+        local on = ns.GroupBuffs(members)
+        for i, b in ipairs(ns.GROUP_BUFFS) do setBuff(gf.buffs[i], on[b.key]) end
     end
     for role, n in pairs(roles) do w.roleText[role]:SetText(n) end
-    local narrow = w:GetWidth() < NARROW
-    w.info:SetText((narrow and "" or (raid.name .. "  ·  ")) .. count .. "/" .. raid.size)
-    local ron = ns.RaidBuffs(all)
-    for i, b in ipairs(ns.RAID_BUFFS) do setBuff(w.rbuffs[i], ron[b.key]) end
+    -- buffs de raid (Trueshot Aura cachée sans chasseur Beastmastery / Survival), puis debuffs
+    local ron, vis = ns.RaidBuffs(all), {}
+    for i, b in ipairs(ns.RAID_BUFFS) do
+        setBuff(w.rbuffs[i], ron[b.key])
+        vis[i] = not (b.hideOff and not ron[b.key])
+    end
+    local don = ns.RaidDebuffs(all)
+    for i, b in ipairs(ns.RAID_DEBUFFS) do setDebuff(w.dbuffs[i], don[b.key] or {}) end
+    placeBuffs(w, vis, w.rows or 1)
 end
 
 ---------------------------------------------------------------------------
@@ -581,7 +646,7 @@ end
 -- Découpe la tuile en morceaux égaux empilés : items = { { text, func, color, raid } }
 local function stackButtons(tile, items, top)
     local w = tile:GetWidth()
-    local h = (COMP_H - top - 1) / #items
+    local h = (tile:GetHeight() - top - 1) / #items
     for i, it in ipairs(items) do
         local b = tileButton(tile, i)
         b:ClearAllPoints()
@@ -762,37 +827,53 @@ function ns:RefreshComps()
     self.signedCache = {}
     local week = self:GetWeek()
     self.activeSlots, self.widgetOf = {}, {}
-    local col, row = 0, 0
-    local function place(frame, span)
-        if col + span > 4 then col, row = 0, row + 1 end
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", col * (self.unitW + GAP), -row * (COMP_H + GAP))
-        frame.y = row * (COMP_H + GAP)
-        col = col + span
-    end
+    local function spanW(span) return span * self.unitW + (span - 1) * GAP end
     -- compos cachées (œil barré) : visibles des officiers seulement
     local shown = {}
     for _, comp in ipairs(week.comps) do if comp.valid or self:MayEditComp(comp) then shown[#shown + 1] = comp end end
-    for i, comp in ipairs(shown) do
-        local raid = self:RaidByKey(comp.raid) or self:GetPhase().raids[1]
-        local span = ns.LAYOUT[raid.size].span
-        local w = self.compWidgets[i] or self:NewCompWidget()
-        self.compWidgets[i] = w
-        layoutComp(w, raid, span * self.unitW + (span - 1) * GAP)
-        place(w, span)
-        fillComp(self, w, comp, i)
-        self.widgetOf[comp] = w
-        w:Show()
-    end
-    for i = #week.comps + 1, #self.compWidgets do self.compWidgets[i]:Hide() end
     -- tuile « + » : largeur d'une compo 10, ou du raid choisi
     local state = self.addState
-    local span = 1
-    if state and state.raid then span = ns.LAYOUT[self:RaidByKey(state.raid).size].span end
-    self.addTile:SetSize(span * self.unitW + (span - 1) * GAP, COMP_H)
-    place(self.addTile, span)
+    local tileSpan = 1
+    if state and state.raid then tileSpan = ns.LAYOUT[self:RaidByKey(state.raid).size].span end
+    -- 1er passage : rangées de la grille (4 colonnes) ; hauteur d'une rangée = celle de sa compo la plus haute
+    -- (les buffs passent à la ligne dans les compos étroites)
+    local items, rowH, col, row = {}, {}, 0, 0
+    for _, comp in ipairs(shown) do
+        local raid = self:RaidByKey(comp.raid) or self:GetPhase().raids[1]
+        items[#items + 1] = { comp = comp, raid = raid, span = ns.LAYOUT[raid.size].span }
+    end
+    items[#items + 1] = { tile = true, span = tileSpan }
+    for _, it in ipairs(items) do
+        if col + it.span > 4 then col, row = 0, row + 1 end
+        it.col, it.row = col, row
+        it.rows = it.tile and 1 or buffRows(spanW(it.span))
+        rowH[row] = math.max(rowH[row] or 0, compHeight(it.rows))
+        col = col + it.span
+    end
+    local top, y = {}, 0
+    for r = 0, row do top[r] = y y = y + rowH[r] + GAP end
+    for i, it in ipairs(items) do
+        local frame
+        if it.tile then
+            frame = self.addTile
+            frame:SetSize(spanW(it.span), rowH[it.row])
+        else
+            frame = self.compWidgets[i] or self:NewCompWidget()
+            self.compWidgets[i] = frame
+            layoutComp(frame, it.raid, spanW(it.span), rowH[it.row], it.rows)
+        end
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", it.col * (self.unitW + GAP), -top[it.row])
+        frame.y = top[it.row]
+        if not it.tile then
+            fillComp(self, frame, it.comp, i)
+            self.widgetOf[it.comp] = frame
+            frame:Show()
+        end
+    end
+    for i = #shown + 1, #self.compWidgets do self.compWidgets[i]:Hide() end
     self:BlurBehind(self.addTile)
     self:RefreshTile()
-    self.compArea.child:SetHeight((row + 1) * (COMP_H + GAP))
+    self.compArea.child:SetHeight(math.max(y, 1))
     self.compArea:UpdateThumb()
 end

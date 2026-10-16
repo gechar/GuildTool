@@ -88,8 +88,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ib.valid svg { width: 16px; height: 16px; fill: currentColor; }
 .ib.valid { color: var(--red); }
 .ib.valid.on { color: var(--ok); }
-.rbuffs { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-.rbicons { display: flex; gap: 2px; padding: 2px 3px; background: rgba(255,255,255,.09); }
+/* buffs de raid puis debuffs, fond gris comme les groupes ; debuffs à la suite s'ils tiennent, sinon dessous */
+.rbuffs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 3px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.rbicons { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: rgba(var(--panel-rgb),.82); }
+.rbicons:empty { display: none; }
+.rbicons.rdeb { flex-wrap: nowrap; }
 .rbuffs .bf { width: 16px; height: 16px; }
 .groups { display: grid; gap: 6px; }
 .grp { background: rgba(var(--panel-rgb),.82); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -324,6 +327,8 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lootadd { height: 30px; border: 1px dashed var(--border); background: rgba(var(--panel-rgb), .6); color: var(--mute); font-size: 18px; font-weight: 700; cursor: pointer; }
 .lootadd:hover { color: #fff; border-color: var(--hl); }
 .lootrow.lnew { border-color: var(--hl); overflow: visible; }
+/* ligne en cours de modification (nom / roll) : au-dessus des suivantes (chaque ligne floutée est un plan à part) */
+.lootrow.editing { position: relative; z-index: 20; }
 .lootrow.lnew .efcombo { position: relative; }
 .lootrow.lnew .ef { width: 100%; }
 .lnbtns { display: flex; gap: 4px; justify-content: flex-end; }
@@ -449,7 +454,9 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .cfall:hover .car { border-top-color: #fff; }
 .craftlist { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
 .cfprof, .cfcat { display: flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
-.cfprof { height: 30px; padding: 0 8px; margin-top: 4px; font-weight: 700; font-size: 13px; color: #fff; background: rgba(var(--head-rgb), .85); border: 1px solid var(--border); }
+/* lignes de métier et boutons de catégorie : opacité / flou de « List/Tab opac/blur » (réglages de l'onglet Craft) */
+.cfprof { height: 30px; padding: 0 8px; margin-top: 4px; font-weight: 700; font-size: 13px; color: #fff; background: rgba(var(--head-rgb), calc(.85 * var(--tabs-alpha, 1))); border: 1px solid var(--border);
+  backdrop-filter: blur(calc(16px * var(--list-glass, 0))); }
 .cfprof img { width: 18px; height: 18px; }
 .cfcat { height: 24px; padding: 0 8px 0 22px; font-weight: 700; font-size: 11.5px; color: var(--gold); border-bottom: 1px solid rgba(255,210,122,.25); }
 .cfprof em, .cfcat em { margin-left: auto; font-style: normal; color: var(--mute); font-weight: 600; font-size: 11px; }
@@ -464,9 +471,10 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .cfgut::after { content: ""; position: absolute; left: 30px; top: 26px; bottom: 4px; width: 1px; background: rgba(255,210,122,.28); }
 .cfblock.shut .cfgut::after { display: none; }
 .cfcatb { display: block; width: calc(100% - 30px); height: 22px; margin: 1px 0 0 22px; padding: 0 8px; text-align: left; font-family: inherit; font-weight: 700; font-size: 11px; line-height: 20px;
-  color: var(--gold); background: rgba(255,210,122,.08); border: 1px solid rgba(255,210,122,.32); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.cfcatb:hover { border-color: var(--gold); background: rgba(255,210,122,.16); }
-.cfblock.shut .cfcatb { color: var(--mute); border-color: var(--border); background: rgba(var(--input-rgb), .6); }
+  color: var(--gold); background: linear-gradient(rgba(255,210,122,.08), rgba(255,210,122,.08)), rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1)));
+  border: 1px solid rgba(255,210,122,.32); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; backdrop-filter: blur(calc(16px * var(--list-glass, 0))); }
+.cfcatb:hover { border-color: var(--gold); background: linear-gradient(rgba(255,210,122,.16), rgba(255,210,122,.16)), rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); }
+.cfblock.shut .cfcatb { color: var(--mute); border-color: var(--border); background: rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); }
 .cfblock.shut .cfcatb:hover { color: var(--gold); border-color: rgba(255,210,122,.5); }
 .cfshut { height: 24px; display: flex; align-items: center; padding-left: 4px; color: var(--mute); font-size: 11px; cursor: pointer; }
 .cfshut:hover { color: #fff; }

@@ -67,8 +67,19 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   jamais dans un raid qu'il fait déjà cette semaine). Glisser-déposer libre (entre compos aussi).
 - **« already in »** : un autre perso du joueur est dans une compo du même raid ET du même event de la semaine.
 - **« locked » / cadenas** : le perso est dans deux compos du même raid la même semaine ; clic = défilement + surbrillance 2 s.
-- **Buffs** vanilla, Alliance avec chamans + paladins : 1 totem d'air par chaman. Windfury si chaman Enhancement + 2 mêlées,
-  ou n'importe quel chaman + 3 mêlées. Greater Blessings par paladin : Salvation, Kings, Might, Wisdom, Light (pas Sanctuary).
+- **Buffs** (Data.lua = web/data.js, depuis 2.27.0) : de groupe = Tranquil Air, Mana Spring (chaman), Mana Tide (chaman
+  Restoration), Vampiric Embrace (prêtre Shadow). De raid (toute la compo) = Arcane Brilliance, Gift of the Wild,
+  Fortitude, Spirit (Discipline), Shadow Protection, Battle Shout, Trueshot Aura (chasseur Beastmastery / Survival,
+  CACHÉE sinon : `hideOff`), Leader of the Pack (Feral / Guardian), Moonkin Aura, Windfury, Grace of Air, Strength of
+  Earth, Flametongue (tout chaman), Salvation (dès un paladin, en plus des blessings) puis une Greater Blessing par
+  paladin : Kings, Might, Wisdom, Light. Debuffs (`RAID_DEBUFFS`, `RaidDebuffs` / `raidDebuffs` -> {on, alt, effect}) :
+  Curse of the Elements (démoniste), Sunder Armor (guerrier ; Expose Armor si voleur sans guerrier), Faerie Fire
+  (druide ; Curse of Recklessness si pas de druide et 2+ démonistes), Purge (prêtre / chaman / démoniste ; « Removes 1
+  buff » avec seulement des démonistes), Tranquilizing Shot (chasseur). Affichage : bloc de buffs de raid puis bloc
+  de debuffs, fonds gris comme les groupes, debuffs à la suite s'ils tiennent sur la ligne sinon dessous (jeu :
+  `buffFlow` / `placeBuffs`, hauteur de rangée = compo la plus haute de la rangée ; appli : flex-wrap, `.rdeb`
+  insécable). Plus de « raid · effectif ». Infobulle : « Missing - brought by: <classes / spés> ». Autofill répartit
+  encore les chamans dans les groupes de mêlée (ancienne règle Windfury de groupe, pas modifiée).
 - **Autofill** : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un event, par groupe
   (event, raid) chronologique ; un perso par joueur ; pas deux fois le même raid dans la semaine. Compos remplies réduites tant
   qu'il manque tanks/heals (2/2, 2/4, 2/8) ou plus de 10 % des effectifs.
@@ -994,6 +1005,20 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Supabase `releases` : laissé en 2.25.3 (plus mis à jour) = passerelle des anciens exe vers GitHub.
   - Publier : `gh release create vX.Y.Z Cloud/public/GuildTool.exe Cloud/public/version.json Cloud/public/GuildTool.zip
     -R gechar/GuildTool-releases` (le zip est OBLIGATOIRE, sinon l'addon des joueurs n'est pas mis à jour).
+
+- 2026-10-16 : v2.27.0 (compilée ; release GitHub à créer).
+  - Compos (appli et jeu) : nouveaux buffs de raid / de groupe et ligne de debuffs (voir Règles métier > Buffs).
+  - Loots (appli) : menu de modification d'une attribution (nom / roll) au premier plan (`.lootrow.editing`, z-index :
+    chaque ligne floutée est un plan à part) ; « Reaction » -> « Roll » dans l'onglet Loot (appli et jeu).
+  - Craft (appli) : lignes de métier et boutons de catégorie suivent « List/Tab opac/blur » de l'onglet
+    (`--tabs-alpha`, `--list-glass`) ; listes des barres de recherche fermées par un clic n'importe où (sauf leur
+    barre, `pointerdown` en capture), Échap, ou 1 s sans survol (sauf pendant la frappe) : `hideCraftSug`.
+  - Mini-carte /two map (jeu) : « Force » (message « F » : ouvre la carte chez tout le raid sur cette vue) ; « Push »
+    ne fait plus que changer la vue chez ceux qui ont la carte ouverte (sinon gardée pour la prochaine ouverture).
+    Engrenage -> « Map settings » (`ui.mapLook`) : Opacity / Opacity no mouseover / Opacity combat (interrupteur +
+    curseur ; survol = Opacity, combat prioritaire sur sans survol ; `ApplyMapAlpha` 10 fois / s), Scale (fenêtre,
+    coin haut-gauche fixe), Assigns scale (`a.elemScale` dans `DrawAssignMap` : icônes, noms, textes ; positions,
+    flèches, lignes et formes inchangées).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

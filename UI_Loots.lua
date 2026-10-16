@@ -169,7 +169,7 @@ local function newRow(parent)
     r.kind.text = ns.Text(r.kind, 11.5, 700)
     r.kind:SetScript("OnDoubleClick", function(self) if ns:MayEdit() then ns:LootKindMenu(self, r.rec.k) end end)
     r.kind:SetScript("OnEnter", function(self)
-        if ns:MayEdit() then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Double-click to change the reaction"), 1, 1, 1, 1, true) GameTooltip:Show() end
+        if ns:MayEdit() then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Double-click to change the roll"), 1, 1, 1, 1, true) GameTooltip:Show() end
     end)
     r.kind:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- dés : joueurs qui avaient la même intention

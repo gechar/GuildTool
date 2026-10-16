@@ -1,12 +1,23 @@
 -- GuildTool : mini-carte des assigns (« <commande> map ») : fenêtre indépendante, pas fermée par Échap.
 -- Barre du haut : compo (date - raid), onglet (boss), phase (chacun ouvre la liste de ses choix au clic),
--- « Push » (officiers : toute la raid passe sur cette vue), « - » réduit, « x » ferme.
+-- « Push » (officiers : ceux qui ont la carte ouverte passent sur cette vue), « Force » (officiers : la carte s'ouvre
+-- chez toute la raid sur cette vue), engrenage (réglages : opacités, échelles), « - » réduit, « x » ferme.
 -- Par défaut : la prochaine compo à partir d'aujourd'hui, son 1er onglet, sa 1re phase.
 local _, ns = ...
 local C = ns.C
 
 local MAP_W, MAP_H = 1000, 625
 local BAR_H, WIN_W, PAD = 28, 560, 4
+
+-- réglages de la mini-carte (propres au joueur) : opacités (survol / sans survol / en combat, chacune avec son
+-- interrupteur), échelle de la fenêtre, échelle des assigns (icônes, noms, textes ; pas les flèches ni les formes)
+local LOOK_DEF = { alphaOn = false, alpha = 1, idleOn = false, idle = 0.5, combatOn = false, combat = 0.3, scale = 1, aScale = 1 }
+local function look(self)
+    local ui = self.db.ui
+    ui.mapLook = ui.mapLook or {}
+    for k, v in pairs(LOOK_DEF) do if ui.mapLook[k] == nil then ui.mapLook[k] = v end end
+    return ui.mapLook
+end
 
 local function mapState(self)
     local ui = self.db.ui
@@ -58,7 +69,7 @@ function ns:CreateMapWindow()
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
-    f:SetScale(self.db.ui.scale or 1)
+    f:SetScale((self.db.ui.scale or 1) * look(self).scale)
     local p = self.db.ui.mapPoint
     if p then f:SetPoint(p[1], UIParent, p[1], p[2], p[3]) else f:SetPoint("CENTER", 0, 120) end
     ns.Fill(f, C.bg, 0.94)
@@ -98,26 +109,43 @@ function ns:CreateMapWindow()
         self.db.ui.mapMin = not self.db.ui.mapMin
         self:RefreshMap()
     end)
-    f.push = ns.Button(bar, ns.L("Push"), 58, BAR_H - 8, true)
-    f.push:SetPoint("RIGHT", mini, "LEFT", -6, 0)
-    -- 1er clic : « Confirm » pendant 2 s ; 2e clic : envoyé à toute la raid
-    f.push:SetScript("OnClick", function(b)
-        if not b.armed then
-            b.armed = true
-            b.label:SetText(ns.L("Confirm"))
-            C_Timer.After(2, function() b.armed = nil b.label:SetText(ns.L("Push")) end)
-            return
-        end
-        b.armed = nil
-        b.label:SetText(ns.L("Push"))
-        self:MapPush()
+    local gear = ns.IconBox(bar, "Interface\\AddOns\\GuildTool\\media\\gear", "Map settings", 24, BAR_H - 8)
+    gear:SetPoint("RIGHT", mini, "LEFT", -4, 0)
+    gear:SetScript("OnClick", function() ns:ToggleMapLook() end)
+    -- officiers : 1er clic « Confirm » pendant 2 s ; 2e clic : envoyé à toute la raid
+    local function sendButton(label, tip, force)
+        local b = ns.Button(bar, ns.L(label), 58, BAR_H - 8, true)
+        b:SetScript("OnClick", function(btn)
+            if not btn.armed then
+                btn.armed = true
+                btn.label:SetText(ns.L("Confirm"))
+                C_Timer.After(2, function() btn.armed = nil btn.label:SetText(ns.L(label)) end)
+                return
+            end
+            btn.armed = nil
+            btn.label:SetText(ns.L(label))
+            self:MapPush(force)
+        end)
+        b:SetScript("OnEnter", function(btn)
+            GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+            GameTooltip:SetText(ns.L(tip), 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        return b
+    end
+    f.force = sendButton("Force", "Open this map for the whole raid, on this view", true)
+    f.force:SetPoint("RIGHT", gear, "LEFT", -6, 0)
+    f.push = sendButton("Push", "Switch to this view for the raid members who have the map open", false)
+    f.push:SetPoint("RIGHT", f.force, "LEFT", -4, 0)
+    -- opacité : survol / sans survol / en combat (vérifiée 10 fois par seconde)
+    local acc = 0
+    f:SetScript("OnUpdate", function(_, e)
+        acc = acc + e
+        if acc < 0.1 then return end
+        acc = 0
+        ns:ApplyMapAlpha()
     end)
-    f.push:SetScript("OnEnter", function(b)
-        GameTooltip:SetOwner(b, "ANCHOR_TOP")
-        GameTooltip:SetText(ns.L("Show this map to the whole raid"), 1, 1, 1)
-        GameTooltip:Show()
-    end)
-    f.push:SetScript("OnLeave", GameTooltip_Hide)
 
     -- carte
     local body = CreateFrame("Frame", nil, f)
@@ -194,8 +222,10 @@ function ns:RefreshMap()
         local ph = (tab.phases or {})[ui.mPhase]
         f.phBtn:SetLabel(ph and ph.name or ("P" .. ui.mPhase))
     end
-    -- officiers : toujours visible (hors groupe, le clic explique qu'il faut un raid ou un groupe)
+    -- officiers : toujours visibles (hors groupe, le clic explique qu'il faut un raid ou un groupe)
     f.push:SetShown(self:MayEdit() and tab ~= nil)
+    f.force:SetShown(self:MayEdit() and tab ~= nil)
+    f.a.elemScale = look(self).aScale
     -- réduite : la barre seule, au même endroit
     local min = ui.mapMin
     self:PinMapTop()
@@ -222,9 +252,167 @@ function ns:ToggleMap()
 end
 
 ---------------------------------------------------------------------------
--- Push (officiers) : toute la raid passe sur la compo / l'onglet / la phase affichés
+-- Réglages de la mini-carte : petite fenêtre sous l'engrenage (interrupteur + curseur par opacité, échelles)
 ---------------------------------------------------------------------------
-function ns:MapPush()
+function ns:ApplyMapAlpha()
+    local f = self.mapWin
+    if not (f and f:IsShown()) then return end
+    local lk = look(self)
+    local over = f:IsMouseOver() or (self.mapLook and self.mapLook:IsShown() and self.mapLook:IsMouseOver())
+        or (self.menu and self.menu:IsShown() and self.menu:IsMouseOver())
+    local a = lk.alphaOn and lk.alpha or 1
+    if not over then
+        if lk.combatOn and (InCombatLockdown() or UnitAffectingCombat("player")) then a = lk.combat
+        elseif lk.idleOn then a = lk.idle end
+    end
+    if math.abs(f:GetAlpha() - a) > 0.001 then f:SetAlpha(a) end
+end
+
+-- échelle de la fenêtre : le coin haut-gauche reste en place
+function ns:ApplyMapScale()
+    local f = self.mapWin
+    if not f then return end
+    local left, top = f:GetLeft(), f:GetTop()
+    local es = f:GetEffectiveScale()
+    f:SetScale((self.db.ui.scale or 1) * look(self).scale)
+    if left and top then
+        local ns2 = f:GetEffectiveScale()
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * es / ns2, top * es / ns2)
+        self:PinMapTop()
+    end
+end
+
+local function lookSwitch(row, key)
+    local sw = CreateFrame("Button", nil, row)
+    sw:SetSize(30, 16)
+    sw:SetPoint("LEFT", 168, 0)
+    sw.track = ns.Tex(sw, C.border, "ARTWORK")
+    sw.track:SetAllPoints()
+    sw.knob = ns.Tex(sw, C.mute, "OVERLAY")
+    sw.knob:SetSize(12, 12)
+    function sw:Update()
+        local on = look(ns)[key]
+        self.knob:ClearAllPoints()
+        self.knob:SetPoint(on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+        local c, k = on and C.accent or C.border, on and C.white or C.mute
+        self.track:SetColorTexture(c[1], c[2], c[3])
+        self.knob:SetColorTexture(k[1], k[2], k[3])
+        if row.slider then row.slider:SetAlpha(on and 1 or 0.4) end
+    end
+    sw:SetScript("OnClick", function(self)
+        local lk = look(ns)
+        lk[key] = not lk[key]
+        self:Update()
+        ns:ApplyMapAlpha()
+    end)
+    row.switch = sw
+end
+
+-- curseur « 60% » : min / max en %, onChange(valeur 0-1+)
+local function lookSlider(row, key, lo, hi, onChange)
+    local s = CreateFrame("Slider", nil, row)
+    s:SetOrientation("HORIZONTAL")
+    s:SetSize(110, 14)
+    s:SetPoint("RIGHT", -8, 0)
+    s:SetMinMaxValues(lo, hi)
+    s:SetValueStep(5)
+    s:SetObeyStepOnDrag(true)
+    local tr = ns.Tex(s, C.input, "BACKGROUND")
+    tr:SetPoint("LEFT") tr:SetPoint("RIGHT") tr:SetHeight(4)
+    s.fill = ns.Tex(s, C.accent, "ARTWORK")
+    s.fill:SetPoint("LEFT") s.fill:SetHeight(4)
+    s:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
+    s:GetThumbTexture():SetSize(8, 14)
+    s.text = ns.Text(row, 11.5, 600)
+    s.text:SetPoint("RIGHT", s, "LEFT", -6, 0)
+    local function show(v)
+        s.text:SetText(math.floor(v + 0.5) .. "%")
+        s.fill:SetWidth(math.max(1, 110 * (v - lo) / (hi - lo)))
+    end
+    s:SetScript("OnValueChanged", function(_, v, user)
+        show(v)
+        if user then look(ns)[key] = v / 100 onChange() end
+    end)
+    s:EnableMouseWheel(true)
+    s:SetScript("OnMouseWheel", function(self, d)
+        self:SetValue(math.max(lo, math.min(hi, self:GetValue() + d * 5)))
+        look(ns)[key] = self:GetValue() / 100
+        onChange()
+    end)
+    function s:Update() local v = look(ns)[key] * 100 self:SetValue(v) show(v) end
+    row.slider = s
+end
+
+function ns:CreateMapLook()
+    local w = CreateFrame("Frame", nil, UIParent)
+    w:SetFrameStrata("DIALOG")
+    w:SetSize(380, 30 + 5 * 28 + 10)
+    w:EnableMouse(true)
+    w:SetClampedToScreen(true)
+    ns.Fill(w, C.bg, 0.97)
+    ns.Border(w, C.hl)
+    local bar = CreateFrame("Frame", nil, w)
+    bar:SetPoint("TOPLEFT", 1, -1) bar:SetPoint("TOPRIGHT", -1, -1)
+    bar:SetHeight(26)
+    ns.Fill(bar, C.head)
+    local title = ns.Text(bar, 12, 700, C.white)
+    title:SetPoint("LEFT", 10, 0)
+    title:SetText(ns.L("Map settings"))
+    local close = ns.IconButton(bar, "×", 22)
+    close:SetPoint("RIGHT", -2, 0)
+    close:SetScript("OnClick", function() w:Hide() end)
+    w.rows = {}
+    local function row(i, label, tip)
+        local r = CreateFrame("Frame", nil, w)
+        r:SetHeight(28)
+        r:SetPoint("TOPLEFT", 10, -30 - (i - 1) * 28)
+        r:SetPoint("TOPRIGHT", -2, -30 - (i - 1) * 28)
+        r:EnableMouse(true)
+        r.label = ns.Text(r, 12, 600)
+        r.label:SetPoint("LEFT")
+        r.label:SetText(ns.L(label))
+        r:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(ns.L(tip), 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        w.rows[i] = r
+        return r
+    end
+    local alpha = function() ns:ApplyMapAlpha() end
+    local r1 = row(1, "Opacity", "Opacity of the map (mouse over it, or always if the other options are off).")
+    lookSlider(r1, "alpha", 10, 100, alpha) lookSwitch(r1, "alphaOn")
+    local r2 = row(2, "Opacity no mouseover", "Opacity of the map when the mouse is not over it.")
+    lookSlider(r2, "idle", 0, 100, alpha) lookSwitch(r2, "idleOn")
+    local r3 = row(3, "Opacity combat", "Opacity of the map in combat when the mouse is not over it (wins over \"no mouseover\").")
+    lookSlider(r3, "combat", 0, 100, alpha) lookSwitch(r3, "combatOn")
+    lookSlider(row(4, "Scale", "Size of the map window."), "scale", 50, 200, function() ns:ApplyMapScale() end)
+    lookSlider(row(5, "Assigns scale", "Size of the icons, names and texts on the map (not the arrows, lines, drawings and shapes)."),
+        "aScale", 50, 200, function() ns:RefreshMap() end)
+    w:Hide()
+    self.mapLook = w
+end
+
+function ns:ToggleMapLook()
+    if not self.mapLook then self:CreateMapLook() end
+    local w = self.mapLook
+    if w:IsShown() then w:Hide() return end
+    w:SetScale(self.db.ui.scale or 1)
+    w:ClearAllPoints()
+    w:SetPoint("TOPRIGHT", self.mapWin, "BOTTOMRIGHT", 0, -2)
+    for _, r in ipairs(w.rows) do
+        if r.slider then r.slider:Update() end
+        if r.switch then r.switch:Update() end
+    end
+    w:Show()
+end
+
+---------------------------------------------------------------------------
+-- Push / Force (officiers) : la raid passe sur la compo / l'onglet / la phase affichés ; Force ouvre aussi la carte
+---------------------------------------------------------------------------
+function ns:MapPush(force)
     if not self:CanEdit() then return end
     local cur = mapState(self)
     if not cur then return end
@@ -234,13 +422,15 @@ function ns:MapPush()
         return
     end
     local ui = self.db.ui
-    C_ChatInfo.SendAddonMessage(ns.COMM_PREFIX, ("M\t%s\t%s\t%d\t%d"):format(self:MyName() or UnitName("player"), cur.comp.id, ui.mTab or 1, ui.mPhase or 1), channel)
+    C_ChatInfo.SendAddonMessage(ns.COMM_PREFIX, ("%s\t%s\t%s\t%d\t%d"):format(force and "F" or "M", self:MyName() or UnitName("player"), cur.comp.id, ui.mTab or 1, ui.mPhase or 1), channel)
 end
 
--- Reçu d'un officier (vérifié par Comm.lua) : affiche la mini-carte sur la vue envoyée
-function ns:MapApplyPush(compId, tabIdx, phIdx)
+-- Reçu d'un officier (vérifié par Comm.lua) : vue envoyée ; Push = seulement si la carte est ouverte (sinon gardée
+-- pour sa prochaine ouverture), Force = la carte s'ouvre (et se déplie)
+function ns:MapApplyPush(compId, tabIdx, phIdx, force)
     local ui = self.db.ui
-    ui.mComp, ui.mTab, ui.mPhase, ui.mapMin = compId, tonumber(tabIdx) or 1, tonumber(phIdx) or 1, false
+    ui.mComp, ui.mTab, ui.mPhase = compId, tonumber(tabIdx) or 1, tonumber(phIdx) or 1
     if not self.mapWin then self:CreateMapWindow() end
-    if self.mapWin:IsShown() then self:RefreshMap() else self.mapWin:Show() end
+    if force then ui.mapMin = false end
+    if self.mapWin:IsShown() then self:RefreshMap() elseif force then self.mapWin:Show() end
 end

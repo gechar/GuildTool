@@ -378,7 +378,7 @@ local function newEditRow(parent)
         if b and b:IsShown() then b:Click() end
     end)
     -- réaction : liste
-    r.kind = ns.Button(r, L("Reaction"), 110, 22)
+    r.kind = ns.Button(r, L("Roll"), 110, 22)
     r.kind:SetScript("OnClick", function(s)
         local items = {}
         for _, key in ipairs(KIND_KEYS) do
@@ -507,7 +507,7 @@ function ns:LootAddRow(parent, officer, cols)
     end
     ns.SetFont(row.kind.label, 11.5, 600)
     local kc = ns.LOOT_KIND_COL[n.kind or ""] or C.text
-    row.kind.label:SetText(n.kind and L(KIND_LABEL[n.kind]) or L("Reaction"))
+    row.kind.label:SetText(n.kind and L(KIND_LABEL[n.kind]) or L("Roll"))
     row.kind.label:SetTextColor(kc[1], kc[2], kc[3])
     if not row.date:HasFocus() then row.date:SetText(fmtDate(n.t)) end
     ns.SetFont(row.ok.label, 11, 700)
