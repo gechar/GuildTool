@@ -216,8 +216,10 @@ local function shadowBal(u) return (u.class == "PRIEST" and u.spec == "Shadow") 
 local function has(list, v) for _, x in ipairs(list) do if x == v then return true end end return false end
 
 -- groupes voulus d'un perso (1..8), ramenés aux groupes de la compo : 10 joueurs 3 -> 1, 4 -> 2 ; 40 joueurs : + 4
+-- chamans Enhancement / Elemental : groupes propres à leur spé, avant ceux de l'étape de buffs
+local SHAMAN_GROUPS = { Enhancement = { 2, 1, 3, 4 }, Elemental = { 3, 2, 4, 1 } }
 local function groupPrefs(u, members, prefs, G)
-    local p = prefs and prefs[u]
+    local p = (u.class == "SHAMAN" and SHAMAN_GROUPS[u.spec or ""]) or (prefs and prefs[u])
     if not p then
         if u.role == "Healer" then p = { 4 }
         elseif shadowBal(u) then p = { 4, 3 }
@@ -239,7 +241,7 @@ local function groupPrefs(u, members, prefs, G)
 end
 -- ordre de placement : persos choisis pour un buff, puis heals, tanks, Shadow / Balance, mêlées, chasseurs, casters
 local function placeRank(u, prefs)
-    if prefs and prefs[u] then return 0 end
+    if (prefs and prefs[u]) or (u.class == "SHAMAN" and SHAMAN_GROUPS[u.spec or ""]) then return 0 end
     if u.role == "Healer" then return 1 end
     if u.role == "Tank" then return 2 end
     if shadowBal(u) then return 3 end

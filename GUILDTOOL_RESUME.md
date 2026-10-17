@@ -113,7 +113,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   2026-10-17, Autofill COMPLÈTE (joueurs déjà placés gardés, plus de confirmation « Replace? » ; Clear pour vider) :
   nouveaux venus placés par `afPlaceNew` / `placeNew` (ordre placeRank, case libre du groupe voulu). Groupes (`afGroups` / `groupsOf`, `afFreeSlot` pour Autofill Buffs) : groupes
   de l'étape, sinon heals G4, Shadow / Balance G4 > 3, tanks G1, mêlées et chasseurs G2 > 1, casters G3 > 4 (sans
-  Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts ; raid 10 : G3 -> 1, G4 -> 2 ; raid 40 : + G5-8.
+  Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts ; chaman Enhancement G2 > 1 > 3 > 4 et Elemental
+  G3 > 2 > 4 > 1, avant les groupes de l'étape (`AF_SHAMAN_GROUPS` / `SHAMAN_GROUPS`) ; raid 10 : G3 -> 1, G4 -> 2 ;
+  raid 40 : + G5-8.
   Un perso jamais dans deux compos du même raid (`used[raid]`), un joueur jamais deux persos dans le même raid d'un
   même event (`busy["event:raid"]`, depuis le 2026-10-17 : avant, `busy[event]` empêchait de remplir le raid 10 / 40
   lié au même event Main que le raid 20). Raids 10 et 40 complétés seulement s'ils sont Main (appli : `comp.commu`

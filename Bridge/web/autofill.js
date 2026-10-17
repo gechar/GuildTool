@@ -127,8 +127,10 @@ function afPlan(candidates, size, comps, buffsOnly) {
 const afShadowBal = u => (u.class === "PRIEST" && u.spec === "Shadow") || (u.class === "DRUID" && u.spec === "Balance");
 // groupes voulus d'un perso (numéros 1..8), ramenés aux groupes de la compo : 10 joueurs 3 -> 1, 4 -> 2 ;
 // 40 joueurs : les mêmes + 4 en secours
+// chamans Enhancement / Elemental : groupes propres à leur spé, avant ceux de l'étape de buffs
+const AF_SHAMAN_GROUPS = { Enhancement: [2, 1, 3, 4], Elemental: [3, 2, 4, 1] };
 function afGroupPrefs(u, members, prefs, G) {
-  let p = prefs && prefs.get(u);
+  let p = (u.class === "SHAMAN" && AF_SHAMAN_GROUPS[u.spec]) || (prefs && prefs.get(u));
   if (!p) {
     if (u.role === "Healer") p = [4];
     else if (afShadowBal(u)) p = [4, 3];
@@ -145,7 +147,7 @@ function afGroupPrefs(u, members, prefs, G) {
 // ordre de placement : persos choisis pour un buff (ordre des étapes), puis heals, tanks, Shadow / Balance, mêlées,
 // chasseurs, casters
 function afPlaceRank(u, prefs) {
-  if (prefs && prefs.get(u)) return 0;
+  if ((prefs && prefs.get(u)) || (u.class === "SHAMAN" && AF_SHAMAN_GROUPS[u.spec])) return 0;
   if (u.role === "Healer") return 1;
   if (u.role === "Tank") return 2;
   if (afShadowBal(u)) return 3;
