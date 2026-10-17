@@ -1085,6 +1085,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     Autofill). Buffs : Prayer of Shadow Protection retiré ; Prayer of Spirit = tout prêtre ; « Dark Inspiration »
     (sort 1326159, icône spell_warlock_demonsoul) = buff de groupe du prêtre Shadow : TALENT (+15 % d'Esprit pour
     le groupe 10 s après Mind Blast / Mind Flay complet, wowhead.com/forever/spell=1326159).
+  - Compos (appli) : ordre d'affichage `sortedComps` = Main avant communautaires, puis raid 20 > 40 > 10, puis date
+    de l'event ; grille `layoutComps` : nombre de colonnes (234 px max, 10 px d'écart, 4 minimum) recalculé à chaque
+    rendu / redimensionnement (plein écran : 6 colonnes = 3 raids 20 par ligne), placement explicite ligne par ligne
+    (une compo qui ne tient pas passe à la ligne, jamais reculée), tuile « New comp » en fin de la 1re ligne où elle
+    tient (`data-span` sur compos et tuile).
   - Members (appli et jeu) : colonne Professions de largeur fixe (220 px) juste après Attendance (appli : grille
     `.mhead, .mrow` ; jeu : `COL[6]`), elle était centrée sur tout le reste de la ligne, trop loin à droite.
 

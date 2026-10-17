@@ -769,7 +769,7 @@ function compHtml(comp) {
     .map(x => buffImg(x.b, x.on, "d", x.i, x.d)).join("");
   const roleHtml = ROLE_ORDER.map(ro => `<span title="${L(ro)}"><img src="${ROLE_ICON[ro]}" alt="${ro}">${roles[ro]}</span>`).join("");
   const narrow = LAY.span === 1;
-  return `<div class="comp${UI.selected === comp.id ? " selected" : ""}${narrow ? " narrow" : ""}${canEditComp(comp) ? " mine" : ""}" data-comp="${comp.id}" style="grid-column:span ${LAY.span};--bg-img:${r.bg ? `url('${r.bg}')` : "none"}">
+  return `<div class="comp${UI.selected === comp.id ? " selected" : ""}${narrow ? " narrow" : ""}${canEditComp(comp) ? " mine" : ""}" data-comp="${comp.id}" data-span="${LAY.span}" style="grid-column:span ${LAY.span};--bg-img:${r.bg ? `url('${r.bg}')` : "none"}">
     <div class="comp-h">
       <div class="evwrap${comp.event ? "" : " none"}"><span class="evtitle"><i class="tri"></i><b>${esc(eventTitle(comp.event))}</b></span><button class="evhit" data-evmenu="${comp.id}" title="${L("Link this comp to another event of the week")}"></button></div>
       ${comp.commu ? `<span class="cbadge" data-help="Community event comp: made by the creator of the event (or an officer).">${L("Commu")}</span>` : ""}<button class="ib" data-assign="${comp.id}" data-help="${L("Assigns of this comp")}">${ASSIGN_SVG}</button>
@@ -793,19 +793,62 @@ function tileHtml() {
       const ok = canEdit() || mine.has(ev.id);
       return `<button ${ok ? `data-addev="${ev.id}"` : `class="deny" data-help="Only the creator of a community event (or an officer) can make its comp."`}>${esc(eventLabel(ev))}${isCommuEvent(ev) ? ` <small class="mute">· ${L("community")}</small>` : ""}</button>`;
     }).join("");
-    return `<div class="addtile picking mine" style="grid-column:span ${LAYOUT[r.size].span}"><div class="choices">
+    return `<div class="addtile picking mine" data-span="${LAYOUT[r.size].span}" style="grid-column:span ${LAYOUT[r.size].span}"><div class="choices">
       <div class="pickhead">${esc(r.name)} ${r.size} · ${L("link to an event")}</div>${evs}
       ${canEdit() ? `<button class="mute" data-addev="">${L("No event")}</button>` : ""}<button class="mute" data-addcancel="1">${L("Cancel")}</button></div></div>`;
   }
   if (!canAddComp()) return "";
   const raids = phase().raids.map(r => `<button class="raidpart" data-addraid="${r.key}"><span class="rp-num">${r.size}</span><span class="rp-name">${esc(r.name)}</span></button>`).join("");
-  return `<div class="addtile mine"><div class="plus"><i>+</i>${L("New comp")}</div><div class="choices">${raids}</div></div>`;
+  return `<div class="addtile mine" data-span="1"><div class="plus"><i>+</i>${L("New comp")}</div><div class="choices">${raids}</div></div>`;
+}
+
+// Ordre d'affichage des compos : Main avant communautaires, puis raid 20 > 40 > 10, puis date de l'event (sans event : à la fin)
+const SIZE_RANK = { 20: 0, 40: 1, 10: 2 };
+function sortedComps(list) {
+  const key = c => {
+    const r = raidByKey(c.raid) || {}, ev = c.event && eventById(c.event);
+    return [c.commu ? 1 : 0, SIZE_RANK[+r.size] ?? 3, ev && ev.start ? ev.start : Infinity];
+  };
+  return list.map((c, i) => [c, key(c), i]).sort((a, b) => {
+    for (let k = 0; k < 3; k++) if (a[1][k] !== b[1][k]) return a[1][k] < b[1][k] ? -1 : 1;
+    return a[2] - b[2];
+  }).map(x => x[0]);
+}
+// Grille des compos : autant de colonnes (234 px max, 10 px d'écart, 4 au minimum) que la largeur le permet (plein écran :
+// 3 raids 20 par ligne...) ; chaque compo à la suite, à la ligne si elle ne tient pas (jamais reculée) ; la tuile
+// « New comp » en fin de la première ligne où elle tient. Recalculé à chaque rendu (et au redimensionnement)
+const COMP_COL = 234, COMP_GAP = 10;
+function layoutComps(box) {
+  const cs = getComputedStyle(box);
+  const W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const N = Math.max(4, Math.floor((W + COMP_GAP) / (COMP_COL + COMP_GAP)));
+  box.style.gridTemplateColumns = `repeat(${N}, minmax(0, ${COMP_COL}px))`;
+  const used = [];                       // colonnes occupées par ligne
+  let row = 0;
+  const items = [...box.children];
+  for (const el of items.filter(x => x.classList.contains("comp"))) {
+    const span = Math.min(N, +el.dataset.span || 1);
+    if (used[row] === undefined) used[row] = 0;
+    if (used[row] + span > N) { row++; used[row] = 0; }
+    el.style.gridRow = String(row + 1);
+    el.style.gridColumn = `${used[row] + 1} / span ${span}`;
+    used[row] += span;
+  }
+  const tile = items.find(x => x.classList.contains("addtile"));
+  if (tile) {
+    const span = Math.min(N, +tile.dataset.span || 1);
+    let r = used.findIndex(u => N - u >= span);
+    if (r < 0) r = used.length;
+    tile.style.gridRow = String(r + 1);
+    tile.style.gridColumn = `${(used[r] || 0) + 1} / span ${span}`;
+  }
 }
 
 function renderComps() {
   const box = $("#comps"), scroll = box.scrollTop;
   // compos cachées (œil barré) : visibles des officiers (et du créateur de l'event, compo communautaire) seulement
-  box.innerHTML = weekComps().filter(canSeeComp).map(compHtml).join("") + tileHtml();
+  box.innerHTML = sortedComps(weekComps().filter(canSeeComp)).map(compHtml).join("") + tileHtml();
+  layoutComps(box);
   flowRaidBuffs(box);
   document.body.classList.toggle("cc-mine", weekComps().some(canEditComp));
   box.scrollTop = scroll;
