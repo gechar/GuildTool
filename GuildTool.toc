@@ -25,4 +25,5 @@ SoftRes.lua
 Loot.lua
 UI_Loots.lua
 UI_LootsTools.lua
+Grouping.lua
 Minimap.lua

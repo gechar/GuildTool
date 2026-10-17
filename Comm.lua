@@ -702,6 +702,12 @@ local function onMessage(msg, sender)
         end
         return
     end
+    if kind == "U" then
+        -- grouping d'un raid Main commencé par un officier : « event \t compo »
+        local evId, compId = rest:match("^([^\t]*)\t([^\t]+)$")
+        if compId and fromOfficer(name, sender) and name ~= playerName() and ns.GroupingReceived then ns:GroupingReceived(name, evId, compId) end
+        return
+    end
     if kind == "M" or kind == "F" then
         -- mini-carte poussée par un officier (raid / groupe) : compo, onglet, phase ; F (Force) = l'ouvre chez tous
         local cid, tabIdx, phIdx = rest:match("^([^\t]+)\t(%d+)\t(%d+)$")

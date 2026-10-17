@@ -1118,6 +1118,33 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Members (appli et jeu) : colonne Professions de largeur fixe (220 px) juste après Attendance (appli : grille
     `.mhead, .mrow` ; jeu : `COL[6]`), elle était centrée sur tout le reste de la ligne, trop loin à droite.
 
+- 2026-10-18 : v2.28.0 (compilée, PAS ENCORE PUBLIÉE ; nouveau fichier Grouping.lua : redémarrer le jeu).
+  - Loots (appli) : sélecteur de lockouts à une seule barre de défilement (`.picker:has(> .lscroll)`).
+  - Loots (appli et jeu) : vues renommées Compare (ex Player), Tables (ex Boss), History, + Wishlist.
+  - Wishlist : par perso `{t, items: [{id, k (roll : bis, upp, up, os, pvp, mog), t}]}`. Appli : `data.json wishlist`
+    (`wishlist_set`) ; jeu : `GuildToolDB.wishlist` ; l'exe fusionne (la plus récente gagne, `_wishlist`), joint la
+    wishlist aux données du perso partagées (`data.wl` -> table chars : les officiers la reçoivent, aucune
+    modification serveur), exporte `wishlists` (+ `wishlistT`, dates des miennes) dans Import.lua. Vue : un titre
+    dépliable par perso (mes persos ; officier : nom Discord dans la recherche de la barre -> persos de ce joueur),
+    ajout comme History (objet, perso, roll), roll modifiable, × ; objet obtenu (attribution à ce perso dans la base)
+    = fond doré, en bas ; objet d'une phase passée (phase du raid dont la table le contient) rangé sous « Phase X »
+    en bas, un sous-titre par perso. Appli : loots.js (`renderLootWish`, `wishSave`...) ; jeu : UI_Loots.lua
+    (`RefreshLootsWish`) + UI_LootsTools.lua (`WishOf`, `WishSet`, `WishPopup`, `WishAddRow`).
+  - Tables : étoile devant chaque loot (pleine si dans la wishlist d'un de mes persos) -> popup perso + roll +
+    « Add to wishlist », entrées existantes retirables (appli `openWishPop`, jeu `WishPopup`).
+  - /tlc : objets de ma wishlist (perso joué) en haut de la liste ; mon roll posé tout seul une fois par objet quand
+    les réactions sont ouvertes (`myWish`, `autoWishReact` dans Loot.lua).
+  - Boss / loots FACTICES de Mount Hyjal pour les tests (`TEST_BOSS_LOOT` d'app.py, ajoutés à la vue des tables
+    `_boss_loot_view`, jamais enregistrés ni envoyés à la guilde) : à retirer quand les vraies tables seront remplies.
+  - Grouping (jeu, Grouping.lua) : officiers en ligne : 1 h, 30 min, 15 min avant un raid Main (salon Main Raid) sans
+    grouping commencé -> popup « Raid in X min » + « Start Grouping » (plusieurs compos : fenêtre qui les résume,
+    clic sur la compo). Start : raid builder (le groupe passe en raid au 2e membre), invite une fois les persos prévus
+    en ligne, message de guilde « U	<event>	<compo> » (Comm.lua, officier vérifié) -> chacun voit « Guild Raid up -
+    type "inv" in guild » en vert (RaidNotice) ; les officiers chef / assistants du groupe invitent les persos prévus
+    qui écrivent « inv » en guilde ou qui se connectent (CHAT_MSG_SYSTEM, texte ERR_FRIEND_ONLINE_SS). Bouton « Inv
+    Raid » déplaçable (× ; /raidinv le rouvre) : invite les prévus en ligne pas encore groupés. Grouping actif 6 h,
+    gardé au /reload (`GuildToolDB.grouping`).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
