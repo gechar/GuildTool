@@ -515,6 +515,28 @@ end
 -- Actions
 ---------------------------------------------------------------------------
 local myNote = {}
+-- roll de ma wishlist pour un objet (perso joué), sinon nil
+local function myWish(id)
+    if not (id and ns.WishOf) then return nil end
+    for _, x in ipairs(ns:WishOf(me())) do if tonumber(x.id) == tonumber(id) then return x.k end end
+end
+-- wishlist : mon roll posé tout seul (une fois par objet) quand les réactions sont ouvertes et que je n'ai pas réagi
+local wishDone = {}
+local function autoWishReact()
+    local d = db()
+    if not d.open then return end
+    for key, it in pairs(d.items or {}) do
+        if not wishDone[key] and not (d.reactions[key] and d.reactions[key][me()]) and not it.attrib then
+            local k = myWish(it.id)
+            if k then
+                wishDone[key] = true
+                local r = { k = k, note = myNote[key], t = time(), c = select(2, UnitClass("player")) }
+                setReaction(key, me(), r)
+                send("R", { key = key, r = r })
+            end
+        end
+    end
+end
 function ns:LootReact(key, kind, spec)
     local d = db()
     if not d.open then return end
@@ -1337,6 +1359,9 @@ local function sortedItems()
         if e.live then out[#out + 1] = e end
     end
     table.sort(out, function(a, b)
+        -- objets de ma wishlist (perso joué) en haut de la liste
+        local wa, wb = myWish(a.rep.id) and 0 or 1, myWish(b.rep.id) and 0 or 1
+        if wa ~= wb then return wa < wb end
         local x, y = a.tradeEnd or math.huge, b.tradeEnd or math.huge
         if x ~= y then return x < y end
         return (a.rep.t or 0) < (b.rep.t or 0)
@@ -1347,6 +1372,7 @@ end
 function ns:LootRefresh()
     local f = lc.win
     if not f then return end
+    autoWishReact()
     local d = db()
     local officer = iAmOfficer()
     ns.SetFont(f.title, 15, 700)

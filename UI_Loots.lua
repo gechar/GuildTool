@@ -7,7 +7,8 @@ local C = ns.C
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local ROW_H, PAD = 34, 10
-local TAB_LABEL = { all = "History", role = "Player", boss = "Boss" }
+local TAB_LABEL = { all = "History", role = "Compare", boss = "Tables", wish = "Wishlist" }
+local TAB_ORDER = { "role", "boss", "all", "wish" }
 local KIND = { bis = "Bis", upp = "Up+", up = "Up", os = "Off Spec", pvp = "PvP", mog = "Mog", de = "Disenchant", vendor = "Vendor" }
 
 local function first(n) return n and (n:match("^(%S+)") or n) or "" end
@@ -341,13 +342,13 @@ function ns:CreateLootsPage(page)
     self.lootsWheel:SetPoint("CENTER", self.sub, "CENTER", 0, 0)
     self.lootsWheel:Hide()
     local tabs = CreateFrame("Frame", nil, self.sub)
-    tabs:SetSize(192, 22)
+    tabs:SetSize(4 * 64 - 4, 22)
     -- entre le lockout et la phase ; le centre de la section est celui du bouton « Role » (2e des trois)
     tabs:SetPoint("LEFT", self.sub, "CENTER", -290 - 94, 0)
     tabs.label = ns.Text(tabs, 11, 700, C.mute)
     tabs.label:SetPoint("RIGHT", tabs, "LEFT", -10, 0)
-    -- History en dernier
-    for i, key in ipairs({ "role", "boss", "all" }) do
+    -- Compare, Tables, History, Wishlist
+    for i, key in ipairs(TAB_ORDER) do
         local b = ns.Button(tabs, ns.L(TAB_LABEL[key]), 60, 22)
         b:SetPoint("LEFT", (i - 1) * 64, 0)
         b:SetScript("OnClick", function() ns.lootTab = key ns:Refresh() end)
@@ -663,6 +664,12 @@ local function newBar(parent)
     b.count = ns.Text(b, 10.5, 600, C.mute)
     b.count:SetPoint("RIGHT", -12, 0)
     b:SetScript("OnClick", function(f)
+        if f.wishKey then
+            ns.wishOpen = ns.wishOpen or {}
+            ns.wishOpen[f.wishKey] = not ns.wishOpen[f.wishKey] or nil
+            ns:RefreshLootsPage()
+            return
+        end
         local set = ns.LootSearching() and "lootSClosed" or "lootOpen"
         ns[set] = ns[set] or {}
         ns[set][f.okey] = not ns[set][f.okey] or nil
@@ -684,6 +691,15 @@ local function newItemLine(parent)
     l.hit:EnableMouse(true)
     l.hit:SetScript("OnEnter", function(f) GameTooltip:SetOwner(f, "ANCHOR_RIGHT") GameTooltip:SetHyperlink("item:" .. (l.id or 0)) GameTooltip:Show() end)
     l.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- étoile (wishlist) à gauche de l'icône : vide, pleine si l'objet est dans la wishlist d'un de mes persos
+    l.star = CreateFrame("Button", nil, l)
+    l.star:SetSize(18, 18)
+    l.star:SetPoint("RIGHT", l.icon, "LEFT", -4, 0)
+    l.star.tex = l.star:CreateTexture(nil, "ARTWORK")
+    l.star.tex:SetAllPoints()
+    l.star:SetScript("OnClick", function(b) ns:WishPopup(l.id, b) end)
+    l.star:SetScript("OnEnter", function(b) GameTooltip:SetOwner(b, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Wishlist"), 1, 1, 1) GameTooltip:Show() end)
+    l.star:SetScript("OnLeave", function() GameTooltip:Hide() end)
     l.name = ns.Text(l, 11.5, 600)
     l.name:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
     l.name:SetWidth(NAME_W)
@@ -791,7 +807,7 @@ function ns:RefreshLootsBoss(list)
         st.nb = st.nb + 1
         local b = self.lootsBars[st.nb] or newBar(sf.child)
         self.lootsBars[st.nb] = b
-        b.okey = okey
+        b.okey, b.wishKey = okey, nil
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", x, -st.y)
         b:SetWidth(st.w - x)
@@ -849,6 +865,10 @@ function ns:LootBossItems(ids, receivers, st)
         local l = self.lootsItems[st.ni] or newItemLine(sf.child)
         self.lootsItems[st.ni] = l
         l.id = it.id
+        local on = self:WishHasMine(it.id)
+        l.star.tex:SetTexture("Interface\\Common\\ReputationStar")
+        l.star.tex:SetTexCoord(on and 0 or 0.5, on and 0.5 or 1, on and 0 or 0, on and 0.5 or 0.5)
+        l.star:Show()
         l:ClearAllPoints()
         l:SetPoint("TOPLEFT", 46, -st.y)
         l:SetWidth(st.w - 46)
@@ -897,7 +917,7 @@ function ns:RefreshLootsPage()
     self:LootSearchUpdate()
     ns.SetFont(self.lootsTabs.label, 11, 700)
     self.lootsTabs.label:SetText(ns.L("View by :"))
-    for _, key in ipairs({ "all", "role", "boss" }) do
+    for _, key in ipairs(TAB_ORDER) do
         local b = self.lootsTabs[key]
         ns.SetFont(b.label, 11.5, 600) b.label:SetText(ns.L(TAB_LABEL[key])) setTab(b, tab == key)
     end
@@ -909,14 +929,24 @@ function ns:RefreshLootsPage()
         for _, r in ipairs(self.lootsRows) do r:Hide() end
         self:LootAddRow(sf.child, false)
     end
-    if tab ~= "boss" then
+    if tab ~= "boss" and tab ~= "wish" then
         for _, b in ipairs(self.lootsBars) do b:Hide() end
         for _, l in ipairs(self.lootsItems) do l:Hide() end
+    end
+    if tab ~= "wish" then
+        for _, l in ipairs(self.wishLines or {}) do l:Hide() end
+        if self.wishAddBtn then self.wishAddBtn:Hide() end
+        if self.wishNewRow then self.wishNewRow:Hide() end
+        if self.wishHead then self.wishHead:Hide() end
     end
     self.lootsEmpty:ClearAllPoints()
     self.lootsEmpty:SetPoint("TOPLEFT", PAD + 6, -PAD - 8)
     if tab == "role" then return self:RefreshLootsRoles(list) end
     if tab == "boss" then return self:RefreshLootsBoss(list) end
+    if tab == "wish" then
+        for _, l in ipairs(self.lootsItems) do l:Hide() end
+        return self:RefreshLootsWish()
+    end
     -- colonne des objets : largeur du plus long nom ; colonnes suivantes à la suite
     local m, nameW = self.lootsMeasure, 140
     ns.SetFont(m, 12.5, 700)
@@ -977,4 +1007,219 @@ function ns:RefreshLootsPage()
     ns.SetFont(self.lootsEmpty, 12, 500)
     self.lootsEmpty:SetText(#list == 0 and ns.L("No loot attributed yet: use /tlc in game during the raid.") or "")
     sf.child:SetHeight(y0 + #list * (ROW_H + 3) + 10)
+end
+
+
+---------------------------------------------------------------------------
+-- Vue Wishlist (= appli) : une barre par perso (mes persos, ou ceux du joueur cherché par un officier : nom Discord
+-- dans la recherche), ses objets (obtenu = fond doré, en bas) ; objets d'une phase passée sous « Phase X » en bas
+---------------------------------------------------------------------------
+local function newWishLine(parent)
+    local l = CreateFrame("Frame", nil, parent)
+    l:SetHeight(ITEM_H)
+    l.gold = ns.Tex(l, { 1, 0.77, 0.24 }, "BACKGROUND", 0.2)
+    l.gold:SetAllPoints()
+    l.goldBar = ns.Tex(l, { 1, 0.82, 0.48 }, "ARTWORK")
+    l.goldBar:SetPoint("TOPLEFT") l.goldBar:SetPoint("BOTTOMLEFT") l.goldBar:SetWidth(3)
+    l.icon = l:CreateTexture(nil, "ARTWORK")
+    l.icon:SetSize(20, 20)
+    l.icon:SetPoint("LEFT", 8, 0)
+    l.hit = CreateFrame("Frame", nil, l)
+    l.hit:SetPoint("LEFT", 8, 0)
+    l.hit:SetSize(NAME_W + 24, ITEM_H)
+    l.hit:EnableMouse(true)
+    l.hit:SetScript("OnEnter", function(f) GameTooltip:SetOwner(f, "ANCHOR_RIGHT") GameTooltip:SetHyperlink("item:" .. (l.id or 0)) GameTooltip:Show() end)
+    l.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    l.name = ns.Text(l, 11.5, 600)
+    l.name:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
+    l.name:SetWidth(NAME_W)
+    l.name:SetJustifyH("LEFT")
+    l.name:SetWordWrap(false)
+    -- roll : bouton (mes persos : clic = changer), texte sinon
+    l.kind = ns.Button(l, "", 100, 22)
+    l.kind:SetPoint("LEFT", 8 + 26 + NAME_W + 10, 0)
+    l.kind:SetScript("OnClick", function(b)
+        if not l.own then return end
+        local items = {}
+        for _, k in ipairs(ns.WISH_KINDS) do
+            items[#items + 1] = { text = ns.L(KIND[k]), color = ns.LOOT_KIND_COL[k], func = function()
+                local out = {}
+                for _, x in ipairs(ns:WishOf(l.char)) do
+                    out[#out + 1] = tonumber(x.id) == tonumber(l.id) and { id = x.id, k = k, t = x.t } or x
+                end
+                ns:WishSet(l.char, out)
+            end }
+        end
+        ns:OpenMenu(b, items, 140)
+    end)
+    l.date = ns.Text(l, 11, 500, C.mute)
+    l.date:SetPoint("LEFT", l.kind, "RIGHT", 12, 0)
+    l.del = ns.IconButton(l, "×", 22)
+    l.del:SetPoint("RIGHT", -8, 0)
+    l.del:SetScript("OnClick", function() ns:WishRemove(l.char, l.id) end)
+    return l
+end
+
+function ns:RefreshLootsWish()
+    local sf = self.lootsArea
+    self.wishLines = self.wishLines or {}
+    local st = { y = 0, nb = 0, nl = 0, w = sf:GetWidth() - 12 }
+    local cur = (self.db.ui and self.db.ui.phase) or #ns.PHASES
+    -- persos montrés : les miens, ou (officier) ceux du joueur cherché (nom Discord)
+    local q, own, who, chars = strlower(ns.LootQ("wish")), true, nil, nil
+    if q ~= "" and self:MayEdit() then
+        own, chars = false, {}
+        local dn = ns.DiscordNames and ns.DiscordNames() or {}
+        local tag
+        for t, n in pairs(dn) do if strlower(n) == q then tag, who = t, n end end
+        if not tag then for t, n in pairs(dn) do if strlower(n):find(q, 1, true) then tag, who = t, n break end end end
+        for n, r in pairs(self.db.roster) do if tag and r.tag == tag then chars[#chars + 1] = { name = n, class = r.c } end end
+        table.sort(chars, function(a, b) return a.name < b.name end)
+    else
+        chars = self:WishMine()
+    end
+    local function bar(x, key, label, count, color, defaultOpen, size)
+        st.nb = st.nb + 1
+        local b = self.lootsBars[st.nb] or newBar(sf.child)
+        self.lootsBars[st.nb] = b
+        b.okey, b.wishKey = nil, key
+        local open = defaultOpen and not (ns.wishOpen or {})[key] or (not defaultOpen and (ns.wishOpen or {})[key])
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", x, -st.y)
+        b:SetWidth(st.w - x)
+        b:SetHeight(size)
+        b.tri:SetRotation(open and 0 or math.pi / 2)
+        b.img:Hide()
+        b.label:ClearAllPoints()
+        b.label:SetPoint("LEFT", 26, 0)
+        ns.SetFont(b.label, 13, 700)
+        b.label:SetText(label)
+        local c = color or C.text
+        b.label:SetTextColor(c[1], c[2], c[3])
+        ns.SetFont(b.count, 10.5, 600)
+        b.count:SetText(count)
+        b:Show()
+        st.y = st.y + size + 3
+        return open
+    end
+    local function line(char, x, isOwn, indent)
+        st.nl = st.nl + 1
+        local l = self.wishLines[st.nl] or newWishLine(sf.child)
+        self.wishLines[st.nl] = l
+        l.char, l.id, l.own = char, x.id, isOwn
+        local name, icon, qc = itemLook({ id = x.id })
+        local got = self:WishGot(char, x.id)
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", indent, -st.y)
+        l:SetWidth(st.w - indent)
+        l.gold:SetShown(got) l.goldBar:SetShown(got)
+        l.icon:SetTexture(icon)
+        ns.SetFont(l.name, 11.5, 600)
+        l.name:SetText(trunc(name, 30))
+        l.name:SetTextColor(qc.r, qc.g, qc.b)
+        local kc = ns.LOOT_KIND_COL[x.k] or C.mute
+        ns.SetFont(l.kind.label, 11, 700)
+        l.kind.label:SetText(ns.L(KIND[x.k] or x.k or "?"))
+        l.kind.label:SetTextColor(kc[1], kc[2], kc[3])
+        ns.SetFont(l.date, 11, 600)
+        l.date:SetText(got and ("|cffffd27a" .. ns.L("Obtained") .. "|r") or (x.t and x.t > 0 and date("%d/%m/%Y", x.t) or ""))
+        l.del:SetShown(isOwn)
+        l:Show()
+        st.y = st.y + ITEM_H
+    end
+    -- en-tête : wishlist d'un autre joueur, ou ligne d'ajout / « + » (mes persos)
+    if not self.wishHead then self.wishHead = ns.Text(sf.child, 12, 700, C.mute) end
+    self.wishHead:SetShown(not own)
+    if not own then
+        ns.SetFont(self.wishHead, 12, 700)
+        self.wishHead:ClearAllPoints()
+        self.wishHead:SetPoint("TOPLEFT", 4, -4)
+        self.wishHead:SetText(who and ns.L("Wishlist of {0}", who) or ns.L("No player found with this Discord name."))
+        st.y = 24
+    end
+    if not self.wishAddBtn then
+        local b = CreateFrame("Button", nil, sf.child)
+        b:SetHeight(26)
+        ns.Fill(b, C.panel, 0.6)
+        ns.Border(b, C.border)
+        b.label = ns.Text(b, 16, 700, C.mute)
+        b.label:SetPoint("CENTER")
+        b:SetScript("OnEnter", function(s) ns.SetBorderColor(s, C.hl) s.label:SetTextColor(1, 1, 1)
+            GameTooltip:SetOwner(s, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Add an item to the wishlist of one of your characters"), 1, 1, 1) GameTooltip:Show() end)
+        b:SetScript("OnLeave", function(s) ns.SetBorderColor(s, C.border) s.label:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) GameTooltip:Hide() end)
+        b:SetScript("OnClick", function()
+            local m = ns:WishMine()
+            ns.wishNew = { char = m[1] and m[1].name, k = "bis" }
+            local r = ns:WishAddRow(sf.child)
+            r.item:SetText("") r.icon:SetTexture(134400) r.item:SetTextColor(1, 1, 1)
+            ns:RefreshLootsPage()
+            r.item:SetFocus()
+        end)
+        self.wishAddBtn = b
+    end
+    local addB = self.wishAddBtn
+    local row = self.wishNew and self:WishAddRow(sf.child) or self.wishNewRow
+    addB:SetShown(own and not self.wishNew and #chars > 0)
+    if row then row:SetShown(own and self.wishNew ~= nil) end
+    if own and self.wishNew and row then
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -st.y)
+        row:SetPoint("RIGHT", sf.child, "RIGHT", -8, 0)
+        self:WishAddRowFill()
+        st.y = st.y + 30 + 6
+    elseif own and #chars > 0 then
+        addB:ClearAllPoints()
+        addB:SetPoint("TOPLEFT", 0, -st.y)
+        addB:SetPoint("RIGHT", sf.child, "RIGHT", -8, 0)
+        ns.SetFont(addB.label, 16, 700)
+        addB.label:SetText("+")
+        st.y = st.y + 26 + 6
+    end
+    -- persos, puis phases passées
+    local archived, phaseList = {}, {}
+    for _, c in ipairs(chars) do
+        local act = {}
+        for _, x in ipairs(self:WishOf(c.name)) do
+            local ph = self:WishItemPhase(x.id)
+            if ph and ph < cur then
+                if not archived[ph] then archived[ph] = {} phaseList[#phaseList + 1] = ph end
+                archived[ph][c.name] = archived[ph][c.name] or { class = c.class, items = {} }
+                table.insert(archived[ph][c.name].items, x)
+            else
+                act[#act + 1] = { x = x, got = self:WishGot(c.name, x.id) }
+            end
+        end
+        -- obtenus en bas
+        table.sort(act, function(a, b)
+            if a.got ~= b.got then return not a.got end
+            return (a.x.t or 0) < (b.x.t or 0)
+        end)
+        local cc = ns.ClassColor(c.class)
+        if bar(0, "c:" .. c.name, c.name, ns.L("{0} items", #act), cc, true, BAR_H) then
+            for _, a in ipairs(act) do line(c.name, a.x, own, 22) end
+            if #act == 0 then st.y = st.y + 4 end
+        end
+    end
+    table.sort(phaseList, function(a, b) return a > b end)
+    for _, ph in ipairs(phaseList) do
+        local n = 0
+        for _, v in pairs(archived[ph]) do n = n + #v.items end
+        st.y = st.y + 8
+        if bar(0, "p:" .. ph, ns.L("Phase {0}", ph), ns.L("{0} items", n), nil, false, BAR_H) then
+            local names = {}
+            for name in pairs(archived[ph]) do names[#names + 1] = name end
+            table.sort(names)
+            for _, name in ipairs(names) do
+                local v = archived[ph][name]
+                if bar(22, "p:" .. ph .. ":" .. name, name, ns.L("{0} items", #v.items), ns.ClassColor(v.class), false, BAR_H - 4) then
+                    for _, x in ipairs(v.items) do line(name, x, own, 44) end
+                end
+            end
+        end
+    end
+    for i = st.nb + 1, #self.lootsBars do self.lootsBars[i]:Hide() end
+    for i = st.nl + 1, #self.wishLines do self.wishLines[i]:Hide() end
+    ns.SetFont(self.lootsEmpty, 12, 500)
+    self.lootsEmpty:SetText(own and #chars == 0 and ns.L("No character of yours is known yet: log in with Discord and play them once with Guild Tool.") or "")
+    sf.child:SetHeight(st.y + 10)
 end

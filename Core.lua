@@ -139,6 +139,9 @@ function ns:MergeImport()
     db.bossLootDB = type(imp.bossLoot) == "table" and imp.bossLoot or {}
     -- spé principale de chaque perso (Event Class Raid-Helper, sinon talents) : icône dans les listes de /tlc
     db.mainSpecs = type(imp.mainSpecs) == "table" and imp.mainSpecs or {}
+    -- wishlists connues (les miennes + celles partagées par la guilde) et date des miennes côté exe
+    db.wishlistsImp = type(imp.wishlists) == "table" and imp.wishlists or {}
+    db.wishlistT = type(imp.wishlistT) == "table" and imp.wishlistT or {}
     -- images de fond des persos (choisies dans l'appli par leur joueur) : textures media/chars
     db.charImages = type(imp.charImages) == "table" and imp.charImages or {}
     -- réglages par défaut publiés par la guilde : apparence de /two, apparence de /tlc

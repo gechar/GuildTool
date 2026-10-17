@@ -1042,6 +1042,8 @@ class Bridge:
                    "lootCounts": self._loot_counts(), "lootT": remote.now(),
                    # onglet Loots du jeu : attributions de la base (sans infobulles)
                    "lootDB": self._loot_list(), "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(),
+                   # date de mes wishlists (le jeu garde ses propres modifications si elles sont plus récentes)
+                   "wishlistT": {n: int(w.get("t") or 0) for n, w in self._wishlist().items()},
                    # images de fond des persos (détail de Members) : textures media/chars
                    "charImages": self._char_images(game=True),
                    # spé principale de chaque perso (inscription à l'Event Class Raid-Helper, sinon talents)

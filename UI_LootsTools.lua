@@ -163,13 +163,14 @@ function ns:LootSearchUpdate()
     local e, b = self.lootsQ, self.lootsTypeBtn
     if not e then return end
     local tab = self.lootTab or "all"
-    local show = self.db.ui.page == "loots" and (tab == "role" or tab == "boss")
+    -- Wishlist : recherche d'un joueur (nom Discord) pour les officiers seulement
+    local show = self.db.ui.page == "loots" and (tab == "role" or tab == "boss" or (tab == "wish" and self:MayEdit()))
     e:SetShown(show)
     b:SetShown(show and tab == "boss")
     if not show then if self.lootTypeWin then self.lootTypeWin:Hide() end return end
     if not e:HasFocus() then e:SetText((ns.lootQ or {})[tab] or "") end
     ns.SetFont(e.ph, 11, 400)
-    e.ph:SetText(L(tab == "role" and "Players: name, name, …" or "Search an item"))
+    e.ph:SetText(L(tab == "role" and "Players: name, name, …" or tab == "wish" and "Discord name" or "Search an item"))
     e.ph:SetShown(e:GetText() == "")
     local n = 0
     for _ in pairs(ns.lootTypes or {}) do n = n + 1 end
@@ -513,4 +514,286 @@ function ns:LootAddRow(parent, officer, cols)
     ns.SetFont(row.ok.label, 11, 700)
     row.ok.label:SetText("OK")
     return 34 + 3
+end
+
+---------------------------------------------------------------------------
+-- Wishlist (= appli) : par perso, { t, items = { { id, k (roll), t } } } ; mes modifications dans db.wishlist (lues par
+-- l'exe, partagées avec le perso), celles de l'appli / de la guilde dans db.wishlistsImp (Import.lua)
+---------------------------------------------------------------------------
+ns.WISH_KINDS = { "bis", "upp", "up", "os", "pvp", "mog" }
+-- mes persos (pas les cachés)
+function ns:WishMine()
+    local out = {}
+    for n, c in pairs(self.db.myChars or {}) do
+        if not self:IsHidden(n) then out[#out + 1] = { name = n, class = c.c or (self.db.roster[n] or {}).c } end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+-- objets de la wishlist d'un perso : ma modification en jeu si elle est plus récente que celle de l'exe
+function ns:WishOf(name)
+    local mine = (self.db.wishlist or {})[name]
+    if mine and (mine.t or 0) > ((self.db.wishlistT or {})[name] or 0) then return mine.items or {} end
+    return (self.db.wishlistsImp or {})[name] or {}
+end
+function ns:WishSet(name, items)
+    self.db.wishlist = self.db.wishlist or {}
+    self.db.wishlist[name] = { t = time(), items = items }
+    if self.LogPending then self:LogPending(L("Wishlist") .. " · " .. name) end
+    self:RefreshLootsPage()
+end
+function ns:WishAdd(name, id, k)
+    local out = {}
+    for _, x in ipairs(self:WishOf(name)) do if tonumber(x.id) ~= tonumber(id) then out[#out + 1] = x end end
+    out[#out + 1] = { id = tonumber(id), k = k or "bis", t = time() }
+    self:WishSet(name, out)
+end
+function ns:WishRemove(name, id)
+    local out = {}
+    for _, x in ipairs(self:WishOf(name)) do if tonumber(x.id) ~= tonumber(id) then out[#out + 1] = x end end
+    self:WishSet(name, out)
+end
+function ns:WishHasMine(id)
+    for _, c in ipairs(self:WishMine()) do
+        for _, x in ipairs(self:WishOf(c.name)) do if tonumber(x.id) == tonumber(id) then return true end end
+    end
+    return false
+end
+-- phase d'un objet : celle du raid dont la table le contient (nil = inconnue, jamais archivé)
+function ns:WishItemPhase(id)
+    for _, src in ipairs({ self.db.bossLootDB or {}, self.db.bossLoot or {} }) do
+        for raid, bosses in pairs(src) do
+            for _, items in pairs(bosses) do
+                if items[tostring(id)] ~= nil or items[tonumber(id)] ~= nil then
+                    for pi, ph in ipairs(ns.PHASES) do
+                        for _, r in ipairs(ph.raids or {}) do if r.key == raid then return pi end end
+                    end
+                end
+            end
+        end
+    end
+end
+-- le perso a reçu l'objet (base des attributions ; anciens noms sans le nom de famille acceptés)
+function ns:WishGot(name, id)
+    local f = name:match("^(%S+)") or name
+    for _, r in ipairs(self:LootRecords()) do
+        if tonumber(r.id) == tonumber(id) and (r.to == name or ((r.to or ""):match("^(%S+)") == f)) then return true end
+    end
+    return false
+end
+
+-- Popup de l'étoile (vue Tables) : entrées existantes (×), perso, roll, « Add to wishlist »
+function ns:WishPopup(id, anchor)
+    local mine = self:WishMine()
+    if #mine == 0 then
+        UIErrorsFrame:AddMessage(L("No character of yours is known yet: log in with Discord and play them once with Guild Tool."), 1, 0.42, 0.42)
+        return
+    end
+    local p = self.wishPop
+    if not p then
+        p = CreateFrame("Frame", nil, self.frame)
+        p:SetFrameStrata("DIALOG")
+        p:SetSize(240, 120)
+        p:EnableMouse(true)
+        ns.Fill(p, { 0.09, 0.094, 0.11 }, 0.98)
+        ns.Border(p, C.hl)
+        p.title = ns.Text(p, 12, 700)
+        p.title:SetPoint("TOPLEFT", 10, -8)
+        p.title:SetWidth(200)
+        p.title:SetJustifyH("LEFT")
+        p.title:SetWordWrap(false)
+        p.close = ns.IconButton(p, "×", 20)
+        p.close:SetPoint("TOPRIGHT", -4, -4)
+        p.close:SetScript("OnClick", function() p:Hide() end)
+        p.lines = {}
+        p.char = ns.Button(p, "", 108, 22)
+        p.char:SetScript("OnClick", function(b)
+            local items = {}
+            for _, c in ipairs(ns:WishMine()) do
+                items[#items + 1] = { text = c.name, color = ns.ClassColor(c.class), func = function() p.selChar = c.name ns:WishPopupFill() end }
+            end
+            ns:OpenMenu(b, items, 180)
+        end)
+        p.kind = ns.Button(p, "", 108, 22)
+        p.kind:SetScript("OnClick", function(b)
+            local items = {}
+            for _, k in ipairs(ns.WISH_KINDS) do
+                items[#items + 1] = { text = L(KIND_LABEL[k]), color = ns.LOOT_KIND_COL[k], func = function() p.selKind = k ns:WishPopupFill() end }
+            end
+            ns:OpenMenu(b, items, 140)
+        end)
+        p.add = ns.Button(p, "", 220, 24, true)
+        p.add:SetScript("OnClick", function()
+            p:Hide()
+            ns:WishAdd(p.selChar, p.item, p.selKind)
+            print(("|cff6f7cffGuildTool|r: %s"):format(L("Added to the wishlist of {0}.", p.selChar)))
+        end)
+        -- refermée par Échap
+        p:EnableKeyboard(true)
+        p:SetScript("OnKeyDown", function(f, key)
+            if key == "ESCAPE" then f:SetPropagateKeyboardInput(false) f:Hide() else f:SetPropagateKeyboardInput(true) end
+        end)
+        self.wishPop = p
+    end
+    p.item = id
+    p.selChar = p.selChar or mine[1].name
+    local ok = false
+    for _, c in ipairs(mine) do if c.name == p.selChar then ok = true end end
+    if not ok then p.selChar = mine[1].name end
+    p.selKind = p.selKind or "bis"
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, 4)
+    p:Show()
+    self:WishPopupFill()
+end
+function ns:WishPopupFill()
+    local p = self.wishPop
+    if not (p and p:IsShown()) then return end
+    local name, _, q = GetItemInfo(p.item)
+    local qc = ITEM_QUALITY_COLORS and q and ITEM_QUALITY_COLORS[q] or { r = 1, g = 1, b = 1 }
+    ns.SetFont(p.title, 12, 700)
+    p.title:SetText(name or ("item " .. p.item))
+    p.title:SetTextColor(qc.r, qc.g, qc.b)
+    -- entrées existantes de mes persos pour cet objet
+    local have = {}
+    for _, c in ipairs(self:WishMine()) do
+        for _, x in ipairs(self:WishOf(c.name)) do if tonumber(x.id) == tonumber(p.item) then have[#have + 1] = { c = c, x = x } end end
+    end
+    local y = -30
+    for i, h in ipairs(have) do
+        local l = p.lines[i]
+        if not l then
+            l = CreateFrame("Frame", nil, p)
+            l:SetSize(220, 20)
+            l.name = ns.Text(l, 11.5, 700)
+            l.name:SetPoint("LEFT", 0, 0)
+            l.kind = ns.Text(l, 11, 600)
+            l.kind:SetPoint("LEFT", 120, 0)
+            l.del = ns.IconButton(l, "×", 18)
+            l.del:SetPoint("RIGHT", 0, 0)
+            l.del:SetScript("OnClick", function(b) p:Hide() ns:WishRemove(b.char, p.item) end)
+            p.lines[i] = l
+        end
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", 10, y)
+        local cc = ns.ClassColor(h.c.class)
+        ns.SetFont(l.name, 11.5, 700) l.name:SetText(h.c.name) l.name:SetTextColor(cc[1], cc[2], cc[3])
+        local kc = ns.LOOT_KIND_COL[h.x.k] or C.mute
+        ns.SetFont(l.kind, 11, 600) l.kind:SetText(L(KIND_LABEL[h.x.k] or h.x.k)) l.kind:SetTextColor(kc[1], kc[2], kc[3])
+        l.del.char = h.c.name
+        l:Show()
+        y = y - 22
+    end
+    for i = #have + 1, #p.lines do p.lines[i]:Hide() end
+    p.char:ClearAllPoints() p.char:SetPoint("TOPLEFT", 10, y - 2)
+    p.kind:ClearAllPoints() p.kind:SetPoint("LEFT", p.char, "RIGHT", 4, 0)
+    local cls
+    for _, c in ipairs(self:WishMine()) do if c.name == p.selChar then cls = c.class end end
+    local cc, kc = ns.ClassColor(cls), ns.LOOT_KIND_COL[p.selKind] or C.text
+    ns.SetFont(p.char.label, 11, 700) p.char.label:SetText(p.selChar or "?") p.char.label:SetTextColor(cc[1], cc[2], cc[3])
+    ns.SetFont(p.kind.label, 11, 700) p.kind.label:SetText(L(KIND_LABEL[p.selKind])) p.kind.label:SetTextColor(kc[1], kc[2], kc[3])
+    p.add:ClearAllPoints() p.add:SetPoint("TOPLEFT", 10, y - 30)
+    ns.SetFont(p.add.label, 11.5, 700) p.add.label:SetText(L("Add to wishlist"))
+    p:SetHeight(-(y - 30) + 32)
+end
+
+-- Ligne d'ajout de la vue Wishlist (mes persos) : objet (Maj + clic ou n°), perso, roll, OK
+function ns:WishAddRow(parent)
+    local r = self.wishNewRow
+    if r then return r end
+    r = CreateFrame("Frame", nil, parent)
+    r:SetHeight(30)
+    ns.Fill(r, C.panel, 0.85)
+    ns.Border(r, C.hl)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(22, 22)
+    r.icon:SetPoint("LEFT", 6, 0)
+    r.icon:SetTexture(134400)
+    local e = CreateFrame("EditBox", nil, r)
+    e:SetSize(240, 22)
+    e:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+    e:SetAutoFocus(false)
+    e:SetFontObject(ChatFontNormal)
+    e:SetTextInsets(6, 6, 0, 0)
+    ns.Fill(e, C.input)
+    ns.Border(e, C.border)
+    e.ph = ns.Text(e, 11, 400, C.mute)
+    e.ph:SetPoint("LEFT", 7, 0)
+    e:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+    e:SetScript("OnEditFocusGained", function(s) ns.SetBorderColor(s, C.hl) end)
+    e:SetScript("OnEditFocusLost", function(s) ns.SetBorderColor(s, C.border) end)
+    e:SetScript("OnTextChanged", function(s, user)
+        s.ph:SetShown(s:GetText() == "")
+        if not user then return end
+        local id = tonumber(s:GetText():match("^%s*(%d+)%s*$") or s:GetText():match("item:(%d+)") or "")
+        if id then ns:WishNewSetItem(id) end
+    end)
+    r.item = e
+    r.char = ns.Button(r, "", 150, 22)
+    r.char:SetPoint("LEFT", e, "RIGHT", 8, 0)
+    r.char:SetScript("OnClick", function(b)
+        local items = {}
+        for _, c in ipairs(ns:WishMine()) do
+            items[#items + 1] = { text = c.name, color = ns.ClassColor(c.class), func = function() ns.wishNew.char = c.name ns:RefreshLootsPage() end }
+        end
+        ns:OpenMenu(b, items, 180)
+    end)
+    r.kind = ns.Button(r, "", 110, 22)
+    r.kind:SetPoint("LEFT", r.char, "RIGHT", 6, 0)
+    r.kind:SetScript("OnClick", function(b)
+        local items = {}
+        for _, k in ipairs(ns.WISH_KINDS) do
+            items[#items + 1] = { text = L(KIND_LABEL[k]), color = ns.LOOT_KIND_COL[k], func = function() ns.wishNew.k = k ns:RefreshLootsPage() end }
+        end
+        ns:OpenMenu(b, items, 140)
+    end)
+    r.ok = ns.Button(r, "OK", 40, 22, true)
+    r.ok:SetPoint("RIGHT", -34, 0)
+    r.ok:SetScript("OnClick", function()
+        local n = ns.wishNew
+        if not (n and n.id and n.char) then UIErrorsFrame:AddMessage(L("Choose an item and a character."), 1, 0.42, 0.42) return end
+        ns.wishNew = nil
+        ns:WishAdd(n.char, n.id, n.k)
+    end)
+    r.cancel = ns.IconButton(r, "×", 22, L("Cancel"))
+    r.cancel:SetPoint("RIGHT", -6, 0)
+    r.cancel:SetScript("OnClick", function() ns.wishNew = nil ns:RefreshLootsPage() end)
+    self.wishNewRow = r
+    return r
+end
+function ns:WishNewSetItem(id)
+    local n = self.wishNew
+    if not n then return end
+    n.id = id
+    local name, _, q, _, _, _, _, _, _, icon = GetItemInfo(id)
+    local r = self.wishNewRow
+    if r then
+        r.icon:SetTexture(icon or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or 134400)
+        local qc = ITEM_QUALITY_COLORS and q and ITEM_QUALITY_COLORS[q] or { r = 1, g = 1, b = 1 }
+        r.item:SetText(name or ("item " .. id))
+        r.item:SetTextColor(qc.r, qc.g, qc.b)
+    end
+end
+-- Maj + clic sur un objet pendant que le champ « objet » de la wishlist est actif
+if ChatEdit_InsertLink then
+    hooksecurefunc("ChatEdit_InsertLink", function(link)
+        local r = ns.wishNewRow
+        if r and r:IsVisible() and r.item:HasFocus() and type(link) == "string" then
+            local id = tonumber(link:match("item:(%d+)"))
+            if id then ns:WishNewSetItem(id) r.item:ClearFocus() end
+        end
+    end)
+end
+function ns:WishAddRowFill()
+    local r, n = self.wishNewRow, self.wishNew
+    if not (r and n) then return end
+    ns.SetFont(r.item.ph, 11, 400)
+    r.item.ph:SetText(L("Shift + click an item (or its ID)"))
+    r.item.ph:SetShown(r.item:GetText() == "")
+    local cls
+    for _, c in ipairs(self:WishMine()) do if c.name == n.char then cls = c.class end end
+    local cc, kc = ns.ClassColor(cls), ns.LOOT_KIND_COL[n.k] or C.text
+    ns.SetFont(r.char.label, 11, 700) r.char.label:SetText(n.char or L("Character")) r.char.label:SetTextColor(cc[1], cc[2], cc[3])
+    ns.SetFont(r.kind.label, 11, 700) r.kind.label:SetText(L(KIND_LABEL[n.k])) r.kind.label:SetTextColor(kc[1], kc[2], kc[3])
+    ns.SetFont(r.ok.label, 11, 700) r.ok.label:SetText("OK")
 end
