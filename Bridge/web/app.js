@@ -549,7 +549,7 @@ function setPhase(i) {
 }
 // onglet Loots : boutons de la vue (History = liste, Role, Boss), « View by : » devant, entre le lockout et la phase
 // History en dernier (comme dans l'addon)
-const LOOT_VIEWS = [["role", "Player"], ["boss", "Boss"], ["all", "History"]];
+const LOOT_VIEWS = [["role", "Compare"], ["boss", "Tables"], ["all", "History"], ["wish", "Wishlist"]];
 function renderViewBtns() {
   const tab = UI.lootTab || "all";
   $("#viewBtns").innerHTML = `<span class="vlab">${L("View by :")}</span>`

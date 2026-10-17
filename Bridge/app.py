@@ -106,6 +106,18 @@ def _load(path, default):
     return out
 
 
+# Boss et loots FACTICES de Mount Hyjal (tests de l'onglet Loots > Tables et de la wishlist) : ajoutés à la vue des tables
+# (appli et Import.lua), jamais enregistrés ni envoyés à la guilde. À retirer quand les vraies tables seront remplies.
+TEST_BOSS_LOOT = {"hyjal": {
+    "Rage Winterchill (test)": [16800, 18203, 17063, 16808],
+    "Anetheron (test)": [16834, 16866, 16921, 18821],
+    "Kaz'rogal (test)": [17076, 18814, 17103, 19137],
+    "Azgalor (test)": [18815, 17102, 16901, 16915],
+    "Archimonde (test)": [19019, 17082, 17104, 18816],
+}}
+# rolls possibles d'un objet de wishlist (= LOOT_KIND de loots.js, sans DE / Vendor)
+WISH_KINDS = ("bis", "upp", "up", "os", "pvp", "mog")
+
 # icônes de buffs des compos (apparence) : épaisseur du cadre, taille raid / groupe, en pixels (clé, min, max)
 BUFF_PX = (("buffBorder", 1, 4), ("buffSizeR", 10, 32), ("buffSizeG", 8, 28))
 
@@ -579,6 +591,65 @@ class Bridge:
                for r in (self._data.get("lootDB") or {}).values() if not r.get("deleted")]
         return sorted(out, key=lambda r: -int(r.get("t") or 0))
 
+    def _boss_loot_view(self):
+        """Tables de loot montrées (appli, jeu) : celles de la guilde + les boss / loots factices de test (TEST_BOSS_LOOT)."""
+        view = {r: {b: dict(its) for b, its in bs.items()} for r, bs in (self._data.get("bossLoot") or {}).items()}
+        for raid, bosses in TEST_BOSS_LOOT.items():
+            for boss, ids in bosses.items():
+                cur = view.setdefault(raid, {}).setdefault(boss, {})
+                for i in ids:
+                    cur.setdefault(str(i), 0)
+        return view
+
+    # ------------------------------------------------------------ wishlist (par perso, partagée avec le perso)
+    @staticmethod
+    def _clean_wish(items):
+        out, seen = [], set()
+        for it in _as_list(items):
+            if not isinstance(it, dict):
+                continue
+            try:
+                iid = int(it.get("id"))
+            except (TypeError, ValueError):
+                continue
+            k = it.get("k") if it.get("k") in WISH_KINDS else "bis"
+            if iid > 0 and iid not in seen:
+                seen.add(iid)
+                out.append({"id": iid, "k": k, "t": int(it.get("t") or 0)})
+        return out
+
+    def _wishlist(self):
+        """Mes wishlists {perso: {t, items}} : celles de l'appli et du jeu (GuildToolDB.wishlist), la plus récente gagne."""
+        local = self._data.setdefault("wishlist", {})
+        sv = self._sv.get("wishlist") if isinstance(self._sv.get("wishlist"), dict) else {}
+        changed = False
+        for n, w in sv.items():
+            if isinstance(w, dict) and int(w.get("t") or 0) > int((local.get(n) or {}).get("t") or 0):
+                local[str(n)] = {"t": int(w.get("t") or 0), "items": self._clean_wish(w.get("items"))}
+                changed = True
+        if changed:
+            _save(DATA_PATH, self._data)
+        return local
+
+    def _wishlists_view(self):
+        """Wishlists connues {perso: [objets]} : celles partagées par la guilde (persos des autres), les miennes à jour."""
+        out = {}
+        for n, c in (self._data.get("cloudChars") or {}).items():
+            wl = (c.get("data") or {}).get("wl")
+            if wl:
+                out[n] = self._clean_wish(wl)
+        for n, w in self._wishlist().items():
+            out[n] = list(w.get("items") or [])
+        return out
+
+    def wishlist_set(self, char, items):
+        """Remplace la wishlist d'un de mes persos (appli) ; partagée au prochain envoi des persos, exportée au jeu."""
+        with self._lock:
+            self._wishlist()[str(char)] = {"t": int(time.time()), "items": self._clean_wish(items)}
+            _save(DATA_PATH, self._data)
+            self._safe_write()
+            return self._wishlists_view()
+
     def _merge_boss_loot(self, sources, t=None):
         """Loots vus sur chaque boss (/tlc en jeu, et la guilde) : {raid: {boss: {itemId: date}}}, réunis (jamais
         effacés). True si quelque chose de nouveau est arrivé ; bossLootT = date de la version (envoi à la guilde)."""
@@ -970,7 +1041,7 @@ class Bridge:
                    # loot (/tlc) : nombre d'attributions par objet dans la base de la guilde
                    "lootCounts": self._loot_counts(), "lootT": remote.now(),
                    # onglet Loots du jeu : attributions de la base (sans infobulles)
-                   "lootDB": self._loot_list(), "bossLoot": self._data.get("bossLoot") or {},
+                   "lootDB": self._loot_list(), "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(),
                    # images de fond des persos (détail de Members) : textures media/chars
                    "charImages": self._char_images(game=True),
                    # spé principale de chaque perso (inscription à l'Event Class Raid-Helper, sinon talents)
@@ -1009,7 +1080,7 @@ class Bridge:
                 "ccomps": self._data.get("ccomps") or {}, "charGone": self._char_gone(),
                 "guildAbs": self._data.get("guildAbs") or {}, "charOwners": self._char_owners(),
                 "mainSpecs": self._main_specs(), "online": self._online(), "lootDB": self._loot_list(),
-                "bossLoot": self._data.get("bossLoot") or {}, "charImages": self._char_images(),
+                "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(), "charImages": self._char_images(),
                 "rhSpecs": remote.rh_specs_by_class(), "rhChannels": self._rh_channels(),
                 "lastChange": self._data.get("lastChange") or 0,
                 "svItems": self._sv.get("items") or {},
@@ -2106,6 +2177,8 @@ class Bridge:
                 continue
             sent.pop(n, None)
             data = dict(sv_chars.get(n) or {})
+            # wishlist du perso : partagée avec lui (les officiers la voient)
+            data["wl"] = list((self._wishlist().get(n) or {}).get("items") or [])
             data.update({"c": c.get("class"), "l": c.get("level") or (roster.get(n) or {}).get("l")})
             sig = _signature(data)
             if marks["charSig"].get(n) != sig:

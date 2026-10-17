@@ -437,6 +437,8 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lclass.on { border-color: var(--hl); }
 .lclass.dim img { opacity: .35; }
 .plist.lscroll { max-height: 60vh; overflow-y: auto; }
+/* liste qui défile elle-même (lockouts de Loots...) : le cadre ne défile pas en plus (sinon deux barres) */
+.picker:has(> .lscroll) { max-height: none; overflow: visible; }
 .plist.lscroll .pl { padding: 0 30px; }
 .pl.pall { display: flex; justify-content: center; }
 /* Loots, vue Boss : barres de raid et de boss dépliables, objets et receveurs */
@@ -452,6 +454,25 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lboss b { font-size: 12px; }
 .lbimg { width: 20px; height: 20px; border-radius: 50%; background-size: cover; flex: none; }
 .lbitem { display: flex; align-items: center; gap: 6px; margin-left: 46px; min-height: 34px; }
+/* Wishlist : étoile des Tables, lignes (obtenu = doré), popup d'ajout */
+.wstar { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--mute); background: none; border: 0; padding: 0; margin-left: -24px; }
+.wstar:hover { color: var(--gold); }
+.wstar.on { color: var(--gold); }
+.wstar svg { width: 16px; height: 16px; }
+.wishes .lbitem { margin-left: 22px; gap: 10px; padding: 0 8px; }
+.wrow.got { background: rgba(255, 196, 60, .2); box-shadow: inset 3px 0 0 var(--gold); }
+.wkind { width: 110px; flex: none; font-weight: 700; }
+.wdate { color: var(--mute); font-size: 11px; width: 90px; flex: none; }
+.wgot { color: var(--gold); font-size: 11px; }
+.wrow .ldel { margin-left: auto; }
+.wphase { margin-top: 10px; }
+.whead { color: var(--mute); font-size: 12px; font-weight: 700; padding: 4px 2px 6px; }
+.wnew { margin-bottom: 6px; grid-template-columns: 30px minmax(0, 1.4fr) minmax(0, 1fr) 120px 64px; }
+.wpop { position: fixed; z-index: 70; width: 230px; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: rgba(23,24,28,.98); border: 1px solid var(--hl); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.wpop[hidden] { display: none; }
+.wph { font-weight: 700; font-size: 12.5px; }
+.wpon { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+.wpon .ldel { margin-left: auto; }
 .lbname { width: 200px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 12px; cursor: default; }
 .lrcs { display: flex; align-items: stretch; overflow-x: auto; }
 .lrc { display: flex; flex-direction: column; justify-content: center; min-width: 110px; padding: 2px 8px; border-left: 1px solid rgba(130, 132, 145, .45); }

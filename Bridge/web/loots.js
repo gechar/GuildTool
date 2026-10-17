@@ -63,10 +63,11 @@ const lootQ = () => ((UI.lootQ || {})[UI.lootTab || "all"] || "").trim();
 const lootTypesOn = () => LOOT_TYPES.map(t => t[0]).filter(k => (UI.lootTypes || {})[k]);
 function renderLootSearch() {
   const tab = UI.lootTab || "all", box = $("#lootSearch");
-  box.hidden = UI.page !== "loots" || tab === "all";
+  // Wishlist : recherche d'un joueur (nom Discord) pour les officiers seulement
+  box.hidden = UI.page !== "loots" || tab === "all" || (tab === "wish" && !isOfficerUser());
   if (box.hidden) return;
   const inp = $("#lootQ");
-  inp.placeholder = L(tab === "role" ? "Players: name, name, …" : "Search an item");
+  inp.placeholder = L(tab === "role" ? "Players: name, name, …" : tab === "wish" ? "Discord name" : "Search an item");
   if (document.activeElement !== inp) inp.value = (UI.lootQ || {})[tab] || "";
   const on = lootTypesOn();
   $("#lootTypeBtn").hidden = tab !== "boss";
@@ -150,6 +151,7 @@ function renderLoots() {
   renderLootSearch();
   if ((UI.lootTab || "all") === "role") return renderLootRoles();
   if (UI.lootTab === "boss") return renderLootBoss();
+  if (UI.lootTab === "wish") return renderLootWish();
   const box = $("#page-loots");
   const list = lootFiltered();
   ensureItems(list.map(r => r.id).filter(Boolean));
@@ -421,7 +423,7 @@ function renderLootBoss() {
           const cnt = n > 1 ? `<span class="lrn" data-tiphtml="${esc(lootRunTip(run.list))}">${n} x</span> ` : "";
           return `<span class="lrc"><small>${disc ? esc(disc) + " · " : ""}${p2(d.getDate())}/${p2(d.getMonth() + 1)}</small><b style="color:${CLASS_COLOR[lootClass(r.to)] || "#fff"}">${cnt}${nameHtml(r.to || "?")}</b></span>`;
         }).join("");
-        html += `<div class="lbitem"><span class="lcic"${x.it.icon ? ` style="background-image:url('${ICON_URL(x.it.icon)}')"` : ""} data-item="${x.id}"></span>`
+        html += `<div class="lbitem">${wishStar(x.id)}<span class="lcic"${x.it.icon ? ` style="background-image:url('${ICON_URL(x.it.icon)}')"` : ""} data-item="${x.id}"></span>`
           + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[x.it.q] || "#fff"}">${esc(lootTrunc(x.it.name || "?", 25))}</span><span class="lrcs">${cells}</span></div>`;
       }
       if (!rows.length) html += `<div class="lbempty">${L("No loot seen on this boss yet.")}</div>`;
@@ -548,3 +550,194 @@ document.addEventListener("click", async e => {
   if (lootEdit && !t.closest(".lto")) { lootEdit = null; renderLoots(); }
   if (lootKindEdit && !t.closest(".lkd")) { lootKindEdit = null; renderLoots(); }
 });
+
+// ---------------------------------------------------------------- Wishlist (par perso, partagée avec le perso)
+// Chacun ajoute des objets à la wishlist de ses persos (objet, perso, roll voulu : comme l'ajout de History) ; les
+// officiers voient celle d'un autre joueur (son nom Discord dans la recherche de la barre). Un titre dépliable par perso ;
+// objet obtenu (attribution à ce perso dans la base) : fond doré, en bas de la liste ; objet d'une phase passée : rangé
+// sous une ligne « Phase X » en bas (un sous-titre par perso). Tables : étoile devant chaque loot (ajout / retrait).
+const WISH_KINDS = ["bis", "upp", "up", "os", "pvp", "mog"];
+const STAR_SVG = on => `<svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+let wishNew = null;      // ligne d'ajout : { id, itemTxt, char, k }
+const wishMine = () => (ST.myChars || []).filter(c => !c.hidden);
+const wishOf = name => (ST.wishlists || {})[name] || [];
+async function wishSave(char, items) {
+  const r = await api().wishlist_set(char, items);
+  if (r && r.ok === false) { toast(r.error, true); return; }
+  ST.wishlists = r;
+  render();
+}
+// phase d'un objet : celle du raid dont la table le contient (null = inconnue, jamais archivé)
+function wishItemPhase(id) {
+  for (const [raid, bosses] of Object.entries(ST.bossLoot || {})) {
+    if (!Object.values(bosses || {}).some(items => items && items[String(id)] !== undefined)) continue;
+    const pi = PHASES.findIndex(p => p.raids.some(r => r.key === raid));
+    if (pi >= 0) return pi;
+  }
+  return null;
+}
+// le perso a reçu l'objet (base des attributions ; anciens noms sans le nom de famille acceptés)
+function wishGot(char, id) {
+  const f = String(char).split(" ")[0];
+  return (ST.lootDB || []).some(r => +r.id === +id && (r.to === char || String(r.to || "").split(" ")[0] === f));
+}
+// persos montrés : les miens, ou (officier) ceux du joueur dont le nom Discord est cherché
+function wishTargets() {
+  const q = lootQ().toLowerCase();
+  if (!q || !isOfficerUser()) return { own: true, chars: wishMine().map(c => ({ name: c.name, class: c.class })) };
+  const units = memberUnits().filter(u => u.discord && !String(u.name).startsWith("~"));
+  const exact = units.filter(u => String(u.discord).toLowerCase() === q);
+  const disc = (exact[0] || units.find(u => String(u.discord).toLowerCase().includes(q)) || {}).discord;
+  return { own: false, who: disc, chars: disc ? units.filter(u => u.discord === disc).map(u => ({ name: u.name, class: u.class })) : [] };
+}
+function wishRow(char, x, own) {
+  const it = itemInfo(x.id), got = wishGot(char, x.id), col = LOOT_KIND_COL[x.k] || "#999ead";
+  const kind = own
+    ? `<select class="lootsel wkind" data-wkind="${esc(char)}|${x.id}" style="color:${col}">${WISH_KINDS.map(k => `<option value="${k}"${k === x.k ? " selected" : ""}>${esc(L(LOOT_KIND[k]))}</option>`).join("")}</select>`
+    : `<b style="color:${col}">${esc(L(LOOT_KIND[x.k] || x.k))}</b>`;
+  return `<div class="lbitem wrow${got ? " got" : ""}"><span class="lcic"${it.icon ? ` style="background-image:url('${ICON_URL(it.icon)}')"` : ""} data-item="${x.id}"></span>`
+    + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${esc(lootTrunc(it.name || "?", 30))}</span>${kind}`
+    + `<span class="wdate">${got ? `<b class="wgot">${esc(L("Obtained"))}</b>` : x.t ? lootDateTxt(x.t).slice(0, 10) : ""}</span>`
+    + (own ? `<button class="ldel" data-wdel="${esc(char)}|${x.id}" data-help="Remove from the wishlist">×</button>` : "") + `</div>`;
+}
+function wishNewRow() {
+  const n = wishNew, it = n.id ? itemInfo(n.id) : null, mine = wishMine();
+  return `<div class="lootrow lnew wnew">
+    <span class="lic"${it && it.icon ? ` style="background-image:url('${ICON_URL(it.icon, "medium")}')"` : ""}></span>
+    <span class="efcombo"><input class="ef" id="wnItem" value="${esc(it ? it.name : n.itemTxt || "")}" placeholder="${esc(L("Item: name, ID or Wowhead link"))}" autocomplete="off"
+      ${it ? ` style="color:${QUALITY_COLOR[it.q] || "#fff"}"` : ""}><span class="eflist" id="wnItemList" hidden></span></span>
+    <select class="lootsel" id="wnChar">${mine.map(c => `<option value="${esc(c.name)}"${c.name === n.char ? " selected" : ""} style="color:${CLASS_COLOR[c.class] || "#fff"}">${esc(c.name)}</option>`).join("")}</select>
+    <select class="lootsel" id="wnKind">${WISH_KINDS.map(k => `<option value="${k}"${k === n.k ? " selected" : ""}>${esc(L(LOOT_KIND[k]))}</option>`).join("")}</select>
+    <span class="lnbtns"><button class="lnok" data-wnsave="1" data-help="Save">✓</button><button class="ldel" data-wncancel="1" data-help="Cancel">×</button></span></div>`;
+}
+function renderLootWish() {
+  const box = $("#page-loots"), T = wishTargets(), cur = UI.phase ?? PHASES.length - 1;
+  UI.wishOpen = UI.wishOpen || {};
+  const ids = [], archived = {};
+  let html = "";
+  if (T.own) html += wishNew ? wishNewRow() : (wishMine().length ? `<button class="lootadd" data-wadd="1" data-help="Add an item to the wishlist of one of your characters">+</button>`
+    : `<div class="empty-list">${L("No character of yours is known yet: log in with Discord and play them once with Guild Tool.")}</div>`);
+  else if (!T.chars.length) html += `<div class="empty-list">${L("No player found with this Discord name.")}</div>`;
+  for (const c of T.chars) {
+    const all = wishOf(c.name).map(x => ({ ...x, ph: wishItemPhase(x.id) }));
+    all.forEach(x => ids.push(x.id));
+    const act = all.filter(x => x.ph === null || x.ph >= cur);
+    all.filter(x => x.ph !== null && x.ph < cur).forEach(x => { ((archived[x.ph] = archived[x.ph] || {})[c.name] = archived[x.ph][c.name] || []).push(x); });
+    // obtenus en bas de la liste
+    act.sort((a, b) => wishGot(c.name, a.id) - wishGot(c.name, b.id) || (a.t || 0) - (b.t || 0));
+    const key = "c:" + c.name, open = UI.wishOpen[key] !== false;
+    html += `<div class="lbar lraid${open ? " open" : ""}" data-wopen="${esc(key)}"><span class="tri"></span><b style="color:${CLASS_COLOR[c.class] || "#fff"}">${nameHtml(c.name)}</b><span class="lbn">${L("{0} items", act.length)}</span></div>`;
+    if (open) html += act.map(x => wishRow(c.name, x, T.own)).join("") || `<div class="lbempty">${L("Nothing wishlisted on this character.")}</div>`;
+  }
+  // phases passées : une ligne par phase, un sous-titre par perso
+  for (const pi of Object.keys(archived).map(Number).sort((a, b) => b - a)) {
+    const key = "p:" + pi, open = !!UI.wishOpen[key];
+    const n = Object.values(archived[pi]).reduce((t, l) => t + l.length, 0);
+    html += `<div class="lbar lraid wphase${open ? " open" : ""}" data-wopen="${esc(key)}"><span class="tri"></span><b>${esc(L("Phase {0}", pi + 1))}</b><span class="lbn">${L("{0} items", n)}</span></div>`;
+    if (!open) continue;
+    for (const [char, list] of Object.entries(archived[pi])) {
+      const k2 = key + ":" + char, o2 = !!UI.wishOpen[k2], cls = (T.chars.find(c => c.name === char) || {}).class;
+      html += `<div class="lbar lboss${o2 ? " open" : ""}" data-wopen="${esc(k2)}"><span class="tri"></span><b style="color:${CLASS_COLOR[cls] || "#fff"}">${nameHtml(char)}</b><span class="lbn">${L("{0} items", list.length)}</span></div>`;
+      if (o2) html += list.map(x => wishRow(char, x, T.own)).join("");
+    }
+  }
+  ensureItems(ids);
+  const head = T.own ? "" : `<div class="whead">${esc(L("Wishlist of {0}", T.who || "?"))}</div>`;
+  box.innerHTML = `<div class="lbosses wishes">${head}${html}</div>`;
+  if (wishNew && !wishNew.id) { const inp = $("#wnItem"); if (inp) inp.focus(); }
+}
+function fillWnItem() {
+  const inp = $("#wnItem"), q = inp.value.trim(), list = $("#wnItemList");
+  const idm = q.match(/item[=:](\d+)/i) || q.match(/^(\d+)$/);
+  let html = "";
+  if (idm) html = `<button data-wnitem="${idm[1]}">${L("Item #{0}", idm[1])}</button>`;
+  else if (q.length >= 2) {
+    const ql = q.toLowerCase(), out = [];
+    for (const [id, name] of lootKnownItems()) if (name && String(name).toLowerCase().includes(ql)) out.push([id, name]);
+    html = out.slice(0, 30).map(([id, name]) => `<button data-wnitem="${id}" style="color:${QUALITY_COLOR[itemInfo(id).q] || "#fff"}">${esc(name)}</button>`).join("");
+  }
+  list.innerHTML = html || `<div class="help">${L(q.length < 2 ? "Type at least 2 letters, an ID or a Wowhead link." : "No item found.")}</div>`;
+  list.hidden = false;
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "wnItem" && wishNew) { wishNew.itemTxt = e.target.value; wishNew.id = null; fillWnItem(); }
+});
+document.addEventListener("change", async e => {
+  if (e.target.id === "wnChar" && wishNew) wishNew.char = e.target.value;
+  if (e.target.id === "wnKind" && wishNew) wishNew.k = e.target.value;
+  const k = e.target.closest && e.target.closest("[data-wkind]");
+  if (k) {
+    const [char, id] = k.dataset.wkind.split("|");
+    await wishSave(char, wishOf(char).map(x => +x.id === +id ? { ...x, k: k.value } : x));
+  }
+});
+document.addEventListener("click", async e => {
+  if (UI.page !== "loots") return;
+  let el;
+  if ((el = e.target.closest("[data-wopen]"))) {
+    const k = el.dataset.wopen;
+    UI.wishOpen = UI.wishOpen || {};
+    UI.wishOpen[k] = k.startsWith("c:") ? UI.wishOpen[k] === false : !UI.wishOpen[k];
+    renderLoots(); return;
+  }
+  if (e.target.closest("[data-wadd]")) { const m = wishMine(); wishNew = { id: null, itemTxt: "", char: m[0] && m[0].name, k: "bis" }; renderLoots(); return; }
+  if (e.target.closest("[data-wncancel]")) { wishNew = null; renderLoots(); return; }
+  if ((el = e.target.closest("[data-wnitem]"))) { wishNew.id = +el.dataset.wnitem; wishNew.itemTxt = ""; renderLoots(); return; }
+  if (e.target.closest("[data-wnsave]")) {
+    const n = wishNew;
+    if (!n || !n.id || !n.char) { toast(L("Choose an item and a character."), true); return; }
+    wishNew = null;
+    await wishSave(n.char, wishOf(n.char).filter(x => +x.id !== +n.id).concat([{ id: n.id, k: n.k || "bis", t: now() }]));
+    return;
+  }
+  if ((el = e.target.closest("[data-wdel]"))) {
+    const [char, id] = el.dataset.wdel.split("|");
+    await wishSave(char, wishOf(char).filter(x => +x.id !== +id));
+    return;
+  }
+});
+
+// Tables : étoile devant chaque loot (pleine si l'objet est dans la wishlist d'un de mes persos) ; clic = popup
+// (perso, roll, Ajouter ; entrées existantes retirables)
+const wishHasMine = id => wishMine().some(c => wishOf(c.name).some(x => +x.id === +id));
+function wishStar(id) {
+  return `<button class="wstar${wishHasMine(id) ? " on" : ""}" data-wstar="${id}" data-help="Wishlist">${STAR_SVG(wishHasMine(id))}</button>`;
+}
+function openWishPop(id, anchor) {
+  const mine = wishMine();
+  if (!mine.length) { toast(L("No character of yours is known yet: log in with Discord and play them once with Guild Tool."), true); return; }
+  let p = $("#wishPop");
+  if (!p) { p = document.createElement("div"); p.id = "wishPop"; p.className = "wpop"; document.body.appendChild(p); }
+  const it = itemInfo(id), have = mine.flatMap(c => wishOf(c.name).filter(x => +x.id === +id).map(x => ({ c, x })));
+  p.dataset.item = id;
+  p.innerHTML = `<div class="wph" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${esc(it.name || "?")}</div>
+    ${have.map(h => `<div class="wpon"><b style="color:${CLASS_COLOR[h.c.class] || "#fff"}">${esc(h.c.name)}</b><span style="color:${LOOT_KIND_COL[h.x.k] || "#999"}">${esc(L(LOOT_KIND[h.x.k]))}</span><button class="ldel" data-wpdel="${esc(h.c.name)}">×</button></div>`).join("")}
+    <select class="lootsel" id="wpChar">${mine.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join("")}</select>
+    <select class="lootsel" id="wpKind">${WISH_KINDS.map(k => `<option value="${k}">${esc(L(LOOT_KIND[k]))}</option>`).join("")}</select>
+    <button class="btn pri" data-wpadd="1">${esc(L("Add to wishlist"))}</button>`;
+  const r = anchor.getBoundingClientRect();
+  p.hidden = false;
+  p.style.left = Math.min(innerWidth - p.offsetWidth - 8, r.right + 6) + "px";
+  p.style.top = Math.min(innerHeight - p.offsetHeight - 8, r.top - 4) + "px";
+}
+document.addEventListener("click", async e => {
+  const p = $("#wishPop");
+  let el;
+  if ((el = e.target.closest && e.target.closest("[data-wstar]"))) { e.stopPropagation(); openWishPop(+el.dataset.wstar, el); return; }
+  if (!p || p.hidden) return;
+  if (!e.target.closest("#wishPop")) { p.hidden = true; return; }
+  const id = +p.dataset.item;
+  if (e.target.closest("[data-wpadd]")) {
+    const char = $("#wpChar").value, k = $("#wpKind").value;
+    p.hidden = true;
+    await wishSave(char, wishOf(char).filter(x => +x.id !== id).concat([{ id, k, t: now() }]));
+    toast(L("Added to the wishlist of {0}.", char));
+    return;
+  }
+  if ((el = e.target.closest("[data-wpdel]"))) {
+    const char = el.dataset.wpdel;
+    p.hidden = true;
+    await wishSave(char, wishOf(char).filter(x => +x.id !== id));
+  }
+}, true);
+document.addEventListener("keydown", e => { const p = $("#wishPop"); if (e.key === "Escape" && p && !p.hidden) p.hidden = true; });
