@@ -424,13 +424,16 @@ document.addEventListener("click", async e => {
 });
 
 // Autofill (miroir de ns:Autofill) : compos de la semaine (ou celles de l'event + raid de la compo sélectionnée), par groupe
-// (event, raid) dans l'ordre chronologique. Un perso n'est jamais dans deux compos du même raid ; un joueur peut avoir
-// plusieurs persos dans des compos du même raid, mais jamais deux persos sur le même event (même horaire).
+// (event, raid) dans l'ordre chronologique ; raids 10 et 40 seulement s'ils sont Main (pas communautaires), un raid 40
+// rempli comme un raid 20 pour l'instant (20 places, groupes 1 à 4). Un perso n'est jamais dans deux compos du même
+// raid ; un joueur jamais deux persos dans le même raid d'un même event (même horaire), mais il peut faire le raid 20
+// puis le raid 10 du même event.
 // Les joueurs déjà placés restent ; buffsOnly (« Autofill Buffs ») : ajoute seulement ceux qui apportent des buffs / debuffs.
 function autofill(buffsOnly) {
   const all = weekComps(), sel = selected(), groups = new Map();
   for (const comp of all) {
     if (!comp.event || !canEditComp(comp) || (sel && !(comp.event === sel.event && comp.raid === sel.raid))) continue;
+    if (comp.commu && +((raidByKey(comp.raid) || {}).size) !== 20) continue;
     const k = comp.event + ":" + comp.raid;
     if (!groups.has(k)) groups.set(k, { event: comp.event, raid: comp.raid, comps: [] });
     groups.get(k).comps.push(comp);
@@ -441,7 +444,7 @@ function autofill(buffsOnly) {
   const pkOf = u => u.tag || u.uid || u.name;
   const mark = (comp, name) => {
     (used[comp.raid] = used[comp.raid] || new Set()).add(name);
-    if (comp.event) (busy[comp.event] = busy[comp.event] || new Set()).add(pkOf(unitFor(name)));
+    if (comp.event) { const bk = comp.event + ":" + comp.raid; (busy[bk] = busy[bk] || new Set()).add(pkOf(unitFor(name))); }
   };
   // déjà pris : tous les joueurs déjà placés (Autofill et Autofill Buffs complètent, ne remplacent pas)
   for (const comp of all) Object.values(comp.c).forEach(n => n && mark(comp, n));
@@ -450,18 +453,20 @@ function autofill(buffsOnly) {
     const raid = raidByKey(g.raid), seen = new Set(), cands = [];
     for (const u of U.signed) {
       const pk = pkOf(u);
-      if (u.events.has(g.event) && !(used[g.raid] || new Set()).has(u.name) && !(busy[g.event] || new Set()).has(pk) && !seen.has(pk)) {
+      if (u.events.has(g.event) && !(used[g.raid] || new Set()).has(u.name) && !(busy[g.event + ":" + g.raid] || new Set()).has(pk) && !seen.has(pk)) {
         seen.add(pk); cands.push(u);
       }
     }
     total += cands.length;
-    const current = g.comps.map(comp => Object.values(comp.c).filter(Boolean).map(n => compUnit(comp, n)));
-    const plan = afPlan(cands, raid.size, current, buffsOnly);
+    // raid 40 : rempli comme un raid 20 pour l'instant (20 premières places)
+    const size = +raid.size === 40 ? 20 : +raid.size;
+    const current = g.comps.map(comp => Object.entries(comp.c).filter(([s, n]) => n && +s <= size).map(([, n]) => compUnit(comp, n)));
+    const plan = afPlan(cands, size, current, buffsOnly);
     g.comps.forEach((comp, i) => {
       // nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
       const bySlot = {};
       for (const [s, n] of Object.entries(comp.c)) if (n) bySlot[s] = compUnit(comp, n);
-      const added = afPlaceNew(bySlot, (plan.comps[i] || []).slice(current[i].length), raid.size, plan.prefs);
+      const added = afPlaceNew(bySlot, (plan.comps[i] || []).slice(current[i].length), size, plan.prefs);
       for (const [s, u] of Object.entries(added)) {
         comp.c[s] = u.name; mark(comp, u.name); placed++;
         if (comp.ph) delete comp.ph[s];

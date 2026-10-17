@@ -114,8 +114,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   nouveaux venus placés par `afPlaceNew` / `placeNew` (ordre placeRank, case libre du groupe voulu). Groupes (`afGroups` / `groupsOf`, `afFreeSlot` pour Autofill Buffs) : groupes
   de l'étape, sinon heals G4, Shadow / Balance G4 > 3, tanks G1, mêlées et chasseurs G2 > 1, casters G3 > 4 (sans
   Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts ; raid 10 : G3 -> 1, G4 -> 2 ; raid 40 : + G5-8.
-  Un perso jamais dans deux compos du même raid (`used[raid]`), un joueur jamais deux persos sur le même event
-  (`busy[event]`). « Autofill Buffs » : phase buffs seule, joueurs déjà placés gardés, nouveaux dans une case libre
+  Un perso jamais dans deux compos du même raid (`used[raid]`), un joueur jamais deux persos dans le même raid d'un
+  même event (`busy["event:raid"]`, depuis le 2026-10-17 : avant, `busy[event]` empêchait de remplir le raid 10 / 40
+  lié au même event Main que le raid 20). Raids 10 et 40 complétés seulement s'ils sont Main (appli : `comp.commu`
+  exclu hors raid 20) ; raid 40 rempli comme un raid 20 pour l'instant (taille 20, cases 1-20, groupes 1-4). « Autofill Buffs » : phase buffs seule, joueurs déjà placés gardés, nouveaux dans une case libre
   de leur groupe voulu. Test JS = Lua (placement compris) : scratchpad 6600ab14…/t_autofill.js. Boutons : Autofill
   Buffs | Autofill | Clear (balai), largeurs proportionnelles au texte.
 - **Mentions** : `<@userId>` notifie vraiment ; `@tag` sinon. En jeu : fenêtre de copie (Ctrl+C).

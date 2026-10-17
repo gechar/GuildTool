@@ -288,8 +288,10 @@ end
 ns.AutofillGroups = function(members, size, prefs) return placeNew({}, members, size, prefs) end
 
 -- Autofill de la semaine : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un
--- event, par groupe (event, raid) dans l'ordre chronologique. Un perso n'est jamais dans deux compos du même raid ; un
--- joueur peut avoir plusieurs persos dans des compos du même raid, jamais deux sur le même event (même horaire).
+-- event, par groupe (event, raid) dans l'ordre chronologique (en jeu : compos Main seulement) ; un raid 40 est rempli
+-- comme un raid 20 pour l'instant (20 places, groupes 1 à 4). Un perso n'est jamais dans deux compos du même raid ; un
+-- joueur jamais deux persos dans le même raid d'un même event (même horaire), mais il peut faire le raid 20 puis le
+-- raid 10 du même event.
 -- Les joueurs déjà placés restent ; buffsOnly (« Autofill Buffs ») : ajoute seulement ceux qui apportent des buffs / debuffs.
 function ns:Autofill(buffsOnly)
     if not self:CanEdit() then return end   -- membre sans droits d'officier
@@ -317,8 +319,9 @@ function ns:Autofill(buffsOnly)
         used[comp.raid] = used[comp.raid] or {}
         used[comp.raid][name] = true
         if comp.event then
-            busy[comp.event] = busy[comp.event] or {}
-            busy[comp.event][pkOf(self:UnitFor(name))] = true
+            local bk = comp.event .. ":" .. comp.raid
+            busy[bk] = busy[bk] or {}
+            busy[bk][pkOf(self:UnitFor(name))] = true
         end
     end
     -- déjà pris : tous les joueurs déjà placés (Autofill et Autofill Buffs complètent, ne remplacent pas)
@@ -331,7 +334,7 @@ function ns:Autofill(buffsOnly)
     for _, g in ipairs(list) do
         local raid = self:RaidByKey(g.raid)
         local seen, cands = {}, {}
-        local u_, b_ = used[g.raid] or {}, busy[g.event] or {}
+        local u_, b_ = used[g.raid] or {}, busy[g.event .. ":" .. g.raid] or {}
         for _, u in ipairs(signed) do
             local pk = pkOf(u)
             if u.events[g.event] and not u_[u.name] and not b_[pk] and not seen[pk] then
@@ -340,24 +343,26 @@ function ns:Autofill(buffsOnly)
             end
         end
         total = total + #cands
+        -- raid 40 : rempli comme un raid 20 pour l'instant (20 premières places)
+        local size = raid.size == 40 and 20 or raid.size
         local current = {}
         for i, comp in ipairs(g.comps) do
             current[i] = {}
-            for s = 1, raid.size do
+            for s = 1, size do
                 local n = comp.c[s]
                 if type(n) == "string" then current[i][#current[i] + 1] = self:CompUnit(comp, n) end
             end
         end
-        local plan, prefs = ns.AutofillPlan(cands, raid.size, current, buffsOnly)
+        local plan, prefs = ns.AutofillPlan(cands, size, current, buffsOnly)
         for i, comp in ipairs(g.comps) do
             -- nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
             local bySlot, newcomers = {}, {}
-            for s = 1, raid.size do
+            for s = 1, size do
                 if type(comp.c[s]) == "string" then bySlot[s] = self:CompUnit(comp, comp.c[s]) end
             end
             local members = plan[i] or {}
             for j = #current[i] + 1, #members do newcomers[#newcomers + 1] = members[j] end
-            for s, u in pairs(placeNew(bySlot, newcomers, raid.size, prefs)) do
+            for s, u in pairs(placeNew(bySlot, newcomers, size, prefs)) do
                 comp.c[s] = u.name
                 mark(comp, u.name)
                 placed = placed + 1
