@@ -108,7 +108,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   rôle (avant : 3 heals déjà pris -> paladin Holy refusé dans une compo 10, 2e paladin donné à la 1re). Parmi les
   persos possibles (`tier`) : rôle encore nécessaire (tank / heal sous le minimum) > dps > tank / heal en surplus
   (heals jusqu'à 1,5 x) > n'importe lequel ; à égalité le statut. Toujours une place laissée pour 1 tank et 1 heal
-  minimum (`fits`). L'interprétation « 2e Mana Tide (1er chaman, sans condition, raid) » = Strength of Earth + Flametongue (seuls
+  minimum (`fits`). Puis RÉSOLUTION DES CONFLITS (`afRepair` / `repair`, Autofill Buffs : après les étapes ; Autofill :
+  après les tanks / heals requis) : priorités = 1 tank, 1 heal, puis les étapes dans l'ordre ; on applique le
+  déplacement (vers une compo qui a de la place) ou l'échange de deux persos qui améliore le plus le nombre de compos
+  satisfaisant chaque priorité, comparé priorité par priorité, tant qu'il y en a un ; puis les étapes de nouveau
+  (réserve). Cas réel du 03/10 (4 compos de 10) : le paladin Protection d'une compo à 2 tanks passe dans la compo sans
+  tank ni paladin, la 1re garde Kings avec le Retribution. Test : scratchpad roster_0310.json (REAL_ROSTER). L'interprétation « 2e Mana Tide (1er chaman, sans condition, raid) » = Strength of Earth + Flametongue (seuls
   totems de raid absents de la liste de l'utilisateur). Puis (Autofill seulement) tanks / heals requis niveau par
   niveau (1 tank puis 1 heal dans chaque compo, puis le 2e de chaque...), dps, surplus
   en équilibrant d'abord les CLASSES entre les compos, puis les présences incertaines (Late / Tentative / Bench d'une

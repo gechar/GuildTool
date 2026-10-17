@@ -54,6 +54,40 @@ const AF_STEPS = [
 const afUnsure = u => u.status === "late" || u.status === "tentative" || u.status === "bench";
 // comparaison lexicographique de deux listes de nombres
 function afLess(a, b) { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; }
+// Résolution des conflits entre compos : priorités = 1 tank et 1 heal minimum, puis les étapes de buffs dans l'ordre.
+// On cherche le déplacement (perso d'une compo vers une autre qui a de la place) ou l'échange (deux persos) qui améliore
+// le plus le nombre de compos satisfaisant chaque priorité, comparé priorité par priorité (une compo qui gagne un tank
+// vaut plus que tous les buffs perdus ailleurs) ; on recommence tant qu'un échange améliore.
+const AF_ROLE_STEPS = [
+  { need: c => !c.some(u => afRoleKey(u) === "Tank") },
+  { need: c => !c.some(u => afRoleKey(u) === "Healer") },
+];
+function afRepair(bal, size) {
+  const steps = AF_ROLE_STEPS.concat(AF_STEPS);
+  const sat = c => steps.map(st => st.need(c) ? 0 : 1);
+  const better = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; };
+  for (let guard = 0; guard < 60; guard++) {
+    const base = bal.map(sat), zero = steps.map(() => 0);
+    let best = null, bestD = zero;
+    const consider = (ci, di, u, v, cNew, dNew) => {
+      const a = sat(cNew), b = sat(dNew);
+      const delta = steps.map((_, j) => a[j] + b[j] - base[ci][j] - base[di][j]);
+      if (better(delta, bestD)) { best = { ci, di, u, v }; bestD = delta; }
+    };
+    bal.forEach((c, ci) => bal.forEach((d, di) => {
+      if (ci === di) return;
+      for (const u of d) {
+        const dA = d.filter(x => x !== u);
+        if (c.length < size) consider(ci, di, u, null, c.concat([u]), dA);
+        for (const v of c) consider(ci, di, u, v, c.filter(x => x !== v).concat([u]), dA.concat([v]));
+      }
+    }));
+    if (!best) return;
+    const c = bal[best.ci], d = bal[best.di];
+    d.splice(d.indexOf(best.u), 1); c.push(best.u);
+    if (best.v) { c.splice(c.indexOf(best.v), 1); d.push(best.v); }
+  }
+}
 // tri stable par clé numérique
 const afSort = (list, key) => list.map((u, i) => [u, i]).sort((a, b) => key(a[0]) - key(b[0]) || a[1] - b[1]).map(x => x[0]);
 
@@ -86,7 +120,7 @@ function afPlan(candidates, size, comps, buffsOnly) {
     if (rk === "Dps" && n < roleCap.Dps) return 1;
     return n < buffCap[rk] ? 2 : 3;
   };
-  for (const step of AF_STEPS) {
+  const applySteps = () => { for (const step of AF_STEPS) {
     bal.forEach((c, ci) => {
       if (c.length >= size || !step.need(c)) return;
       const n = step.opts.length, first = step.split ? Math.min(ci, n - 1) : 0;
@@ -101,7 +135,9 @@ function afPlan(candidates, size, comps, buffsOnly) {
         break;
       }
     });
-  }
+  } };
+  applySteps();
+  if (buffsOnly) { afRepair(bal, size); applySteps(); }
   if (!buffsOnly) {
     // 3a. tanks et heals requis, niveau par niveau : 1 tank puis 1 heal dans chaque compo, puis le 2e de chaque, etc.
     for (let lvl = 1; lvl <= Math.max(AF_TANKS, hReq); lvl++) {
@@ -114,6 +150,9 @@ function afPlan(candidates, size, comps, buffsOnly) {
         }
       }
     }
+    // conflits (tank / heal manquant, buff pris ailleurs) : échanges entre compos, puis étapes de nouveau (réserve)
+    afRepair(bal, size);
+    applySteps();
     // 3b. dps puis tanks / heals en surplus : rôle sous son plafond, puis le moins de persos de sa classe, puis (présence
     //     incertaine) le moins de persos de sa classe incertains, puis la compo la moins remplie
     const order = pool.filter(u => afRoleKey(u) === "Dps").concat(pool.filter(u => afRoleKey(u) !== "Dps"));

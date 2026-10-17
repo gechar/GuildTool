@@ -120,6 +120,68 @@ local function removeFrom(list, u)
     for i, x in ipairs(list) do if x == u then table.remove(list, i) return end end
 end
 
+-- Résolution des conflits entre compos (= afRepair) : priorités = 1 tank et 1 heal minimum, puis les étapes de buffs
+-- dans l'ordre. Déplacement (vers une compo qui a de la place) ou échange de deux persos qui améliore le plus le nombre de
+-- compos satisfaisant chaque priorité, comparé priorité par priorité ; on recommence tant qu'un échange améliore.
+local REPAIR_STEPS = {
+    { need = function(c) return not any(c, function(u) return roleKey(u) == "Tank" end) end },
+    { need = function(c) return not any(c, function(u) return roleKey(u) == "Healer" end) end },
+}
+for _, st in ipairs(STEPS) do REPAIR_STEPS[#REPAIR_STEPS + 1] = st end
+local function satOf(c)
+    local v = {}
+    for j, st in ipairs(REPAIR_STEPS) do v[j] = st.need(c) and 0 or 1 end
+    return v
+end
+local function without(list, x)
+    local out = {}
+    for _, y in ipairs(list) do if y ~= x then out[#out + 1] = y end end
+    return out
+end
+local function plus(list, x)
+    local out = copy(list)
+    out[#out + 1] = x
+    return out
+end
+local function repair(bal, size)
+    local nst = #REPAIR_STEPS
+    for _ = 1, 60 do
+        local base = {}
+        for i, c in ipairs(bal) do base[i] = satOf(c) end
+        local best, bestD = nil, {}
+        for j = 1, nst do bestD[j] = 0 end
+        local function consider(ci, di, u, v, cNew, dNew)
+            local a, b, delta = satOf(cNew), satOf(dNew), {}
+            for j = 1, nst do delta[j] = a[j] + b[j] - base[ci][j] - base[di][j] end
+            for j = 1, nst do
+                if delta[j] ~= bestD[j] then
+                    if delta[j] > bestD[j] then best, bestD = { ci = ci, di = di, u = u, v = v }, delta end
+                    return
+                end
+            end
+        end
+        for ci, c in ipairs(bal) do
+            for di, d in ipairs(bal) do
+                if ci ~= di then
+                    for _, u in ipairs(d) do
+                        local dA = without(d, u)
+                        if #c < size then consider(ci, di, u, nil, plus(c, u), dA) end
+                        for _, v in ipairs(c) do consider(ci, di, u, v, plus(without(c, v), u), plus(dA, v)) end
+                    end
+                end
+            end
+        end
+        if not best then return end
+        local c, d = bal[best.ci], bal[best.di]
+        removeFrom(d, best.u)
+        c[#c + 1] = best.u
+        if best.v then
+            removeFrom(c, best.v)
+            d[#d + 1] = best.v
+        end
+    end
+end
+
 -- comps = membres déjà placés de chaque compo (ordre chronologique) ; buffsOnly = « Autofill Buffs »
 -- -> membres de chaque compo (déjà placés d'abord), prefs = { [perso] = groupes voulus }
 function ns.AutofillPlan(candidates, size, comps, buffsOnly)
@@ -149,6 +211,9 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
         if rk == "Dps" and n < roleCap.Dps then return 1 end
         return n < buffCap[rk] and 2 or 3
     end
+    local bal = {}
+    for i = 1, math.min(k, #out) do bal[i] = out[i] end
+    local function applySteps()
     for _, step in ipairs(STEPS) do
         for ci = 1, math.min(k, #out) do
             local c = out[ci]
@@ -176,6 +241,9 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
             end
         end
     end
+    end
+    applySteps()
+    if buffsOnly then repair(bal, size) applySteps() end
     if not buffsOnly then
         -- 3a. tanks et heals requis, niveau par niveau : 1 tank puis 1 heal dans chaque compo, puis le 2e de chaque, etc.
         for lvl = 1, math.max(TANKS, hReq) do
@@ -192,6 +260,9 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
                 end
             end
         end
+        -- conflits (tank / heal manquant, buff pris ailleurs) : échanges entre compos, puis étapes de nouveau (réserve)
+        repair(bal, size)
+        applySteps()
         -- 3b. dps puis tanks / heals en surplus : rôle sous son plafond, puis le moins de persos de sa classe, puis
         --     (présence incertaine) le moins de persos de sa classe incertains, puis la compo la moins remplie
         local order = filter(pool, function(u) return roleKey(u) == "Dps" end)
