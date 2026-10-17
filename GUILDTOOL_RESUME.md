@@ -68,8 +68,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
 - **« already in »** : un autre perso du joueur est dans une compo du même raid ET du même event de la semaine.
 - **« locked » / cadenas** : le perso est dans deux compos du même raid la même semaine ; clic = défilement + surbrillance 2 s.
 - **Buffs** (Data.lua = web/data.js, depuis 2.27.0) : de groupe = Tranquil Air, Mana Spring (chaman), Mana Tide (chaman
-  Restoration), Vampiric Embrace (prêtre Shadow). De raid (toute la compo) = Arcane Brilliance, Gift of the Wild,
-  Fortitude, Spirit (Discipline), Shadow Protection, Battle Shout, Trueshot Aura (chasseur Beastmastery / Survival,
+  Restoration), Vampiric Embrace et Dark Inspiration (prêtre Shadow). De raid (toute la compo) = Arcane Brilliance, Gift of the Wild,
+  Fortitude, Spirit (tout prêtre), Battle Shout, Trueshot Aura (chasseur Beastmastery / Survival,
   CACHÉE sinon : `hideOff`), Leader of the Pack (Feral / Guardian), Moonkin Aura, Windfury, Grace of Air, Strength of
   Earth, Flametongue (tout chaman), Salvation (dès un paladin, en plus des blessings) puis une Greater Blessing par
   paladin : Kings, Might, Wisdom, Light. Debuffs (`RAID_DEBUFFS`, `RaidDebuffs` / `raidDebuffs` -> {on, alt, effect}) :
