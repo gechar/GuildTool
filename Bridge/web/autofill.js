@@ -31,6 +31,7 @@ const AF_STEPS = [
   { need: c => afCount(c, afC("SHAMAN")) < 3, opts: [{ t: afC("SHAMAN"), g: [2] }] },                      // Tranquil Air + Mana Spring
   { need: c => afCount(c, afC("SHAMAN")) < 4, opts: [{ t: afC("SHAMAN"), g: [3] }] },                      // Tranquil Air + Mana Spring
   { need: c => !c.some(afC("PRIEST")), opts: [{ t: afC("PRIEST"), g: [4, 3] }] },                          // Fortitude + Spirit
+  { need: c => !c.some(afS("PRIEST", "Shadow")), opts: [{ t: afS("PRIEST", "Shadow"), g: [4, 3] }] },      // Dark Inspiration + Vampiric Embrace (groupe)
   { need: c => !c.some(afC("DRUID")), opts: [{ t: afC("DRUID"), g: u => u.spec === "Restoration" ? [4, 3] : null }] }, // Gift of the Wild
   { need: c => !c.some(afC("MAGE")), opts: [{ t: afC("MAGE"), g: [3, 4, 2] }] },                           // Arcane Brilliance
   { need: c => !c.some(afC("WARLOCK")), opts: [{ t: afC("WARLOCK"), g: [3, 4, 2] }] },                     // Curse of the Elements

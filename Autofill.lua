@@ -69,7 +69,7 @@ end
 -- (t) et groupes voulus (g : liste, fonction du perso, ou nil = groupe par défaut) ; split = options « ou » réparties
 local WAR, SHA, PRI, DRU, MAG, LOCK, ROG, HUN, PAL = isC("WARRIOR"), isC("SHAMAN"), isC("PRIEST"), isC("DRUID"), isC("MAGE"),
     isC("WARLOCK"), isC("ROGUE"), isC("HUNTER"), isC("PALADIN")
-local FERALS, BAL, RSHAM = isS("DRUID", "Feral", "Guardian"), isS("DRUID", "Balance"), isS("SHAMAN", "Restoration")
+local FERALS, BAL, RSHAM, SPRI = isS("DRUID", "Feral", "Guardian"), isS("DRUID", "Balance"), isS("SHAMAN", "Restoration"), isS("PRIEST", "Shadow")
 local STEPS = {
     { need = function(c) return not any(c, WAR) end, opts = { { t = WAR } } },                                  -- Battle Shout (+ Sunder)
     { need = function(c) return not any(c, FERALS) end,                                                         -- Leader of the Pack
@@ -81,6 +81,7 @@ local STEPS = {
     { need = function(c) return count(c, SHA) < 3 end, opts = { { t = SHA, g = { 2 } } } },                     -- Tranquil Air + Mana Spring
     { need = function(c) return count(c, SHA) < 4 end, opts = { { t = SHA, g = { 3 } } } },                     -- Tranquil Air + Mana Spring
     { need = function(c) return not any(c, PRI) end, opts = { { t = PRI, g = { 4, 3 } } } },                    -- Fortitude + Spirit
+    { need = function(c) return not any(c, SPRI) end, opts = { { t = SPRI, g = { 4, 3 } } } },                  -- Dark Inspiration + Vampiric Embrace (groupe)
     { need = function(c) return not any(c, DRU) end,                                                            -- Gift of the Wild
       opts = { { t = DRU, g = function(u) return u.spec == "Restoration" and { 4, 3 } or nil end } } },
     { need = function(c) return not any(c, MAG) end, opts = { { t = MAG, g = { 3, 4, 2 } } } },                 -- Arcane Brilliance

@@ -49,7 +49,7 @@ const GROUP_BUFFS = [
   { key: "MS", icon: "spell_nature_manaregentotem", name: "Mana Spring Totem", effect: "Restores mana every 2 sec", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "MTT", icon: "spell_frost_summonwaterelemental", name: "Mana Tide Totem", effect: "Restores mana to the party", provider: "Restoration Shaman", test: isSpec("SHAMAN", "Restoration") },
   { key: "VE", icon: "spell_shadow_unsummonbuilding", name: "Vampiric Embrace", effect: "Heals the party from Shadow damage", provider: "Shadow Priest", test: isSpec("PRIEST", "Shadow") },
-  { key: "DI", icon: "spell_warlock_demonsoul", name: "Dark Inspiration", effect: "Party buff (Shadow Priest)", provider: "Shadow Priest", test: isSpec("PRIEST", "Shadow") },
+  { key: "DI", icon: "spell_warlock_demonsoul", name: "Dark Inspiration", effect: "+15% Spirit for the party (Mind Blast, Mind Flay)", provider: "Shadow Priest (talent)", test: isSpec("PRIEST", "Shadow") },
 ];
 // buffs de raid (toute la compo). paladins = nombre de paladins requis : Salvation dès un paladin, puis une Greater
 // Blessing par paladin dans cet ordre. hideOff = caché (pas grisé) quand absent.

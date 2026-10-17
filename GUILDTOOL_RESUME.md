@@ -100,7 +100,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   suivante (compo qui l'a déjà = sautée) : Battle Shout (guerrier), Leader of the Pack (druide Feral / Guardian : tank
   G1, dps G2), Moonkin (G3 > 4), Mana Tide (chaman Resto, G4), 1er chaman (Strength of Earth, Flametongue, Windfury :
   G4 > 1 > 2 > 3), 2e chaman (Grace of Air : G1 > 4 > 2 > 3), 3e chaman (Tranquil Air + Mana Spring : G2), 4e (G3),
-  prêtre (Fortitude + Spirit : G4 > 3), druide (Gift of the Wild ; Resto G4 > 3), mage (G3 > 4 > 2), démoniste
+  prêtre (Fortitude + Spirit : G4 > 3), prêtre Shadow (Dark Inspiration + Vampiric Embrace, buffs de groupe :
+  G4 > 3 ; ajouté le 2026-10-17, absent de la liste de l'utilisateur, sans lui le Shadow n'était jamais pris), druide (Gift of the Wild ; Resto G4 > 3), mage (G3 > 4 > 2), démoniste
   (G3 > 4 > 2), Sunder (guerrier OU voleur : `split`, la 1re compo prend la 1re option, les suivantes les autres),
   Faerie Fire (druide Balance > Guardian > Feral > Resto), Purge (chaman OU prêtre, split), chasseur (Tranquilizing
   Shot), paladins 1 à 4 (Kings + Salvation, Might, Wisdom, Light). Parmi les persos possibles : tanks / heals d'abord,
@@ -1077,7 +1078,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     aussi l'addon. Test : scratchpad (dossier neuf avec seulement WowClassic.exe -> addon 2.27.2 installé).
   - Autofill / Autofill Buffs réécrits selon les règles de l'utilisateur (étapes, groupes : voir Règles métier >
     Autofill). Buffs : Prayer of Shadow Protection retiré ; Prayer of Spirit = tout prêtre ; « Dark Inspiration »
-    (sort 1326159, icône spell_warlock_demonsoul) = buff de groupe du prêtre Shadow.
+    (sort 1326159, icône spell_warlock_demonsoul) = buff de groupe du prêtre Shadow : TALENT (+15 % d'Esprit pour
+    le groupe 10 s après Mind Blast / Mind Flay complet, wowhead.com/forever/spell=1326159).
   - Members (appli et jeu) : colonne Professions de largeur fixe (220 px) juste après Attendance (appli : grille
     `.mhead, .mrow` ; jeu : `COL[6]`), elle était centrée sur tout le reste de la ligne, trop loin à droite.
 
