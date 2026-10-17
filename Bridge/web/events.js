@@ -43,9 +43,17 @@ function eventCompsHtml(ev) {
       groups.push(`<div class="mgrp"><div class="mgh">${esc(L("Group"))} ${g + 1}</div>${rows}</div>`);
     }
     // cadre avec l'image thématique du raid (comme dans Raid Comps)
-    return `<div class="mcomp s${size}" style="--bg-img:${r.bg ? `url('${r.bg}')` : "none"}"><div class="mct">${esc(r.name || "?")}</div><div class="mcg">${groups.join("")}</div></div>`;
+    return `<div class="mcomp s${size}" style="--bg-img:${r.bg ? `url('${r.bg}')` : "none"}"><div class="mct"><span>${esc(r.name || "?")}</span><button class="mcasg" data-evassign="${c.id}" data-help="Open the assigns of this comp">${ASSIGN_SVG}<span>${esc(L("Assigns"))}</span></button></div><div class="mcg">${groups.join("")}</div></div>`;
   }).join("")}</div>`;
 }
+// bouton « Assigns » d'une compo de la fenêtre d'event : ferme la fenêtre et ouvre la page d'assigns de la compo
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-evassign]");
+  if (!b) return;
+  e.stopPropagation();
+  closeEvWin();
+  openAssigns(b.dataset.evassign);
+}, true);
 function removeEvWin() { const w = $("#evWin"); if (w) w.remove(); }
 function closeEvWin() { rememberEventWin(); evw = null; removeEvWin(); }
 function evWinShell(title, body) {

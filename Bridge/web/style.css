@@ -285,12 +285,18 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .evwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 360px; max-height: calc(100vh - 60px); z-index: 60; }
 /* compos de l'event (fenêtre d'inscription) : hauteur de 2 groupes + écart, seule cette zone défile ; raid 20 / 40 sur
    toute la largeur (groupes 2 par 2), raids 10 côte à côte ; groupes simplifiés (titre + noms, sans buffs) */
-.evcomps { flex: none; height: 282px; overflow-y: auto; margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; align-content: start; }
+/* lignes à la hauteur de leur contenu (max-content) : les compos défilent entières au lieu d'être écrasées */
+.evcomps { flex: none; height: 282px; overflow-y: auto; margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 10px 8px; align-content: start; }
 .mcomp { min-width: 0; position: relative; padding: 5px; border: 1px solid var(--border); overflow: hidden; }
 .mcomp::before { content: ""; position: absolute; inset: 0; background: var(--bg-img) center / cover no-repeat; opacity: var(--comp-alpha, .3); pointer-events: none; }
 .mcomp > * { position: relative; }
 .mcomp.s20, .mcomp.s40 { grid-column: span 2; }
-.mcomp .mct { font-weight: 700; font-size: 12px; color: #fff; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcomp .mct { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; color: #fff; margin-bottom: 3px; white-space: nowrap; min-width: 0; }
+.mcomp .mct > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* bouton Assigns en haut à droite du cadre */
+.mcasg { flex: none; display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid var(--border); background: rgba(var(--input-rgb), .85); color: #fff; font-size: 10.5px; font-weight: 700; }
+.mcasg:hover { border-color: var(--hl); background: var(--sel), rgba(var(--input-rgb), .92); }
+.mcasg svg { width: 12px; height: 12px; fill: currentColor; }
 .mcomp .mcg { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .mcomp.s20 .mcg, .mcomp.s40 .mcg { grid-template-columns: 1fr 1fr; }
 .mgrp { background: rgba(var(--panel-rgb), .82); padding: 3px 4px; min-width: 0; }
