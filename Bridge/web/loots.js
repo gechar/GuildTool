@@ -472,11 +472,11 @@ document.addEventListener("input", e => { if (e.target.id === "lootToIn") fillLo
 document.addEventListener("keydown", e => {
   if (e.target.id === "lootToIn") {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lootEdit = null; renderLoots(); }
-    else if (e.key === "Enter") { const b = $("#lootToList button"); if (b) b.click(); }
+    else if (e.key === "Enter") { const b = $("#lootToList button.kbsel") || $("#lootToList button"); if (b) b.click(); }
   }
   // ligne ajoutée : Entrée = 1er choix de la liste, Échap = annuler
   if (["lnItem", "lnTo"].includes(e.target.id)) {
-    if (e.key === "Enter") { const b = $(`#${e.target.id}List button`); if (b) b.click(); e.preventDefault(); }
+    if (e.key === "Enter") { const b = $(`#${e.target.id}List button.kbsel`) || $(`#${e.target.id}List button`); if (b) b.click(); e.preventDefault(); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lootNew = null; renderLoots(); }
   }
 }, true);
@@ -741,3 +741,27 @@ document.addEventListener("click", async e => {
   }
 }, true);
 document.addEventListener("keydown", e => { const p = $("#wishPop"); if (e.key === "Escape" && p && !p.hidden) p.hidden = true; });
+
+// Listes déroulantes des champs (objet, perso, wishlist...) : flèches haut / bas pour parcourir, Entrée pour choisir
+document.addEventListener("keydown", e => {
+  if (!["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
+  const inp = e.target.closest && e.target.closest(".efcombo input");
+  if (!inp) return;
+  const list = inp.parentElement.querySelector(".eflist");
+  if (!list || list.hidden) return;
+  const btns = [...list.querySelectorAll("button")];
+  if (!btns.length) return;
+  let i = btns.findIndex(b => b.classList.contains("kbsel"));
+  if (e.key === "Enter") {
+    // champs déjà gérés plus haut (historique) : Entrée y prend aussi le choix sélectionné
+    if (["lootToIn", "lnItem", "lnTo"].includes(inp.id)) return;
+    e.preventDefault();
+    (btns[i] || btns[0]).click();
+    return;
+  }
+  e.preventDefault();
+  i = e.key === "ArrowDown" ? Math.min(btns.length - 1, i + 1) : Math.max(0, i - 1);
+  btns.forEach(b => b.classList.remove("kbsel"));
+  btns[i].classList.add("kbsel");
+  btns[i].scrollIntoView({ block: "nearest" });
+});

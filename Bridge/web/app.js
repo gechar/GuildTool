@@ -1086,7 +1086,8 @@ const myStatusIcon = ev => {
     const src = spot.spec && ST.specIcons[`${spot.cls}:${spot.spec}`];
     return `<span class="evme" data-help="${esc(L("You are in the comp: {0}", ((spot.spec || "") + " " + L(CLASS_NAME[spot.cls] || "")).trim()))}">${src ? `<img src="${src}" alt="">` : `<span class="signed">${L("In")}</span>`}</span>`;
   }
-  if (spot === false) return `<span class="evme" data-help="${esc(L("Not in the comp of this event."))}"><span class="benched">${L("Bench")}</span></span>`;
+  // pas dans la compo visible : icône du banc (rouge) à la place du texte « Bench »
+  if (spot === false) return `<span class="evme" data-help="${esc(L("Not in the comp of this event."))}"><span class="benchi"></span></span>`;
   // inscrit : le « V » de la fenêtre d'event (vert) à la place du texte « Signed »
   const inner = k === "sign" ? `<span class="signed">${EV_ICO.check}</span>` : reactIcon(k, REACT.find(r => r[0] === k)[1]);
   return `<span class="evme" data-help="${esc(L("Your sign-up: {0}", L(REACT.find(r => r[0] === k)[2])))}">${inner}</span>`;

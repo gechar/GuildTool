@@ -272,15 +272,18 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .rx:hover { border-color: var(--hl); background: rgba(var(--hl-rgb), .15); }
 .rx img { width: 18px; height: 18px; } .rx .emo { font-size: 14px; line-height: 1; }
 /* mon inscription à l'event (icône de la réaction), ancrée à droite de la ligne */
-.cal .ev { position: relative; padding-right: 22px; }
+.cal .ev { position: relative; padding-right: calc(var(--rowh, 120px) / 5); }
 .ev .evme { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; }
 /* inscrit : « Signed » en petit et vert à la place du pouce */
 .evme .signed { color: var(--ok); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; line-height: 1; display: grid; place-items: center; }
-.evme .signed svg { width: 15px; height: 15px; }
+
 .day .mname.next { top: 1px; transform: translate(-50%, 0); padding: 6px 6px 0; }
-.ev .evme img { width: 16px; height: 16px; } .ev .evme .emo { font-size: 13px; line-height: 1; }
+/* icônes de présence : hauteur de la ligne d'event (1/5 de la case) */
+.ev .evme img, .dbtn.devt .evme img, .evme .benchi, .evme .signed svg { width: calc(var(--rowh, 120px) / 5 - 5px); height: calc(var(--rowh, 120px) / 5 - 5px); }
+.ev .evme .emo, .dbtn.devt .evme .emo { font-size: calc(var(--rowh, 120px) / 5 - 9px); line-height: 1; }
+.evme .benchi { display: block; background: var(--red); -webkit-mask: url("icons/bench.png") center / contain no-repeat; mask: url("icons/bench.png") center / contain no-repeat; }
 .dbtn.devt .evme { margin-left: auto; flex: none; display: grid; place-items: center; }
-.dbtn.devt .evme img { width: 16px; height: 16px; } .dbtn.devt .evme .emo { font-size: 13px; }
+
 /* fenêtres d'event (création, réaction) : comme Settings, au milieu */
 .evwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 360px; max-height: calc(100vh - 60px); z-index: 60; }
 /* compos de l'event (fenêtre d'inscription) : hauteur de 2 groupes + écart, seule cette zone défile ; raid 20 / 40 sur
@@ -377,7 +380,9 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lootadd:hover { color: #fff; border-color: var(--hl); }
 .lootrow.lnew { border-color: var(--hl); overflow: visible; }
 /* ligne en cours de modification (nom / roll) : au-dessus des suivantes (chaque ligne floutée est un plan à part) */
-.lootrow.editing { position: relative; z-index: 20; }
+.lootrow.editing, .lootrow.lnew { position: relative; z-index: 20; }
+/* listes déroulantes : choix au clavier (flèches haut / bas, Entrée) */
+.eflist button.kbsel { background: var(--hover); outline: 1px solid var(--hl); outline-offset: -1px; }
 .lootrow.lnew .efcombo { position: relative; }
 .lootrow.lnew .ef { width: 100%; }
 .lnbtns { display: flex; gap: 4px; justify-content: flex-end; }
