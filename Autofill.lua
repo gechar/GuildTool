@@ -1,12 +1,13 @@
 -- GuildTool : autofill des compos (miroir exact de Bridge/web/autofill.js)
 -- 1. compos équilibrées : autant que les candidats (+ déjà placés) permettent d'en remplir à 80 % ; les autres
 --    reçoivent le surplus, une à la fois (pas d'équilibrage sous 80 %)
--- 2. buffs : à chaque étape, le couple (compo équilibrée, candidat) qui ajoute le plus de buffs / debuffs de raid,
---    à égalité la compo la moins buffée (un 3e paladin ne va pas dans une compo si un paladin apporte plus ailleurs) ;
---    les buffs de groupe sont ignorés ; « Autofill Buffs » s'arrête là et garde les joueurs déjà placés
+-- 2. buffs : les étapes de STEPS dans l'ordre, chacune appliquée à toutes les compos équilibrées avant la suivante
+--    (une compo qui l'a déjà est sautée) ; options « ou » : la 1re compo prend la 1re option, les suivantes les autres ;
+--    parmi les persos possibles, tanks et heals d'abord, puis par statut ; « Autofill Buffs » s'arrête là
 -- 3. remplissage : tanks et heals requis, puis les dps (statut : Signed > Late > Tentative > Bench), puis les
 --    tanks / heals en surplus, dans la compo la moins remplie ; le reste dans les compos suivantes
--- 4. dans chaque compo, groupes : mêlées autour d'un chaman, casters et heals dans les autres groupes
+-- 4. groupes : préférence de l'étape qui a choisi le perso, sinon heals 4, Shadow / Balance 4 > 3, tanks 1,
+--    mêlées et chasseurs 2 > 1, casters 3 > 4 (sans Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts
 local _, ns = ...
 
 local TANKS = 2
@@ -43,96 +44,59 @@ local function roleKey(u)
     return "Dps"
 end
 
--- Ordre de distribution : tanks, paladins, chamans (Enhancement d'abord), heals, fournisseurs de buffs de raid, dps
-local function phase(u)
-    if u.role == "Tank" then return 0 end
-    if u.class == "PALADIN" then return 10 end
-    if u.class == "SHAMAN" then return u.spec == "Enhancement" and 20 or 21 end
-    if u.role == "Healer" then return 30 end
-    if u.class == "DRUID" or u.class == "MAGE" or u.class == "PRIEST" then return 40 end
-    if ns.IsMelee(u) then return 50 end
-    return 60
-end
-
--- rotation d'une liste de groupes (i commence à 0)
-local function rot(list, i)
-    local out, n = {}, #list
-    for k = 0, n - 1 do out[#out + 1] = list[((i + k) % n) + 1] end
-    return out
-end
-
--- Place les membres d'une compo dans ses groupes ; retourne { [slot] = unité }
-local function groupsOf(members, size)
-    local G = size / 5
-    local groups = {}
-    for g = 1, G do groups[g] = {} end
-    local function put(g, u)
-        if #groups[g] < 5 then groups[g][#groups[g] + 1] = u return true end
-        return false
-    end
-    local function putPref(u, prefs)
-        for _, g in ipairs(prefs) do if put(g, u) then return end end
-        for g = 1, G do if put(g, u) then return end end
-    end
-
-    local shamans = filter(members, function(u) return u.class == "SHAMAN" end)
-    stableSort(shamans, function(u) return u.spec == "Enhancement" and 0 or 1 end)
-    local melee = filter(members, ns.IsMelee)
-    stableSort(melee, function(u) return u.class == "WARRIOR" and 0 or u.class == "DRUID" and 1 or 2 end)
-    local hunters = filter(members, function(u) return u.class == "HUNTER" end)
-    local healers = filter(members, function(u) return u.role == "Healer" and u.class ~= "SHAMAN" end)
-    local rest = filter(members, function(u)
-        return u.class ~= "SHAMAN" and not ns.IsMelee(u) and u.class ~= "HUNTER" and not (u.role == "Healer")
-    end)
-
-    local mg = #melee > 0 and math.min(G, math.ceil(#melee / 4)) or 0
-    local meleeGroups, otherGroups, allPref = {}, {}, {}
-    for g = 1, G do
-        if g <= mg then meleeGroups[#meleeGroups + 1] = g else otherGroups[#otherGroups + 1] = g end
-    end
-    for _, g in ipairs(meleeGroups) do allPref[#allPref + 1] = g end
-    for _, g in ipairs(otherGroups) do allPref[#allPref + 1] = g end
-
-    for _, g in ipairs(meleeGroups) do
-        if #shamans > 0 then put(g, table.remove(shamans, 1)) end
-    end
-    for i, u in ipairs(melee) do putPref(u, rot(meleeGroups, i - 1)) end
-    for _, u in ipairs(hunters) do putPref(u, allPref) end
-    for _, g in ipairs(otherGroups) do
-        if #shamans > 0 then put(g, table.remove(shamans, 1)) end
-    end
-    for _, u in ipairs(healers) do
-        local order = {}
-        for g = 1, G do if #groups[g] < 5 then order[#order + 1] = g end end
-        local function healCount(g) return #filter(groups[g], function(m) return m.role == "Healer" end) end
-        table.sort(order, function(a, b)
-            local ha, hb = healCount(a), healCount(b)
-            if ha ~= hb then return ha < hb end
-            local ma, mb = a <= mg and 1 or 0, b <= mg and 1 or 0
-            if ma ~= mb then return ma < mb end
-            return a < b
-        end)
-        putPref(u, order)
-    end
-    for i, u in ipairs(rest) do putPref(u, rot(otherGroups, i - 1)) end
-    for _, u in ipairs(shamans) do putPref(u, otherGroups) end
-
-    local slots = {}
-    for g, list in ipairs(groups) do
-        for k, u in ipairs(list) do slots[(g - 1) * 5 + k] = u end
-    end
-    return slots
-end
-
 local MIN_FILL = 0.8
 
--- nombre de buffs + debuffs de raid présents
-local function score(members)
-    local rb, db, n = ns.RaidBuffs(members), ns.RaidDebuffs(members), 0
-    for _, b in ipairs(ns.RAID_BUFFS) do if rb[b.key] then n = n + 1 end end
-    for _, b in ipairs(ns.RAID_DEBUFFS) do if (db[b.key] or {}).on then n = n + 1 end end
+local function isC(c) return function(u) return u.class == c end end
+local function isS(c, ...)
+    local specs = { ... }
+    return function(u)
+        if u.class ~= c then return false end
+        for _, s in ipairs(specs) do if u.spec == s then return true end end
+        return false
+    end
+end
+local function any(list, t)
+    for _, u in ipairs(list) do if t(u) then return true end end
+    return false
+end
+local function count(list, t)
+    local n = 0
+    for _, u in ipairs(list) do if t(u) then n = n + 1 end end
     return n
 end
+
+-- Étapes des buffs / debuffs de raid (= AF_STEPS de autofill.js). need(compo) = l'étape manque ; opts = persos possibles
+-- (t) et groupes voulus (g : liste, fonction du perso, ou nil = groupe par défaut) ; split = options « ou » réparties
+local WAR, SHA, PRI, DRU, MAG, LOCK, ROG, HUN, PAL = isC("WARRIOR"), isC("SHAMAN"), isC("PRIEST"), isC("DRUID"), isC("MAGE"),
+    isC("WARLOCK"), isC("ROGUE"), isC("HUNTER"), isC("PALADIN")
+local FERALS, BAL, RSHAM = isS("DRUID", "Feral", "Guardian"), isS("DRUID", "Balance"), isS("SHAMAN", "Restoration")
+local STEPS = {
+    { need = function(c) return not any(c, WAR) end, opts = { { t = WAR } } },                                  -- Battle Shout (+ Sunder)
+    { need = function(c) return not any(c, FERALS) end,                                                         -- Leader of the Pack
+      opts = { { t = FERALS, g = function(u) return u.role == "Tank" and { 1 } or { 2 } end } } },
+    { need = function(c) return not any(c, BAL) end, opts = { { t = BAL, g = { 3, 4 } } } },                    -- Moonkin Aura
+    { need = function(c) return not any(c, RSHAM) end, opts = { { t = RSHAM, g = { 4 } } } },                   -- Mana Tide (+ Mana Spring)
+    { need = function(c) return count(c, SHA) < 1 end, opts = { { t = SHA, g = { 4, 1, 2, 3 } } } },            -- Strength of Earth, Flametongue, Windfury
+    { need = function(c) return count(c, SHA) < 2 end, opts = { { t = SHA, g = { 1, 4, 2, 3 } } } },            -- Grace of Air
+    { need = function(c) return count(c, SHA) < 3 end, opts = { { t = SHA, g = { 2 } } } },                     -- Tranquil Air + Mana Spring
+    { need = function(c) return count(c, SHA) < 4 end, opts = { { t = SHA, g = { 3 } } } },                     -- Tranquil Air + Mana Spring
+    { need = function(c) return not any(c, PRI) end, opts = { { t = PRI, g = { 4, 3 } } } },                    -- Fortitude + Spirit
+    { need = function(c) return not any(c, DRU) end,                                                            -- Gift of the Wild
+      opts = { { t = DRU, g = function(u) return u.spec == "Restoration" and { 4, 3 } or nil end } } },
+    { need = function(c) return not any(c, MAG) end, opts = { { t = MAG, g = { 3, 4, 2 } } } },                 -- Arcane Brilliance
+    { need = function(c) return not any(c, LOCK) end, opts = { { t = LOCK, g = { 3, 4, 2 } } } },               -- Curse of the Elements
+    { need = function(c) return not any(c, WAR) and not any(c, ROG) end, split = true,                          -- Sunder / Expose Armor
+      opts = { { t = WAR }, { t = ROG } } },
+    { need = function(c) return not any(c, DRU) end,                                                            -- Faerie Fire
+      opts = { { t = BAL, g = { 3, 4 } }, { t = isS("DRUID", "Guardian") }, { t = isS("DRUID", "Feral") }, { t = isS("DRUID", "Restoration"), g = { 4, 3 } } } },
+    { need = function(c) return not any(c, SHA) and not any(c, PRI) end, split = true,                          -- Purge / Dispel Magic
+      opts = { { t = SHA }, { t = PRI, g = { 4, 3 } } } },
+    { need = function(c) return not any(c, HUN) end, opts = { { t = HUN } } },                                  -- Tranquilizing Shot
+    { need = function(c) return count(c, PAL) < 1 end, opts = { { t = PAL } } },                                -- Kings + Salvation
+    { need = function(c) return count(c, PAL) < 2 end, opts = { { t = PAL } } },                                -- Might
+    { need = function(c) return count(c, PAL) < 3 end, opts = { { t = PAL } } },                                -- Wisdom
+    { need = function(c) return count(c, PAL) < 4 end, opts = { { t = PAL } } },                                -- Light
+}
 
 local function roleCount(c, rk)
     local n = 0
@@ -151,44 +115,48 @@ local function removeFrom(list, u)
 end
 
 -- comps = membres déjà placés de chaque compo (ordre chronologique) ; buffsOnly = « Autofill Buffs »
--- -> membres de chaque compo (déjà placés d'abord)
+-- -> membres de chaque compo (déjà placés d'abord), prefs = { [perso] = groupes voulus }
 function ns.AutofillPlan(candidates, size, comps, buffsOnly)
     local hReq = HEALS[size]
     local roleCap = { Tank = TANKS, Healer = hReq, Dps = size - TANKS - hReq }
     local pool = copy(candidates)
     stableSort(pool, function(u) return STATUS[u.status or ""] or 0 end)
-    local out, total = {}, #pool
+    local out, prefs, total = {}, {}, #pool
     for i, c in ipairs(comps) do out[i] = copy(c) total = total + #c end
     -- compos équilibrées : au moins 80 % de chacune remplissable
     local k = math.max(1, #out)
     while k > 1 and total < math.ceil(k * size * MIN_FILL) do k = k - 1 end
 
-    -- 2. buffs : meilleur gain sur toutes les compos (gain calculé une fois par compo et par classe / spé / rôle) ;
-    --    à égalité : compo la moins buffée, puis la première, puis le candidat le mieux placé (statut)
-    while #pool > 0 do
-        local bc, bu, bg, bbase
-        for i = 1, math.min(k, #out) do
-            local c = out[i]
-            if #c < size then
-                local base, memo = score(c), {}
-                for _, u in ipairs(pool) do
-                    local rk = roleKey(u)
-                    if roleCount(c, rk) < roleCap[rk] then
-                        local key = (u.class or "") .. ":" .. (u.spec or "") .. ":" .. rk
-                        if memo[key] == nil then
-                            c[#c + 1] = u
-                            memo[key] = score(c) - base
-                            c[#c] = nil
+    -- 2. buffs : étape par étape, toutes les compos ; tanks / heals d'abord parmi les persos possibles. Plafond de heals
+    --    relevé à 1,5 fois la normale (beaucoup de fournisseurs de buffs sont heals : chaman Resto, prêtre, paladin Holy)
+    local buffCap = { Tank = TANKS, Healer = math.ceil(hReq * 1.5), Dps = size - TANKS - hReq }
+    for _, step in ipairs(STEPS) do
+        for ci = 1, math.min(k, #out) do
+            local c = out[ci]
+            if #c < size and step.need(c) then
+                local n = #step.opts
+                local first = step.split and math.min(ci, n) or 1
+                for j = 0, n - 1 do
+                    local o = step.opts[((first - 1 + j) % n) + 1]
+                    local pick
+                    for _, u in ipairs(pool) do
+                        local rk = roleKey(u)
+                        if o.t(u) and roleCount(c, rk) < buffCap[rk] then
+                            if rk ~= "Dps" then pick = u break end
+                            pick = pick or u
                         end
-                        local g = memo[key]
-                        if g > 0 and (not bc or g > bg or (g == bg and base < bbase)) then bc, bu, bg, bbase = c, u, g, base end
+                    end
+                    if pick then
+                        c[#c + 1] = pick
+                        removeFrom(pool, pick)
+                        local g = o.g
+                        if type(g) == "function" then g = g(pick) end
+                        if g then prefs[pick] = g end
+                        break
                     end
                 end
             end
         end
-        if not bc then break end
-        bc[#bc + 1] = bu
-        removeFrom(pool, bu)
     end
     if not buffsOnly then
         -- 3a. tanks et heals requis, une compo à la fois en tournant
@@ -227,9 +195,90 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
             while #c < size and #pool > 0 do c[#c + 1] = table.remove(pool, 1) end
         end
     end
+    return out, prefs
+end
+
+local function shadowBal(u) return (u.class == "PRIEST" and u.spec == "Shadow") or (u.class == "DRUID" and u.spec == "Balance") end
+local function has(list, v) for _, x in ipairs(list) do if x == v then return true end end return false end
+
+-- groupes voulus d'un perso (1..8), ramenés aux groupes de la compo : 10 joueurs 3 -> 1, 4 -> 2 ; 40 joueurs : + 4
+local function groupPrefs(u, members, prefs, G)
+    local p = prefs and prefs[u]
+    if not p then
+        if u.role == "Healer" then p = { 4 }
+        elseif shadowBal(u) then p = { 4, 3 }
+        elseif u.role == "Tank" then p = { 1 }
+        elseif u.class == "HUNTER" or u.role == "Melee" then p = { 2, 1 }
+        elseif u.role == "Ranged" then p = any(members, shadowBal) and { 3, 1, 2 } or { 3, 4, 1, 2 }
+        else p = { 1, 2, 3, 4 } end
+    end
+    local out = {}
+    for _, g in ipairs(p) do
+        local m = G >= 4 and g or ((g - 1) % G) + 1
+        if not has(out, m) then out[#out + 1] = m end
+    end
+    if G > 4 then
+        for _, g in ipairs(copy(out)) do if g + 4 <= G and not has(out, g + 4) then out[#out + 1] = g + 4 end end
+    end
+    for g = 1, G do if not has(out, g) then out[#out + 1] = g end end
     return out
 end
+-- ordre de placement : persos choisis pour un buff, puis heals, tanks, Shadow / Balance, mêlées, chasseurs, casters
+local function placeRank(u, prefs)
+    if prefs and prefs[u] then return 0 end
+    if u.role == "Healer" then return 1 end
+    if u.role == "Tank" then return 2 end
+    if shadowBal(u) then return 3 end
+    if u.role == "Melee" then return 4 end
+    if u.class == "HUNTER" then return 5 end
+    return 6
+end
+-- chamans dans des groupes distincts : groupes sans chaman d'abord (hasSham(g))
+local function shamanFirst(list, hasSham)
+    local out = {}
+    for _, g in ipairs(list) do if not hasSham(g) then out[#out + 1] = g end end
+    for _, g in ipairs(list) do if hasSham(g) then out[#out + 1] = g end end
+    return out
+end
+
+-- Place les membres d'une compo dans ses groupes ; retourne { [slot] = unité }
+local function groupsOf(members, size, prefs)
+    local G, groups = size / 5, {}
+    for g = 1, G do groups[g] = {} end
+    local order = copy(members)
+    stableSort(order, function(u) return placeRank(u, prefs) end)
+    for _, u in ipairs(order) do
+        local list = groupPrefs(u, members, prefs, G)
+        if u.class == "SHAMAN" then list = shamanFirst(list, function(g) return any(groups[g], SHA) end) end
+        for _, g in ipairs(list) do
+            if #groups[g] < 5 then groups[g][#groups[g] + 1] = u break end
+        end
+    end
+    local slots = {}
+    for g, list in ipairs(groups) do
+        for i, u in ipairs(list) do slots[(g - 1) * 5 + i] = u end
+    end
+    return slots
+end
 ns.AutofillGroups = groupsOf
+
+-- case libre pour un perso ajouté à une compo déjà remplie en partie (Autofill Buffs) : dans un de ses groupes voulus
+-- (chaman : groupe sans chaman d'abord) ; bySlot = { [case] = unité } des occupants
+local function freeSlot(bySlot, u, size, prefs)
+    local G, members = size / 5, {}
+    for _, m in pairs(bySlot) do members[#members + 1] = m end
+    local list = groupPrefs(u, members, prefs, G)
+    if u.class == "SHAMAN" then
+        list = shamanFirst(list, function(g)
+            for s = (g - 1) * 5 + 1, g * 5 do if bySlot[s] and bySlot[s].class == "SHAMAN" then return true end end
+            return false
+        end)
+    end
+    for _, g in ipairs(list) do
+        for s = (g - 1) * 5 + 1, g * 5 do if not bySlot[s] then return s end end
+    end
+end
+ns.AutofillFreeSlot = freeSlot
 
 -- Autofill de la semaine : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un
 -- event, par groupe (event, raid) dans l'ordre chronologique. Un perso n'est jamais dans deux compos du même raid ; un
@@ -296,22 +345,26 @@ function ns:Autofill(buffsOnly)
                 end
             end
         end
-        local plan = ns.AutofillPlan(cands, raid.size, current, buffsOnly)
+        local plan, prefs = ns.AutofillPlan(cands, raid.size, current, buffsOnly)
         for i, comp in ipairs(g.comps) do
             local members = plan[i] or {}
             if buffsOnly then
-                -- nouveaux venus dans les cases libres, les autres ne bougent pas
+                -- nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
+                local bySlot = {}
+                for s = 1, raid.size do
+                    if type(comp.c[s]) == "string" then bySlot[s] = self:CompUnit(comp, comp.c[s]) end
+                end
                 for j = #current[i] + 1, #members do
-                    local s = 1
-                    while comp.c[s] and s <= raid.size do s = s + 1 end
-                    if s > raid.size then break end
+                    local s = freeSlot(bySlot, members[j], raid.size, prefs)
+                    if not s then break end
+                    bySlot[s] = members[j]
                     comp.c[s] = members[j].name
                     mark(comp, members[j].name)
                     placed = placed + 1
                 end
             else
                 local slots = {}
-                for s, u in pairs(groupsOf(members, raid.size)) do
+                for s, u in pairs(groupsOf(members, raid.size, prefs)) do
                     slots[s] = u.name
                     mark(comp, u.name)
                     placed = placed + 1

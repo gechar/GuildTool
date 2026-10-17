@@ -1,45 +1,61 @@
 // Autofill : répartit les inscrits entre les compos d'un event (miroir exact de Autofill.lua)
 // 1. compos équilibrées : autant que les candidats (+ déjà placés) permettent d'en remplir à 80 % ; les autres
 //    reçoivent le surplus, une à la fois (pas d'équilibrage sous 80 %)
-// 2. buffs : à chaque étape, le couple (compo équilibrée, candidat) qui ajoute le plus de buffs / debuffs de raid,
-//    à égalité la compo la moins buffée (un 3e paladin ne va pas dans une compo si un paladin apporte plus ailleurs) ;
-//    les buffs de groupe sont ignorés ; « Autofill Buffs » s'arrête là et garde les joueurs déjà placés
+// 2. buffs : les étapes de AF_STEPS dans l'ordre, chacune appliquée à toutes les compos équilibrées avant la suivante
+//    (une compo qui l'a déjà est sautée) ; options « ou » : la 1re compo prend la 1re option, les suivantes les autres ;
+//    parmi les persos possibles, tanks et heals d'abord, puis par statut ; « Autofill Buffs » s'arrête là
 // 3. remplissage : tanks et heals requis, puis les dps (statut : Signed > Late > Tentative > Bench), puis les
 //    tanks / heals en surplus, dans la compo la moins remplie ; le reste dans les compos suivantes
-// 4. dans chaque compo, groupes : mêlées autour d'un chaman, casters et heals dans les autres groupes
+// 4. groupes : préférence de l'étape qui a choisi le perso, sinon heals 4, Shadow / Balance 4 > 3, tanks 1,
+//    mêlées et chasseurs 2 > 1, casters 3 > 4 (sans Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts
 const AF_TANKS = 2;
 const AF_HEALS = { 10: 2, 20: 4, 40: 8 };
 const AF_STATUS = { primary: 0, late: 1, tentative: 2, bench: 3 };
 const AF_MIN_FILL = 0.8;
 
 function afRoleKey(u) { return u.role === "Tank" ? "Tank" : u.role === "Healer" ? "Healer" : "Dps"; }
+const afC = c => u => u.class === c;
+const afS = (c, ...s) => u => u.class === c && s.includes(u.spec);
+const afCount = (list, t) => list.filter(t).length;
 
-// Ordre de distribution : tanks, paladins, chamans (Enhancement d'abord), heals, fournisseurs de buffs de raid, dps
-function afPhase(u) {
-  if (u.role === "Tank") return 0;
-  if (u.class === "PALADIN") return 10;
-  if (u.class === "SHAMAN") return u.spec === "Enhancement" ? 20 : 21;
-  if (u.role === "Healer") return 30;
-  if (u.class === "DRUID" || u.class === "MAGE" || u.class === "PRIEST") return 40;
-  if (isMeleeUnit(u)) return 50;
-  return 60;
-}
-
-// nombre de buffs + debuffs de raid présents
-function afScore(members) {
-  const rb = raidBuffs(members), db = raidDebuffs(members);
-  return RAID_BUFFS.filter(b => rb[b.key]).length + RAID_DEBUFFS.filter(b => (db[b.key] || {}).on).length;
-}
+// Étapes des buffs / debuffs de raid. need(compo) = l'étape manque ; opts = persos possibles (t) et groupes voulus (g :
+// liste, fonction du perso, ou rien = groupe par défaut) ; split = options « ou » réparties entre les compos
+const AF_STEPS = [
+  { need: c => !c.some(afC("WARRIOR")), opts: [{ t: afC("WARRIOR") }] },                                   // Battle Shout (+ Sunder)
+  { need: c => !c.some(afS("DRUID", "Feral", "Guardian")),                                                 // Leader of the Pack
+    opts: [{ t: afS("DRUID", "Feral", "Guardian"), g: u => u.role === "Tank" ? [1] : [2] }] },
+  { need: c => !c.some(afS("DRUID", "Balance")), opts: [{ t: afS("DRUID", "Balance"), g: [3, 4] }] },     // Moonkin Aura
+  { need: c => !c.some(afS("SHAMAN", "Restoration")), opts: [{ t: afS("SHAMAN", "Restoration"), g: [4] }] }, // Mana Tide (+ Mana Spring)
+  { need: c => afCount(c, afC("SHAMAN")) < 1, opts: [{ t: afC("SHAMAN"), g: [4, 1, 2, 3] }] },             // Strength of Earth, Flametongue, Windfury
+  { need: c => afCount(c, afC("SHAMAN")) < 2, opts: [{ t: afC("SHAMAN"), g: [1, 4, 2, 3] }] },             // Grace of Air
+  { need: c => afCount(c, afC("SHAMAN")) < 3, opts: [{ t: afC("SHAMAN"), g: [2] }] },                      // Tranquil Air + Mana Spring
+  { need: c => afCount(c, afC("SHAMAN")) < 4, opts: [{ t: afC("SHAMAN"), g: [3] }] },                      // Tranquil Air + Mana Spring
+  { need: c => !c.some(afC("PRIEST")), opts: [{ t: afC("PRIEST"), g: [4, 3] }] },                          // Fortitude + Spirit
+  { need: c => !c.some(afC("DRUID")), opts: [{ t: afC("DRUID"), g: u => u.spec === "Restoration" ? [4, 3] : null }] }, // Gift of the Wild
+  { need: c => !c.some(afC("MAGE")), opts: [{ t: afC("MAGE"), g: [3, 4, 2] }] },                           // Arcane Brilliance
+  { need: c => !c.some(afC("WARLOCK")), opts: [{ t: afC("WARLOCK"), g: [3, 4, 2] }] },                     // Curse of the Elements
+  { need: c => !c.some(afC("WARRIOR")) && !c.some(afC("ROGUE")), split: true,                             // Sunder / Expose Armor
+    opts: [{ t: afC("WARRIOR") }, { t: afC("ROGUE") }] },
+  { need: c => !c.some(afC("DRUID")),                                                                      // Faerie Fire
+    opts: [{ t: afS("DRUID", "Balance"), g: [3, 4] }, { t: afS("DRUID", "Guardian") }, { t: afS("DRUID", "Feral") }, { t: afS("DRUID", "Restoration"), g: [4, 3] }] },
+  { need: c => !c.some(afC("SHAMAN")) && !c.some(afC("PRIEST")), split: true,                             // Purge / Dispel Magic
+    opts: [{ t: afC("SHAMAN") }, { t: afC("PRIEST"), g: [4, 3] }] },
+  { need: c => !c.some(afC("HUNTER")), opts: [{ t: afC("HUNTER") }] },                                     // Tranquilizing Shot
+  { need: c => afCount(c, afC("PALADIN")) < 1, opts: [{ t: afC("PALADIN") }] },                            // Kings + Salvation
+  { need: c => afCount(c, afC("PALADIN")) < 2, opts: [{ t: afC("PALADIN") }] },                            // Might
+  { need: c => afCount(c, afC("PALADIN")) < 3, opts: [{ t: afC("PALADIN") }] },                            // Wisdom
+  { need: c => afCount(c, afC("PALADIN")) < 4, opts: [{ t: afC("PALADIN") }] },                            // Light
+];
 
 // tri stable par clé numérique
 const afSort = (list, key) => list.map((u, i) => [u, i]).sort((a, b) => key(a[0]) - key(b[0]) || a[1] - b[1]).map(x => x[0]);
 
 // comps = membres déjà placés de chaque compo (dans l'ordre chronologique) ; buffsOnly = « Autofill Buffs »
-// -> membres de chaque compo (déjà placés d'abord)
+// -> { comps : membres de chaque compo (déjà placés d'abord), prefs : Map perso -> groupes voulus }
 function afPlan(candidates, size, comps, buffsOnly) {
   const hReq = AF_HEALS[size], roleCap = { Tank: AF_TANKS, Healer: hReq, Dps: size - AF_TANKS - hReq };
   let pool = afSort(candidates, u => AF_STATUS[u.status] ?? 0);
-  const out = comps.map(c => c.slice());
+  const out = comps.map(c => c.slice()), prefs = new Map();
   // compos équilibrées : au moins 80 % de chacune remplissable
   const total = pool.length + out.reduce((t, c) => t + c.length, 0);
   let k = Math.max(1, out.length);
@@ -48,24 +64,24 @@ function afPlan(candidates, size, comps, buffsOnly) {
   const roleCount = (c, rk) => c.filter(m => afRoleKey(m) === rk).length;
   const takeOut = u => { pool = pool.filter(x => x !== u); };
 
-  // 2. buffs : meilleur gain sur toutes les compos (gain calculé une fois par compo et par classe / spé / rôle) ;
-  //    à égalité : compo la moins buffée, puis la première, puis le candidat le mieux placé (statut)
-  while (pool.length) {
-    let best = null;
+  // 2. buffs : étape par étape, toutes les compos ; tanks / heals d'abord parmi les persos possibles. Plafond de heals
+  //    relevé à 1,5 fois la normale (beaucoup de fournisseurs de buffs sont heals : chaman Resto, prêtre, paladin Holy)
+  const buffCap = { Tank: AF_TANKS, Healer: Math.ceil(hReq * 1.5), Dps: size - AF_TANKS - hReq };
+  for (const step of AF_STEPS) {
     bal.forEach((c, ci) => {
-      if (c.length >= size) return;
-      const base = afScore(c), memo = {};
-      for (const u of pool) {
-        const rk = afRoleKey(u);
-        if (roleCount(c, rk) >= roleCap[rk]) continue;
-        const key = u.class + ":" + (u.spec || "") + ":" + rk;
-        if (memo[key] === undefined) memo[key] = afScore(c.concat([u])) - base;
-        const g = memo[key];
-        if (g > 0 && (!best || g > best.g || (g === best.g && base < best.base))) best = { c, u, g, base };
+      if (c.length >= size || !step.need(c)) return;
+      const n = step.opts.length, first = step.split ? Math.min(ci, n - 1) : 0;
+      const order = step.opts.slice(first).concat(step.opts.slice(0, first));
+      for (const o of order) {
+        const ok = pool.filter(u => o.t(u) && roleCount(c, afRoleKey(u)) < buffCap[afRoleKey(u)]);
+        const u = ok.find(x => afRoleKey(x) !== "Dps") || ok[0];
+        if (!u) continue;
+        c.push(u); takeOut(u);
+        const g = typeof o.g === "function" ? o.g(u) : o.g;
+        if (g) prefs.set(u, g);
+        break;
       }
     });
-    if (!best) break;
-    best.c.push(best.u); takeOut(best.u);
   }
   if (!buffsOnly) {
     // 3a. tanks et heals requis, une compo à la fois en tournant
@@ -96,39 +112,62 @@ function afPlan(candidates, size, comps, buffsOnly) {
       while (c.length < size && pool.length) c.push(pool.shift());
     }
   }
+  return { comps: out, prefs };
+}
+
+const afShadowBal = u => (u.class === "PRIEST" && u.spec === "Shadow") || (u.class === "DRUID" && u.spec === "Balance");
+// groupes voulus d'un perso (numéros 1..8), ramenés aux groupes de la compo : 10 joueurs 3 -> 1, 4 -> 2 ;
+// 40 joueurs : les mêmes + 4 en secours
+function afGroupPrefs(u, members, prefs, G) {
+  let p = prefs && prefs.get(u);
+  if (!p) {
+    if (u.role === "Healer") p = [4];
+    else if (afShadowBal(u)) p = [4, 3];
+    else if (u.role === "Tank") p = [1];
+    else if (u.class === "HUNTER" || u.role === "Melee") p = [2, 1];
+    else if (u.role === "Ranged") p = members.some(afShadowBal) ? [3, 1, 2] : [3, 4, 1, 2];
+    else p = [1, 2, 3, 4];
+  }
+  const out = [];
+  for (const g of p) { const m = G >= 4 ? g : ((g - 1) % G) + 1; if (!out.includes(m)) out.push(m); }
+  if (G > 4) for (const g of out.slice()) if (g + 4 <= G && !out.includes(g + 4)) out.push(g + 4);
   return out;
+}
+// ordre de placement : persos choisis pour un buff (ordre des étapes), puis heals, tanks, Shadow / Balance, mêlées,
+// chasseurs, casters
+function afPlaceRank(u, prefs) {
+  if (prefs && prefs.get(u)) return 0;
+  if (u.role === "Healer") return 1;
+  if (u.role === "Tank") return 2;
+  if (afShadowBal(u)) return 3;
+  if (u.role === "Melee") return 4;
+  if (u.class === "HUNTER") return 5;
+  return 6;
 }
 
 // Place les membres d'une compo dans ses groupes ; retourne { slot: unité }
-function afGroups(members, size) {
+function afGroups(members, size, prefs) {
   const G = size / 5, groups = Array.from({ length: G }, () => []);
-  const put = (g, u) => { if (groups[g].length < 5) { groups[g].push(u); return true; } return false; };
-  const putPref = (u, prefs) => { for (const g of prefs) if (put(g, u)) return; for (let g = 0; g < G; g++) if (put(g, u)) return; };
-  const rot = (list, i) => list.length ? list.slice(i % list.length).concat(list.slice(0, i % list.length)) : [];
-  const meleeRank = u => u.class === "WARRIOR" ? 0 : u.class === "DRUID" ? 1 : 2;
-
-  const shamans = members.filter(u => u.class === "SHAMAN").sort((a, b) => (b.spec === "Enhancement") - (a.spec === "Enhancement"));
-  const melee = members.filter(isMeleeUnit).map((u, i) => [u, i]).sort((a, b) => meleeRank(a[0]) - meleeRank(b[0]) || a[1] - b[1]).map(x => x[0]);
-  const hunters = members.filter(u => u.class === "HUNTER");
-  const healers = members.filter(u => u.role === "Healer" && u.class !== "SHAMAN");
-  const rest = members.filter(u => !shamans.includes(u) && !melee.includes(u) && !hunters.includes(u) && !healers.includes(u));
-
-  const mg = melee.length ? Math.min(G, Math.ceil(melee.length / 4)) : 0;
-  const meleeGroups = [...Array(mg).keys()], otherGroups = [...Array(G).keys()].filter(g => g >= mg);
-  for (const g of meleeGroups) if (shamans.length) put(g, shamans.shift());
-  melee.forEach((u, i) => putPref(u, rot(meleeGroups, i)));
-  hunters.forEach(u => putPref(u, meleeGroups.concat(otherGroups)));
-  for (const g of otherGroups) if (shamans.length) put(g, shamans.shift());
-  healers.forEach(u => {
-    const order = [...Array(G).keys()].filter(g => groups[g].length < 5).sort((a, b) =>
-      groups[a].filter(m => m.role === "Healer").length - groups[b].filter(m => m.role === "Healer").length ||
-      (a < mg) - (b < mg) || a - b);
-    putPref(u, order);
-  });
-  rest.forEach((u, i) => putPref(u, rot(otherGroups, i)));
-  shamans.forEach(u => putPref(u, otherGroups));
-
+  for (const u of afSort(members, x => afPlaceRank(x, prefs))) {
+    let list = afGroupPrefs(u, members, prefs, G);
+    for (let g = 1; g <= G; g++) if (!list.includes(g)) list.push(g);
+    // chamans dans des groupes distincts (Mana Spring partagé) : groupes sans chaman d'abord
+    if (u.class === "SHAMAN") list = list.filter(g => !groups[g - 1].some(afC("SHAMAN"))).concat(list.filter(g => groups[g - 1].some(afC("SHAMAN"))));
+    const g = list.find(x => groups[x - 1].length < 5);
+    if (g) groups[g - 1].push(u);
+  }
   const slots = {};
   groups.forEach((g, gi) => g.forEach((u, k) => { slots[gi * 5 + k + 1] = u; }));
   return slots;
+}
+// case libre pour un perso ajouté à une compo déjà remplie en partie (Autofill Buffs) : dans un de ses groupes voulus
+// (chaman : groupe sans chaman d'abord) ; bySlot = { case: unité } des occupants
+function afFreeSlot(bySlot, u, size, prefs) {
+  const G = size / 5, members = Object.values(bySlot);
+  let list = afGroupPrefs(u, members, prefs, G);
+  for (let g = 1; g <= G; g++) if (!list.includes(g)) list.push(g);
+  const hasSham = g => { for (let s = (g - 1) * 5 + 1; s <= g * 5; s++) if (bySlot[s] && bySlot[s].class === "SHAMAN") return true; return false; };
+  if (u.class === "SHAMAN") list = list.filter(g => !hasSham(g)).concat(list.filter(hasSham));
+  for (const g of list) for (let s = (g - 1) * 5 + 1; s <= g * 5; s++) if (!bySlot[s]) return s;
+  return null;
 }

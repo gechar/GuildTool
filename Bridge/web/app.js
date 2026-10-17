@@ -458,20 +458,22 @@ function autofill(buffsOnly) {
     const current = g.comps.map(comp => buffsOnly ? Object.values(comp.c).filter(Boolean).map(n => compUnit(comp, n)) : []);
     const plan = afPlan(cands, raid.size, current, buffsOnly);
     g.comps.forEach((comp, i) => {
-      const members = plan[i] || [];
+      const members = plan.comps[i] || [];
       if (buffsOnly) {
-        // nouveaux venus dans les cases libres, les autres ne bougent pas
+        // nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
+        const bySlot = {};
+        for (const [s, n] of Object.entries(comp.c)) if (n) bySlot[s] = compUnit(comp, n);
         for (const u of members.slice(current[i].length)) {
-          let s = 1;
-          while (comp.c[s] && s <= raid.size) s++;
-          if (s > raid.size) break;
+          const s = afFreeSlot(bySlot, u, raid.size, plan.prefs);
+          if (!s) break;
+          bySlot[s] = u;
           comp.c[s] = u.name; mark(comp, u.name); placed++;
           if (comp.ph) delete comp.ph[s];
         }
         return;
       }
       comp.c = {}; comp.sp = {};
-      for (const [s, u] of Object.entries(afGroups(members, raid.size))) {
+      for (const [s, u] of Object.entries(afGroups(members, raid.size, plan.prefs))) {
         comp.c[s] = u.name; mark(comp, u.name); placed++;
         if (comp.ph) delete comp.ph[s];
       }

@@ -84,6 +84,7 @@ ns.GROUP_BUFFS = {
     { key = "MS",  spell = 10497, icon = "spell_nature_manaregentotem",      name = "Mana Spring Totem",  effect = "Restores mana every 2 sec",          provider = "Shaman",             test = isClass("SHAMAN") },
     { key = "MTT", spell = 17359, icon = "spell_frost_summonwaterelemental", name = "Mana Tide Totem",    effect = "Restores mana to the party",         provider = "Restoration Shaman", test = isSpec("SHAMAN", "Restoration") },
     { key = "VE",  spell = 15286, icon = "spell_shadow_unsummonbuilding",    name = "Vampiric Embrace",   effect = "Heals the party from Shadow damage", provider = "Shadow Priest",      test = isSpec("PRIEST", "Shadow") },
+    { key = "DI",  spell = 1326159, icon = "spell_warlock_demonsoul",        name = "Dark Inspiration",   effect = "Party buff (Shadow Priest)",         provider = "Shadow Priest",      test = isSpec("PRIEST", "Shadow") },
 }
 
 -- buffs de raid (toute la compo). paladins = nombre de paladins requis : Salvation dès un paladin, puis une
@@ -92,8 +93,7 @@ ns.RAID_BUFFS = {
     { key = "AB",   spell = 23028, icon = "spell_holy_magicalsentry",              name = "Arcane Brilliance",           effect = "+Intellect",                  provider = "Mage",                    test = isClass("MAGE") },
     { key = "GOTW", spell = 21850, icon = "spell_nature_giftofthewild",            name = "Gift of the Wild",            effect = "+All stats and resistances",  provider = "Druid",                   test = isClass("DRUID") },
     { key = "POF",  spell = 21564, icon = "spell_holy_prayeroffortitude",          name = "Prayer of Fortitude",         effect = "+Stamina",                    provider = "Priest",                  test = isClass("PRIEST") },
-    { key = "POS",  spell = 27681, icon = "spell_holy_prayerofspirit",             name = "Prayer of Spirit",            effect = "+Spirit",                     provider = "Discipline Priest",       test = isSpec("PRIEST", "Discipline") },
-    { key = "PSP",  spell = 27683, icon = "spell_holy_prayerofshadowprotection",   name = "Prayer of Shadow Protection", effect = "+Shadow resistance",          provider = "Priest",                  test = isClass("PRIEST") },
+    { key = "POS",  spell = 27681, icon = "spell_holy_prayerofspirit",             name = "Prayer of Spirit",            effect = "+Spirit",                     provider = "Priest",                  test = isClass("PRIEST") },
     { key = "BS",   spell = 25289, icon = "ability_warrior_battleshout",           name = "Battle Shout",                effect = "+Attack power",               provider = "Warrior",                 test = isClass("WARRIOR") },
     { key = "TSA",  spell = 20906, icon = "ability_trueshot",                      name = "Trueshot Aura",               effect = "+Attack power",               provider = "Beastmastery or Survival Hunter", test = isSpec("HUNTER", "Beastmastery", "Survival"), hideOff = true },
     { key = "LOTP", spell = 17007, icon = "spell_nature_unyeildingstamina",        name = "Leader of the Pack",          effect = "+3% melee and ranged crit",   provider = "Feral or Guardian Druid", test = isSpec("DRUID", "Feral", "Guardian") },

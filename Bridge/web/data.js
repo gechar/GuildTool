@@ -49,6 +49,7 @@ const GROUP_BUFFS = [
   { key: "MS", icon: "spell_nature_manaregentotem", name: "Mana Spring Totem", effect: "Restores mana every 2 sec", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "MTT", icon: "spell_frost_summonwaterelemental", name: "Mana Tide Totem", effect: "Restores mana to the party", provider: "Restoration Shaman", test: isSpec("SHAMAN", "Restoration") },
   { key: "VE", icon: "spell_shadow_unsummonbuilding", name: "Vampiric Embrace", effect: "Heals the party from Shadow damage", provider: "Shadow Priest", test: isSpec("PRIEST", "Shadow") },
+  { key: "DI", icon: "spell_warlock_demonsoul", name: "Dark Inspiration", effect: "Party buff (Shadow Priest)", provider: "Shadow Priest", test: isSpec("PRIEST", "Shadow") },
 ];
 // buffs de raid (toute la compo). paladins = nombre de paladins requis : Salvation dès un paladin, puis une Greater
 // Blessing par paladin dans cet ordre. hideOff = caché (pas grisé) quand absent.
@@ -56,8 +57,7 @@ const RAID_BUFFS = [
   { key: "AB", icon: "spell_holy_magicalsentry", name: "Arcane Brilliance", effect: "+Intellect", provider: "Mage", test: isClass("MAGE") },
   { key: "GOTW", icon: "spell_nature_giftofthewild", name: "Gift of the Wild", effect: "+All stats and resistances", provider: "Druid", test: isClass("DRUID") },
   { key: "POF", icon: "spell_holy_prayeroffortitude", name: "Prayer of Fortitude", effect: "+Stamina", provider: "Priest", test: isClass("PRIEST") },
-  { key: "POS", icon: "spell_holy_prayerofspirit", name: "Prayer of Spirit", effect: "+Spirit", provider: "Discipline Priest", test: isSpec("PRIEST", "Discipline") },
-  { key: "PSP", icon: "spell_holy_prayerofshadowprotection", name: "Prayer of Shadow Protection", effect: "+Shadow resistance", provider: "Priest", test: isClass("PRIEST") },
+  { key: "POS", icon: "spell_holy_prayerofspirit", name: "Prayer of Spirit", effect: "+Spirit", provider: "Priest", test: isClass("PRIEST") },
   { key: "BS", icon: "ability_warrior_battleshout", name: "Battle Shout", effect: "+Attack power", provider: "Warrior", test: isClass("WARRIOR") },
   { key: "TSA", icon: "ability_trueshot", name: "Trueshot Aura", effect: "+Attack power", provider: "Beastmastery or Survival Hunter", test: isSpec("HUNTER", "Beastmastery", "Survival"), hideOff: true },
   { key: "LOTP", icon: "spell_nature_unyeildingstamina", name: "Leader of the Pack", effect: "+3% melee and ranged crit", provider: "Feral or Guardian Druid", test: isSpec("DRUID", "Feral", "Guardian") },

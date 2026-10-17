@@ -94,20 +94,26 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos de la semaine liées à un event, par
   groupe (event, raid) chronologique. Un perso jamais dans deux compos du même raid (`used[raid]`) ; un joueur peut
   avoir plusieurs persos dans des compos du même raid mais jamais deux sur le même event (`busy[event]`, même horaire).
-  `afPlan(cands, size, comps, buffsOnly)` : compos équilibrées k = autant que les candidats (+ déjà placés)
-  remplissent à 80 % (`AF_MIN_FILL`) ; phase buffs (depuis 2.27.1) : à chaque étape le couple (compo équilibrée,
-  candidat) au plus grand gain de buffs + debuffs de raid sur TOUTES les compos, à égalité la compo la moins buffée
-  (`afScore`, buffs de groupe ignorés, plafonds de rôle) — l'ancien tour de rôle mettait 3 paladins d'un côté ; puis tanks /
-  heals requis (2 ; 2/4/8), dps, surplus de tanks / heals dans la moins remplie ; le reste dans les compos suivantes
-  une à une (pas d'équilibrage sous 80 %). « Autofill Buffs » (`autofill(true)` / `ns:Autofill(true)`) : phase buffs
-  seule, joueurs déjà placés gardés, nouveaux dans les cases libres. Boutons : Autofill Buffs | Autofill | Clear
-  (balai `icons/broom.png` / `media/broom.tga`, 2e clic pour vider), largeurs proportionnelles au texte.
-- **Members** : tous les persos du roster ; icône de classe, nom Discord (dernier nom Raid-Helper du tag), niveau, spés,
-  métiers, bouton Details (équipement + loot RCLootCouncil). Colonne Specs = spés RELEVÉES dans les talents (arbre le plus
-  rempli de chaque spé de talents, l'active d'abord, sans doublon : `talentSpecs` app.js / UI_Members.lua, table
-  `TALENT_SPECS` dans data.js, Data.lua et app.py) ; sans talents relevés : la spé de référence seule. Spé de référence
-  (`u.spec` : tri Spec, rôle, loot) = Event Class (`mainSpecs`), sinon spé connue. Colonne Attendance et tri = toutes
-  phases ; le sélecteur de phase du détail ne change que le détail (`attendanceOf(u, phase)` / `ns:AttendanceOf(u, phase)`).
+  `afPlan(cands, size, comps, buffsOnly)` -> {comps, prefs} (Lua : plan, prefs) : compos équilibrées k = autant que
+  les candidats (+ déjà placés) remplissent à 80 % (`AF_MIN_FILL`). Phase buffs (depuis le 2026-10-17, règles de
+  l'utilisateur) : étapes `AF_STEPS` / `STEPS` dans l'ordre, chacune appliquée à toutes les compos équilibrées avant la
+  suivante (compo qui l'a déjà = sautée) : Battle Shout (guerrier), Leader of the Pack (druide Feral / Guardian : tank
+  G1, dps G2), Moonkin (G3 > 4), Mana Tide (chaman Resto, G4), 1er chaman (Strength of Earth, Flametongue, Windfury :
+  G4 > 1 > 2 > 3), 2e chaman (Grace of Air : G1 > 4 > 2 > 3), 3e chaman (Tranquil Air + Mana Spring : G2), 4e (G3),
+  prêtre (Fortitude + Spirit : G4 > 3), druide (Gift of the Wild ; Resto G4 > 3), mage (G3 > 4 > 2), démoniste
+  (G3 > 4 > 2), Sunder (guerrier OU voleur : `split`, la 1re compo prend la 1re option, les suivantes les autres),
+  Faerie Fire (druide Balance > Guardian > Feral > Resto), Purge (chaman OU prêtre, split), chasseur (Tranquilizing
+  Shot), paladins 1 à 4 (Kings + Salvation, Might, Wisdom, Light). Parmi les persos possibles : tanks / heals d'abord,
+  puis statut ; plafond de heals relevé à 1,5 x pendant cette phase (sinon un 2e chaman Resto bloquait le 2e paladin
+  Holy). L'interprétation « 2e Mana Tide (1er chaman, sans condition, raid) » = Strength of Earth + Flametongue (seuls
+  totems de raid absents de la liste de l'utilisateur). Puis (Autofill seulement) tanks / heals requis, dps, surplus,
+  le reste dans les compos suivantes. Groupes (`afGroups` / `groupsOf`, `afFreeSlot` pour Autofill Buffs) : groupes
+  de l'étape, sinon heals G4, Shadow / Balance G4 > 3, tanks G1, mêlées et chasseurs G2 > 1, casters G3 > 4 (sans
+  Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts ; raid 10 : G3 -> 1, G4 -> 2 ; raid 40 : + G5-8.
+  Un perso jamais dans deux compos du même raid (`used[raid]`), un joueur jamais deux persos sur le même event
+  (`busy[event]`). « Autofill Buffs » : phase buffs seule, joueurs déjà placés gardés, nouveaux dans une case libre
+  de leur groupe voulu. Test JS = Lua (placement compris) : scratchpad 6600ab14…/t_autofill.js. Boutons : Autofill
+  Buffs | Autofill | Clear (balai), largeurs proportionnelles au texte.
 - **Mentions** : `<@userId>` notifie vraiment ; `@tag` sinon. En jeu : fenêtre de copie (Ctrl+C).
 
 - **Apparence** (partagée exe ↔ addon, la plus récente gagne : `config.json appearance` / `GuildToolDB.appearance`) :
@@ -1069,6 +1075,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     parent World of Warcraft accepté : la version qui contient déjà Guild Tool, sinon la seule trouvée) -> addon
     installé (`update_addon`, crée Interface/AddOns au besoin). Changer de dossier dans le menu du compte installe
     aussi l'addon. Test : scratchpad (dossier neuf avec seulement WowClassic.exe -> addon 2.27.2 installé).
+  - Autofill / Autofill Buffs réécrits selon les règles de l'utilisateur (étapes, groupes : voir Règles métier >
+    Autofill). Buffs : Prayer of Shadow Protection retiré ; Prayer of Spirit = tout prêtre ; « Dark Inspiration »
+    (sort 1326159, icône spell_warlock_demonsoul) = buff de groupe du prêtre Shadow.
   - Members (appli et jeu) : colonne Professions de largeur fixe (220 px) juste après Attendance (appli : grille
     `.mhead, .mrow` ; jeu : `COL[6]`), elle était centrée sur tout le reste de la ligne, trop loin à droite.
 

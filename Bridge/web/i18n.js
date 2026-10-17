@@ -49,6 +49,7 @@ const FR = {
   "No sign-ups left. Link a comp to an event (arrow next to its title) to see its sign-ups.": "Plus d'inscrits. Lie une compo à un event (flèche à côté du titre) pour voir ses inscrits.",
   "Autofill Buffs: {0} placed in {1} comp(s), {2} left on the bench.": "Remplissage buffs : {0} placés dans {1} compo(s), {2} restent sur le banc.",
   "Autofill Buffs": "Autofill Buffs",
+  "Party buff (Shadow Priest)": "Buff de groupe (prêtre Ombre)",
   "Install the Guild Tool addon": "Installer l'addon Guild Tool",
   "Guild Tool works with its World of Warcraft addon. Choose your WoW Forever game folder (the one that contains Interface and WTF, for example _classic_beta_): Guild Tool installs the addon there and keeps it up to date.": "Guild Tool fonctionne avec son addon World of Warcraft. Choisis le dossier du jeu WoW Forever (celui qui contient Interface et WTF, par exemple _classic_beta_) : Guild Tool y installe l'addon et le garde à jour.",
   "Choose the game folder": "Choisir le dossier du jeu",
