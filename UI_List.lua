@@ -264,19 +264,9 @@ function ns:CreateSide(page)
     buffs:SetScript("OnClick", function() ns:Autofill(true) ns:Refresh() end)
     local fill = ns.Button(side, L("Autofill"), bw(2), 26, true)
     fill:SetPoint("LEFT", buffs, "RIGHT", GAP_B, 0)
-    tip(fill, L("Autofill"), L("Fill the selected comp (or every comp of the week linked to an event) with its sign-ups"))
-    fill:SetScript("OnClick", function(b)
-        if b.armed then
-            b.armed = nil
-            b.label:SetText(L("Autofill"))
-            ns:Autofill()
-            ns:Refresh()
-        else
-            b.armed = true
-            b.label:SetText(L("Replace?"))
-            C_Timer.After(3, function() b.armed = nil b.label:SetText(L("Autofill")) end)
-        end
-    end)
+    -- complète les compos (ne remplace plus) : pas de confirmation ; Clear pour repartir de zéro
+    tip(fill, L("Autofill"), L("Complete the selected comp (or every comp of the week linked to an event) with its sign-ups: raid buffs first, then classes and uncertain presences balanced (players already placed stay)"))
+    fill:SetScript("OnClick", function() ns:Autofill(false) ns:Refresh() end)
     local scan = ns.Button(side, L("Scan guild"), bw(3), 26)
     scan:SetPoint("LEFT", fill, "RIGHT", GAP_B, 0)
     scan:SetScript("OnClick", function() ns:RequestRoster() end)

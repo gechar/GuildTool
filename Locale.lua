@@ -148,6 +148,7 @@ local FR = {
     ["Intensity of the green / red frame color: 100% = normal, 0% = black."] = "Intensité de la couleur du cadre vert / rouge : 100 % = normale, 0 % = noir.",
     ["Intensity of the buff icon colors: 100% = normal, 0% = black."] = "Intensité des couleurs des icônes de buffs : 100 % = normale, 0 % = noir.",
     ["Autofill Buffs"] = "Autofill Buffs",
+    ["Complete the selected comp (or every comp of the week linked to an event) with its sign-ups: raid buffs first, then classes and uncertain presences balanced (players already placed stay)"] = "Complète la compo sélectionnée (ou toutes les compos de la semaine liées à un event) avec ses inscrits : buffs de raid d'abord, puis classes et présences incertaines équilibrées (les joueurs déjà placés restent)",
     ["Add only the sign-ups that bring missing raid buffs / debuffs to each comp that can be filled at 80% (players already placed stay)"] = "Ajoute seulement les inscrits qui apportent des buffs / debuffs de raid manquants à chaque compo remplissable à 80 % (les joueurs déjà placés restent)",
     ["Force"] = "Forcer", ["Open this map for the whole raid, on this view"] = "Ouvrir cette carte chez tout le raid, sur cette vue",
     ["Switch to this view for the raid members who have the map open"] = "Passer sur cette vue chez les membres du raid qui ont la carte ouverte",

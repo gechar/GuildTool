@@ -49,6 +49,7 @@ const FR = {
   "No sign-ups left. Link a comp to an event (arrow next to its title) to see its sign-ups.": "Plus d'inscrits. Lie une compo à un event (flèche à côté du titre) pour voir ses inscrits.",
   "Autofill Buffs: {0} placed in {1} comp(s), {2} left on the bench.": "Remplissage buffs : {0} placés dans {1} compo(s), {2} restent sur le banc.",
   "Autofill Buffs": "Autofill Buffs",
+  "Complete the selected comp (or every comp of the week linked to an event) with its sign-ups: raid buffs first, then classes and uncertain presences balanced (players already placed stay)": "Complète la compo sélectionnée (ou toutes les compos de la semaine liées à un event) avec ses inscrits : buffs de raid d'abord, puis classes et présences incertaines équilibrées (les joueurs déjà placés restent)",
   "+15% Spirit for the party (Mind Blast, Mind Flay)": "+15 % d'Esprit pour le groupe (Attaque mentale, Fouet mental)",
   "Shadow Priest (talent)": "Prêtre Ombre (talent)",
   "Install the Guild Tool addon": "Installer l'addon Guild Tool",

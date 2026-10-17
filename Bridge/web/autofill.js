@@ -5,7 +5,9 @@
 //    (une compo qui l'a déjà est sautée) ; options « ou » : la 1re compo prend la 1re option, les suivantes les autres ;
 //    parmi les persos possibles, tanks et heals d'abord, puis par statut ; « Autofill Buffs » s'arrête là
 // 3. remplissage : tanks et heals requis, puis les dps (statut : Signed > Late > Tentative > Bench), puis les
-//    tanks / heals en surplus, dans la compo la moins remplie ; le reste dans les compos suivantes
+//    tanks / heals en surplus, en équilibrant les classes entre les compos, puis les présences incertaines (Late,
+//    Tentative, Bench : deux démonistes Late = un par compo), puis la compo la moins remplie ; le reste dans les
+//    compos suivantes. Les joueurs déjà placés restent (Autofill complète, ne remplace pas)
 // 4. groupes : préférence de l'étape qui a choisi le perso, sinon heals 4, Shadow / Balance 4 > 3, tanks 1,
 //    mêlées et chasseurs 2 > 1, casters 3 > 4 (sans Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts
 const AF_TANKS = 2;
@@ -48,6 +50,10 @@ const AF_STEPS = [
   { need: c => afCount(c, afC("PALADIN")) < 4, opts: [{ t: afC("PALADIN") }] },                            // Light
 ];
 
+// présence incertaine (Late, Tentative, Bench) : répartie entre les compos
+const afUnsure = u => u.status === "late" || u.status === "tentative" || u.status === "bench";
+// comparaison lexicographique de deux listes de nombres
+function afLess(a, b) { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; }
 // tri stable par clé numérique
 const afSort = (list, key) => list.map((u, i) => [u, i]).sort((a, b) => key(a[0]) - key(b[0]) || a[1] - b[1]).map(x => x[0]);
 
@@ -97,14 +103,16 @@ function afPlan(candidates, size, comps, buffsOnly) {
         }
       }
     }
-    // 3b. dps puis tanks / heals en surplus, dans la compo équilibrée la moins remplie (rôle sous son plafond d'abord)
+    // 3b. dps puis tanks / heals en surplus : rôle sous son plafond, puis le moins de persos de sa classe, puis (présence
+    //     incertaine) le moins de persos de sa classe incertains, puis la compo la moins remplie
     const order = pool.filter(u => afRoleKey(u) === "Dps").concat(pool.filter(u => afRoleKey(u) !== "Dps"));
     for (const u of order) {
       let best = null, bestKey = null;
       for (const c of bal) {
         if (c.length >= size) continue;
-        const rk = afRoleKey(u), key = [roleCount(c, rk) >= roleCap[rk] ? 1 : 0, c.length];
-        if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { best = c; bestKey = key; }
+        const rk = afRoleKey(u), same = c.filter(m => m.class === u.class);
+        const key = [roleCount(c, rk) >= roleCap[rk] ? 1 : 0, same.length, afUnsure(u) ? same.filter(afUnsure).length : 0, c.length];
+        if (!bestKey || afLess(key, bestKey)) { best = c; bestKey = key; }
       }
       if (best) { best.push(u); takeOut(u); }
     }
@@ -146,21 +154,19 @@ function afPlaceRank(u, prefs) {
   return 6;
 }
 
-// Place les membres d'une compo dans ses groupes ; retourne { slot: unité }
-function afGroups(members, size, prefs) {
-  const G = size / 5, groups = Array.from({ length: G }, () => []);
-  for (const u of afSort(members, x => afPlaceRank(x, prefs))) {
-    let list = afGroupPrefs(u, members, prefs, G);
-    for (let g = 1; g <= G; g++) if (!list.includes(g)) list.push(g);
-    // chamans dans des groupes distincts (Mana Spring partagé) : groupes sans chaman d'abord
-    if (u.class === "SHAMAN") list = list.filter(g => !groups[g - 1].some(afC("SHAMAN"))).concat(list.filter(g => groups[g - 1].some(afC("SHAMAN"))));
-    const g = list.find(x => groups[x - 1].length < 5);
-    if (g) groups[g - 1].push(u);
+// Place les nouveaux venus (dans l'ordre afPlaceRank) dans les cases libres de leurs groupes voulus ; bySlot = occupants
+// { case: unité }, complété ; retourne { case: unité } des nouveaux
+function afPlaceNew(bySlot, newcomers, size, prefs) {
+  const added = {};
+  for (const u of afSort(newcomers, x => afPlaceRank(x, prefs))) {
+    const s = afFreeSlot(bySlot, u, size, prefs);
+    if (!s) continue;
+    bySlot[s] = u; added[s] = u;
   }
-  const slots = {};
-  groups.forEach((g, gi) => g.forEach((u, k) => { slots[gi * 5 + k + 1] = u; }));
-  return slots;
+  return added;
 }
+// compo vide : { case: unité }
+const afGroups = (members, size, prefs) => afPlaceNew({}, members, size, prefs);
 // case libre pour un perso ajouté à une compo déjà remplie en partie (Autofill Buffs) : dans un de ses groupes voulus
 // (chaman : groupe sans chaman d'abord) ; bySlot = { case: unité } des occupants
 function afFreeSlot(bySlot, u, size, prefs) {

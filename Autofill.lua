@@ -5,7 +5,9 @@
 --    (une compo qui l'a déjà est sautée) ; options « ou » : la 1re compo prend la 1re option, les suivantes les autres ;
 --    parmi les persos possibles, tanks et heals d'abord, puis par statut ; « Autofill Buffs » s'arrête là
 -- 3. remplissage : tanks et heals requis, puis les dps (statut : Signed > Late > Tentative > Bench), puis les
---    tanks / heals en surplus, dans la compo la moins remplie ; le reste dans les compos suivantes
+--    tanks / heals en surplus, en équilibrant les classes entre les compos, puis les présences incertaines (Late,
+--    Tentative, Bench : deux démonistes Late = un par compo), puis la compo la moins remplie ; le reste dans les
+--    compos suivantes. Les joueurs déjà placés restent (Autofill complète, ne remplace pas)
 -- 4. groupes : préférence de l'étape qui a choisi le perso, sinon heals 4, Shadow / Balance 4 > 3, tanks 1,
 --    mêlées et chasseurs 2 > 1, casters 3 > 4 (sans Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts
 local _, ns = ...
@@ -99,6 +101,9 @@ local STEPS = {
     { need = function(c) return count(c, PAL) < 4 end, opts = { { t = PAL } } },                                -- Light
 }
 
+-- présence incertaine (Late, Tentative, Bench) : répartie entre les compos
+local function unsure(u) return u.status == "late" or u.status == "tentative" or u.status == "bench" end
+
 local function roleCount(c, rk)
     local n = 0
     for _, m in ipairs(c) do if roleKey(m) == rk then n = n + 1 end end
@@ -175,7 +180,8 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
                 end
             end
         end
-        -- 3b. dps puis tanks / heals en surplus, dans la compo équilibrée la moins remplie (rôle sous son plafond d'abord)
+        -- 3b. dps puis tanks / heals en surplus : rôle sous son plafond, puis le moins de persos de sa classe, puis
+        --     (présence incertaine) le moins de persos de sa classe incertains, puis la compo la moins remplie
         local order = filter(pool, function(u) return roleKey(u) == "Dps" end)
         for _, u in ipairs(filter(pool, function(u) return roleKey(u) ~= "Dps" end)) do order[#order + 1] = u end
         for _, u in ipairs(order) do
@@ -184,7 +190,14 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
                 local c = out[i]
                 if #c < size then
                     local rk = roleKey(u)
-                    local key = { roleCount(c, rk) >= roleCap[rk] and 1 or 0, #c }
+                    local same, sameUnsure = 0, 0
+                    for _, m in ipairs(c) do
+                        if m.class == u.class then
+                            same = same + 1
+                            if unsure(m) then sameUnsure = sameUnsure + 1 end
+                        end
+                    end
+                    local key = { roleCount(c, rk) >= roleCap[rk] and 1 or 0, same, unsure(u) and sameUnsure or 0, #c }
                     if not bestKey or less(key, bestKey) then best, bestKey = c, key end
                 end
             end
@@ -242,27 +255,6 @@ local function shamanFirst(list, hasSham)
     return out
 end
 
--- Place les membres d'une compo dans ses groupes ; retourne { [slot] = unité }
-local function groupsOf(members, size, prefs)
-    local G, groups = size / 5, {}
-    for g = 1, G do groups[g] = {} end
-    local order = copy(members)
-    stableSort(order, function(u) return placeRank(u, prefs) end)
-    for _, u in ipairs(order) do
-        local list = groupPrefs(u, members, prefs, G)
-        if u.class == "SHAMAN" then list = shamanFirst(list, function(g) return any(groups[g], SHA) end) end
-        for _, g in ipairs(list) do
-            if #groups[g] < 5 then groups[g][#groups[g] + 1] = u break end
-        end
-    end
-    local slots = {}
-    for g, list in ipairs(groups) do
-        for i, u in ipairs(list) do slots[(g - 1) * 5 + i] = u end
-    end
-    return slots
-end
-ns.AutofillGroups = groupsOf
-
 -- case libre pour un perso ajouté à une compo déjà remplie en partie (Autofill Buffs) : dans un de ses groupes voulus
 -- (chaman : groupe sans chaman d'abord) ; bySlot = { [case] = unité } des occupants
 local function freeSlot(bySlot, u, size, prefs)
@@ -281,10 +273,24 @@ local function freeSlot(bySlot, u, size, prefs)
 end
 ns.AutofillFreeSlot = freeSlot
 
+-- Place les nouveaux venus (dans l'ordre placeRank) dans les cases libres de leurs groupes voulus ; bySlot = occupants
+-- { [case] = unité }, complété ; retourne { [case] = unité } des nouveaux
+local function placeNew(bySlot, newcomers, size, prefs)
+    local order, added = copy(newcomers), {}
+    stableSort(order, function(u) return placeRank(u, prefs) end)
+    for _, u in ipairs(order) do
+        local s = freeSlot(bySlot, u, size, prefs)
+        if s then bySlot[s] = u added[s] = u end
+    end
+    return added
+end
+-- compo vide : { [case] = unité }
+ns.AutofillGroups = function(members, size, prefs) return placeNew({}, members, size, prefs) end
+
 -- Autofill de la semaine : compo sélectionnée (et ses sœurs du même event + raid), sinon toutes les compos liées à un
 -- event, par groupe (event, raid) dans l'ordre chronologique. Un perso n'est jamais dans deux compos du même raid ; un
 -- joueur peut avoir plusieurs persos dans des compos du même raid, jamais deux sur le même event (même horaire).
--- buffsOnly (« Autofill Buffs ») : garde les joueurs placés, ajoute seulement ceux qui apportent des buffs / debuffs.
+-- Les joueurs déjà placés restent ; buffsOnly (« Autofill Buffs ») : ajoute seulement ceux qui apportent des buffs / debuffs.
 function ns:Autofill(buffsOnly)
     if not self:CanEdit() then return end   -- membre sans droits d'officier
     local week, sel = self:GetWeek(), self:Selected()
@@ -315,11 +321,9 @@ function ns:Autofill(buffsOnly)
             busy[comp.event][pkOf(self:UnitFor(name))] = true
         end
     end
-    -- déjà pris : compos qu'on ne remplit pas, et (Autofill Buffs) les joueurs déjà placés dans celles qu'on complète
+    -- déjà pris : tous les joueurs déjà placés (Autofill et Autofill Buffs complètent, ne remplacent pas)
     for _, comp in ipairs(week.comps) do
-        if not filling[comp] or buffsOnly then
-            for _, n in pairs(comp.c) do if type(n) == "string" then mark(comp, n) end end
-        end
+        for _, n in pairs(comp.c) do if type(n) == "string" then mark(comp, n) end end
     end
 
     local placed, total = 0, 0
@@ -339,38 +343,24 @@ function ns:Autofill(buffsOnly)
         local current = {}
         for i, comp in ipairs(g.comps) do
             current[i] = {}
-            if buffsOnly then
-                for s = 1, raid.size do
-                    local n = comp.c[s]
-                    if type(n) == "string" then current[i][#current[i] + 1] = self:CompUnit(comp, n) end
-                end
+            for s = 1, raid.size do
+                local n = comp.c[s]
+                if type(n) == "string" then current[i][#current[i] + 1] = self:CompUnit(comp, n) end
             end
         end
         local plan, prefs = ns.AutofillPlan(cands, raid.size, current, buffsOnly)
         for i, comp in ipairs(g.comps) do
+            -- nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
+            local bySlot, newcomers = {}, {}
+            for s = 1, raid.size do
+                if type(comp.c[s]) == "string" then bySlot[s] = self:CompUnit(comp, comp.c[s]) end
+            end
             local members = plan[i] or {}
-            if buffsOnly then
-                -- nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
-                local bySlot = {}
-                for s = 1, raid.size do
-                    if type(comp.c[s]) == "string" then bySlot[s] = self:CompUnit(comp, comp.c[s]) end
-                end
-                for j = #current[i] + 1, #members do
-                    local s = freeSlot(bySlot, members[j], raid.size, prefs)
-                    if not s then break end
-                    bySlot[s] = members[j]
-                    comp.c[s] = members[j].name
-                    mark(comp, members[j].name)
-                    placed = placed + 1
-                end
-            else
-                local slots = {}
-                for s, u in pairs(groupsOf(members, raid.size, prefs)) do
-                    slots[s] = u.name
-                    mark(comp, u.name)
-                    placed = placed + 1
-                end
-                comp.c = slots
+            for j = #current[i] + 1, #members do newcomers[#newcomers + 1] = members[j] end
+            for s, u in pairs(placeNew(bySlot, newcomers, raid.size, prefs)) do
+                comp.c[s] = u.name
+                mark(comp, u.name)
+                placed = placed + 1
             end
         end
     end

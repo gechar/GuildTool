@@ -426,7 +426,7 @@ document.addEventListener("click", async e => {
 // Autofill (miroir de ns:Autofill) : compos de la semaine (ou celles de l'event + raid de la compo sélectionnée), par groupe
 // (event, raid) dans l'ordre chronologique. Un perso n'est jamais dans deux compos du même raid ; un joueur peut avoir
 // plusieurs persos dans des compos du même raid, mais jamais deux persos sur le même event (même horaire).
-// buffsOnly (« Autofill Buffs ») : garde les joueurs placés, ajoute seulement ceux qui apportent des buffs / debuffs.
+// Les joueurs déjà placés restent ; buffsOnly (« Autofill Buffs ») : ajoute seulement ceux qui apportent des buffs / debuffs.
 function autofill(buffsOnly) {
   const all = weekComps(), sel = selected(), groups = new Map();
   for (const comp of all) {
@@ -443,8 +443,8 @@ function autofill(buffsOnly) {
     (used[comp.raid] = used[comp.raid] || new Set()).add(name);
     if (comp.event) (busy[comp.event] = busy[comp.event] || new Set()).add(pkOf(unitFor(name)));
   };
-  // déjà pris : compos qu'on ne remplit pas, et (Autofill Buffs) les joueurs déjà placés dans celles qu'on complète
-  for (const comp of all) if (!filling.has(comp) || buffsOnly) Object.values(comp.c).forEach(n => n && mark(comp, n));
+  // déjà pris : tous les joueurs déjà placés (Autofill et Autofill Buffs complètent, ne remplacent pas)
+  for (const comp of all) Object.values(comp.c).forEach(n => n && mark(comp, n));
   let placed = 0, total = 0;
   for (const g of list) {
     const raid = raidByKey(g.raid), seen = new Set(), cands = [];
@@ -455,25 +455,14 @@ function autofill(buffsOnly) {
       }
     }
     total += cands.length;
-    const current = g.comps.map(comp => buffsOnly ? Object.values(comp.c).filter(Boolean).map(n => compUnit(comp, n)) : []);
+    const current = g.comps.map(comp => Object.values(comp.c).filter(Boolean).map(n => compUnit(comp, n)));
     const plan = afPlan(cands, raid.size, current, buffsOnly);
     g.comps.forEach((comp, i) => {
-      const members = plan.comps[i] || [];
-      if (buffsOnly) {
-        // nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
-        const bySlot = {};
-        for (const [s, n] of Object.entries(comp.c)) if (n) bySlot[s] = compUnit(comp, n);
-        for (const u of members.slice(current[i].length)) {
-          const s = afFreeSlot(bySlot, u, raid.size, plan.prefs);
-          if (!s) break;
-          bySlot[s] = u;
-          comp.c[s] = u.name; mark(comp, u.name); placed++;
-          if (comp.ph) delete comp.ph[s];
-        }
-        return;
-      }
-      comp.c = {}; comp.sp = {};
-      for (const [s, u] of Object.entries(afGroups(members, raid.size, plan.prefs))) {
+      // nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
+      const bySlot = {};
+      for (const [s, n] of Object.entries(comp.c)) if (n) bySlot[s] = compUnit(comp, n);
+      const added = afPlaceNew(bySlot, (plan.comps[i] || []).slice(current[i].length), raid.size, plan.prefs);
+      for (const [s, u] of Object.entries(added)) {
         comp.c[s] = u.name; mark(comp, u.name); placed++;
         if (comp.ph) delete comp.ph[s];
       }
@@ -2057,11 +2046,8 @@ document.addEventListener("click", async e => {
     render(); return;
   }
   if ((el = t.closest("#afBuffBtn"))) { autofill(true); render(); return; }
-  if ((el = t.closest("#autofillBtn"))) {
-    if (el.dataset.armed) { delete el.dataset.armed; el.textContent = L("Autofill"); autofill(); render(); }
-    else { el.dataset.armed = "1"; el.textContent = L("Replace?"); setTimeout(() => { delete el.dataset.armed; el.textContent = L("Autofill"); }, 3000); }
-    return;
-  }
+  // Autofill complète les compos (ne remplace plus) : pas de confirmation ; Clear pour repartir de zéro
+  if ((el = t.closest("#autofillBtn"))) { autofill(false); render(); return; }
   if ((el = t.closest("#clearBtn"))) {
     if (el.dataset.armed) {
       delete el.dataset.armed; el.innerHTML = CLEAR_HTML;
