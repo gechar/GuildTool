@@ -590,15 +590,18 @@ function wishTargets() {
   const disc = (exact[0] || units.find(u => String(u.discord).toLowerCase().includes(q)) || {}).discord;
   return { own: false, who: disc, chars: disc ? units.filter(u => u.discord === disc).map(u => ({ name: u.name, class: u.class })) : [] };
 }
-function wishRow(char, x, own) {
+// arch : ligne d'archive (seul un officier peut la retirer, pour tout le monde)
+function wishRow(char, x, own, arch) {
   const it = itemInfo(x.id), got = wishGot(char, x.id), col = LOOT_KIND_COL[x.k] || "#999ead";
-  const kind = own
+  // obtenu ou archivé : roll figé
+  const kind = own && !got && !arch
     ? `<select class="lootsel wkind" data-wkind="${esc(char)}|${x.id}" style="color:${col}">${WISH_KINDS.map(k => `<option value="${k}"${k === x.k ? " selected" : ""}>${esc(L(LOOT_KIND[k]))}</option>`).join("")}</select>`
-    : `<b style="color:${col}">${esc(L(LOOT_KIND[x.k] || x.k))}</b>`;
+    : `<b class="wkind" style="color:${col}">${esc(L(LOOT_KIND[x.k] || x.k))}</b>`;
+  const del = arch ? (isOfficerUser() ? `<button class="ldel" data-warch="${esc(char)}|${x.id}" data-help="Remove this archive for everyone (officers)">×</button>` : "")
+    : own ? `<button class="ldel" data-wdel="${esc(char)}|${x.id}" data-help="Remove from the wishlist">×</button>` : "";
   return `<div class="lbitem wrow${got ? " got" : ""}"><span class="lcic"${it.icon ? ` style="background-image:url('${ICON_URL(it.icon)}')"` : ""} data-item="${x.id}"></span>`
     + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${esc(lootTrunc(it.name || "?", 30))}</span>${kind}`
-    + `<span class="wdate">${got ? `<b class="wgot">${esc(L("Obtained"))}</b>` : x.t ? lootDateTxt(x.t).slice(0, 10) : ""}</span>`
-    + (own ? `<button class="ldel" data-wdel="${esc(char)}|${x.id}" data-help="Remove from the wishlist">×</button>` : "") + `</div>`;
+    + `<span class="wdate">${got ? `<b class="wgot">${esc(L("Obtained"))}</b>` : x.t ? lootDateTxt(x.t).slice(0, 10) : ""}</span>${del}</div>`;
 }
 function wishNewRow() {
   const n = wishNew, it = n.id ? itemInfo(n.id) : null, mine = wishMine();
@@ -611,7 +614,8 @@ function wishNewRow() {
     <span class="lnbtns"><button class="lnok" data-wnsave="1" data-help="Save">✓</button><button class="ldel" data-wncancel="1" data-help="Cancel">×</button></span></div>`;
 }
 function renderLootWish() {
-  const box = $("#page-loots"), T = wishTargets(), cur = UI.phase ?? PHASES.length - 1;
+  // archivé : objet qui ne vient pas d'un raid de la phase la plus récente ; archives retirées par un officier : cachées
+  const box = $("#page-loots"), T = wishTargets(), latest = PHASES.length - 1, hidden = ST.wishArchHide || {};
   UI.wishOpen = UI.wishOpen || {};
   const ids = [], archived = {};
   let html = "";
@@ -621,24 +625,31 @@ function renderLootWish() {
   for (const c of T.chars) {
     const all = wishOf(c.name).map(x => ({ ...x, ph: wishItemPhase(x.id) }));
     all.forEach(x => ids.push(x.id));
-    const act = all.filter(x => x.ph === null || x.ph >= cur);
-    all.filter(x => x.ph !== null && x.ph < cur).forEach(x => { ((archived[x.ph] = archived[x.ph] || {})[c.name] = archived[x.ph][c.name] || []).push(x); });
+    const act = all.filter(x => x.ph === null || x.ph >= latest);
+    all.filter(x => x.ph !== null && x.ph < latest && !hidden[c.name + "|" + x.id])
+      .forEach(x => { ((archived[x.ph] = archived[x.ph] || {})[c.name] = archived[x.ph][c.name] || []).push(x); });
     // obtenus en bas de la liste
     act.sort((a, b) => wishGot(c.name, a.id) - wishGot(c.name, b.id) || (a.t || 0) - (b.t || 0));
     const key = "c:" + c.name, open = UI.wishOpen[key] !== false;
     html += `<div class="lbar lraid${open ? " open" : ""}" data-wopen="${esc(key)}"><span class="tri"></span><b style="color:${CLASS_COLOR[c.class] || "#fff"}">${nameHtml(c.name)}</b><span class="lbn">${L("{0} items", act.length)}</span></div>`;
     if (open) html += act.map(x => wishRow(c.name, x, T.own)).join("") || `<div class="lbempty">${L("Nothing wishlisted on this character.")}</div>`;
   }
-  // phases passées : une ligne par phase, un sous-titre par perso
-  for (const pi of Object.keys(archived).map(Number).sort((a, b) => b - a)) {
-    const key = "p:" + pi, open = !!UI.wishOpen[key];
-    const n = Object.values(archived[pi]).reduce((t, l) => t + l.length, 0);
-    html += `<div class="lbar lraid wphase${open ? " open" : ""}" data-wopen="${esc(key)}"><span class="tri"></span><b>${esc(L("Phase {0}", pi + 1))}</b><span class="lbn">${L("{0} items", n)}</span></div>`;
-    if (!open) continue;
-    for (const [char, list] of Object.entries(archived[pi])) {
-      const k2 = key + ":" + char, o2 = !!UI.wishOpen[k2], cls = (T.chars.find(c => c.name === char) || {}).class;
-      html += `<div class="lbar lboss${o2 ? " open" : ""}" data-wopen="${esc(k2)}"><span class="tri"></span><b style="color:${CLASS_COLOR[cls] || "#fff"}">${nameHtml(char)}</b><span class="lbn">${L("{0} items", list.length)}</span></div>`;
-      if (o2) html += list.map(x => wishRow(char, x, T.own)).join("");
+  // Archives : grand titre, puis une ligne par phase (de la précédente à la première), une ligne par perso (décalée),
+  // ses objets
+  const phs = Object.keys(archived).map(Number).sort((a, b) => b - a);
+  if (phs.length) {
+    html += `<div class="warchtitle">${esc(L("Archives"))}</div>`;
+    for (const pi of phs) {
+      const key = "p:" + pi, open = !!UI.wishOpen[key];
+      const n = Object.values(archived[pi]).reduce((t, l) => t + l.length, 0);
+      html += `<div class="lbar lraid wphase${open ? " open" : ""}" data-wopen="${esc(key)}"><span class="tri"></span><b>${esc(L("Phase {0}", pi + 1))}</b><span class="lbn">${L("{0} items", n)}</span></div>`;
+      if (!open) continue;
+      for (const [char, list] of Object.entries(archived[pi])) {
+        const k2 = key + ":" + char, o2 = !!UI.wishOpen[k2], cls = (T.chars.find(c => c.name === char) || {}).class;
+        list.sort((a, b) => wishGot(char, b.id) - wishGot(char, a.id));
+        html += `<div class="lbar lboss${o2 ? " open" : ""}" data-wopen="${esc(k2)}"><span class="tri"></span><b style="color:${CLASS_COLOR[cls] || "#fff"}">${nameHtml(char)}</b><span class="lbn">${L("{0} items", list.length)}</span></div>`;
+        if (o2) html += list.map(x => `<div class="warchrow">${wishRow(char, x, T.own, true)}</div>`).join("");
+      }
     }
   }
   ensureItems(ids);
@@ -688,6 +699,14 @@ document.addEventListener("click", async e => {
     if (!n || !n.id || !n.char) { toast(L("Choose an item and a character."), true); return; }
     wishNew = null;
     await wishSave(n.char, wishOf(n.char).filter(x => +x.id !== +n.id).concat([{ id: n.id, k: n.k || "bis", t: now() }]));
+    return;
+  }
+  if ((el = e.target.closest("[data-warch]"))) {
+    const [char, id] = el.dataset.warch.split("|");
+    const r = await api().wish_arch_hide(char, +id);
+    if (r && r.ok === false) { toast(r.error, true); return; }
+    ST.wishArchHide = r.hide;
+    renderLoots();
     return;
   }
   if ((el = e.target.closest("[data-wdel]"))) {

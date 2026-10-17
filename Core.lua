@@ -142,6 +142,9 @@ function ns:MergeImport()
     -- wishlists connues (les miennes + celles partagées par la guilde) et date des miennes côté exe
     db.wishlistsImp = type(imp.wishlists) == "table" and imp.wishlists or {}
     db.wishlistT = type(imp.wishlistT) == "table" and imp.wishlistT or {}
+    -- archives de wishlist retirées par un officier ; vues de Loots cachées aux membres (réglages de la guilde)
+    db.wishArchHideImp = type(imp.wishArchHide) == "table" and imp.wishArchHide or {}
+    db.guildFlags = type(imp.guildFlags) == "table" and imp.guildFlags or {}
     -- images de fond des persos (choisies dans l'appli par leur joueur) : textures media/chars
     db.charImages = type(imp.charImages) == "table" and imp.charImages or {}
     -- réglages par défaut publiés par la guilde : apparence de /two, apparence de /tlc

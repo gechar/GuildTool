@@ -470,7 +470,10 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .wdate { color: var(--mute); font-size: 11px; width: 90px; flex: none; }
 .wgot { color: var(--gold); font-size: 11px; }
 .wrow .ldel { margin-left: auto; }
-.wphase { margin-top: 10px; }
+.wphase { margin-left: 0; }
+/* Archives : grand titre sous les persos ; phases, puis persos décalés */
+.warchtitle { margin: 16px 2px 4px; font-size: 16px; font-weight: 800; color: #fff; letter-spacing: .04em; }
+.warchrow .lbitem { margin-left: 46px; }
 .whead { color: var(--mute); font-size: 12px; font-weight: 700; padding: 4px 2px 6px; }
 .wnew { margin-bottom: 6px; grid-template-columns: 30px minmax(0, 1.4fr) minmax(0, 1fr) 120px 64px; }
 .wpop { position: fixed; z-index: 70; width: 230px; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: rgba(23,24,28,.98); border: 1px solid var(--hl); box-shadow: 0 8px 24px rgba(0,0,0,.5); }

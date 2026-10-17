@@ -938,6 +938,7 @@ function ns:RefreshLootsPage()
         if self.wishAddBtn then self.wishAddBtn:Hide() end
         if self.wishNewRow then self.wishNewRow:Hide() end
         if self.wishHead then self.wishHead:Hide() end
+        if self.wishArchTitle then self.wishArchTitle:Hide() end
     end
     self.lootsEmpty:ClearAllPoints()
     self.lootsEmpty:SetPoint("TOPLEFT", PAD + 6, -PAD - 8)
@@ -1039,7 +1040,7 @@ local function newWishLine(parent)
     l.kind = ns.Button(l, "", 100, 22)
     l.kind:SetPoint("LEFT", 8 + 26 + NAME_W + 10, 0)
     l.kind:SetScript("OnClick", function(b)
-        if not l.own then return end
+        if not l.own or l.frozen then return end
         local items = {}
         for _, k in ipairs(ns.WISH_KINDS) do
             items[#items + 1] = { text = ns.L(KIND[k]), color = ns.LOOT_KIND_COL[k], func = function()
@@ -1056,7 +1057,7 @@ local function newWishLine(parent)
     l.date:SetPoint("LEFT", l.kind, "RIGHT", 12, 0)
     l.del = ns.IconButton(l, "×", 22)
     l.del:SetPoint("RIGHT", -8, 0)
-    l.del:SetScript("OnClick", function() ns:WishRemove(l.char, l.id) end)
+    l.del:SetScript("OnClick", function() if l.arch then ns:WishArchHide(l.char, l.id) else ns:WishRemove(l.char, l.id) end end)
     return l
 end
 
@@ -1064,7 +1065,8 @@ function ns:RefreshLootsWish()
     local sf = self.lootsArea
     self.wishLines = self.wishLines or {}
     local st = { y = 0, nb = 0, nl = 0, w = sf:GetWidth() - 12 }
-    local cur = (self.db.ui and self.db.ui.phase) or #ns.PHASES
+    -- archivé : objet qui ne vient pas d'un raid de la phase la plus récente
+    local latest = #ns.PHASES
     -- persos montrés : les miens, ou (officier) ceux du joueur cherché (nom Discord)
     local q, own, who, chars = strlower(ns.LootQ("wish")), true, nil, nil
     if q ~= "" and self:MayEdit() then
@@ -1102,13 +1104,15 @@ function ns:RefreshLootsWish()
         st.y = st.y + size + 3
         return open
     end
-    local function line(char, x, isOwn, indent)
+    local function line(char, x, isOwn, indent, arch)
         st.nl = st.nl + 1
         local l = self.wishLines[st.nl] or newWishLine(sf.child)
         self.wishLines[st.nl] = l
-        l.char, l.id, l.own = char, x.id, isOwn
+        l.char, l.id, l.own, l.arch = char, x.id, isOwn, arch
         local name, icon, qc = itemLook({ id = x.id })
         local got = self:WishGot(char, x.id)
+        -- obtenu ou archivé : roll figé
+        l.frozen = got or arch
         l:ClearAllPoints()
         l:SetPoint("TOPLEFT", indent, -st.y)
         l:SetWidth(st.w - indent)
@@ -1123,7 +1127,8 @@ function ns:RefreshLootsWish()
         l.kind.label:SetTextColor(kc[1], kc[2], kc[3])
         ns.SetFont(l.date, 11, 600)
         l.date:SetText(got and ("|cffffd27a" .. ns.L("Obtained") .. "|r") or (x.t and x.t > 0 and date("%d/%m/%Y", x.t) or ""))
-        l.del:SetShown(isOwn)
+        -- archive : seul un officier peut la retirer (pour tout le monde)
+        if arch then l.del:SetShown(self:MayEdit()) else l.del:SetShown(isOwn) end
         l:Show()
         st.y = st.y + ITEM_H
     end
@@ -1181,10 +1186,13 @@ function ns:RefreshLootsWish()
         local act = {}
         for _, x in ipairs(self:WishOf(c.name)) do
             local ph = self:WishItemPhase(x.id)
-            if ph and ph < cur then
-                if not archived[ph] then archived[ph] = {} phaseList[#phaseList + 1] = ph end
-                archived[ph][c.name] = archived[ph][c.name] or { class = c.class, items = {} }
-                table.insert(archived[ph][c.name].items, x)
+            if ph and ph < latest then
+                -- archive retirée par un officier : ne s'affiche plus nulle part
+                if not self:WishArchHidden(c.name, x.id) then
+                    if not archived[ph] then archived[ph] = {} phaseList[#phaseList + 1] = ph end
+                    archived[ph][c.name] = archived[ph][c.name] or { class = c.class, items = {} }
+                    table.insert(archived[ph][c.name].items, x)
+                end
             else
                 act[#act + 1] = { x = x, got = self:WishGot(c.name, x.id) }
             end
@@ -1201,10 +1209,20 @@ function ns:RefreshLootsWish()
         end
     end
     table.sort(phaseList, function(a, b) return a > b end)
+    -- Archives : grand titre, puis les phases (de la précédente à la première), les persos décalés, leurs objets
+    if not self.wishArchTitle then self.wishArchTitle = ns.Text(sf.child, 16, 800, C.white) end
+    self.wishArchTitle:SetShown(#phaseList > 0)
+    if #phaseList > 0 then
+        st.y = st.y + 12
+        ns.SetFont(self.wishArchTitle, 16, 800)
+        self.wishArchTitle:ClearAllPoints()
+        self.wishArchTitle:SetPoint("TOPLEFT", 4, -st.y)
+        self.wishArchTitle:SetText(ns.L("Archives"))
+        st.y = st.y + 24
+    end
     for _, ph in ipairs(phaseList) do
         local n = 0
         for _, v in pairs(archived[ph]) do n = n + #v.items end
-        st.y = st.y + 8
         if bar(0, "p:" .. ph, ns.L("Phase {0}", ph), ns.L("{0} items", n), nil, false, BAR_H) then
             local names = {}
             for name in pairs(archived[ph]) do names[#names + 1] = name end
@@ -1212,7 +1230,7 @@ function ns:RefreshLootsWish()
             for _, name in ipairs(names) do
                 local v = archived[ph][name]
                 if bar(22, "p:" .. ph .. ":" .. name, name, ns.L("{0} items", #v.items), ns.ClassColor(v.class), false, BAR_H - 4) then
-                    for _, x in ipairs(v.items) do line(name, x, own, 44) end
+                    for _, x in ipairs(v.items) do line(name, x, own, 44, true) end
                 end
             end
         end

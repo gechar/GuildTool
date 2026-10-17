@@ -642,6 +642,56 @@ class Bridge:
             out[n] = list(w.get("items") or [])
         return out
 
+    # réglages de la guilde (officiers) : vues de Loots cachées aux membres
+    LOOT_FLAGS = ("lootHideCompare", "lootHideHistory", "lootHideOrder")
+
+    def _guild_flags(self):
+        gs = self._data.get("guildSettings") or {}
+        return {k: bool(gs.get(k)) for k in self.LOOT_FLAGS}
+
+    def set_guild_flags(self, values):
+        """(officier) Vues de Loots cachées aux membres : Compare, History, ordre de loot des Tables."""
+        if not self.can_edit():
+            return {"ok": False, "error": "Officers only."}
+        with self._lock:
+            gs = dict(self._data.get("guildSettings") or {})
+            for k in self.LOOT_FLAGS:
+                if k in (values or {}):
+                    gs[k] = bool(values[k])
+            gs["t"] = remote.now()
+            self._data["guildSettings"] = gs
+            _save(DATA_PATH, self._data)
+            self._safe_write()
+        return {"ok": True, "flags": self._guild_flags()}
+
+    def _wish_arch_hide(self):
+        """Archives de wishlist retirées par un officier {« perso|objet »: 1} (réglages de la guilde) ; les retraits faits
+        en jeu par un officier (GuildToolDB.wishArchHide) y sont ajoutés."""
+        gs = self._data.get("guildSettings") or {}
+        hide = dict(gs.get("wishArchHide") or {})
+        sv = self._sv.get("wishArchHide") if isinstance(self._sv.get("wishArchHide"), dict) else {}
+        new = [k for k in sv if k not in hide]
+        if new and self.can_edit():
+            for k in new:
+                hide[str(k)] = 1
+            self._data["guildSettings"] = {**gs, "wishArchHide": hide, "t": remote.now()}
+            _save(DATA_PATH, self._data)
+        return hide
+
+    def wish_arch_hide(self, char, item_id):
+        """(officier) Retire une archive de wishlist pour tout le monde."""
+        if not self.can_edit():
+            return {"ok": False, "error": "Officers only."}
+        with self._lock:
+            gs = dict(self._data.get("guildSettings") or {})
+            hide = dict(gs.get("wishArchHide") or {})
+            hide["%s|%s" % (char, int(item_id))] = 1
+            gs["wishArchHide"], gs["t"] = hide, remote.now()
+            self._data["guildSettings"] = gs
+            _save(DATA_PATH, self._data)
+            self._safe_write()
+        return {"ok": True, "hide": hide}
+
     def wishlist_set(self, char, items):
         """Remplace la wishlist d'un de mes persos (appli) ; partagée au prochain envoi des persos, exportée au jeu."""
         with self._lock:
@@ -1044,6 +1094,8 @@ class Bridge:
                    "lootDB": self._loot_list(), "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(),
                    # date de mes wishlists (le jeu garde ses propres modifications si elles sont plus récentes)
                    "wishlistT": {n: int(w.get("t") or 0) for n, w in self._wishlist().items()},
+                   # vues de Loots cachées aux membres, archives de wishlist retirées par un officier
+                   "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(),
                    # images de fond des persos (détail de Members) : textures media/chars
                    "charImages": self._char_images(game=True),
                    # spé principale de chaque perso (inscription à l'Event Class Raid-Helper, sinon talents)
@@ -1083,6 +1135,7 @@ class Bridge:
                 "guildAbs": self._data.get("guildAbs") or {}, "charOwners": self._char_owners(),
                 "mainSpecs": self._main_specs(), "online": self._online(), "lootDB": self._loot_list(),
                 "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(), "charImages": self._char_images(),
+                "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(),
                 "rhSpecs": remote.rh_specs_by_class(), "rhChannels": self._rh_channels(),
                 "lastChange": self._data.get("lastChange") or 0,
                 "svItems": self._sv.get("items") or {},

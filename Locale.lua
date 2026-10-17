@@ -153,6 +153,7 @@ local FR = {
     ["{0} invitation(s) sent."] = "{0} invitation(s) envoyée(s).", ["Grouping started: {0} invitation(s) sent."] = "Grouping lancé : {0} invitation(s) envoyée(s).",
     ["Start Grouping"] = "Lancer le grouping", ["No comp linked to this raid yet."] = "Aucune compo liée à ce raid.", ["Raid in {0} min"] = "Raid dans {0} min",
     ["Choose the comp to group"] = "Choisis la compo à grouper",
+    ["Archives"] = "Archives",
     ["Compare"] = "Comparer", ["Tables"] = "Tables", ["Wishlist"] = "Wishlist", ["Discord name"] = "Nom Discord", ["Obtained"] = "Obtenu",
     ["Add to wishlist"] = "Ajouter à la wishlist", ["Added to the wishlist of {0}."] = "Ajouté à la wishlist de {0}.",
     ["Wishlist of {0}"] = "Wishlist de {0}", ["No player found with this Discord name."] = "Aucun joueur avec ce nom Discord.",

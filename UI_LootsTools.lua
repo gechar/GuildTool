@@ -553,6 +553,17 @@ function ns:WishRemove(name, id)
     for _, x in ipairs(self:WishOf(name)) do if tonumber(x.id) ~= tonumber(id) then out[#out + 1] = x end end
     self:WishSet(name, out)
 end
+-- archive retirée (par un officier, pour tout le monde) ; retrait fait ici : lu par l'exe (officier)
+function ns:WishArchHidden(name, id)
+    local k = name .. "|" .. tostring(id)
+    return (self.db.wishArchHideImp or {})[k] or (self.db.wishArchHide or {})[k]
+end
+function ns:WishArchHide(name, id)
+    self.db.wishArchHide = self.db.wishArchHide or {}
+    self.db.wishArchHide[name .. "|" .. tostring(id)] = time()
+    if self.LogPending then self:LogPending(L("Wishlist") .. " · " .. L("Archives")) end
+    self:RefreshLootsPage()
+end
 function ns:WishHasMine(id)
     for _, c in ipairs(self:WishMine()) do
         for _, x in ipairs(self:WishOf(c.name)) do if tonumber(x.id) == tonumber(id) then return true end end

@@ -49,6 +49,7 @@ const FR = {
   "No sign-ups left. Link a comp to an event (arrow next to its title) to see its sign-ups.": "Plus d'inscrits. Lie une compo à un event (flèche à côté du titre) pour voir ses inscrits.",
   "Autofill Buffs: {0} placed in {1} comp(s), {2} left on the bench.": "Remplissage buffs : {0} placés dans {1} compo(s), {2} restent sur le banc.",
   "Autofill Buffs": "Autofill Buffs",
+  "Archives": "Archives", "Remove this archive for everyone (officers)": "Retirer cette archive pour tout le monde (officiers)",
   "Compare": "Comparer", "Tables": "Tables", "Wishlist": "Wishlist", "Discord name": "Nom Discord", "Obtained": "Obtenu",
   "Add to wishlist": "Ajouter à la wishlist", "Added to the wishlist of {0}.": "Ajouté à la wishlist de {0}.",
   "Wishlist of {0}": "Wishlist de {0}", "No player found with this Discord name.": "Aucun joueur avec ce nom Discord.",
