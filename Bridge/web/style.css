@@ -222,7 +222,14 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
   color: var(--accent); font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; line-height: 1; pointer-events: none;
   text-shadow: 0 0 4px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.9); }
 /* note du jour : sous le numéro, sur plusieurs lignes tant qu'il reste de la place */
-.day .dnote { color: #e8e2c8; font-size: 10.5px; line-height: 1.3; white-space: pre-wrap; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin: 0 2px 2px; flex: none; }
+/* note du jour : à droite du numéro, une ligne ; trop longue : 1 px plus petite, puis bandeau défilant (fitDayNotes) */
+.day .dn { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.day .dn b { flex: none; }
+.day .dnote { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; color: #e8e2c8; font-size: 10.5px; font-weight: 500; }
+.day .dnote.small { font-size: 9.5px; }
+.day .dnote > span { display: inline-block; }
+.day .dnote.scroll > span { animation: dnmarq var(--dur, 6s) ease-in-out infinite alternate; }
+@keyframes dnmarq { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift, 0)); } }
 /* joueurs absents ce jour (sous les events) ; liste complète sous les boutons du menu */
 .day .dabs { color: #e98a8a; font-size: 10px; line-height: 1.25; margin: 1px 4px 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; flex: none; }
 .dabslist { flex: none; display: flex; flex-direction: column; padding: 4px 8px 6px; color: #e98a8a; font-size: 11px; line-height: 1.35; }
@@ -268,18 +275,20 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .cal .ev { position: relative; padding-right: 22px; }
 .ev .evme { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; }
 /* inscrit : « Signed » en petit et vert à la place du pouce */
-.evme .signed { color: var(--ok); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; line-height: 1; }
+.evme .signed { color: var(--ok); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; line-height: 1; display: grid; place-items: center; }
+.evme .signed svg { width: 15px; height: 15px; }
 .day .mname.next { top: 1px; transform: translate(-50%, 0); padding: 6px 6px 0; }
 .ev .evme img { width: 16px; height: 16px; } .ev .evme .emo { font-size: 13px; line-height: 1; }
 .dbtn.devt .evme { margin-left: auto; flex: none; display: grid; place-items: center; }
 .dbtn.devt .evme img { width: 16px; height: 16px; } .dbtn.devt .evme .emo { font-size: 13px; }
 /* fenêtres d'event (création, réaction) : comme Settings, au milieu */
 .evwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 360px; max-height: calc(100vh - 60px); z-index: 60; }
-.evwin.withcomps { width: 440px; }
 /* compos de l'event (fenêtre d'inscription) : hauteur de 2 groupes + écart, seule cette zone défile ; raid 20 / 40 sur
    toute la largeur (groupes 2 par 2), raids 10 côte à côte ; groupes simplifiés (titre + noms, sans buffs) */
-.evcomps { flex: none; height: 252px; overflow-y: auto; margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; align-content: start; }
-.mcomp { min-width: 0; }
+.evcomps { flex: none; height: 282px; overflow-y: auto; margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; align-content: start; }
+.mcomp { min-width: 0; position: relative; padding: 5px; border: 1px solid var(--border); overflow: hidden; }
+.mcomp::before { content: ""; position: absolute; inset: 0; background: var(--bg-img) center / cover no-repeat; opacity: var(--comp-alpha, .3); pointer-events: none; }
+.mcomp > * { position: relative; }
 .mcomp.s20, .mcomp.s40 { grid-column: span 2; }
 .mcomp .mct { font-weight: 700; font-size: 12px; color: #fff; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mcomp .mcg { display: grid; grid-template-columns: 1fr; gap: 6px; }

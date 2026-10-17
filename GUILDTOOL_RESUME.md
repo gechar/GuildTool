@@ -1109,7 +1109,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     commence à 1/5 (le numéro du jour occupe ce cinquième, comme les 3 boutons du menu) ; icônes 16 px. Infobulle du
     calendrier en bas à droite de la fenêtre (en bas à gauche si on survole le tiers droit). Fenêtre d'inscription :
     réaction actuelle surlignée ; compos de l'event sous Edit / Delete / Compos (`eventCompsHtml`, raid 20 > 10 > 40,
-    raids 10 côte à côte, nom du raid, groupes simplifiés), zone de 2 groupes de haut qui défile seule (`.evcomps`).
+    raids 10 côte à côte, nom du raid, groupes simplifiés, cadre avec l'image thématique du raid comme dans Raid
+    Comps), zone de 2 groupes de haut qui défile seule (`.evcomps`) ; fenêtre gardée à 360 px de large. Note du jour
+    à droite du numéro sur une ligne (`fitDayNotes` : 1 px plus petite, puis bandeau défilant aller-retour). Inscrit :
+    « V » vert (EV_ICO.check) à la place du texte « Signed » sur les barres d'event.
   - Members (appli et jeu) : colonne Professions de largeur fixe (220 px) juste après Attendance (appli : grille
     `.mhead, .mrow` ; jeu : `COL[6]`), elle était centrée sur tout le reste de la ligne, trop loin à droite.
 

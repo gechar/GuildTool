@@ -42,7 +42,8 @@ function eventCompsHtml(ev) {
       }
       groups.push(`<div class="mgrp"><div class="mgh">${esc(L("Group"))} ${g + 1}</div>${rows}</div>`);
     }
-    return `<div class="mcomp s${size}"><div class="mct">${esc(r.name || "?")}</div><div class="mcg">${groups.join("")}</div></div>`;
+    // cadre avec l'image thématique du raid (comme dans Raid Comps)
+    return `<div class="mcomp s${size}" style="--bg-img:${r.bg ? `url('${r.bg}')` : "none"}"><div class="mct">${esc(r.name || "?")}</div><div class="mcg">${groups.join("")}</div></div>`;
   }).join("")}</div>`;
 }
 function removeEvWin() { const w = $("#evWin"); if (w) w.remove(); }
@@ -52,7 +53,6 @@ function evWinShell(title, body) {
   const w = document.createElement("div");
   w.className = "fwin evwin";
   w.id = "evWin";
-  if (body.includes('class="evcomps"')) w.classList.add("withcomps");
   w.innerHTML = `<div class="fwbar"><span class="evtitle">${esc(title)}</span><button class="fwx" data-evclose="1" data-help="Close (Esc)">×</button></div>
     <div class="fwbody evbody">${body}</div>`;
   document.body.appendChild(w);

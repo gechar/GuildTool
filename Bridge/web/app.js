@@ -884,7 +884,7 @@ function flowRaidBuffs(root) {
   }
 }
 let flowTimer = null;
-window.addEventListener("resize", () => { clearTimeout(flowTimer); flowTimer = setTimeout(() => { if (UI.page === "comps") renderComps(); }, 150); });
+window.addEventListener("resize", () => { clearTimeout(flowTimer); flowTimer = setTimeout(() => { if (UI.page === "comps") renderComps(); else if (UI.page === "calendar") fitDayNotes(); }, 150); });
 
 // ---------- liste de droite
 const CMP = {
@@ -991,6 +991,19 @@ const ymd = ts => { const d = new Date(ts * 1000); return d.getFullYear() * 1000
 // Semaines du lundi au dimanche, à la suite ; teinte et survol par lockout (mercredi -> mardi).
 // Limite entre deux mois : ligne Highlight au-dessus des 7 premiers jours et à gauche du 1er (escalier),
 // nom du mois au-dessus de son premier jour. 5 semaines visibles à la fois.
+// Note du jour trop longue pour sa ligne : police 1 px plus petite, puis défilement aller-retour (bandeau)
+function fitDayNotes() {
+  for (const el of document.querySelectorAll("#cal .dnote")) {
+    el.classList.remove("small", "scroll");
+    if (el.scrollWidth <= el.clientWidth) continue;
+    el.classList.add("small");
+    if (el.scrollWidth <= el.clientWidth) continue;
+    const shift = el.scrollWidth - el.clientWidth;
+    el.classList.add("scroll");
+    el.style.setProperty("--shift", -shift + "px");
+    el.style.setProperty("--dur", Math.max(3, shift / 25) + "s");
+  }
+}
 function renderCalendar() {
   const minY = Math.floor(CAL_MIN / 100), minM = CAL_MIN % 100, max = calMax();
   const first = new Date(minY, minM, 1, 12), start = new Date(minY, minM, 1 - (first.getDay() + 6) % 7, 12);
@@ -1023,8 +1036,9 @@ function renderCalendar() {
       const lines = evs.slice(0, 4).map(ev => `<div class="ev${evCls(ev)}${eventDone(ev) ? " done" : ""}${eventDone(ev) && myStatus(ev) && myStatus(ev) !== "absence" && myCompSpot(ev) === false ? " benched" : ""}" data-evopen="${ev.id}" title="${esc(eventLabel(ev))}">${new Date(ev.start * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })}  ${esc(ev.title)}${myStatusIcon(ev)}</div>`).join("");
       const note = ((ST.notes || {})[String(key)] || {}).text;
       const acting = calAct && calAct.day === String(key) ? " acting" : "";
-      html += `<div class="day${cls}${acting}" data-day="${ts}" data-key="${key}" data-lockout="${lock}">${mname}<span class="dn">${dm}</span>`
-        + `${note ? `<div class="dnote">${esc(note)}</div>` : ""}${lines}${evs.length > 4 ? `<span class="more">${L("+{0} more", evs.length - 4)}</span>` : ""}`
+      // note du jour : à droite du numéro, sur une ligne (police réduite, puis défilement si trop longue : fitDayNotes)
+      html += `<div class="day${cls}${acting}" data-day="${ts}" data-key="${key}" data-lockout="${lock}">${mname}<span class="dn"><b>${dm}</b>`
+        + `${note ? `<span class="dnote"><span>${esc(note.replace(/\s+/g, " "))}</span></span>` : ""}</span>${lines}${evs.length > 4 ? `<span class="more">${L("+{0} more", evs.length - 4)}</span>` : ""}`
         + (absDay[key] ? `<div class="dabs">${absDay[key].map(esc).join(", ")}</div>` : "")
         + (absMode ? "" : `<div class="dmenu">${dayMenu(String(key), ts, evs)}${absDay[key] ? `<div class="dabslist"><b>${L("Absent")}</b>${absDay[key].map(n => `<span>${esc(n)}</span>`).join("")}</div>` : ""}</div>`) + `</div>`;
     }
@@ -1034,6 +1048,7 @@ function renderCalendar() {
   const old = $("#calWeeks"), keep = old ? old.scrollTop : null;
   $("#cal").innerHTML = head + `<div class="calweeks" id="calWeeks">${html}</div>`;
   $("#cal").classList.toggle("selecting", absMode);
+  fitDayNotes();
   const box = $("#calWeeks");
   box.style.setProperty("--rowh", Math.max(70, box.clientHeight / 5) + "px");
   if (UI.calJump) { calScrollTo(UI.calJump); UI.calJump = null; }
@@ -1072,7 +1087,8 @@ const myStatusIcon = ev => {
     return `<span class="evme" data-help="${esc(L("You are in the comp: {0}", ((spot.spec || "") + " " + L(CLASS_NAME[spot.cls] || "")).trim()))}">${src ? `<img src="${src}" alt="">` : `<span class="signed">${L("In")}</span>`}</span>`;
   }
   if (spot === false) return `<span class="evme" data-help="${esc(L("Not in the comp of this event."))}"><span class="benched">${L("Bench")}</span></span>`;
-  const inner = k === "sign" ? `<span class="signed">${L("Signed")}</span>` : reactIcon(k, REACT.find(r => r[0] === k)[1]);
+  // inscrit : le « V » de la fenêtre d'event (vert) à la place du texte « Signed »
+  const inner = k === "sign" ? `<span class="signed">${EV_ICO.check}</span>` : reactIcon(k, REACT.find(r => r[0] === k)[1]);
   return `<span class="evme" data-help="${esc(L("Your sign-up: {0}", L(REACT.find(r => r[0] === k)[2])))}">${inner}</span>`;
 };
 // classes de couleur d'une barre d'event (case et menu) : commu orangé ; archivé (salon d'archive ou lockout passé) :
