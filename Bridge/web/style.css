@@ -231,7 +231,7 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .day .dmenu { display: none; position: absolute; inset: 0; z-index: 4; flex-direction: column; gap: 1px; overflow-y: auto; background: rgba(var(--bg-rgb), .9); }
 .day:hover .dmenu, .day.acting .dmenu { display: flex; }
 .cal.selecting .dmenu { display: none !important; }
-.dbtn { flex: none; height: calc(var(--rowh, 120px) / 4 - 1px); display: flex; align-items: center; gap: 7px; padding: 0 8px; border: 1px solid var(--border);
+.dbtn { flex: none; height: calc(var(--rowh, 120px) / 5 - 1px); display: flex; align-items: center; gap: 7px; padding: 0 8px; border: 1px solid var(--border);
   background: rgba(var(--input-rgb), .92); font-weight: 600; font-size: 11.5px; text-align: left; color: var(--text); min-width: 0; }
 .dbtn:hover { border-color: var(--hl); background: var(--sel), rgba(var(--input-rgb), .92); }
 .dbtn svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -248,26 +248,47 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .dbtn.time b { font-size: 14px; color: #fff; } .dbtn.time span { color: var(--mute); font-weight: 500; }
 .dbtn.devt { position: relative; }
 .dbtn.devt .dt { color: var(--mute); flex: none; } .dbtn.devt .dl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dbtn.devt.main { box-shadow: inset 3px 0 0 var(--accent); }
-.dbtn.devt.done { background: rgba(var(--evgreen), .32); border-color: rgba(var(--evgreen), .6); }
-.dbtn.devt.done.benched { background: rgba(var(--evgreen), .16); border-color: rgba(var(--evgreen), .35); }
-.dbtn.devt.done:hover { border-color: var(--hl); }
+/* ligne d'event du menu : mêmes couleurs que la barre de la case (rouge, vert, commu, archivé) */
+.dbtn.devt { background: rgba(var(--evred), .32); border-color: transparent; border-left: 2px solid rgb(var(--evred)); }
+.dbtn.devt.done { background: rgba(var(--evgreen), .32); border-left-color: rgb(var(--evgreen)); }
+.dbtn.devt.done.benched { background: rgba(var(--evgreen), .16); border-left-color: rgba(var(--evgreen), .5); }
+.dbtn.devt.commu { background: rgba(var(--evorange), .256); border-left-color: rgb(var(--evorange)); }
+.dbtn.devt.commu.done { background: rgba(var(--evyellow), .256); border-left-color: rgb(var(--evyellow)); }
+.dbtn.devt.commu.done.benched { background: rgba(var(--evyellow), .128); border-left-color: rgba(var(--evyellow), .5); }
+.dbtn.devt.march { background: rgba(var(--evblue), .14); border-left-color: rgba(var(--evblue), .55); }
+.dbtn.devt.carch { background: none; }
+.dbtn.devt.carch.done { border-left-color: rgba(var(--evyellow), .5); }
+.dbtn.devt:hover { border-color: var(--hl); border-left-width: 2px; }
 .dbtn.devt .react { display: none; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); gap: 2px; background: rgba(var(--input-rgb), .97); padding-left: 4px; }
 .dbtn.devt:hover .react { display: flex; }
 .rx { width: 24px; height: 22px; display: grid; place-items: center; border: 1px solid transparent; background: none; padding: 0; }
 .rx:hover { border-color: var(--hl); background: rgba(var(--hl-rgb), .15); }
 .rx img { width: 18px; height: 18px; } .rx .emo { font-size: 14px; line-height: 1; }
 /* mon inscription à l'event (icône de la réaction), ancrée à droite de la ligne */
-.cal .ev { position: relative; padding-right: 20px; }
+.cal .ev { position: relative; padding-right: 22px; }
 .ev .evme { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; }
 /* inscrit : « Signed » en petit et vert à la place du pouce */
 .evme .signed { color: var(--ok); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; line-height: 1; }
 .day .mname.next { top: 1px; transform: translate(-50%, 0); padding: 6px 6px 0; }
-.ev .evme img { width: 14px; height: 14px; } .ev .evme .emo { font-size: 11px; line-height: 1; }
+.ev .evme img { width: 16px; height: 16px; } .ev .evme .emo { font-size: 13px; line-height: 1; }
 .dbtn.devt .evme { margin-left: auto; flex: none; display: grid; place-items: center; }
 .dbtn.devt .evme img { width: 16px; height: 16px; } .dbtn.devt .evme .emo { font-size: 13px; }
 /* fenêtres d'event (création, réaction) : comme Settings, au milieu */
 .evwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 360px; max-height: calc(100vh - 60px); z-index: 60; }
+.evwin.withcomps { width: 440px; }
+/* compos de l'event (fenêtre d'inscription) : hauteur de 2 groupes + écart, seule cette zone défile ; raid 20 / 40 sur
+   toute la largeur (groupes 2 par 2), raids 10 côte à côte ; groupes simplifiés (titre + noms, sans buffs) */
+.evcomps { flex: none; height: 252px; overflow-y: auto; margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; align-content: start; }
+.mcomp { min-width: 0; }
+.mcomp.s20, .mcomp.s40 { grid-column: span 2; }
+.mcomp .mct { font-weight: 700; font-size: 12px; color: #fff; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcomp .mcg { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.mcomp.s20 .mcg, .mcomp.s40 .mcg { grid-template-columns: 1fr 1fr; }
+.mgrp { background: rgba(var(--panel-rgb), .82); padding: 3px 4px; min-width: 0; }
+.mgh { color: var(--mute); font-size: 9.5px; text-transform: uppercase; letter-spacing: .09em; font-weight: 600; height: 15px; }
+.mgs { display: flex; align-items: center; gap: 4px; height: 18px; font-size: 11px; font-weight: 600; color: var(--c, #fff); white-space: nowrap; overflow: hidden; }
+.mgs .si { width: 13px; height: 13px; flex: none; }
+.mgs.empty { color: var(--mute); font-weight: 400; opacity: .6; }
 .evwin .fwbar { cursor: default; height: auto; min-height: 40px; }
 .evwin .evtitle { font-size: 150%; font-weight: 700; padding: 6px 0; }
 .evbody { gap: 2px; padding: 8px 14px 14px; }
@@ -526,11 +547,12 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .day.lockhl { background-image: linear-gradient(rgba(255,255,255,.035), rgba(255,255,255,.035)); }
 .day { border: 1px solid rgba(56,58,67,.6); margin: 0 -1px -1px 0; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; cursor: pointer; }
 .day:hover { background-image: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,.08)); }
-.day .dn { font-weight: 700; font-size: 12px; padding: 1px 2px 3px; }
+.day .dn { font-weight: 700; font-size: 12px; padding: 1px 2px 3px; height: calc(var(--rowh, 120px) / 5 - 6px); flex: none; box-sizing: border-box; }
 .day.out .dn { color: var(--mute); opacity: .5; }
 /* jour présent : fond bleu (comme la semaine actuelle dans la liste des lockouts), texte normal */
 .day.today { background-image: linear-gradient(rgba(111,124,255,.28), rgba(111,124,255,.28)); }
-.ev { display: flex; gap: 6px; padding: 1px 5px; font-size: 10.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.ev { display: flex; align-items: center; gap: 6px; padding: 0 5px 0 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  height: calc(var(--rowh, 120px) / 5 - 1px); margin-bottom: -1px; flex: none; box-sizing: border-box;
   background: rgba(var(--evred), .32); border-left: 2px solid rgb(var(--evred)); }
 .ev.done { background: rgba(var(--evgreen), .32); border-left-color: rgb(var(--evgreen)); }
 /* compo visible mais je n'y suis pas : vert deux fois plus léger */

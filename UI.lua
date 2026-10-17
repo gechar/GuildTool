@@ -49,9 +49,12 @@ end
 -- Nom Forever « Prénom Nom » : le nom de famille plus discret (gris, normal, 1 point plus petit), dans un second
 -- texte collé au prénom (une ligne de texte ne change pas de taille en cours) ; maxW = largeur maxi des deux.
 -- Rend le dernier texte affiché (pour y accrocher ce qui suit).
-function ns.SetName(fs, display, maxW)
+-- short (compos, liste) : seulement l'initiale du nom de famille (« Sundance P. »)
+function ns.SetName(fs, display, maxW, short)
     display = tostring(display or "")
     local first, rest = display:match("^(%S+)%s+(.+)$")
+    -- 1re lettre UTF-8 (octet de tête + octets de suite)
+    if rest and short then rest = (rest:match("^[\1-\127\194-\244][\128-\191]*") or rest:sub(1, 1)) .. "." end
     fs:SetWidth(0)
     fs:SetText(first or display)
     if maxW and fs:GetStringWidth() > maxW then fs:SetWidth(maxW) end

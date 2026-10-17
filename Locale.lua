@@ -194,3 +194,9 @@ function ns.MonthShort(m) return MON[ns.Lang()][m] end
 function ns.MonthLong(m) return MON_LONG[ns.Lang()][m] end
 -- jour de la semaine : 1 = lundi
 function ns.DayName(d) return DAYS[ns.Lang()][d] end
+-- jour en 3 lettres d'une date (« Wed », « Mer »)
+function ns.DayShort(t)
+    local wd = date("*t", t).wday            -- 1 = dimanche
+    local n = DAYS[ns.Lang()][(wd + 5) % 7 + 1]
+    return n:sub(1, 1):upper() .. n:sub(2, 3)
+end

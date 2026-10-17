@@ -23,6 +23,28 @@ const evActions = off => `<div class="efrow evacts">${off ? `<button class="efbt
       <button class="efbtn wtxt danger" data-nav data-evdel="1">${EV_ICO.trash}<span>${L("Delete Event")}</span></button>` : ""}
       <button class="efbtn wtxt" data-nav data-evcomps="1" data-help="Open the Raid Comps of this event.">${EV_ICO.comps}<span>${L("Compos")}</span></button></div>`;
 
+// Compos qui utilisent l'event (visibles par moi) : raid 20 > 10 > 40, raids 10 côte à côte ; groupes simplifiés
+function eventCompsHtml(ev) {
+  const rank = { 20: 0, 10: 1, 40: 2 };
+  const comps = Object.values(ST.weeks || {}).flatMap(w => w.comps || []).concat(ccompList())
+    .filter(c => c.event === ev.id && !c.deleted && canSeeComp(c))
+    .map((c, i) => [c, i]).sort((a, b) => (rank[+((raidByKey(a[0].raid) || {}).size)] ?? 3) - (rank[+((raidByKey(b[0].raid) || {}).size)] ?? 3) || a[1] - b[1])
+    .map(x => x[0]);
+  if (!comps.length) return "";
+  return `<div class="evcomps">${comps.map(c => {
+    const r = raidByKey(c.raid) || {}, size = +r.size || 20, groups = [];
+    for (let g = 0; g < size / 5; g++) {
+      let rows = "";
+      for (let k = 1; k <= 5; k++) {
+        const n = c.c[g * 5 + k], u = n && compUnit(c, n);
+        rows += u ? `<div class="mgs" style="--c:${CLASS_COLOR[u.class] || "#fff"}">${specImg(u)}<span>${nameHtml(u.display, true)}</span></div>`
+          : `<div class="mgs empty">${esc(L("Empty"))}</div>`;
+      }
+      groups.push(`<div class="mgrp"><div class="mgh">${esc(L("Group"))} ${g + 1}</div>${rows}</div>`);
+    }
+    return `<div class="mcomp s${size}"><div class="mct">${esc(r.name || "?")}</div><div class="mcg">${groups.join("")}</div></div>`;
+  }).join("")}</div>`;
+}
 function removeEvWin() { const w = $("#evWin"); if (w) w.remove(); }
 function closeEvWin() { rememberEventWin(); evw = null; removeEvWin(); }
 function evWinShell(title, body) {
@@ -30,6 +52,7 @@ function evWinShell(title, body) {
   const w = document.createElement("div");
   w.className = "fwin evwin";
   w.id = "evWin";
+  if (body.includes('class="evcomps"')) w.classList.add("withcomps");
   w.innerHTML = `<div class="fwbar"><span class="evtitle">${esc(title)}</span><button class="fwx" data-evclose="1" data-help="Close (Esc)">×</button></div>
     <div class="fwbody evbody">${body}</div>`;
   document.body.appendChild(w);
@@ -214,15 +237,16 @@ function openReactWin(evId) {
   const firstChar = commu && orderedMyChars().find(c => !c.hidden);
   if (firstChar) { evw.char = firstChar.name; evw.cls = firstChar.class; evw.spec = classEventSpec(firstChar.class); }
   const icon = (k, e) => reactIcon(k, e);
+  const st = myStatus(ev), on = k => st === k ? " on" : "";
   const body = `${commu ? `${lbl("Character")}<div class="efcombo"><input class="ef" data-nav data-f="char" value="${esc(evw.char)}" style="color:${CLASS_COLOR[evw.cls] || "#fff"}" placeholder="${esc(L("Type to find your character"))}" autocomplete="off"><div class="eflist" hidden></div></div>
       <div class="efcombo"><input class="ef" data-nav data-f="spec" readonly value="${esc(plainRhSpec(evw.spec))}" placeholder="${esc(L("spec"))}" autocomplete="off"><div class="eflist" hidden></div></div>` : ""}
     <textarea class="ef" data-nav data-f="note" rows="2" placeholder="${esc(L("note"))}"></textarea>
     <div class="efrow react4">
       <button class="efbtn signw wtxt${signed ? " on" : ""}" data-nav data-rk="sign"${signed ? ` data-help="${esc(L("You are signed up: click to remove your sign-up from the event."))}"` : ""}>${EV_ICO.check}<span>${L(signed ? "Signed" : "Sign")}</span></button>
-      <button class="efbtn ico" data-nav data-rk="late" data-help="${esc(L("Late"))}">${icon("late", "🕐")}</button>
-      <button class="efbtn ico" data-nav data-rk="tentative" data-help="${esc(L("Tentative"))}">${icon("tentative", "⚖️")}</button>
-      <button class="efbtn ico" data-nav data-rk="absence" data-help="${esc(L("Absence"))}">${icon("absence", "❌")}</button></div>
-    ${evActions(evw.off)}`;
+      <button class="efbtn ico${on("late")}" data-nav data-rk="late" data-help="${esc(L("Late"))}">${icon("late", "🕐")}</button>
+      <button class="efbtn ico${on("tentative")}" data-nav data-rk="tentative" data-help="${esc(L("Tentative"))}">${icon("tentative", "⚖️")}</button>
+      <button class="efbtn ico${on("absence")}" data-nav data-rk="absence" data-help="${esc(L("Absence"))}">${icon("absence", "❌")}</button></div>
+    ${evActions(evw.off)}${eventCompsHtml(ev)}`;
   const w = evWinShell(`${ev.title} · ${dayTitle(t.getFullYear(), t.getMonth(), t.getDate())} ${hhmm(t.getHours() * 60 + t.getMinutes())}`, body);
   // perso déjà choisi : focus sur Sign (la liste des persos reste fermée)
   const first = w.querySelector(evw.char ? '[data-rk="sign"]' : "[data-nav]");
@@ -244,7 +268,7 @@ function openPresenceWin(evId, spot) {
     <div class="efrow react3">${[["late", "🕐"], ["tentative", "⚖️"], ["absence", "❌"]].map(([k, e]) =>
       `<button class="efbtn ico wtxt${cur === k ? " on" : ""}" data-nav data-pk="${k}"${cur === k ? ` data-help="${esc(L("Click again to sign up again (back to the comp)."))}"` : ""}>${icon(k, e)}<span>${L(k === "late" ? "Late" : k === "tentative" ? "Tentative" : "Absence")}</span></button>`).join("")}</div>
     <div class="help center">${L(cur ? "Click the selected status again to sign up again." : "You are in the comp: the officers are pinged in their channel.")}</div>
-    ${evActions(evw.off)}`;
+    ${evActions(evw.off)}${eventCompsHtml(ev)}`;
   const w = evWinShell(`${ev.title} · ${dayTitle(t.getFullYear(), t.getMonth(), t.getDate())} ${hhmm(t.getHours() * 60 + t.getMinutes())}`, body);
   const first = w.querySelector("[data-nav]");
   if (first) first.focus();

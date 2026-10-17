@@ -272,7 +272,7 @@ local function fillSlot(s, u, lock, notSigned)
         s.name:SetPoint("LEFT", left, 0)
         s.name:SetTextColor(c[1], c[2], c[3], u.missing and 0.5 or 1)
         local w = s:GetWidth()
-        ns.SetName(s.name, u.display, math.max(40, (w > 0 and w or 140) - left - right))
+        ns.SetName(s.name, u.display, math.max(40, (w > 0 and w or 140) - left - right), true)
         if s.name.sur then s.name.sur:SetAlpha(u.missing and 0.5 or 1) end
     else
         s.bg:SetColorTexture(0, 0, 0, 0.35)
@@ -534,7 +534,13 @@ local function placeBuffs(w, vis, rows)
         if vis[i] ~= false then list[#list + 1] = ic end
     end
     list = absentFirst(list)
-    local f = buffFlow(width, #list, #w.dbuffs, m)
+    -- debuffs : seulement les manquants (un debuff obtenu disparaît)
+    local dlist = {}
+    for _, ic in ipairs(w.dbuffs) do
+        ic:SetShown(not ic.on)
+        if not ic.on then dlist[#dlist + 1] = ic end
+    end
+    local f = buffFlow(width, #list, #dlist, m)
     local y0 = -PAD - HEADER_H - LINE2_H - 4
     local rstep = m.browH + BROW_GAP
     for k, ic in ipairs(list) do
@@ -553,13 +559,14 @@ local function placeBuffs(w, vis, rows)
     end
     -- debuffs serrés à droite : sur la dernière ligne de buffs, sinon en dessous ; absents à gauche du bloc
     local dx, dr = BPAD + f.avail - f.debW, f.same and (f.bufRows - 1) or f.bufRows
-    for k, ic in ipairs(absentFirst(w.dbuffs)) do
+    for k, ic in ipairs(dlist) do
         styleIcon(ic, m.ir, m)
         local r, c = math.floor((k - 1) / f.perRow), (k - 1) % f.perRow
         ic:ClearAllPoints()
         ic:SetPoint("TOPLEFT", dx + BUF_PAD + c * m.step, y0 - BUF_PAD - (dr + r) * rstep)
     end
-    local drows = math.ceil(#w.dbuffs / f.perRow)
+    local drows = math.ceil(#dlist / f.perRow)
+    w.dbBg:SetShown(#dlist > 0)
     w.dbBg:ClearAllPoints()
     w.dbBg:SetPoint("TOPLEFT", dx, y0 - dr * rstep)
     w.dbBg:SetSize(f.debW, drows * rstep - BROW_GAP)
@@ -609,7 +616,8 @@ local function fillComp(self, w, comp, index)
     scaleCross(w.del.label, 1)
     w.del.label:SetTextColor(1, 1, 1)
     local ev = comp.event and self:EventById(comp.event)
-    w.date:SetText(ev and ev.start and date("%d/%m - %H:%M", ev.start) or "")
+    -- jour en 3 lettres devant la date (« Wed 03/10 - 20:00 »)
+    w.date:SetText(ev and ev.start and (ns.DayShort(ev.start) .. " " .. date("%d/%m - %H:%M", ev.start)) or "")
     w.title:SetTextColor(comp.event and 1 or C.mute[1], comp.event and 1 or C.mute[2], comp.event and 1 or C.mute[3])
     local selected = self.db.ui.selected == comp.id
     ns.SetBorderColor(w, selected and C.hl or C.border)
@@ -641,14 +649,26 @@ local function fillComp(self, w, comp, index)
             end
         end
         local on = ns.GroupBuffs(members)
-        for i, b in ipairs(ns.GROUP_BUFFS) do setBuff(gf.buffs[i], on[b.key]) end
+        -- buffs de groupe : seulement les manquants, serrés à droite du titre
+        local miss = {}
+        for i, b in ipairs(ns.GROUP_BUFFS) do
+            setBuff(gf.buffs[i], on[b.key])
+            gf.buffs[i]:SetShown(not on[b.key])
+            if not on[b.key] then miss[#miss + 1] = gf.buffs[i] end
+        end
+        local head = groupHead(LOOK)
+        for k, ic in ipairs(miss) do
+            ic:ClearAllPoints()
+            ic:SetPoint("RIGHT", gf, "TOPRIGHT", -6 - (#miss - k) * (LOOK.ig + 1), -4 - head / 2)
+        end
     end
     for role, n in pairs(roles) do w.roleText[role]:SetText(n) end
     -- buffs de raid (Trueshot Aura cachée sans chasseur Beastmastery / Survival), puis debuffs
     local ron, vis = ns.RaidBuffs(all), {}
     for i, b in ipairs(ns.RAID_BUFFS) do
         setBuff(w.rbuffs[i], ron[b.key])
-        vis[i] = not (b.hideOff and not ron[b.key])
+        -- seulement les buffs MANQUANTS (un buff obtenu disparaît)
+        vis[i] = not ron[b.key] and not b.hideOff
     end
     local don = ns.RaidDebuffs(all)
     for i, b in ipairs(ns.RAID_DEBUFFS) do setDebuff(w.dbuffs[i], don[b.key] or {}) end

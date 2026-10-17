@@ -169,7 +169,7 @@ local function fillRow(r, u)
     if icon then r.icon:SetTexture(icon) end
     r.name:SetTextColor(c[1], c[2], c[3])
     -- le tag Discord suit le nom de famille s'il est affiché
-    local last = ns.SetName(r.name, u.display, 150)
+    local last = ns.SetName(r.name, u.display, 150, true)
     r.tag:ClearAllPoints()
     r.tag:SetPoint("LEFT", last, "RIGHT", 6, 0)
     r.tag:SetPoint("RIGHT", r.right, "LEFT", -6, 0)

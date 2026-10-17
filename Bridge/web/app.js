@@ -701,7 +701,9 @@ function eventDate(id) {
   const ev = id && eventById(id);
   if (!ev || !ev.start) return "";
   const d = new Date(ev.start * 1000), p2 = n => String(n).padStart(2, "0");
-  return `${p2(d.getDate())}/${p2(d.getMonth() + 1)} - ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  // jour en 3 lettres devant la date (« Wed 03/10 - 20:00 »)
+  const day = d.toLocaleDateString(LOC(), { weekday: "short" }).replace(".", "");
+  return `${day.charAt(0).toUpperCase() + day.slice(1, 3)} ${p2(d.getDate())}/${p2(d.getMonth() + 1)} - ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 }
 // Le perso (ou son joueur) est-il inscrit à l'event ?
 let SIGNED = {};
@@ -751,11 +753,11 @@ function compHtml(comp) {
       // joueur non inscrit à l'event de la compo : avertissement rouge
       const warn = comp.event && !signedFor(comp.event, name, u.tag) ? `<span class="warnsig" data-warn="1">${WARN_SVG}</span>` : "";
       const pres = comp.event ? presOf(comp.event, name, u.tag) : null;
-      slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display)}</span>${pres ? presIcon(pres) : ""}${warn}${lockBtn}</div>`;
+      slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display, true)}</span>${pres ? presIcon(pres) : ""}${warn}${lockBtn}</div>`;
     }
     const gb = groupBuffs(members);
     // titre à gauche, buffs du groupe à droite sur la même ligne (plus de « x/5 »)
-    groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span class="buffs">${GROUP_BUFFS.map((b, i) => buffImg(b, gb.on[b.key], "g", i)).join("")}</span></div>${slots}</div>`;
+    groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span class="buffs">${GROUP_BUFFS.map((b, i) => gb.on[b.key] ? "" : buffImg(b, false, "g", i)).join("")}</span></div>${slots}</div>`;
   }
   // buffs de raid (Trueshot Aura cachée sans chasseur Beastmastery / Survival), puis debuffs : à la suite s'ils tiennent
   // sur la même ligne, sinon en dessous (flex-wrap, bloc de debuffs insécable)
@@ -763,9 +765,10 @@ function compHtml(comp) {
   // buffs : chaque icône dans son fond (lignes continues) ; debuffs serrés à droite de la dernière ligne s'ils tiennent
   // absents d'abord (serrés à gauche), puis présents, dans chaque bloc
   const absentFirst = list => list.filter(x => !x.on).concat(list.filter(x => x.on));
-  const rbHtml = absentFirst(RAID_BUFFS.map((b, i) => ({ b, i, on: !!rb[b.key] })).filter(x => !(x.b.hideOff && !x.on)))
+  // seulement les buffs / debuffs MANQUANTS (un buff obtenu disparaît)
+  const rbHtml = absentFirst(RAID_BUFFS.map((b, i) => ({ b, i, on: !!rb[b.key] })).filter(x => !x.on && !x.b.hideOff))
     .map(x => buffImg(x.b, x.on, "r", x.i)).join("");
-  const dbHtml = absentFirst(RAID_DEBUFFS.map((b, i) => ({ b, i, d: db[b.key] || {} })).map(x => ({ ...x, on: !!x.d.on })))
+  const dbHtml = absentFirst(RAID_DEBUFFS.map((b, i) => ({ b, i, d: db[b.key] || {} })).map(x => ({ ...x, on: !!x.d.on })).filter(x => !x.on))
     .map(x => buffImg(x.b, x.on, "d", x.i, x.d)).join("");
   const roleHtml = ROLE_ORDER.map(ro => `<span title="${L(ro)}"><img src="${ROLE_ICON[ro]}" alt="${ro}">${roles[ro]}</span>`).join("");
   const narrow = LAY.span === 1;
@@ -960,7 +963,7 @@ function renderList() {
     // présence : absent / incertain (Rest), en retard (Signed)
     if (u.pres) rt = presIcon(u.pres) + rt;
     else if (!u.signed && !u.spec) rt = `<span class="rt nospec">${L("no spec")}</span>`;
-    html += `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display)}</span><span class="dt">${u.tag ? "@" + esc(u.tag) : ""}</span>${rt}</div>`;
+    html += `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${u.tag ? "@" + esc(u.tag) : ""}</span>${rt}</div>`;
   });
   if (!visible.length) {
     const msg = UI.tab === "rest" ? L("No other level {0}+ in the guild roster.", ST.minLevel)
@@ -1072,6 +1075,12 @@ const myStatusIcon = ev => {
   const inner = k === "sign" ? `<span class="signed">${L("Signed")}</span>` : reactIcon(k, REACT.find(r => r[0] === k)[1]);
   return `<span class="evme" data-help="${esc(L("Your sign-up: {0}", L(REACT.find(r => r[0] === k)[2])))}">${inner}</span>`;
 };
+// classes de couleur d'une barre d'event (case et menu) : commu orangé ; archivé (salon d'archive ou lockout passé) :
+// Main bleuté, commu sans fond
+function evBarCls(ev) {
+  const archived = ev.chId === mainArchive() || ev.chId === commuArchive() || ev.start < weekStart(Math.floor(Date.now() / 1000));
+  return (isCommuEvent(ev) ? " commu" : "") + (archived ? (isCommuEvent(ev) ? " carch" : " march") : "");
+}
 function dayMenu(day, ts, evs) {
   const a = calAct && calAct.day === day ? calAct : null;
   const field = (step, ph, val) => `<div class="dbtn form"><input class="dinput" data-dstep="${step}" placeholder="${esc(L(ph))}" value="${esc(val || "")}" spellcheck="false"></div>`;
@@ -1090,7 +1099,7 @@ function dayMenu(day, ts, evs) {
     // clic : fenêtre de réaction (inscription, absence…) ; officiers : modifier / supprimer
     // compo visible : vert comme dans la case (plus léger si je suis sur le banc)
     const done = eventDone(ev), bench = done && myStatus(ev) && myStatus(ev) !== "absence" && myCompSpot(ev) === false;
-    h += `<button class="dbtn devt${isMainEvent(ev) ? " main" : ""}${done ? " done" : ""}${bench ? " benched" : ""}" data-evreact="${ev.id}" data-help="${esc(eventLabel(ev))}"><span class="dt">${tm}</span><span class="dl">${esc(ev.title)}</span>${myStatusIcon(ev)}</button>`;
+    h += `<button class="dbtn devt${evBarCls(ev)}${done ? " done" : ""}${bench ? " benched" : ""}" data-evreact="${ev.id}" data-help="${esc(eventLabel(ev))}"><span class="dt">${tm}</span><span class="dl">${esc(ev.title)}</span>${myStatusIcon(ev)}</button>`;
   }
   return h;
 }
@@ -1362,9 +1371,12 @@ function talentSpecs(cls, info) {
   return out;
 }
 // Nom Forever « Prénom Nom » : le nom de famille plus discret (gris, normal, plus petit)
-function nameHtml(display) {
+// short (compos, liste) : seulement l'initiale du nom de famille (« Sundance P. »)
+function nameHtml(display, short) {
   const s = String(display || ""), k = s.indexOf(" ");
-  return k < 0 ? esc(s) : `${esc(s.slice(0, k))} <span class="sur">${esc(s.slice(k + 1))}</span>`;
+  if (k < 0) return esc(s);
+  const sur = s.slice(k + 1);
+  return `${esc(s.slice(0, k))} <span class="sur">${esc(short ? [...sur][0] + "." : sur)}</span>`;
 }
 function itemInfo(id) {
   const k = String(id), sv = ST.svItems[k] || ST.svItems[id], wh = ST.items[k];
@@ -1718,11 +1730,10 @@ function showTip(html, el) {
   let x = r.right + 8, y = r.top - 4;
   const day = el.closest && el.closest(".day");
   if (day) {
-    // calendrier : au-dessus du jour survolé (quel que soit son bouton), centré ; pas la place : en dessous
+    // calendrier : en bas à droite de la fenêtre ; survol dans le tiers droit de l'écran : en bas à gauche
     const d = day.getBoundingClientRect();
-    x = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, d.left + (d.width - tip.offsetWidth) / 2));
-    y = d.top - tip.offsetHeight - 6;
-    if (y < 8) y = Math.min(innerHeight - tip.offsetHeight - 8, d.bottom + 6);
+    x = d.left + d.width / 2 > innerWidth * 2 / 3 ? 12 : innerWidth - tip.offsetWidth - 12;
+    y = innerHeight - tip.offsetHeight - 12;
   } else if (el.closest && el.closest("#craftList")) {
     // Craft : coin haut-gauche sur le haut de la ligne, à l'axe de la fin de la barre « Profession » ;
     // trop bas : son bas sur le bas de la ligne

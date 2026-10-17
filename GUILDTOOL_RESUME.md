@@ -1101,6 +1101,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     rendu / redimensionnement (plein écran : 6 colonnes = 3 raids 20 par ligne), placement explicite ligne par ligne
     (une compo qui ne tient pas passe à la ligne, jamais reculée), tuile « New comp » en fin de la 1re ligne où elle
     tient (`data-span` sur compos et tuile).
+  - Compos (appli et jeu) : noms « Prénom N. » dans les compos et la liste (`nameHtml(display, true)` /
+    `ns.SetName(..., true)`, 1re lettre UTF-8) ; seuls les buffs / debuffs de raid et de groupe MANQUANTS sont
+    affichés (un buff obtenu disparaît) ; jour en 3 lettres devant la date (« Wed 03/10 - 20:00 », jeu `ns.DayShort`).
+  - Calendrier (appli) : barres d'event (case) et lignes du menu de survol identiques (couleurs `evBarCls` : rouge,
+    vert, commu, archivé ; hauteur 1/5 de la case : 3 boutons + 4 events au survol) ; dans la case, la 1re barre
+    commence à 1/5 (le numéro du jour occupe ce cinquième, comme les 3 boutons du menu) ; icônes 16 px. Infobulle du
+    calendrier en bas à droite de la fenêtre (en bas à gauche si on survole le tiers droit). Fenêtre d'inscription :
+    réaction actuelle surlignée ; compos de l'event sous Edit / Delete / Compos (`eventCompsHtml`, raid 20 > 10 > 40,
+    raids 10 côte à côte, nom du raid, groupes simplifiés), zone de 2 groupes de haut qui défile seule (`.evcomps`).
   - Members (appli et jeu) : colonne Professions de largeur fixe (220 px) juste après Attendance (appli : grille
     `.mhead, .mrow` ; jeu : `COL[6]`), elle était centrée sur tout le reste de la ligne, trop loin à droite.
 
