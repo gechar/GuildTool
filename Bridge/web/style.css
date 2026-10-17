@@ -1264,3 +1264,23 @@ body.afull .amain { padding: 4px 6px 6px; }
 .nplist button { display: block; width: 100%; text-align: left; padding: 4px 9px; font-weight: 600; white-space: nowrap; }
 .nplist button:hover { background: var(--hover); }
 .nplist button.mute { color: var(--mute); font-weight: 400; }
+
+/* Loots : vues en onglets (comme les onglets généraux), recherche calée à gauche de l'engrenage,
+   Type à gauche de la recherche (dans la même largeur), sélecteur de phase à gauche, flèches du lockout resserrées */
+.sub .vbtns { align-self: stretch; height: 100%; top: 0; transform: translateX(-50%); gap: 2px; }
+.vbtns .ltab { width: auto; height: 100%; padding: 0 16px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--mute); font-weight: 600; font-size: 12.5px; }
+.vbtns .ltab:hover { color: var(--text); background: none; }
+.vbtns .ltab.on { color: #fff; border-bottom-color: var(--hl, var(--accent)); background: linear-gradient(180deg, rgba(var(--hl-rgb, 111,124,255),0) 0%, rgba(var(--hl-rgb, 111,124,255),.22) 100%); }
+.sub .lsearch { left: auto; right: 44px; width: 230px; }
+.sub .lsearch .ltypebtn { order: -1; flex: none; }
+.sub .lsearch input { flex: 1; min-width: 0; width: auto; }
+.sub .lsearch .ltypelist { right: auto; left: 0; }
+body.pg-loots .sub .phwheel { left: auto; right: 284px; transform: translateY(-50%); }
+body.pg-loots .subtitle { min-width: 0; padding: 0 2px; }
+body.pg-loots .sub #navPrev { margin-right: -6px; }
+body.pg-loots .sub #navNext { margin-left: -6px; }
+body.pg-loots.lnosearch .sub .phwheel { right: 44px; }
+
+/* icônes des onglets : images de l'addon (masque teinté de la couleur du texte), nettes */
+.ptab .ptico.pimg { display: inline-block; width: 14px; height: 14px; flex: none; background: currentColor; stroke: none;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }

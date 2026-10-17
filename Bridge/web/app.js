@@ -547,13 +547,16 @@ function setPhase(i) {
   api().set_phase(i);
   render();
 }
-// onglet Loots : boutons de la vue (History = liste, Role, Boss), « View by : » devant, entre le lockout et la phase
+// onglet Loots : vues affichées comme des onglets (même surbrillance que les onglets généraux)
 // History en dernier (comme dans l'addon)
 const LOOT_VIEWS = [["role", "Compare"], ["boss", "Tables"], ["all", "History"], ["wish", "Wishlist"]];
+// réglage de la guilde (officiers) : caché aux membres
+const lootFlag = k => !isOfficerUser() && !!(ST.guildFlags || {})[k];
+const LOOT_VIEW_FLAG = { role: "lootHideCompare", all: "lootHideHistory" };
+const lootViews = () => LOOT_VIEWS.filter(([k]) => !LOOT_VIEW_FLAG[k] || !lootFlag(LOOT_VIEW_FLAG[k]));
 function renderViewBtns() {
   const tab = UI.lootTab || "all";
-  $("#viewBtns").innerHTML = `<span class="vlab">${L("View by :")}</span>`
-    + LOOT_VIEWS.map(([k, l]) => `<button class="ltab${tab === k ? " on" : ""}" data-ltab="${k}">${L(l)}</button>`).join("");
+  $("#viewBtns").innerHTML = lootViews().map(([k, l]) => `<button class="ltab${tab === k ? " on" : ""}" data-ltab="${k}">${L(l)}</button>`).join("");
 }
 $("#phaseWheel").addEventListener("wheel", e => { e.preventDefault(); setPhase((UI.page === "loots" ? lootPhaseIdx() : UI.phase) + (e.deltaY < 0 ? -1 : 1)); }, { passive: false });
 
@@ -616,6 +619,8 @@ function applyAppearance() {
 }
 
 function renderTop() {
+  // vue de Loots cachée aux membres : Tables à la place
+  if (!lootViews().some(([k]) => k === (UI.lootTab || "all"))) UI.lootTab = "boss";
   renderPhaseWheel();
   // sélecteur de phase : barre de Raid Comps seulement ; modifiable par les admins
   $("#phaseWheel").hidden = UI.page !== "comps" && UI.page !== "loots";
@@ -626,6 +631,8 @@ function renderTop() {
   $("#lootSearch").hidden = UI.page !== "loots" || (UI.lootTab || "all") === "all";
   if (UI.page !== "loots") $("#lootTypeList").hidden = true;
   if (UI.page === "loots") renderViewBtns();
+  document.body.classList.toggle("pg-loots", UI.page === "loots");
+  document.body.classList.toggle("lnosearch", $("#lootSearch").hidden);
   $("#phaseWheel").classList.toggle("ro", UI.page === "comps" && !ST.isAdmin);
   document.querySelectorAll(".ptab").forEach(b => b.classList.toggle("on", b.dataset.page === UI.page));
   // nom de la guilde (serveur Discord choisi, renommable par un officier)

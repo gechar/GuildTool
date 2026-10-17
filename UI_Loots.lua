@@ -9,6 +9,11 @@ local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local ROW_H, PAD = 34, 10
 local TAB_LABEL = { all = "History", role = "Compare", boss = "Tables", wish = "Wishlist" }
 local TAB_ORDER = { "role", "boss", "all", "wish" }
+-- réglage de la guilde (officiers, exe) : vue cachée aux membres
+local TAB_FLAG = { role = "lootHideCompare", all = "lootHideHistory" }
+function ns:LootFlag(k)
+    return not self:MayEdit() and (self.db.guildFlags or {})[k] and true or false
+end
 local KIND = { bis = "Bis", upp = "Up+", up = "Up", os = "Off Spec", pvp = "PvP", mog = "Mog", de = "Disenchant", vendor = "Vendor" }
 
 local function first(n) return n and (n:match("^(%S+)") or n) or "" end
@@ -265,7 +270,8 @@ end
 
 -- bouton sélectionné : bordure Highlight, texte blanc
 local function setTab(b, on)
-    ns.SetBorderColor(b, on and C.hl or C.border)
+    -- onglet de vue (surbrillance des onglets de page) ou bouton à bordure
+    if b.sel then ns.ShowSelection(b, on) else ns.SetBorderColor(b, on and C.hl or C.border) end
     local c = on and C.white or C.mute
     if b.label then b.label:SetTextColor(c[1], c[2], c[3]) end
 end
@@ -341,19 +347,25 @@ function ns:CreateLootsPage(page)
     -- entre le lockout (à gauche) et le centre ; la vue (All / Role / Boss) au centre
     self.lootsWheel:SetPoint("CENTER", self.sub, "CENTER", 0, 0)
     self.lootsWheel:Hide()
+    -- vues affichées comme des onglets (même surbrillance que les onglets de page), entre le lockout et la phase
     local tabs = CreateFrame("Frame", nil, self.sub)
-    tabs:SetSize(4 * 64 - 4, 22)
-    -- entre le lockout et la phase ; le centre de la section est celui du bouton « Role » (2e des trois)
+    tabs:SetSize(4 * 80, ns.TABS_H)
     tabs:SetPoint("LEFT", self.sub, "CENTER", -290 - 94, 0)
-    tabs.label = ns.Text(tabs, 11, 700, C.mute)
-    tabs.label:SetPoint("RIGHT", tabs, "LEFT", -10, 0)
     -- Compare, Tables, History, Wishlist
-    for i, key in ipairs(TAB_ORDER) do
-        local b = ns.Button(tabs, ns.L(TAB_LABEL[key]), 60, 22)
-        b:SetPoint("LEFT", (i - 1) * 64, 0)
+    local prev
+    for _, key in ipairs(TAB_ORDER) do
+        local b = CreateFrame("Button", nil, tabs)
+        b:SetHeight(ns.TABS_H)
+        ns.Selection(b, nil, C.hl)
+        b.label = ns.Text(b, 12.5, 600)
+        b.label:SetPoint("CENTER")
+        b.label:SetText(ns.L(TAB_LABEL[key]))
+        b:SetWidth(b.label:GetStringWidth() + 32)
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("LEFT", 0, 0) end
         b:SetScript("OnClick", function() ns.lootTab = key ns:Refresh() end)
-        b:HookScript("OnLeave", function() setTab(b, (ns.lootTab or "all") == key) end)
-        tabs[key] = b
+        b:SetScript("OnEnter", function() b.label:SetTextColor(1, 1, 1) end)
+        b:SetScript("OnLeave", function() setTab(b, (ns.lootTab or "all") == key) end)
+        tabs[key], prev = b, b
     end
     tabs:Hide()
     self.lootsTabs = tabs
@@ -877,7 +889,8 @@ function ns:LootBossItems(ids, receivers, st)
         l.name:SetText(trunc(it.name, 25))
         l.name:SetTextColor(it.qc.r, it.qc.g, it.qc.b)
         local runs = {}
-        for _, rec in ipairs(it.rs) do
+        -- ordre de loot (persos qui l'ont reçu) caché aux membres si un officier l'a choisi
+        for _, rec in ipairs(self:LootFlag("lootHideOrder") and {} or it.rs) do
             local last = runs[#runs]
             if last and last.to == rec.to then table.insert(last.list, rec) else runs[#runs + 1] = { to = rec.to, list = { rec } } end
         end
@@ -911,15 +924,26 @@ function ns:RefreshLootsPage()
     local ui = self.db.ui
     ui.lootClasses = ui.lootClasses or {}
     if not ui.lootRoles then ui.lootRoles = {} for _, ro in ipairs(ns.ROLE_ORDER) do ui.lootRoles[ro] = true end end
+    -- vue cachée aux membres : Tables à la place
+    if TAB_FLAG[self.lootTab or "all"] and self:LootFlag(TAB_FLAG[self.lootTab or "all"]) then self.lootTab = "boss" end
     local officer, tab = self:MayEdit(), self.lootTab or "all"
     local list = self:LootFiltered()
     self.lootsWheel:Update()
     self:LootSearchUpdate()
-    ns.SetFont(self.lootsTabs.label, 11, 700)
-    self.lootsTabs.label:SetText(ns.L("View by :"))
+    local prev
     for _, key in ipairs(TAB_ORDER) do
         local b = self.lootsTabs[key]
-        ns.SetFont(b.label, 11.5, 600) b.label:SetText(ns.L(TAB_LABEL[key])) setTab(b, tab == key)
+        local shown = not (TAB_FLAG[key] and self:LootFlag(TAB_FLAG[key]))
+        b:SetShown(shown)
+        if shown then
+            b:ClearAllPoints()
+            if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("LEFT", 0, 0) end
+            prev = b
+        end
+        -- nom réécrit (police pas toujours prête à l'ouverture), largeur ajustée au nom
+        ns.SetFont(b.label, 12.5, 600) b.label:SetText(ns.L(TAB_LABEL[key]))
+        b:SetWidth(b.label:GetStringWidth() + 32)
+        setTab(b, tab == key)
     end
     self.lootsRoleBar:SetShown(tab == "role")
     self.lootsRoleArea:SetShown(tab == "role")

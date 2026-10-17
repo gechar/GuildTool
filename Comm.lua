@@ -708,6 +708,12 @@ local function onMessage(msg, sender)
         if compId and fromOfficer(name, sender) and name ~= playerName() and ns.GroupingReceived then ns:GroupingReceived(name, evId, compId) end
         return
     end
+    if kind == "V" then
+        -- grouping arrêté par un officier : « event »
+        local evId = rest:match("^([^\t]*)$")
+        if evId and fromOfficer(name, sender) and name ~= playerName() and ns.GroupingStopped then ns:GroupingStopped(evId) end
+        return
+    end
     if kind == "M" or kind == "F" then
         -- mini-carte poussée par un officier (raid / groupe) : compo, onglet, phase ; F (Force) = l'ouvre chez tous
         local cid, tabIdx, phIdx = rest:match("^([^\t]+)\t(%d+)\t(%d+)$")

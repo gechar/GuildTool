@@ -30,16 +30,11 @@ function lootFiltered() {
     && (!UI.lootWeek || weekStart(r.t || 0) === UI.lootWeek) && lootInPhase(r, raids));
 }
 
-// barre : liste des dates d'attribution
+// barre : plus de filtre par date (le lockout suffit)
 function renderLootFilter() {
-  const days = [...new Set((ST.lootDB || []).map(r => lootYmd(r.t)))].sort((a, b) => b - a);
-  $("#subInfo").innerHTML = `<span class="lfilt"><select id="lootDate" class="lootsel"><option value="">${esc(L("All dates"))}</option>${days.map(d =>
-    `<option value="${d}"${String(d) === String(lootDay) ? " selected" : ""}>${lootDayLabel(d)}</option>`).join("")}</select></span>`;
+  $("#subInfo").innerHTML = "";
   renderLootSearch();
 }
-document.addEventListener("change", e => {
-  if (e.target.id === "lootDate") { lootDay = e.target.value; renderLoots(); }
-});
 
 // ---------------------------------------------------------------- recherche (à droite de la phase)
 // types d'objets : classe:sous-classe de l'infobulle Wowhead (<!--scstartC:S-->), capes = emplacement « Back »
@@ -417,8 +412,10 @@ function renderLootBoss() {
       if (!bo) continue;
       const rows = items.map(id => ({ id, it: itemInfo(id), rs: recv[id] || [] }))
         .sort((a, b) => b.rs.length - a.rs.length || String(a.it.name || "").localeCompare(String(b.it.name || "")));
+      // ordre de loot (persos qui l'ont reçu) caché aux membres si un officier l'a choisi
+      const hideOrder = lootFlag("lootHideOrder");
       for (const x of rows) {
-        const cells = lootRuns(x.rs).map(run => {
+        const cells = hideOrder ? "" : lootRuns(x.rs).map(run => {
           const r = run.list[run.list.length - 1], d = new Date((r.t || 0) * 1000), disc = discordOf(r.to), n = run.list.length;
           const cnt = n > 1 ? `<span class="lrn" data-tiphtml="${esc(lootRunTip(run.list))}">${n} x</span> ` : "";
           return `<span class="lrc"><small>${disc ? esc(disc) + " · " : ""}${p2(d.getDate())}/${p2(d.getMonth() + 1)}</small><b style="color:${CLASS_COLOR[lootClass(r.to)] || "#fff"}">${cnt}${nameHtml(r.to || "?")}</b></span>`;

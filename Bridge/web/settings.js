@@ -147,6 +147,15 @@ function renderGuildAdmin() {
         ? `<div class="grant pick"><input id="grantQ" placeholder="${L("Type a name")}" autocomplete="off"><div class="grantlist" id="grantList" hidden></div></div>`
         : `<button class="ib" id="grantAdd" data-help="Add an officer">+</button>`}</div>`;
   }
+  // Loots : vues cachées aux membres (les officiers les voient toujours)
+  if (m.officer) {
+    const f = ST.guildFlags || {};
+    const sw = (key, label, h) => `<div class="srow" data-help="${h}"><span class="sl">${L(label)}</span><button class="switch${f[key] ? " on" : ""}" data-gflag="${key}"><i></i></button></div>`;
+    h += `<div class="sec">${L("Loots")}</div>
+      ${sw("lootHideCompare", "Hide the Compare view", "The members (not officers) no longer see the Compare view of Loots (exe and addon).")}
+      ${sw("lootHideHistory", "Hide the History view", "The members (not officers) no longer see the History view of Loots (exe and addon).")}
+      ${sw("lootHideOrder", "Hide the loot order", "The members (not officers) no longer see who received each item in the Tables view (exe and addon).")}`;
+  }
   // events Raid-Helper créés depuis le calendrier (admin) : salons, template, mentions, events de référence
   if (m.admin) {
     const s = ST.rhSettings || {}, chans = { ...(ST.rhChannels || {}) };
@@ -234,6 +243,11 @@ $("#guildAdmin").addEventListener("click", async e => {
     guildRoles = r.roles; renderGuildAdmin(); return;
   }
   if (t.closest("#loadMembers")) { loadMembers(); return; }
+  if ((el = t.closest("[data-gflag]"))) {
+    const k = el.dataset.gflag, r = await api().set_guild_flags({ [k]: !(ST.guildFlags || {})[k] });
+    if (!r.ok) { toast(r.error, true); return; }
+    ST.guildFlags = r.flags; renderGuildAdmin(); render(); return;
+  }
   if (t.closest("#grantAdd")) { grantDraft = true; renderGuildAdmin(); $("#grantQ").focus(); fillGrantList(); return; }
   if ((el = t.closest("[data-grant]")) || (el = t.closest("[data-ungrant]"))) {
     const on = !!el.dataset.grant;

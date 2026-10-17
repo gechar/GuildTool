@@ -105,6 +105,34 @@ local function reactIcon(kind, fallback)
     return fallback
 end
 
+-- Ma place dans une compo visible de l'event : { u, spec } ; false : inscrit mais pas dans la compo (banc) ;
+-- nil : pas de compo visible
+local function myCompSpot(ev)
+    local db, me = ns.db, ns.db.myDiscord
+    if not me or not ev.start then return nil end
+    local week = db.weeks[tostring(ns:WeekStart(ev.start))]
+    local any = false
+    for _, comp in ipairs(week and week.comps or {}) do
+        if comp.event == ev.id and comp.valid and not comp.deleted then
+            any = true
+            for _, name in pairs(comp.c or {}) do
+                if type(name) == "string" then
+                    local n, c = name:match("^~(.*)#(%u*)$")
+                    local su
+                    for _, s in ipairs(ev.signups or {}) do
+                        if s.uid == me and ((n and s.n == n and (s.c or "") == c) or (not n and s.ch == name)) then su = s break end
+                    end
+                    if su or (db.myChars or {})[name] then
+                        local u = ns:CompUnit(comp, name)
+                        return { u = u, spec = u.spec or (su and su.s) }
+                    end
+                end
+            end
+        end
+    end
+    if any then return false end
+end
+
 local function eventLine(cell, i)
     local b = cell.lines[i]
     if not b then
@@ -115,16 +143,12 @@ local function eventLine(cell, i)
         b.bg:SetAllPoints()
         b.edge = ns.Tex(b, RED, "ARTWORK")
         b.edge:SetPoint("TOPLEFT") b.edge:SetPoint("BOTTOMLEFT") b.edge:SetWidth(2)
-        b.text = ns.Text(b, 10.5, 600)
-        b.text:SetPoint("LEFT", 5, 0)
-        b.text:SetPoint("RIGHT", -18, 0)
-        -- mon inscription à l'event (icône de la réaction), ancrée à droite
+        b.text = ns.Text(b, 11.5, 600)
+        b.text:SetPoint("LEFT", 6, 0)
+        b.text:SetWordWrap(false)
+        -- ma place / mon inscription (spé dans la compo, banc, V, réaction), ancrée à droite, à la hauteur de la ligne
         b.me = b:CreateTexture(nil, "OVERLAY")
-        b.me:SetSize(13, 13)
         b.me:SetPoint("RIGHT", -2, 0)
-        b.signed = ns.Text(b, 8, 700, C.ok)
-        b.signed:SetPoint("RIGHT", -2, 0)
-        b.signed:SetText(strupper(ns.L("Signed")))
         b:SetScript("OnEnter", function(self)
             setHover(cell, true)
             local ev = self.event
@@ -136,12 +160,15 @@ local function eventLine(cell, i)
             GameTooltip:AddLine(n .. " sign-ups", 0.6, 0.6, 0.6)
             if ns:EventDone(ev) then GameTooltip:AddLine("Comp validated", GREEN[1], GREEN[2], GREEN[3])
             else GameTooltip:AddLine("No validated comp yet", RED[1], RED[2], RED[3]) end
-            GameTooltip:AddLine("Click to plan this lockout.", 0.6, 0.6, 0.6)
+            local spot = ns.db.myDiscord and ns:MyStatus(ev) and ns:MyStatus(ev) ~= "absence" and myCompSpot(ev)
+            if spot then GameTooltip:AddLine(ns.L("You are in the comp: {0}", ((spot.spec or "") .. " " .. (spot.u.display or "")):gsub("^ ", "")), GREEN[1], GREEN[2], GREEN[3])
+            elseif spot == false then GameTooltip:AddLine(ns.L("Not in the comp of this event."), RED[1], RED[2], RED[3]) end
+            GameTooltip:AddLine(ns.L("Click to see the comps of this event."), 0.6, 0.6, 0.6)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() setHover(cell, false) GameTooltip:Hide() end)
         b:SetScript("OnClick", function(self)
-            if ns.absMode then ns:ToggleAbsenceDay(cell.key) else ns:OpenWeek(self.event.start, self.event.id) end
+            if ns.absMode then ns:ToggleAbsenceDay(cell.key) else ns:ShowEventComps(self.event) end
         end)
         cell.lines[i] = b
     end
@@ -226,12 +253,11 @@ function ns:CreateCalendar(page)
             cell.mLeft:SetWidth(2)
             cell.day = ns.Text(cell, 12, 700)
             cell.day:SetPoint("TOPLEFT", 6, -5)
-            -- note de la guilde : sous le numéro, sur plusieurs lignes tant qu'il reste de la place
-            cell.note = ns.Text(cell, 10.5, 400, { 0.91, 0.886, 0.784 })
-            cell.note:SetPoint("TOPLEFT", 6, -21)
-            cell.note:SetPoint("TOPRIGHT", -5, -21)
-            cell.note:SetWordWrap(true)
-            cell.note:SetJustifyV("TOP")
+            -- note de la guilde : à droite du numéro, sur une ligne (police réduite si trop longue, puis coupée)
+            cell.note = ns.Text(cell, 10.5, 500, { 0.91, 0.886, 0.784 })
+            cell.note:SetPoint("BOTTOMLEFT", cell.day, "BOTTOMRIGHT", 6, 0)
+            cell.note:SetWordWrap(false)
+            cell.note:SetJustifyH("LEFT")
             cell.more = ns.Text(cell, 10, 600, C.mute)
             cell.more:SetPoint("BOTTOMRIGHT", -5, 3)
             cell.lines = {}
@@ -374,36 +400,52 @@ function ns:FillCalendarRows()
                 end
                 cell.day:SetText(t.day)
                 cell.day:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
-                local top = 22
+                -- comme l'appli : ligne du numéro puis 4 lignes d'event, chacune 1/5 de la case
+                local lh = math.floor(rh / 5) - 1
+                local top = lh - 2
                 local evs = byDay[key] or {}
                 local note = self.db.notes and self.db.notes[tostring(t.year * 10000 + t.month * 100 + t.day)]
                 if note and note ~= "" then
-                    -- hauteur de la note limitée : les lignes d'event gardent au moins leur place
-                    local room = math.max(13, rh - top - 6 - math.min(#evs, 2) * LINE_H)
-                    cell.note:SetHeight(math.min(room, 3 * 13 + 1))
+                    cell.note:SetWidth(math.max(10, cw - 6 - cell.day:GetStringWidth() - 6 - 5))
+                    ns.SetFont(cell.note, 10.5, 500)
+                    note = note:gsub("%s+", " ")
                     cell.note:SetText(note)
+                    if cell.note:GetUnboundedStringWidth() > cell.note:GetWidth() then ns.SetFont(cell.note, 9.5, 500) cell.note:SetText(note) end
                     cell.note:Show()
-                    top = top + math.min(cell.note:GetStringHeight(), cell.note:GetHeight()) + 3
                 else
                     cell.note:Hide()
                 end
-                local max = math.max(0, math.floor((rh - top - 4) / LINE_H))
+                local max = #evs > 4 and 3 or 4
                 for k, ev in ipairs(evs) do
                     if k <= max then
                         local bt = eventLine(cell, k)
                         local col, ba, ea = self:EventColors(ev)
                         bt.event = ev
+                        -- ma place : spé dans la compo visible, banc (rouge) si je n'y suis pas, sinon V (inscrit) ou réaction
+                        local st = ns:MyStatus(ev)
+                        local spot = st and st ~= "absence" and myCompSpot(ev)
+                        -- compo visible sans moi : ligne moitié moins marquée
+                        if spot == false and ns:EventDone(ev) then ba, ea = ba / 2, ea / 2 end
                         bt.bg:SetColorTexture(col[1], col[2], col[3], ba)
                         bt.edge:SetColorTexture(col[1], col[2], col[3], ea)
+                        ns.SetFont(bt.text, 11.5, 600)
                         bt.text:SetText(date("%H:%M", ev.start) .. "  " .. (ev.title or "?"))
-                        -- mon inscription : « Signed » en petit et vert, ou l'icône du statut
-                        local st = ns:MyStatus(ev)
-                        bt.me:SetShown(st ~= nil and st ~= "sign")
-                        bt.signed:SetShown(st == "sign")
-                        if st and st ~= "sign" then bt.me:SetTexture(reactIcon(st, REACT_FALLBACK[st])) end
+                        bt:SetHeight(lh - 1)
+                        bt.me:SetSize(lh - 5, lh - 5)
+                        bt.me:SetVertexColor(1, 1, 1)
+                        bt.me:SetShown(st ~= nil)
+                        if spot then
+                            bt.me:SetTexture(ns:SpecIcon(spot.u, spot.spec) or REACT_FALLBACK.sign)
+                        elseif spot == false then
+                            bt.me:SetTexture(ns.MEDIA_PATH .. "bench")
+                            bt.me:SetVertexColor(RED[1], RED[2], RED[3])
+                        elseif st then
+                            bt.me:SetTexture(st == "sign" and REACT_FALLBACK.sign or reactIcon(st, REACT_FALLBACK[st]))
+                        end
+                        bt.text:SetPoint("RIGHT", st and -(lh - 1) or -4, 0)
                         bt:ClearAllPoints()
-                        bt:SetPoint("TOPLEFT", 4, -top - (k - 1) * LINE_H)
-                        bt:SetPoint("TOPRIGHT", -4, -top - (k - 1) * LINE_H)
+                        bt:SetPoint("TOPLEFT", 4, -top - (k - 1) * lh)
+                        bt:SetPoint("TOPRIGHT", -4, -top - (k - 1) * lh)
                         bt:Show()
                     end
                 end

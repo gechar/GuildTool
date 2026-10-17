@@ -4,7 +4,9 @@
 -- Start Grouping : l'officier devient raid builder, invite une fois les persos prévus en ligne, annonce à la guilde
 -- (message « U ») : chacun voit « Guild Raid up - type "inv" in guild » en vert ; les officiers du groupe (chef ou
 -- assistant) invitent les persos prévus qui écrivent « inv » en guilde ou qui se connectent. Bouton « Inv Raid »
--- (déplaçable, × pour le fermer, /raidinv pour le rouvrir) : invite les persos prévus en ligne pas encore groupés.
+-- (déplaçable, × pour le fermer, /raidinv pour le rouvrir) : invite les persos prévus en ligne pas encore groupés ;
+-- « Sort » place les membres du raid dans les groupes de la compo ; « Stop » arrête le grouping (les rappels
+-- « Start Grouping » reprennent pour les officiers).
 local _, ns = ...
 local C = ns.C
 local L = function(...) return ns.L(...) end
@@ -104,6 +106,81 @@ function ns:InvitePlanned()
     return n
 end
 
+-- groupe prévu (1 à 8) de chaque perso de la compo : emplacement s → groupe ceil(s / 5)
+local function plannedGroups(comp)
+    local out = {}
+    for s = 1, 40 do
+        local n = comp.c[s]
+        if type(n) == "string" and n:sub(1, 1) ~= "~" then
+            out[n] = math.floor((s - 1) / 5) + 1
+            out[first(n)] = out[first(n)] or out[n]
+        end
+    end
+    return out
+end
+-- un déplacement à la fois (le raid se met à jour entre deux) : renvoie true s'il en reste à faire
+local function sortStep(comp)
+    local want, roster, count = plannedGroups(comp), {}, {}
+    for i = 1, GetNumGroupMembers() do
+        local name, _, sub = GetRaidRosterInfo(i)
+        if name then
+            local n = bare(name)
+            roster[i] = { want = want[n] or want[first(n)], sub = sub }
+            count[sub] = (count[sub] or 0) + 1
+        end
+    end
+    for i, r in pairs(roster) do
+        if r.want and r.want ~= r.sub then
+            -- place libre dans le groupe prévu : déplacé ; sinon échangé avec un membre qui n'y est pas prévu
+            if (count[r.want] or 0) < 5 then SetRaidSubgroup(i, r.want) return true end
+            for j, o in pairs(roster) do
+                if o.sub == r.want and o.want ~= r.want then SwapRaidSubgroup(i, j) return true end
+            end
+        end
+    end
+    return false
+end
+function ns:SortRaidGroups()
+    local comp = self:GroupingComp()
+    if not comp then UIErrorsFrame:AddMessage(L("No raid grouping in progress."), 1, 0.42, 0.42) return end
+    if not IsInRaid() then UIErrorsFrame:AddMessage(L("You must be in a raid."), 1, 0.42, 0.42) return end
+    if not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then
+        UIErrorsFrame:AddMessage(L("You must be the raid leader or an assistant to sort the groups."), 1, 0.42, 0.42)
+        return
+    end
+    if self.sortTicker then self.sortTicker:Cancel() end
+    local steps = 0
+    self.sortTicker = C_Timer.NewTicker(0.35, function(t)
+        steps = steps + 1
+        if InCombatLockdown() or steps > 80 or not IsInRaid() or not sortStep(comp) then
+            t:Cancel()
+            ns.sortTicker = nil
+            print(("|cff6f7cffGuildTool|r: %s"):format(L("Raid groups sorted as in the comp.")))
+        end
+    end)
+end
+-- fin du grouping (ici et, pour un officier, chez toute la guilde) : les rappels « Start Grouping » reprennent
+local function stopGrouping(evId)
+    for k, x in pairs(ns.db.grouping or {}) do
+        if not evId or k == evId then ns.db.grouping[k] = nil reminded[k] = nil end
+    end
+    ns.groupingActive = nil
+    if ns.sortTicker then ns.sortTicker:Cancel() ns.sortTicker = nil end
+end
+function ns:StopGrouping()
+    local comp = self:GroupingComp()
+    local evId = comp and comp.event
+    stopGrouping(evId)
+    if IsInGuild() and evId then C_ChatInfo.SendAddonMessage(ns.COMM_PREFIX, ("V\t%s\t%s"):format(self:MyName(), evId), "GUILD") end
+    if self.invBtn then self.invBtn:Hide() end
+    print(("|cff6f7cffGuildTool|r: %s"):format(L("Grouping stopped.")))
+end
+-- reçu d'un officier (vérifié par Comm.lua)
+function ns:GroupingStopped(evId)
+    stopGrouping(evId ~= "" and evId or nil)
+    if self.invBtn then self.invBtn:Hide() end
+end
+
 -- message vert façon avertissement de raid
 local function raidUp()
     local msg = L("Guild Raid up - type \"inv\" in guild")
@@ -123,7 +200,7 @@ function ns:ShowInvButton()
     local f = self.invBtn
     if not f then
         f = CreateFrame("Frame", "GuildToolInvRaid", UIParent)
-        f:SetSize(130, 40)
+        f:SetSize(250, 40)
         f:SetFrameStrata("MEDIUM")
         f:SetMovable(true)
         f:SetClampedToScreen(true)
@@ -151,6 +228,12 @@ function ns:ShowInvButton()
             local n = ns:InvitePlanned()
             print(("|cff6f7cffGuildTool|r: %s"):format(L("{0} invitation(s) sent.", n)))
         end)
+        f.sort = ns.Button(f, L("Sort"), 60, 26)
+        f.sort:SetPoint("LEFT", f.btn, "RIGHT", 4, 0)
+        f.sort:SetScript("OnClick", function() ns:SortRaidGroups() end)
+        f.stop = ns.Button(f, L("Stop"), 56, 26)
+        f.stop:SetPoint("LEFT", f.sort, "RIGHT", 4, 0)
+        f.stop:SetScript("OnClick", function() ns:StopGrouping() end)
         f.close = ns.IconButton(f, "×", 18)
         f.close:SetPoint("TOPRIGHT", -2, -2)
         f.close:SetScript("OnClick", function() f:Hide() end)
@@ -250,8 +333,9 @@ function ns:ShowGroupPopup(events)
 end
 
 -- fenêtre des compos : nom du raid, taille, heure, groupes avec les persos prévus ; clic = grouping de cette compo
+-- view : titre de la fenêtre en simple consultation (calendrier : compos d'un event, pas de clic)
 local GW, ROW = 118, 15
-function ns:ShowGroupSummary(comps)
+function ns:ShowGroupSummary(comps, view)
     local s = self.groupSummary
     if not s then
         s = popupFrame(500, 300)
@@ -262,7 +346,8 @@ function ns:ShowGroupSummary(comps)
         self.groupSummary = s
     end
     ns.SetFont(s.title, 14, 700)
-    s.title:SetText(L("Choose the comp to group"))
+    s.view = view
+    s.title:SetText(view or L("Choose the comp to group"))
     local y, maxW = -36, 300
     for i, comp in ipairs(comps) do
         local b = s.blocks[i]
@@ -273,9 +358,9 @@ function ns:ShowGroupSummary(comps)
             b.head = ns.Text(b, 12, 700, C.white)
             b.head:SetPoint("TOPLEFT", 8, -6)
             b.cols = {}
-            b:SetScript("OnEnter", function(f) ns.SetBorderColor(f, C.hl) end)
+            b:SetScript("OnEnter", function(f) if not s.view then ns.SetBorderColor(f, C.hl) end end)
             b:SetScript("OnLeave", function(f) ns.SetBorderColor(f, C.border) end)
-            b:SetScript("OnClick", function(f) ns:StartGrouping(f.comp) end)
+            b:SetScript("OnClick", function(f) if not s.view then ns:StartGrouping(f.comp) end end)
             s.blocks[i] = b
         end
         b.comp = comp
@@ -325,6 +410,17 @@ function ns:ShowGroupSummary(comps)
     for i = #comps + 1, #s.blocks do s.blocks[i]:Hide() end
     s:SetSize(maxW, -y + 6)
     s:Show()
+end
+
+-- calendrier : compos visibles (non cachées) d'un event, en simple consultation
+function ns:ShowEventComps(ev)
+    local comps = {}
+    for _, c in ipairs(compsOf(ev.id)) do if c.valid then comps[#comps + 1] = c end end
+    if #comps == 0 then
+        UIErrorsFrame:AddMessage(L("No visible comp for this event yet."), 1, 0.42, 0.42)
+        return
+    end
+    self:ShowGroupSummary(comps, (ev.title or "?") .. "  ·  " .. date("%d/%m %H:%M", ev.start or 0))
 end
 
 ---------------------------------------------------------------------------

@@ -1145,6 +1145,37 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     Raid » déplaçable (× ; /raidinv le rouvre) : invite les prévus en ligne pas encore groupés. Grouping actif 6 h,
     gardé au /reload (`GuildToolDB.grouping`).
 
+- 2026-10-18 : v2.29.0 (compilée, PAS ENCORE PUBLIÉE).
+  - Calendrier (appli) : icônes de présence à la hauteur de la ligne d'event (`calc(var(--rowh)/5 - 5px)`), « Bench »
+    remplacé par l'icône du banc en rouge (`icons/bench.png` en masque, `.benchi` ; jeu : `media/bench.tga`).
+  - History (appli) : listes déroulantes d'objet / perso au premier plan (`.lootrow.editing { z-index: 20 }`),
+    navigation aux flèches du clavier (`kbsel`, Entrée = l'entrée surlignée).
+  - Wishlist (appli et jeu) : roll figé une fois l'objet obtenu ; archivé = objet qui ne vient pas d'un raid de la phase
+    la PLUS RÉCENTE (`PHASES.length - 1` / `#ns.PHASES`, plus la phase choisie) ; grand titre « Archives » sous les
+    persos, puis une ligne par phase (décroissante), les persos décalés, leurs objets (roll figé). Seul un officier
+    retire une archive, pour tout le monde : `guildSettings.wishArchHide {"perso|objet": 1}` (`wish_arch_hide` ; en
+    jeu `GuildToolDB.wishArchHide`, repris par l'exe d'un officier, `_wish_arch_hide`), exporté `wishArchHide`.
+  - Loots (appli et jeu) : vues affichées comme des onglets (plus de « View by : » ni de cadres, même surbrillance que
+    les onglets de page : `.vbtns .ltab`, jeu `ns.Selection` dans UI_Loots.lua) ; appli : plus de liste des dates
+    (`renderLootFilter` vide `#subInfo`), recherche calée à gauche de l'engrenage (230 px, Type à sa gauche dans la
+    même largeur), sélecteur de phase à gauche de la recherche (`body.pg-loots`, `lnosearch` sans recherche), flèches
+    du lockout resserrées.
+  - Appli : icônes des onglets = images de l'addon (TGA convertis en `icons/tab_*.png`, masque teinté `.ptico.pimg`),
+    plus nettes que les SVG à trait (Craft garde sa loupe SVG).
+  - Réglages de la guilde (Settings > Admin > Loots, officiers) : cacher aux membres la vue Compare, la vue History,
+    l'ordre de loot (persos qui ont reçu l'objet) des Tables : `guildSettings.lootHideCompare / lootHideHistory /
+    lootHideOrder` (`set_guild_flags`), exportés `guildFlags` (jeu `db.guildFlags`, `ns:LootFlag`) ; vue cachée
+    choisie -> Tables. Réglable seulement dans l'exe.
+  - Calendrier (jeu) comme l'appli : note à droite du numéro sur une ligne (9,5 si trop longue, puis coupée), lignes
+    d'event à 1/5 de la case (numéro = 1er cinquième, 4 events, 3 + « +N more » au-delà), police 11,5 ; icône à
+    droite : ma spé dans la compo visible, banc rouge si je n'y suis pas (ligne moitié moins marquée), V vert inscrit,
+    sinon la réaction (`myCompSpot`) ; clic sur un event = fenêtre des compos visibles de l'event en consultation
+    (`ns:ShowEventComps` -> `ShowGroupSummary(comps, titre)`), sans inscription / note / édition.
+  - /raidinv (jeu) : boutons « Sort » (déplace les membres du raid dans le groupe prévu par la compo, emplacement s ->
+    groupe ceil(s/5), un déplacement toutes les 0,35 s : `SetRaidSubgroup` si place libre, sinon `SwapRaidSubgroup`
+    avec un membre non prévu dans ce groupe ; chef / assistant, hors combat) et « Stop » (grouping effacé, rappels
+    « Start Grouping » relancés pour les officiers ; message de guilde « V	<moi>	<event> » -> `GroupingStopped`).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
