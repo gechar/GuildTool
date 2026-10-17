@@ -71,17 +71,29 @@ function afPlan(candidates, size, comps, buffsOnly) {
   const roleCount = (c, rk) => c.filter(m => afRoleKey(m) === rk).length;
   const takeOut = u => { pool = pool.filter(x => x !== u); };
 
-  // 2. buffs : étape par étape, toutes les compos ; tanks / heals d'abord parmi les persos possibles. Plafond de heals
-  //    relevé à 1,5 fois la normale (beaucoup de fournisseurs de buffs sont heals : chaman Resto, prêtre, paladin Holy)
+  // 2. buffs : étape par étape, toutes les compos (jamais sautée faute de place de rôle). Parmi les persos possibles :
+  //    rôle encore nécessaire (tank / heal sous le minimum) > dps > tank / heal en surplus (heals jusqu'à 1,5 fois la
+  //    normale) > n'importe lequel ; toujours une place laissée pour 1 tank et 1 heal minimum
   const buffCap = { Tank: AF_TANKS, Healer: Math.ceil(hReq * 1.5), Dps: size - AF_TANKS - hReq };
+  const fits = (c, u) => {
+    const rk = afRoleKey(u);
+    const miss = (rk !== "Tank" && roleCount(c, "Tank") < 1 ? 1 : 0) + (rk !== "Healer" && roleCount(c, "Healer") < 1 ? 1 : 0);
+    return size - c.length - 1 >= miss;
+  };
+  const tier = (c, u) => {
+    const rk = afRoleKey(u), n = roleCount(c, rk);
+    if (rk !== "Dps" && n < (rk === "Tank" ? AF_TANKS : hReq)) return 0;
+    if (rk === "Dps" && n < roleCap.Dps) return 1;
+    return n < buffCap[rk] ? 2 : 3;
+  };
   for (const step of AF_STEPS) {
     bal.forEach((c, ci) => {
       if (c.length >= size || !step.need(c)) return;
       const n = step.opts.length, first = step.split ? Math.min(ci, n - 1) : 0;
       const order = step.opts.slice(first).concat(step.opts.slice(0, first));
       for (const o of order) {
-        const ok = pool.filter(u => o.t(u) && roleCount(c, afRoleKey(u)) < buffCap[afRoleKey(u)]);
-        const u = ok.find(x => afRoleKey(x) !== "Dps") || ok[0];
+        let u = null, ut = 9;
+        for (const x of pool) { if (!o.t(x) || !fits(c, x)) continue; const t = tier(c, x); if (t < ut) { u = x; ut = t; } }
         if (!u) continue;
         c.push(u); takeOut(u);
         const g = typeof o.g === "function" ? o.g(u) : o.g;
@@ -91,15 +103,14 @@ function afPlan(candidates, size, comps, buffsOnly) {
     });
   }
   if (!buffsOnly) {
-    // 3a. tanks et heals requis, une compo à la fois en tournant
-    for (const [rk, req] of [["Tank", AF_TANKS], ["Healer", hReq]]) {
-      let added = true;
-      while (added) {
-        added = false;
+    // 3a. tanks et heals requis, niveau par niveau : 1 tank puis 1 heal dans chaque compo, puis le 2e de chaque, etc.
+    for (let lvl = 1; lvl <= Math.max(AF_TANKS, hReq); lvl++) {
+      for (const [rk, req] of [["Tank", AF_TANKS], ["Healer", hReq]]) {
+        if (lvl > req) continue;
         for (const c of bal) {
-          if (c.length >= size || roleCount(c, rk) >= req) continue;
+          if (c.length >= size || roleCount(c, rk) >= lvl) continue;
           const u = pool.find(x => afRoleKey(x) === rk);
-          if (u) { c.push(u); takeOut(u); added = true; }
+          if (u) { c.push(u); takeOut(u); }
         }
       }
     }
@@ -130,6 +141,8 @@ const afShadowBal = u => (u.class === "PRIEST" && u.spec === "Shadow") || (u.cla
 // chamans Enhancement / Elemental : groupes propres à leur spé, avant ceux de l'étape de buffs
 const AF_SHAMAN_GROUPS = { Enhancement: [2, 1, 3, 4], Elemental: [3, 2, 4, 1] };
 function afGroupPrefs(u, members, prefs, G) {
+  // raid 10 : pas de règles de groupe des raids 20 (G1 puis G2 ; seuls les chamans sont dispersés)
+  if (G <= 2) return [1, 2].slice(0, G);
   let p = (u.class === "SHAMAN" && AF_SHAMAN_GROUPS[u.spec]) || (prefs && prefs.get(u));
   if (!p) {
     if (u.role === "Healer") p = [4];
@@ -175,8 +188,9 @@ function afFreeSlot(bySlot, u, size, prefs) {
   const G = size / 5, members = Object.values(bySlot);
   let list = afGroupPrefs(u, members, prefs, G);
   for (let g = 1; g <= G; g++) if (!list.includes(g)) list.push(g);
-  const hasSham = g => { for (let s = (g - 1) * 5 + 1; s <= g * 5; s++) if (bySlot[s] && bySlot[s].class === "SHAMAN") return true; return false; };
-  if (u.class === "SHAMAN") list = list.filter(g => !hasSham(g)).concat(list.filter(hasSham));
+  // chamans dispersés au maximum : groupe avec le moins de chamans d'abord (à égalité, l'ordre voulu)
+  const shams = g => { let n = 0; for (let s = (g - 1) * 5 + 1; s <= g * 5; s++) if (bySlot[s] && bySlot[s].class === "SHAMAN") n++; return n; };
+  if (u.class === "SHAMAN") list = list.map((g, i) => [g, shams(g), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
   for (const g of list) for (let s = (g - 1) * 5 + 1; s <= g * 5; s++) if (!bySlot[s]) return s;
   return null;
 }

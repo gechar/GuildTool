@@ -133,9 +133,22 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
     local k = math.max(1, #out)
     while k > 1 and total < math.ceil(k * size * MIN_FILL) do k = k - 1 end
 
-    -- 2. buffs : étape par étape, toutes les compos ; tanks / heals d'abord parmi les persos possibles. Plafond de heals
-    --    relevé à 1,5 fois la normale (beaucoup de fournisseurs de buffs sont heals : chaman Resto, prêtre, paladin Holy)
+    -- 2. buffs : étape par étape, toutes les compos (jamais sautée faute de place de rôle). Parmi les persos possibles :
+    --    rôle encore nécessaire (tank / heal sous le minimum) > dps > tank / heal en surplus (heals jusqu'à 1,5 fois la
+    --    normale) > n'importe lequel ; toujours une place laissée pour 1 tank et 1 heal minimum
     local buffCap = { Tank = TANKS, Healer = math.ceil(hReq * 1.5), Dps = size - TANKS - hReq }
+    local function fits(c, u)
+        local rk = roleKey(u)
+        local miss = (rk ~= "Tank" and roleCount(c, "Tank") < 1 and 1 or 0) + (rk ~= "Healer" and roleCount(c, "Healer") < 1 and 1 or 0)
+        return size - #c - 1 >= miss
+    end
+    local function tier(c, u)
+        local rk = roleKey(u)
+        local n = roleCount(c, rk)
+        if rk ~= "Dps" and n < (rk == "Tank" and TANKS or hReq) then return 0 end
+        if rk == "Dps" and n < roleCap.Dps then return 1 end
+        return n < buffCap[rk] and 2 or 3
+    end
     for _, step in ipairs(STEPS) do
         for ci = 1, math.min(k, #out) do
             local c = out[ci]
@@ -144,12 +157,11 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
                 local first = step.split and math.min(ci, n) or 1
                 for j = 0, n - 1 do
                     local o = step.opts[((first - 1 + j) % n) + 1]
-                    local pick
+                    local pick, pt = nil, 9
                     for _, u in ipairs(pool) do
-                        local rk = roleKey(u)
-                        if o.t(u) and roleCount(c, rk) < buffCap[rk] then
-                            if rk ~= "Dps" then pick = u break end
-                            pick = pick or u
+                        if o.t(u) and fits(c, u) then
+                            local t = tier(c, u)
+                            if t < pt then pick, pt = u, t end
                         end
                     end
                     if pick then
@@ -165,16 +177,16 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
         end
     end
     if not buffsOnly then
-        -- 3a. tanks et heals requis, une compo à la fois en tournant
-        for _, req in ipairs({ { "Tank", TANKS }, { "Healer", hReq } }) do
-            local added = true
-            while added do
-                added = false
-                for i = 1, math.min(k, #out) do
-                    local c = out[i]
-                    if #c < size and roleCount(c, req[1]) < req[2] then
-                        for _, u in ipairs(pool) do
-                            if roleKey(u) == req[1] then c[#c + 1] = u removeFrom(pool, u) added = true break end
+        -- 3a. tanks et heals requis, niveau par niveau : 1 tank puis 1 heal dans chaque compo, puis le 2e de chaque, etc.
+        for lvl = 1, math.max(TANKS, hReq) do
+            for _, req in ipairs({ { "Tank", TANKS }, { "Healer", hReq } }) do
+                if lvl <= req[2] then
+                    for i = 1, math.min(k, #out) do
+                        local c = out[i]
+                        if #c < size and roleCount(c, req[1]) < lvl then
+                            for _, u in ipairs(pool) do
+                                if roleKey(u) == req[1] then c[#c + 1] = u removeFrom(pool, u) break end
+                            end
                         end
                     end
                 end
@@ -219,6 +231,12 @@ local function has(list, v) for _, x in ipairs(list) do if x == v then return tr
 -- chamans Enhancement / Elemental : groupes propres à leur spé, avant ceux de l'étape de buffs
 local SHAMAN_GROUPS = { Enhancement = { 2, 1, 3, 4 }, Elemental = { 3, 2, 4, 1 } }
 local function groupPrefs(u, members, prefs, G)
+    -- raid 10 : pas de règles de groupe des raids 20 (G1 puis G2 ; seuls les chamans sont dispersés)
+    if G <= 2 then
+        local out = {}
+        for g = 1, G do out[g] = g end
+        return out
+    end
     local p = (u.class == "SHAMAN" and SHAMAN_GROUPS[u.spec or ""]) or (prefs and prefs[u])
     if not p then
         if u.role == "Healer" then p = { 4 }
@@ -249,11 +267,14 @@ local function placeRank(u, prefs)
     if u.class == "HUNTER" then return 5 end
     return 6
 end
--- chamans dans des groupes distincts : groupes sans chaman d'abord (hasSham(g))
-local function shamanFirst(list, hasSham)
-    local out = {}
-    for _, g in ipairs(list) do if not hasSham(g) then out[#out + 1] = g end end
-    for _, g in ipairs(list) do if hasSham(g) then out[#out + 1] = g end end
+-- chamans dispersés au maximum : groupe avec le moins de chamans d'abord (shams(g)), à égalité l'ordre voulu
+local function shamanFirst(list, shams)
+    local out, n, idx = copy(list), {}, {}
+    for i, g in ipairs(out) do n[g], idx[g] = shams(g), i end
+    table.sort(out, function(a, b)
+        if n[a] ~= n[b] then return n[a] < n[b] end
+        return idx[a] < idx[b]
+    end)
     return out
 end
 
@@ -265,8 +286,9 @@ local function freeSlot(bySlot, u, size, prefs)
     local list = groupPrefs(u, members, prefs, G)
     if u.class == "SHAMAN" then
         list = shamanFirst(list, function(g)
-            for s = (g - 1) * 5 + 1, g * 5 do if bySlot[s] and bySlot[s].class == "SHAMAN" then return true end end
-            return false
+            local n = 0
+            for s = (g - 1) * 5 + 1, g * 5 do if bySlot[s] and bySlot[s].class == "SHAMAN" then n = n + 1 end end
+            return n
         end)
     end
     for _, g in ipairs(list) do

@@ -104,17 +104,21 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   G4 > 3 ; ajouté le 2026-10-17, absent de la liste de l'utilisateur, sans lui le Shadow n'était jamais pris), druide (Gift of the Wild ; Resto G4 > 3), mage (G3 > 4 > 2), démoniste
   (G3 > 4 > 2), Sunder (guerrier OU voleur : `split`, la 1re compo prend la 1re option, les suivantes les autres),
   Faerie Fire (druide Balance > Guardian > Feral > Resto), Purge (chaman OU prêtre, split), chasseur (Tranquilizing
-  Shot), paladins 1 à 4 (Kings + Salvation, Might, Wisdom, Light). Parmi les persos possibles : tanks / heals d'abord,
-  puis statut ; plafond de heals relevé à 1,5 x pendant cette phase (sinon un 2e chaman Resto bloquait le 2e paladin
-  Holy). L'interprétation « 2e Mana Tide (1er chaman, sans condition, raid) » = Strength of Earth + Flametongue (seuls
-  totems de raid absents de la liste de l'utilisateur). Puis (Autofill seulement) tanks / heals requis, dps, surplus
+  Shot), paladins 1 à 4 (Kings + Salvation, Might, Wisdom, Light). Une étape n'est JAMAIS sautée faute de place de
+  rôle (avant : 3 heals déjà pris -> paladin Holy refusé dans une compo 10, 2e paladin donné à la 1re). Parmi les
+  persos possibles (`tier`) : rôle encore nécessaire (tank / heal sous le minimum) > dps > tank / heal en surplus
+  (heals jusqu'à 1,5 x) > n'importe lequel ; à égalité le statut. Toujours une place laissée pour 1 tank et 1 heal
+  minimum (`fits`). L'interprétation « 2e Mana Tide (1er chaman, sans condition, raid) » = Strength of Earth + Flametongue (seuls
+  totems de raid absents de la liste de l'utilisateur). Puis (Autofill seulement) tanks / heals requis niveau par
+  niveau (1 tank puis 1 heal dans chaque compo, puis le 2e de chaque...), dps, surplus
   en équilibrant d'abord les CLASSES entre les compos, puis les présences incertaines (Late / Tentative / Bench d'une
   même classe : une par compo), puis la compo la moins remplie ; le reste dans les compos suivantes. Depuis le
   2026-10-17, Autofill COMPLÈTE (joueurs déjà placés gardés, plus de confirmation « Replace? » ; Clear pour vider) :
   nouveaux venus placés par `afPlaceNew` / `placeNew` (ordre placeRank, case libre du groupe voulu). Groupes (`afGroups` / `groupsOf`, `afFreeSlot` pour Autofill Buffs) : groupes
   de l'étape, sinon heals G4, Shadow / Balance G4 > 3, tanks G1, mêlées et chasseurs G2 > 1, casters G3 > 4 (sans
   Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts ; chaman Enhancement G2 > 1 > 3 > 4 et Elemental
-  G3 > 2 > 4 > 1, avant les groupes de l'étape (`AF_SHAMAN_GROUPS` / `SHAMAN_GROUPS`) ; raid 10 : G3 -> 1, G4 -> 2 ;
+  G3 > 2 > 4 > 1, avant les groupes de l'étape (`AF_SHAMAN_GROUPS` / `SHAMAN_GROUPS`) ; raid 10 : AUCUNE règle de
+  groupe des raids 20 (G1 puis G2), chamans dispersés au maximum (groupe qui a le moins de chamans d'abord) ;
   raid 40 : + G5-8.
   Un perso jamais dans deux compos du même raid (`used[raid]`), un joueur jamais deux persos dans le même raid d'un
   même event (`busy["event:raid"]`, depuis le 2026-10-17 : avant, `busy[event]` empêchait de remplir le raid 10 / 40
