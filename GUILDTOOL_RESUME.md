@@ -1214,7 +1214,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     (`body.pg-loots .sub .vbtns`).
 
 - 2026-10-18 : icône de l'appli = `Bridge/Icon2.ico` (copiée sur `Bridge/icon.ico`, utilisé par toutes les commandes
-  de compilation ; ancienne icône gardée dans `Bridge/icon_v1.ico`). Visible à la prochaine compilation / publication.
+  de compilation ; ancienne icône gardée dans `Bridge/icon_v1.ico`).
+- 2026-10-18 : v2.30.1 PUBLIÉE (exe avec la nouvelle icône + zip dans Cloud\public, version.json 2.30.1) : publie aussi
+  les 2.28.0 à 2.30.1 ; pas de changement serveur depuis la 2.25.0. Nouveaux fichiers de l'addon depuis la 2.27
+  (Grouping.lua, BisTip.lua) : redémarrer le jeu.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
