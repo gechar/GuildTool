@@ -1229,6 +1229,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     officier la change).
   - Choix d'un objet : EP à gauche de l'icône (tri déjà par EP décroissant).
   - Case « import Pawn » : Entrée = bouton Import (Maj + Entrée : retour à la ligne).
+- 2026-10-18 : icône de l'appli = `Bridge/Icon3.ico` (copiée sur `Bridge/icon.ico` ; Icon2.ico reste dans le dossier).
+  Exe compilé dans Bridge/dist seulement (pas publié) : la nouvelle icône sortira avec la prochaine version.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
