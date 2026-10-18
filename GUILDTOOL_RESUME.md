@@ -1213,6 +1213,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     (`#lootPhSel`, `renderLootPhSel`) ; la roulette ne sert plus qu'à Raid Comps ; onglets de vue décalés à droite
     (`body.pg-loots .sub .vbtns`).
 
+- 2026-10-18 : icône de l'appli = `Bridge/Icon2.ico` (copiée sur `Bridge/icon.ico`, utilisé par toutes les commandes
+  de compilation ; ancienne icône gardée dans `Bridge/icon_v1.ico`). Visible à la prochaine compilation / publication.
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
