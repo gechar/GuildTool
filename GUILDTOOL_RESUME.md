@@ -1273,6 +1273,19 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Wishlist : chaque option du choix du roll a sa couleur (`wishKindOpts`), plus celle du roll choisi pour toutes.
   - Jeu, Loots > Tables : nom des raids en couleur de classe (barres réutilisées par la vue par perso) : couleur du
     texte remise à chaque barre (`RefreshLootsBoss`).
+- 2026-10-19 : v2.32.0 (suite, toujours pas publiée).
+  - Loots > Wishlist, recherche (appli `#lootSug` / `fillLootSug`, jeu `ns:LootSugFill`) : liste des noms Discord
+    (inscriptions Raid-Helper : `tagNames()` / `ns.DiscordNames`) sous la case, affinée par le texte (ceux qui commencent
+    par le texte d'abord), 1re en surbrillance, flèches haut / bas, Entrée ou clic = choisi. Échap dans la case : texte
+    effacé (tous les onglets).
+  - /tlc : double-clic sur la barre du titre = plein écran (`ns:LootFullscreen`, `lc.full`) : taille de l'écran à la
+    même échelle (textes et icônes inchangés, colonnes de 150 centrées), pas de déplacement ni de poignée de hauteur ;
+    à nouveau = taille et place d'avant.
+  - /tlc, wishlists : « Reactions open » aussi pour le Loot Dealer (message « O » accepté de lui). À l'ouverture, le
+    Loot Dealer (sinon un officier s'il n'y en a pas) pose la réaction de chaque joueur du groupe tirée de sa wishlist
+    (`X.dealerWishFill`, base `wishlistsImp`, message « WR », réaction marquée `w`). Chaque joueur (fenêtre ouverte ou
+    non : `X.autoWish` sur « O » / « WR » / « ST ») remplace une réaction `w` par son roll de wishlist (ou « none » si
+    l'objet n'y est plus) : corrige une base pas synchronisée.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

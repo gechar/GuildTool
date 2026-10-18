@@ -76,12 +76,59 @@ function fillLootTypes() {
   $("#lootTypeList").innerHTML = LOOT_TYPES.map(([k, n]) => `<button class="${sel[k] ? "on" : ""}" data-ltype="${k}"><span class="ck"></span>${esc(L(n))}</button>`).join("")
     + `<button class="clr" data-ltype="">${L("Clear")}</button>`;
 }
-$("#lootQ").addEventListener("input", e => {
+function setLootQ(v) {
   const tab = UI.lootTab || "all";
   UI.lootQ = UI.lootQ || {};
-  UI.lootQ[tab] = e.target.value;
-  if (!e.target.value.trim()) UI.lootSClosed = {};
+  UI.lootQ[tab] = v;
+  if (!v.trim()) UI.lootSClosed = {};
   renderLoots();
+}
+$("#lootQ").addEventListener("input", e => { setLootQ(e.target.value); fillLootSug(); });
+// Wishlist : propositions de noms Discord sous la recherche, affinées par le texte ; flèches haut / bas, la 1re en
+// surbrillance, Entrée ou clic = choisie ; Échap (dans la recherche, tous les onglets) = texte effacé
+let lootSug = { names: [], idx: 0 };
+function fillLootSug() {
+  const box = $("#lootSug"), inp = $("#lootQ");
+  if ((UI.lootTab || "all") !== "wish" || document.activeElement !== inp) { box.hidden = true; return; }
+  const q = inp.value.trim().toLowerCase(), seen = new Set(), names = [];
+  for (const n of Object.values(tagNames())) {
+    const l = String(n).toLowerCase();
+    if (!seen.has(l) && (!q || l.includes(q))) { seen.add(l); names.push(n); }
+  }
+  names.sort((a, b) => (b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)) || a.localeCompare(b));
+  lootSug = { names: names.slice(0, 12), idx: 0 };
+  paintLootSug();
+}
+function paintLootSug() {
+  const box = $("#lootSug");
+  box.hidden = !lootSug.names.length;
+  box.innerHTML = lootSug.names.map((n, i) => `<button data-lsug="${i}"${i === lootSug.idx ? ' class="on"' : ""}>${esc(n)}</button>`).join("");
+}
+function pickLootSug(i) {
+  const n = lootSug.names[i];
+  if (n == null) return;
+  $("#lootQ").value = n;
+  setLootQ(n);
+  $("#lootSug").hidden = true;
+}
+$("#lootQ").addEventListener("focus", fillLootSug);
+$("#lootQ").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("#lootQ")) $("#lootSug").hidden = true; }, 150));
+$("#lootQ").addEventListener("keydown", e => {
+  const open = !$("#lootSug").hidden && lootSug.names.length;
+  if (e.key === "Escape") {
+    e.preventDefault(); e.stopPropagation();
+    if (e.target.value) { e.target.value = ""; setLootQ(""); }
+    fillLootSug();
+  } else if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault();
+    const n = lootSug.names.length;
+    lootSug.idx = (lootSug.idx + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
+    paintLootSug();
+  } else if (open && e.key === "Enter") { e.preventDefault(); pickLootSug(lootSug.idx); }
+});
+$("#lootSug").addEventListener("mousedown", e => {
+  const b = e.target.closest("[data-lsug]");
+  if (b) { e.preventDefault(); pickLootSug(+b.dataset.lsug); }
 });
 $("#lootTypeBtn").addEventListener("click", () => {
   const l = $("#lootTypeList");

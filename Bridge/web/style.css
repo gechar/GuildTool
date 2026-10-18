@@ -418,6 +418,11 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .ltypebtn:hover, .ltypebtn.on { color: #fff; border-color: var(--hl); }
 .ltypelist { position: absolute; right: 0; top: calc(100% + 4px); z-index: 50; display: flex; flex-direction: column; min-width: 190px; max-height: 60vh; overflow-y: auto; padding: 4px; background: rgba(23, 24, 28, .98); border: 1px solid var(--border); }
 .ltypelist[hidden] { display: none; }
+/* propositions de noms Discord (Wishlist) sous la recherche */
+.lsug { position: absolute; left: 0; right: 0; top: calc(100% + 3px); z-index: 60; display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; padding: 3px; background: rgba(23, 24, 28, .98); border: 1px solid var(--border); }
+.lsug[hidden] { display: none; }
+.lsug button { text-align: left; padding: 4px 8px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lsug button.on, .lsug button:hover { background: rgba(var(--hl-rgb), .3); color: #fff; }
 .ltypelist button { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .ltypelist button:hover { background: rgba(var(--hl-rgb), .15); }
 .ltypelist .ck { width: 12px; height: 12px; border: 1px solid var(--mute); flex: none; }

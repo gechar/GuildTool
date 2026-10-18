@@ -547,7 +547,15 @@ onData = function(kind, from, data, sender)
     elseif kind == "R" then
         if d.open or isOfficer(from) then setReaction(data.key, from, data.r) end
     elseif kind == "O" then
-        if isOfficer(from) and (data.t or 0) >= (d.openT or 0) then d.open, d.openT = data.open and true or false, data.t or time() end
+        -- ouverture des réactions : officiers et Loot Dealer
+        if (isOfficer(from) or (d.dealer and first(d.dealer) == first(from))) and (data.t or 0) >= (d.openT or 0) then
+            d.open, d.openT = data.open and true or false, data.t or time()
+        end
+    elseif kind == "WR" then
+        -- réaction tirée de la wishlist d'un joueur par le Loot Dealer (ou un officier) ; le joueur la corrige ensuite
+        if (isOfficer(from) or (d.dealer and first(d.dealer) == first(from))) and data.key and data.player and data.r then
+            setReaction(data.key, data.player, data.r)
+        end
     elseif kind == "S" then
         if isOfficer(from) then
             d.sugg[data.key] = d.sugg[data.key] or {}
@@ -656,6 +664,8 @@ onData = function(kind, from, data, sender)
         if (data.dealerT or 0) > (d.dealerT or 0) then d.dealer, d.dealerT = data.dealer, data.dealerT end
         for n, c in pairs(data.colors or {}) do d.colors[n] = d.colors[n] or c end
     end
+    -- réactions ouvertes / posées depuis les wishlists : mon roll de wishlist envoyé (fenêtre ouverte ou non)
+    if (kind == "O" or kind == "WR" or kind == "ST") and X.autoWish then X.autoWish() end
     if lc.win and lc.win:IsShown() then ns:LootRefresh() end
 end
 
@@ -679,23 +689,60 @@ local function myWish(id)
     if not (id and ns.WishOf) then return nil end
     for _, x in ipairs(ns:WishOf(me())) do if tonumber(x.id) == tonumber(id) then return x.k end end
 end
--- wishlist : mon roll posé tout seul (une fois par objet) quand les réactions sont ouvertes et que je n'ai pas réagi
+-- (Loot Dealer, sinon un officier s'il n'y en a pas) réactions ouvertes : réaction de chaque joueur du groupe tirée de
+-- sa wishlist (base de la guilde), envoyée au raid (« WR », marquée w) ; une fois par objet et par joueur
+local dealerWish = {}
+function X.dealerWishFill()
+    local d = db()
+    if not (d.open and (X.iAmDealer() or (not X.dealer() and iAmOfficer()))) then return end
+    local inGroup = {}
+    for i = 1, GetNumGroupMembers() do
+        local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
+        local n = UnitName(unit)
+        if n then inGroup[first(n)] = select(2, UnitClass(unit)) end
+    end
+    for name in pairs(ns.db.wishlistsImp or {}) do
+        local cls = inGroup[first(name)]
+        if cls and first(name) ~= first(me()) then
+            for key, it in pairs(d.items) do
+                if not it.attrib and not it.traded and not dealerWish[key .. "|" .. name] and not (d.reactions[key] and d.reactions[key][name]) then
+                    for _, x in ipairs(ns:WishOf(name)) do
+                        if tonumber(x.id) == tonumber(it.id) then
+                            dealerWish[key .. "|" .. name] = true
+                            local r = { k = x.k, t = time(), c = cls, w = true }
+                            setReaction(key, name, r)
+                            send("WR", { key = key, player = name, r = r })
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+-- wishlist : mon roll posé tout seul (une fois par objet) quand les réactions sont ouvertes et que je n'ai pas réagi ;
+-- réaction posée par le Loot Dealer depuis ma wishlist (w) : remplacée par la mienne (son copie a pu être en retard),
+-- retirée si l'objet n'est plus dans ma wishlist
 local wishDone = {}
 local function autoWishReact()
     local d = db()
     if not d.open then return end
+    X.dealerWishFill()
     for key, it in pairs(d.items or {}) do
-        if not wishDone[key] and not (d.reactions[key] and d.reactions[key][me()]) and not it.attrib then
+        local cur = d.reactions[key] and d.reactions[key][me()]
+        if not it.attrib and ((not wishDone[key] and not cur) or (cur and cur.w)) then
             local k = myWish(it.id)
-            if k then
+            if k or (cur and cur.w) then
                 wishDone[key] = true
-                local r = { k = k, note = myNote[key], t = time(), c = select(2, UnitClass("player")), eq = X.myEquipped(it.link) }
+                local r = { k = k or "none", note = myNote[key], t = math.max(time(), (cur and cur.t or 0) + 1),
+                            c = select(2, UnitClass("player")), eq = X.myEquipped(it.link) }
                 setReaction(key, me(), r)
                 send("R", { key = key, r = r })
             end
         end
     end
 end
+X.autoWish = autoWishReact
 function ns:LootReact(key, kind, spec)
     local d = db()
     if not d.open then return end
@@ -719,10 +766,12 @@ function ns:LootSetNote(key, note)
     end
 end
 function ns:LootSetOpen(on)
-    if not iAmOfficer() then return end
+    if not (iAmOfficer() or X.iAmDealer()) then return end
     local d = db()
     d.open, d.openT = on, time()
     send("O", { open = on, t = d.openT })
+    -- Loot Dealer : réactions des joueurs tirées de leurs wishlists tout de suite
+    if on then autoWishReact() end
     self:LootRefresh()
 end
 local function myColor()
@@ -1028,7 +1077,13 @@ local function createWindow()
     f.topFill = ns.Fill(top, C.head, 0)   -- transparente : le fond de la fenêtre passe dessous
     top:EnableMouse(true)
     top:RegisterForDrag("LeftButton")
-    top:SetScript("OnDragStart", function() f:StartMoving() end)
+    top:SetScript("OnDragStart", function() if not lc.full then f:StartMoving() end end)
+    -- double-clic : plein écran (même échelle : textes et icônes gardent leur taille) / taille d'avant
+    top:SetScript("OnMouseDown", function(self, btn)
+        if btn ~= "LeftButton" then return end
+        local t = GetTime()
+        if t - (self.lastClick or 0) < 0.35 then self.lastClick = 0 ns:LootFullscreen() else self.lastClick = t end
+    end)
     top:SetScript("OnDragStop", function()
         f:StopMovingOrSizing()
         local point, _, _, x, y = f:GetPoint()
@@ -1296,6 +1351,31 @@ local function createWindow()
     f:Hide()
     lc.win = f
     return f
+end
+
+-- plein écran de /tlc : la fenêtre couvre l'écran à la même échelle (rien n'est agrandi) ; à nouveau = taille et
+-- place d'avant ; pas de déplacement ni de changement de hauteur en plein écran
+function ns:LootFullscreen()
+    local f = lc.win
+    if not f then return end
+    if lc.full then
+        local s = lc.full
+        lc.full = nil
+        f:ClearAllPoints()
+        f:SetSize(s.w, s.h)
+        f:SetPoint(s.p[1], UIParent, s.p[3], s.p[4], s.p[5])
+    else
+        local p1, _, p3, x, y = f:GetPoint()
+        lc.full = { w = f:GetWidth(), h = f:GetHeight(), p = { p1, nil, p3, x, y } }
+        local k = f:GetScale()
+        f:ClearAllPoints()
+        f:SetSize(UIParent:GetWidth() / k, UIParent:GetHeight() / k)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    f.scroll.child:SetWidth(f:GetWidth() - 10)
+    f.grow:SetShown(not lc.full)
+    f.cropBg()
+    self:LootRefresh()
 end
 
 -- bouton plat réutilisé dans les lignes
@@ -1619,7 +1699,7 @@ function ns:LootRefresh()
     ns.SetFont(f.info, 11, 500)
     f.info:SetText(L("{0} item(s)", #list) .. (channel() and "" or ("  ·  " .. L("not in a group: nothing is sent"))))
     -- interrupteur : réactions ouvertes (vert) / fermées
-    f.sw:SetShown(officer)
+    f.sw:SetShown(officer or X.iAmDealer())
     f.sw.knob:ClearAllPoints()
     f.sw.knob:SetPoint(d.open and "RIGHT" or "LEFT", f.sw.track, d.open and "RIGHT" or "LEFT", d.open and -2 or 2, 0)
     local tc, kc = d.open and C.accent or C.border, d.open and C.white or C.mute

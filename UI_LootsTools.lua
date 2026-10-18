@@ -81,18 +81,38 @@ function ns:CreateLootSearch()
     ns.Border(e, C.border)
     e.ph = ns.Text(e, 11, 400, C.mute)
     e.ph:SetPoint("LEFT", 7, 0)
-    e:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
-    e:SetScript("OnEnterPressed", function(s) s:ClearFocus() end)
-    e:SetScript("OnEditFocusGained", function(s) ns.SetBorderColor(s, C.hl) end)
-    e:SetScript("OnEditFocusLost", function(s) ns.SetBorderColor(s, C.border) end)
+    -- recherche appliquée (texte tapé ou nom choisi dans les propositions)
+    local function apply(text)
+        ns.lootQ = ns.lootQ or {}
+        ns.lootQ[ns.lootTab or "all"] = text
+        if strtrim(text) == "" then ns.lootSClosed = {} end
+        ns:RefreshLootsPage()
+    end
+    -- Échap : texte effacé (recherche vide) ; Entrée : nom Discord proposé en surbrillance choisi
+    e:SetScript("OnEscapePressed", function(s)
+        if s:GetText() ~= "" then s:SetText("") apply("") end
+        s:ClearFocus()
+    end)
+    e:SetScript("OnEnterPressed", function(s)
+        local sug = ns.lootSug
+        local name = sug and sug:IsShown() and sug.names[sug.idx]
+        if name then s:SetText(name) apply(name) end
+        s:ClearFocus()
+    end)
+    e:SetScript("OnArrowPressed", function(_, key) ns:LootSugMove(key == "DOWN" and 1 or key == "UP" and -1 or 0) end)
+    e:SetScript("OnEditFocusGained", function(s) ns.SetBorderColor(s, C.hl) ns:LootSugFill() end)
+    e:SetScript("OnEditFocusLost", function(s)
+        ns.SetBorderColor(s, C.border)
+        -- un clic sur une proposition passe avant la fermeture
+        C_Timer.After(0.2, function() if ns.lootSug and not s:HasFocus() then ns.lootSug:Hide() end end)
+    end)
     e:SetScript("OnTextChanged", function(s, user)
         s.ph:SetShown(s:GetText() == "")
         if not user then return end
-        ns.lootQ = ns.lootQ or {}
-        ns.lootQ[ns.lootTab or "all"] = s:GetText()
-        if strtrim(s:GetText()) == "" then ns.lootSClosed = {} end
-        ns:RefreshLootsPage()
+        apply(s:GetText())
+        ns:LootSugFill()
     end)
+    e.apply = apply
     e:Hide()
     self.lootsQ = e
     -- types (vue Items) : liste à cocher, plusieurs choix
@@ -106,6 +126,82 @@ function ns:CreateLootSearch()
     b:SetScript("OnClick", function() ns:LootTypeList() end)
     b:Hide()
     self.lootsTypeBtn = b
+end
+-- Wishlist : propositions de noms Discord sous la recherche (noms des inscriptions Raid-Helper), affinées par le texte ;
+-- flèches haut / bas, la 1re en surbrillance, Entrée ou clic = choisie
+local SUG_ROWS, SUG_H = 10, 20
+function ns:LootSugFill()
+    local e = self.lootsQ
+    if not e then return end
+    local w = self.lootSug
+    if (self.lootTab or "all") ~= "wish" or not e:HasFocus() then if w then w:Hide() end return end
+    if not w then
+        w = CreateFrame("Frame", nil, self.frame)
+        w:SetFrameStrata("DIALOG")
+        w:SetPoint("TOPLEFT", e, "BOTTOMLEFT", 0, -2)
+        w:SetPoint("TOPRIGHT", e, "BOTTOMRIGHT", 0, -2)
+        w:EnableMouse(true)
+        ns.Fill(w, { 0.09, 0.094, 0.11 }, 0.97)
+        ns.Border(w, C.border)
+        w.rows = {}
+        for i = 1, SUG_ROWS do
+            local r = CreateFrame("Button", nil, w)
+            r:SetHeight(SUG_H)
+            r:SetPoint("TOPLEFT", 2, -2 - (i - 1) * SUG_H)
+            r:SetPoint("TOPRIGHT", -2, -2 - (i - 1) * SUG_H)
+            r.hl = ns.Fill(r, C.hl, 1)
+            r.label = ns.Text(r, 11.5, 600)
+            r.label:SetPoint("LEFT", 6, 0)
+            r.label:SetPoint("RIGHT", -6, 0)
+            r.label:SetJustifyH("LEFT")
+            r.label:SetWordWrap(false)
+            r:SetScript("OnEnter", function(s) w.idx = s.i ns:LootSugPaint() end)
+            r:SetScript("OnClick", function(s)
+                local name = w.names[s.i]
+                if name then e:SetText(name) e.apply(name) end
+                e:ClearFocus()
+                w:Hide()
+            end)
+            w.rows[i] = r
+        end
+        self.lootSug = w
+    end
+    local q, seen, names = strlower(strtrim(e:GetText())), {}, {}
+    for _, n in pairs(ns.DiscordNames and ns.DiscordNames() or {}) do
+        local l = strlower(n)
+        if not seen[l] and (q == "" or l:find(q, 1, true)) then seen[l] = true names[#names + 1] = n end
+    end
+    -- d'abord ceux qui commencent par le texte, puis A-Z
+    table.sort(names, function(a, b)
+        local pa, pb = strlower(a):sub(1, #q) == q, strlower(b):sub(1, #q) == q
+        if pa ~= pb then return pa end
+        return strlower(a) < strlower(b)
+    end)
+    for i = #names, SUG_ROWS + 1, -1 do names[i] = nil end
+    w.names, w.idx = names, 1
+    if #names == 0 then w:Hide() return end
+    w:SetHeight(#names * SUG_H + 4)
+    self:LootSugPaint()
+    w:Show()
+end
+function ns:LootSugPaint()
+    local w = self.lootSug
+    for i, r in ipairs(w.rows) do
+        local n = w.names[i]
+        r.i = i
+        r:SetShown(n ~= nil)
+        if n then
+            ns.SetFont(r.label, 11.5, 600)
+            r.label:SetText(n)
+            r.hl:SetAlpha(i == w.idx and 0.3 or 0)
+        end
+    end
+end
+function ns:LootSugMove(d)
+    local w = self.lootSug
+    if not (w and w:IsShown() and #w.names > 0) or d == 0 then return end
+    w.idx = (w.idx - 1 + d) % #w.names + 1
+    self:LootSugPaint()
 end
 function ns:LootTypeList()
     local w = self.lootTypeWin
