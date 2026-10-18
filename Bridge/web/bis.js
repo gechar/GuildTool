@@ -171,7 +171,8 @@ let bisAllowOpen = false;
 // « Allow Edit : » sous l'équipement : utilisateurs de Guild Tool de la guilde, case cochée = peut modifier cette spé
 function bisAllowHtml(d) {
   const users = ST.guildUsers || [], name = id => (users.find(u => u.id === id) || {}).n || id;
-  const label = d.editors.length ? d.editors.map(name).join(", ") : L("Officers only");
+  // deux noms au plus, au-delà : « X allowed »
+  const label = !d.editors.length ? L("Officers only") : d.editors.length > 2 ? L("{0} allowed", d.editors.length) : d.editors.map(name).join(", ");
   if (!bisIsOfficer()) return d.editors.length ? `<div class="bisallow"><span>${L("Allow Edit :")}</span><span class="mute">${esc(label)}</span></div>` : "";
   const list = users.map(u => `<label><input type="checkbox" data-biseditor="${esc(u.id)}"${d.editors.includes(u.id) ? " checked" : ""}>${esc(u.n)}</label>`).join("")
     || `<div class="mute">${L("No Guild Tool user yet (log in and Sync).")}</div>`;

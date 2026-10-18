@@ -1231,6 +1231,31 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Case « import Pawn » : Entrée = bouton Import (Maj + Entrée : retour à la ligne).
 - 2026-10-18 : icône de l'appli = `Bridge/Icon3.ico` (copiée sur `Bridge/icon.ico` ; Icon2.ico reste dans le dossier).
   Exe compilé dans Bridge/dist seulement (pas publié) : la nouvelle icône sortira avec la prochaine version.
+- 2026-10-18 : v2.32.0 (compilée dans Cloud\public, PAS ENCORE PUBLIÉE sur gechar/GuildTool-releases ; exe avec l'icône
+  Icon3). Serveur inchangé.
+  - Compos (appli, `layoutComps`) : série = compos qui se suivent de même taille (même largeur). Elle commence à la
+    ligne, sauf si mettre ses premières compos dans la place libre de la ligne d'avant lui économise une ligne ; alors
+    juste le nombre qu'il faut (2 raids 20 + 6 raids 10, 5 par ligne : 1 remonte, 5 sur la ligne suivante ; 2 raids 20
+    + 4 raids 10 : les 4 ensemble sur la ligne suivante).
+  - Bislist : cadre des talents à la largeur de son contenu (`.bismain` : `auto auto`, plus de `1fr`) ; « Allow Edit » :
+    deux noms au plus, sinon « X allowed ».
+  - /tlc, Loot Dealer (menu dans la barre d'indicateur, `f.dealer`) : joueur du groupe choisi par un officier / admin /
+    GM (`ns:LootSetDealer`, message « LD », `d.dealer/dealerT`, dans l'état « ST »), tenu pour maître du butin. Avec un
+    Loot Dealer ou le maître du butin du jeu (`GetLootMethod` « master »), la liste de tous ne montre que leurs objets
+    (`X.isPublic`, sauf objets déjà attribués). Les objets « timer bleu » des autres joueurs restent envoyés (« L ») et
+    vont dans une liste fine en tête de /tlc, pour le Loot Dealer seul (`ns:LootHeldList` : temps restant, icône,
+    objet, porteur, × = `d.heldHidden`). Clic = « G » chuchoté au porteur (`ns:LootAskGive`, `it.ask`) : chez lui
+    `it.give`, message dans le chat, /tlc trade « → Dealer (Loot Dealer) » et objet déposé tout seul à l'échange
+    (`fillTrade`) ; chez le Dealer, ligne « ← porteur » dans /tlc trade (clic = échange, `ns:LootTradeWith`).
+    Compteur d'objets déplacé dans la barre du titre.
+  - /tlc, réactions : chaque réaction emporte les objets équipés à la place du loot (`r.eq`, chaînes « item:… », deux
+    pour bague / bijou / arme à une main ; `X.myEquipped`, `INV_SLOTS`). À gauche du nom : différence d'EP (« +12 »
+    vert / « -3 » rouge) puis icône(s) de ces objets (infobulle au survol). EP calculé chez celui qui regarde : poids
+    de la Bislist (exe → Import `bisEP`, `db.bisEP`) de la spé du joueur (compo de la semaine, sinon principale, sinon
+    connue ; spé Off Spec choisie) ; stats lues dans l'infobulle comme l'exe (`X.stats`, client anglais). Bague /
+    bijou / arme à une main : comparé au plus faible des deux ; deux mains : aux deux. Settings > Appearance : cases
+    « Equipped items next to the names » (`showEq`) et « EP difference next to the names » (`showEP`).
+  - Test hors jeu : scratchpad `test_tlc2.py` (Loot Dealer, liste, demande, EP).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

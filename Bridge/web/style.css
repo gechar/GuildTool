@@ -1297,7 +1297,7 @@ body.pg-loots.lnosearch .sub .phwheel { right: 44px; }
 .bisspec img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(.6); opacity: .75; }
 .bisspec:hover img, .bisspec.on img { filter: none; opacity: 1; }
 .bisspec.on { border-color: var(--hl); box-shadow: 0 0 0 1px var(--hl); }
-.bismain { display: grid; grid-template-columns: 220px auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.bismain { display: grid; grid-template-columns: 220px auto auto; justify-content: start; gap: 14px; align-items: start; }
 .biseps, .biscenter, .bistal { background: rgba(var(--panel-rgb), .85); padding: 8px 10px; }
 .bish { font-weight: 700; margin-bottom: 6px; }
 .biseplist { display: flex; flex-direction: column; gap: 2px; }

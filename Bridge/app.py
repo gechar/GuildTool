@@ -27,7 +27,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.31.0"
+APP_VERSION = "2.32.0"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/GuildTool.zip"
 
@@ -1244,6 +1244,8 @@ class Bridge:
                    "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(),
                    # Bislist : EP des objets de raid pour chaque spé, meilleur set qui les contient (infobulle)
                    "bisTip": self._bis_tip(),
+                   # poids EP de chaque spé (Bislist) : différence d'EP des réactions de /tlc
+                   "bisEP": {k: d["ep"] for k, d in (self._data.get("bis") or {}).items() if isinstance(d, dict) and d.get("ep")},
                    # images de fond des persos (détail de Members) : textures media/chars
                    "charImages": self._char_images(game=True),
                    # spé principale de chaque perso (inscription à l'Event Class Raid-Helper, sinon talents)

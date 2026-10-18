@@ -839,8 +839,10 @@ function sortedComps(list) {
   }).map(x => x[0]);
 }
 // Grille des compos : autant de colonnes (234 px max, 10 px d'écart, 4 au minimum) que la largeur le permet (plein écran :
-// 3 raids 20 par ligne...) ; chaque compo à la suite, à la ligne si elle ne tient pas (jamais reculée) ; la tuile
-// « New comp » en fin de la première ligne où elle tient. Recalculé à chaque rendu (et au redimensionnement)
+// 3 raids 20 par ligne...). Série = compos qui se suivent de la même taille (même largeur) : elle commence à la ligne,
+// sauf si mettre ses premières compos dans la place libre de la ligne d'avant lui économise une ligne (alors juste le
+// nombre qu'il faut : 6 raids 10, 5 par ligne, après 2 raids 20 -> 1 remonte, les 5 autres sur la ligne suivante).
+// Jamais reculée. La tuile « New comp » en fin de la première ligne où elle tient. Recalculé à chaque rendu
 const COMP_COL = 234, COMP_GAP = 10;
 function layoutComps(box) {
   const cs = getComputedStyle(box);
@@ -849,14 +851,27 @@ function layoutComps(box) {
   box.style.gridTemplateColumns = `repeat(${N}, minmax(0, ${COMP_COL}px))`;
   const used = [];                       // colonnes occupées par ligne
   let row = 0;
-  const items = [...box.children];
-  for (const el of items.filter(x => x.classList.contains("comp"))) {
+  const items = [...box.children], comps = items.filter(x => x.classList.contains("comp"));
+  const place = el => {
     const span = Math.min(N, +el.dataset.span || 1);
     if (used[row] === undefined) used[row] = 0;
     if (used[row] + span > N) { row++; used[row] = 0; }
     el.style.gridRow = String(row + 1);
     el.style.gridColumn = `${used[row] + 1} / span ${span}`;
     used[row] += span;
+  };
+  for (let i = 0; i < comps.length;) {
+    const span = Math.min(N, +comps[i].dataset.span || 1);
+    let j = i;
+    while (j < comps.length && Math.min(N, +comps[j].dataset.span || 1) === span) j++;
+    const k = j - i, perRow = Math.floor(N / span), free = used[row] === undefined ? N : N - used[row];
+    if (free < N) {
+      // compos à remonter pour économiser une ligne (0 : la série commence à la ligne)
+      const up = k - (Math.ceil(k / perRow) - 1) * perRow;
+      if (up > Math.floor(free / span)) { row++; used[row] = 0; }
+      else { for (let n = 0; n < up; n++) place(comps[i + n]); i += up; if (i < j) { row++; used[row] = 0; } }
+    }
+    for (; i < j; i++) place(comps[i]);
   }
   const tile = items.find(x => x.classList.contains("addtile"));
   if (tile) {

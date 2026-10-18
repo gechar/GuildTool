@@ -46,7 +46,7 @@ end
 local BG_CROP = {}     -- partie de l'image de fond affichée (coordonnées), pour l'image floutée des barres
 -- apparence de /tlc, indépendante de la fenêtre principale : image de fond, opacités
 local AP_DEF = { bg = true, bgAlpha = 0.6, barAlpha = 1, colAlpha = 0.08, itemTone = 0.5, itemAlpha = 0.92, itemBlur = 0,
-                 itemScale = 1, nameSize = 11, pendAlpha = 0.22, tradeScale = 1 }
+                 itemScale = 1, nameSize = 11, pendAlpha = 0.22, tradeScale = 1, showEq = true, showEP = true }
 local function lootAp()
     ns.db.ui.lootAp = ns.db.ui.lootAp or {}
     local a, g = ns.db.ui.lootAp, type(ns.db.guildLootAp) == "table" and ns.db.guildLootAp or {}
@@ -371,6 +371,153 @@ end
 ---------------------------------------------------------------------------
 -- Réception
 ---------------------------------------------------------------------------
+
+-- X : Loot Dealer, objets équipés des réactions, EP (une seule table : moins d'upvalues dans les grosses fonctions)
+local X = {}
+-- maître du butin du jeu (mode « Master Loot »), sinon nil
+function X.gameML()
+    local method, partyID, raidID = (GetLootMethod or function() end)()
+    if method ~= "master" then return nil end
+    if raidID then return (UnitName("raid" .. raidID)) end
+    if partyID then return (UnitName(partyID == 0 and "player" or ("party" .. partyID))) end
+end
+-- Loot Dealer (choisi par les officiers) : tenu pour maître du butin. Avec lui ou le maître du butin du jeu, seuls
+-- leurs objets sont dans la liste de tous ; ceux des autres joueurs ne vont que dans la liste du Loot Dealer
+function X.dealer() local d = ns.db.loot return d and d.dealer or nil end
+function X.isPublic(owner)
+    local dl, ml = X.dealer(), X.gameML()
+    if not dl and not ml then return true end
+    local f = first(owner)
+    return (dl ~= nil and first(dl) == f) or (ml ~= nil and first(ml) == f)
+end
+function X.iAmDealer() local dl = X.dealer() return dl ~= nil and first(dl) == first(me()) end
+-- emplacements d'équipement d'un objet (bague, bijou, arme à une main : deux)
+local INV_SLOTS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CLOAK = { 15 },
+    INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_WAIST = { 6 },
+    INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
+    INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16, 17 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_WEAPONOFFHAND = { 17 },
+    INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 },
+    INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 } }
+local itemInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+function X.equipLoc(link)
+    if not (link and itemInstant) then return nil end
+    local _, _, _, loc = itemInstant(link)
+    return loc
+end
+-- mes objets équipés à la place d'un loot (chaînes « item:… », "" = emplacement vide) ; nil : pas un équipement
+function X.myEquipped(link)
+    local slots = INV_SLOTS[X.equipLoc(link) or ""]
+    if not slots then return nil end
+    local out = {}
+    for i, s in ipairs(slots) do
+        local l = GetInventoryItemLink("player", s)
+        out[i] = l and l:match("item:[%-%d:]+") or ""
+    end
+    -- arme à deux mains : la main gauche ne compte que si elle est occupée
+    if X.equipLoc(link) == "INVTYPE_2HWEAPON" and out[2] == "" then out[2] = nil end
+    return out
+end
+-- stats d'un objet lues dans son infobulle (même lecture que l'exe, bis_item_stats : poids de la Bislist)
+local EQUIP_PATS = {
+    { "critical strike with spells by ([%d%.]+)%%", { "SpellCritRating" } },
+    { "chance to hit with spells by ([%d%.]+)%%", { "SpellHitRating" } },
+    { "chance to get a critical strike by ([%d%.]+)%%", { "CritRating" } },
+    { "chance to hit by ([%d%.]+)%%", { "HitRating" } },
+    { "damage and healing done by magical spells and effects by up to (%d+)", { "SpellDamage", "Healing" } },
+    { "healing done by magical spells and effects by up to (%d+)", { "Healing" } },
+    { "healing done by up to (%d+)", { "Healing" } },
+    { "damage done by magical spells and effects by up to (%d+)", { "SpellDamage" } },
+    { "^%+(%d+) [Rr]anged [Aa]ttack [Pp]ower", { "Rap" } },
+    { "^%+(%d+) Attack Power", { "Ap" } },
+    { "Restores (%d+) mana per 5 sec", { "Mp5" } },
+    { "attack speed by ([%d%.]+)%%", { "HasteRating" } },
+    { "[Hh]aste[^%d]*([%d%.]+)", { "HasteRating" } },
+    { "dodged or parried by ([%d%.]+)%%", { "ExpertiseRating" } },
+    { "[Ee]xpertise[^%d]*([%d%.]+)", { "ExpertiseRating" } },
+}
+local PRIMARY = { Strength = true, Agility = true, Stamina = true, Intellect = true, Spirit = true }
+local statCache = {}
+function X.stats(link)
+    local key = link and link:match("item:[%-%d:]+")
+    if not key then return nil end
+    if statCache[key] then return statCache[key] end
+    tip:ClearLines()
+    tip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    tip:SetHyperlink(key)
+    local st, ranged, dps = {}, false, 0
+    local function add(k, v) st[k] = (st[k] or 0) + v end
+    for i = 2, tip:NumLines() do
+        local fs = _G["GuildToolLootTipTextLeft" .. i]
+        local raw = fs and fs:GetText()
+        if raw then
+            raw = strtrim(raw)
+            local n, s = raw:match("^%+(%d+) (%a+)%.?$")
+            if raw == "Ranged" or raw == "Thrown" then ranged = true
+            elseif raw:match("^%(([%d%.]+) damage per second%)$") then dps = tonumber(raw:match("^%(([%d%.]+)")) or 0
+            elseif n and PRIMARY[s] then add(s, tonumber(n))
+            elseif raw:match("^%+(%d+) (%a+) Resistance%.?$") then
+                local v, r = raw:match("^%+(%d+) (%a+) Resistance")
+                add(r .. "Resistance", tonumber(v))
+            elseif raw:match("^%+(%d+) [Tt]?o? ?All Resistances") then
+                local v = tonumber(raw:match("^%+(%d+)"))
+                for _, r in ipairs({ "Fire", "Nature", "Frost", "Shadow", "Arcane" }) do add(r .. "Resistance", v) end
+            elseif raw:match("^(%d+) Armor$") then add("Armor", tonumber(raw:match("^(%d+)")))
+            elseif raw:match("^Equip:") then
+                local line = raw:gsub("^Equip:%s*", "")
+                for _, p in ipairs(EQUIP_PATS) do
+                    local v = line:match(p[1])
+                    if v then for _, k in ipairs(p[2]) do add(k, tonumber(v) or 0) end break end
+                end
+            end
+        end
+    end
+    if dps > 0 then add(ranged and "RangedDps" or "MeleeDps", dps) end
+    -- objet pas encore chargé (infobulle vide) : relu plus tard
+    if tip:NumLines() > 1 then statCache[key] = st end
+    return st
+end
+-- spé d'un joueur pour ce raid (place dans une compo de la semaine), sinon principale, sinon connue ; sans chiffre
+-- final de Raid-Helper (« Protection1 »)
+function X.specName(name)
+    local f = first(name)
+    local week = ns.db.weeks and ns.db.weeks[tostring(ns:WeekStart(time()))]
+    local s
+    for _, comp in ipairs(week and week.comps or {}) do
+        for _, n in pairs(comp.c or {}) do
+            if not s and type(n) == "string" and first(n) == f then s = ns:CompUnit(comp, n).spec end
+        end
+    end
+    for _, t in ipairs({ ns.db.mainSpecs or {}, ns.db.specs or {} }) do
+        if not s then
+            s = t[name]
+            if not s then for n, x in pairs(t) do if first(n) == f then s = x break end end end
+        end
+    end
+    return s and (tostring(s):gsub("%d+$", "")) or nil
+end
+-- différence d'EP entre un loot et ce que le joueur porte à sa place (poids de la Bislist de sa spé ; spé Off Spec
+-- choisie si c'est sa réaction) : texte coloré « +12.5 » / « -3 », nil sans poids ou sans objets équipés envoyés
+function X.epText(p, cls, rx, link)
+    local W = ns.db.bisEP
+    if not (W and cls and link and rx.eq) then return nil end
+    local s = rx.k == "os" and rx.spec or X.specName(p)
+    local w = s and W[cls .. ":" .. s]
+    if not w then for _, sp in ipairs(ns.SPECS[cls] or {}) do w = w or W[cls .. ":" .. sp[1]] end end
+    if not (w and next(w)) then return nil end
+    local function ep(l)
+        if not l or l == "" then return 0 end
+        local e = 0
+        for k, v in pairs(X.stats(l) or {}) do e = e + (tonumber(w[k]) or 0) * v end
+        return e
+    end
+    local base
+    if X.equipLoc(link) == "INVTYPE_2HWEAPON" then base = ep(rx.eq[1]) + ep(rx.eq[2])
+    else for _, l in ipairs(rx.eq) do local e = ep(l) if not base or e < base then base = e end end end
+    local diff = math.floor((ep(link) - (base or 0)) * 10 + 0.5) / 10
+    if diff == 0 then return "|cff9a9aa2±0|r" end
+    return (diff > 0 and "|cff4cd964+" or "|cffff5a5a-") .. tostring(math.abs(diff)):gsub("%.0$", "") .. "|r"
+end
+
 local function setReaction(key, name, r)
     local d = db()
     d.reactions[key] = d.reactions[key] or {}
@@ -465,6 +612,17 @@ onData = function(kind, from, data, sender)
         if ns.LootTradeFill then ns:LootTradeFill() end
     elseif kind == "V" then
         if isOfficer(from) and (data.t or 0) >= (d.showAllT or 0) then d.showAll, d.showAllT = data.on and true or false, data.t or time() end
+    elseif kind == "LD" then
+        -- Loot Dealer choisi par un officier
+        if isOfficer(from) and (data.t or 0) >= (d.dealerT or 0) then d.dealer, d.dealerT = data.name, data.t or time() end
+    elseif kind == "G" then
+        -- le Loot Dealer demande un de mes objets : à lui donner (/tlc trade, déposé tout seul à l'échange)
+        local it = d.items[data.key]
+        if it and it.owner == me() and not it.attrib and not it.traded and d.dealer and first(d.dealer) == first(from) then
+            it.give = from
+            print("|cff6f7cffGuildTool|r: " .. L("{0} (Loot Dealer) asks for {1}: trade it to them (/tlc trade).", from, it.link or it.name or "?"))
+            ns:LootTradeShow()
+        end
     elseif kind == "PUSH" then
         if from ~= me() then
             ns:LootPushPopup(from)
@@ -495,6 +653,7 @@ onData = function(kind, from, data, sender)
         end
         if (data.openT or 0) > (d.openT or 0) then d.open, d.openT = data.open, data.openT end
         if (data.showAllT or 0) > (d.showAllT or 0) then d.showAll, d.showAllT = data.showAll, data.showAllT end
+        if (data.dealerT or 0) > (d.dealerT or 0) then d.dealer, d.dealerT = data.dealer, data.dealerT end
         for n, c in pairs(data.colors or {}) do d.colors[n] = d.colors[n] or c end
     end
     if lc.win and lc.win:IsShown() then ns:LootRefresh() end
@@ -508,7 +667,7 @@ function ns:LootSendState(target)
                        name = it.name, q = it.q, icon = it.icon, boss = it.boss, tradeEnd = it.tradeEnd }
     end
     send("ST", { items = items, reactions = d.reactions, sugg = d.sugg, rolls = d.rolls, open = d.open, openT = d.openT, colors = d.colors,
-                showAll = d.showAll, showAllT = d.showAllT }, target)
+                showAll = d.showAll, showAllT = d.showAllT, dealer = d.dealer, dealerT = d.dealerT }, target)
 end
 
 ---------------------------------------------------------------------------
@@ -530,7 +689,7 @@ local function autoWishReact()
             local k = myWish(it.id)
             if k then
                 wishDone[key] = true
-                local r = { k = k, note = myNote[key], t = time(), c = select(2, UnitClass("player")) }
+                local r = { k = k, note = myNote[key], t = time(), c = select(2, UnitClass("player")), eq = X.myEquipped(it.link) }
                 setReaction(key, me(), r)
                 send("R", { key = key, r = r })
             end
@@ -543,7 +702,7 @@ function ns:LootReact(key, kind, spec)
     local cur = d.reactions[key] and d.reactions[key][me()]
     if cur and cur.k == kind and (kind ~= "os" or cur.spec == spec) then kind, spec = "none", nil end
     local r = { k = kind, spec = spec, note = myNote[key] or (d.reactions[key] and d.reactions[key][me()] and d.reactions[key][me()].note), t = time(),
-                c = select(2, UnitClass("player")) }
+                c = select(2, UnitClass("player")), eq = X.myEquipped(d.items[key] and d.items[key].link) }
     setReaction(key, me(), r)
     send("R", { key = key, r = r })
     self:LootRefresh()
@@ -575,6 +734,46 @@ local function myColor()
     for i = 1, #OFF_COLORS do if not used[i] then free[#free + 1] = i end end
     d.colors[me()] = #free > 0 and free[math.random(#free)] or math.random(#OFF_COLORS)
     return d.colors[me()]
+end
+-- (officiers) Loot Dealer : joueur du raid tenu pour maître du butin (nil = aucun)
+function ns:LootSetDealer(name)
+    if not iAmOfficer() then return end
+    local d = db()
+    d.dealer, d.dealerT = name, time()
+    send("LD", { name = name, t = d.dealerT })
+    self:LootRefresh()
+end
+-- menu du Loot Dealer : joueurs du groupe (couleur de classe), « None » en tête
+function ns:LootDealerItems()
+    local items, cur, names = {}, X.dealer(), {}
+    items[1] = { text = L("None"), checked = cur == nil, func = function() ns:LootSetDealer(nil) end }
+    for i = 1, GetNumGroupMembers() do
+        local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
+        local n = UnitName(unit)
+        if n then names[#names + 1] = { n = n, c = select(2, UnitClass(unit)) } end
+    end
+    if #names == 0 then names[1] = { n = UnitName("player"), c = select(2, UnitClass("player")) } end
+    table.sort(names, function(a, b) return a.n < b.n end)
+    for _, x in ipairs(names) do
+        items[#items + 1] = { text = x.n, checked = cur ~= nil and first(cur) == first(x.n), color = ns.ClassColor(x.c),
+                              func = function() ns:LootSetDealer(x.n) end }
+    end
+    return items
+end
+-- (Loot Dealer) demande au porteur de lui donner l'objet : ajouté à /tlc trade (à recevoir), retiré de sa liste
+function ns:LootAskGive(key)
+    local it = db().items[key]
+    if not (it and X.iAmDealer()) then return end
+    it.ask = true
+    send("G", { key = key }, first(it.owner))
+    self:LootTradeShow()
+    self:LootRefresh()
+end
+-- échange avec un joueur du groupe (à portée)
+function ns:LootTradeWith(name)
+    local _, unit = classOf(name)
+    if unit and unit ~= "player" and CheckInteractDistance(unit, 2) then InitiateTrade(unit)
+    elseif unit then UIErrorsFrame:AddMessage(L("{0} is too far to trade.", name), 1, 0.42, 0.42) end
 end
 function ns:LootSuggest(key, player)
     if not iAmOfficer() then return end
@@ -690,7 +889,8 @@ local function fillTrade()
     if not target then return end
     local d, n = db(), 0
     for key, it in pairs(d.items) do
-        if it.owner == me() and it.attrib and not it.traded and first(it.attrib) == target then
+        local to = it.attrib or it.give
+        if it.owner == me() and to and not it.traded and first(to) == target then
             for bag = 0, NUM_BAG_SLOTS or 4 do
                 for slot = 1, bagSlots(bag) do
                     local link = bagLink(bag, slot)
@@ -870,8 +1070,22 @@ local function createWindow()
     f.add:SetScript("OnClick", function()
         if lc.pick and next(lc.pick) then ns:LootAddPicked() else ns:LootBagList() end
     end)
-    f.info = ns.Text(sub, 11, 500, C.mute)
-    f.info:SetPoint("LEFT", f.add, "RIGHT", 12, 0)
+    -- Loot Dealer (officiers / admins / GM) : joueur du raid tenu pour maître du butin ; les autres le voient seulement
+    f.dealer = ns.Dropdown(sub, L("Loot Dealer"), 170, function() return ns:LootDealerItems() end)
+    f.dealer:SetHeight(24)
+    f.dealer:SetPoint("LEFT", f.add, "RIGHT", 8, 0)
+    f.dealer:SetScript("OnClick", function(self) if iAmOfficer() then ns:OpenMenu(self, ns:LootDealerItems()) end end)
+    f.dealer:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L("Loot Dealer"), 1, 1, 1)
+        GameTooltip:AddLine(L("Counts as the master looter: holds the loot and attributes it. The tradeable loot of the other players is only listed for him."), 0.8, 0.8, 0.8, true)
+        if not iAmOfficer() then GameTooltip:AddLine(L("Only the officers can change it."), 1, 0.42, 0.42, true) end
+        GameTooltip:Show()
+    end)
+    f.dealer:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    -- nombre d'objets : dans la barre du titre, à droite du titre (la barre d'indicateur est pleine)
+    f.info = ns.Text(top, 11, 500, C.mute)
+    f.info:SetPoint("LEFT", f.title, "RIGHT", 14, 0)
     f.info:SetWordWrap(false)
     -- interrupteur (officiers) : réactions ouvertes / fermées (même interrupteur que les Settings)
     f.sw = CreateFrame("Button", nil, sub)
@@ -984,8 +1198,10 @@ local function createWindow()
         self.tick = (self.tick or 0) + el
         if self.tick < 1 then return end
         self.tick = 0
-        for _, r in ipairs(self.rows or {}) do
-            if r:IsShown() then r.timer:SetText(r.tradeEnd and fmtLeft(r.tradeEnd - time()) or "") end
+        for _, list in ipairs({ self.rows or {}, self.held or {} }) do
+            for _, r in ipairs(list) do
+                if r:IsShown() then r.timer:SetText(r.tradeEnd and fmtLeft(r.tradeEnd - time()) or "") end
+            end
         end
     end)
 
@@ -1119,6 +1335,23 @@ local function nameButton(parent)
     b.noteIcon:SetSize(11, 11)
     b.noteIcon:SetPoint("RIGHT", -4, 0)
     b.noteIcon:SetTexture("Interface\\Buttons\\UI-GuildButton-PublicNote-Up")
+    -- différence d'EP et objets équipés à la place du loot (infobulle au survol, clics passés au nom)
+    b.ep = ns.Text(b, 9.5, 700)
+    b.eqIcons = {}
+    for i = 1, 2 do
+        local e = CreateFrame("Frame", nil, b)
+        e:SetSize(13, 13)
+        e.tex = e:CreateTexture(nil, "ARTWORK")
+        e.tex:SetAllPoints()
+        e.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        if e.EnableMouseMotion then e:EnableMouseMotion(true) else e:EnableMouse(true) end
+        if e.SetPropagateMouseClicks then e:SetPropagateMouseClicks(true) end
+        e:SetScript("OnEnter", function(self)
+            if self.link then GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetHyperlink(self.link) GameTooltip:Show() end
+        end)
+        e:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b.eqIcons[i] = e
+    end
     b.dots = {}
     for i = 1, 4 do
         local t = b:CreateTexture(nil, "OVERLAY")
@@ -1356,7 +1589,8 @@ local function sortedItems()
                 if x.tradeEnd and (not e.tradeEnd or x.tradeEnd < e.tradeEnd) then e.tradeEnd = x.tradeEnd end
             end
         end
-        if e.live then out[#out + 1] = e end
+        -- Loot Dealer ou maître du butin du jeu : leurs objets seulement (sauf déjà attribués)
+        if e.live and (X.isPublic(rep.owner) or #e.winners > 0) then out[#out + 1] = e end
     end
     table.sort(out, function(a, b)
         -- objets de ma wishlist (perso joué) en haut de la liste
@@ -1414,7 +1648,12 @@ function ns:LootRefresh()
     self:LootSoftResBar()
     local myClass = select(2, UnitClass("player"))
     local seeAll = officer or d.showAll
-    local y = 6
+    local y = self:LootHeldList(6)
+    ns.SetFont(f.dealer.value, 12, 600)
+    local dl = X.dealer()
+    local dc = dl and ns.ClassColor((classOf(dl))) or C.mute
+    f.dealer.value:SetText(dl and first(dl) or L("None"))
+    f.dealer.value:SetTextColor(dc[1], dc[2], dc[3])
     for i, e in ipairs(list) do
         local it = e.rep
         local r = f.rows[i] or lootRow(f.scroll.child)
@@ -1565,6 +1804,29 @@ function ns:LootRefresh()
                 b.spec:SetSize(13 * FK, 13 * FK)
                 local pcls = rx.c or classOf(p)
                 local ricon = mainSpecIcon(p, pcls) or raidSpecIcon(p, pcls)
+                -- « +EP » puis objets équipés du même emplacement (deux : bague, bijou, arme à une main)
+                local ept = ap.showEP and X.epText(p, pcls, rx, it.link) or nil
+                b.ep:SetShown(ept ~= nil)
+                if ept then
+                    ns.SetFont(b.ep, 9.5 * FK, 700)
+                    b.ep:SetText(ept)
+                    b.ep:ClearAllPoints()
+                    b.ep:SetPoint("LEFT", x0, 0)
+                    x0 = x0 + math.ceil(b.ep:GetStringWidth()) + 3
+                end
+                for ei, e in ipairs(b.eqIcons) do
+                    local l = ap.showEq and rx.eq and rx.eq[ei]
+                    l = l ~= "" and l or nil
+                    e.link = l
+                    e:SetShown(l ~= nil)
+                    if l then
+                        e:SetSize(13 * FK, 13 * FK)
+                        e.tex:SetTexture(select(5, itemInstant(l)) or 134400)
+                        e:ClearAllPoints()
+                        e:SetPoint("LEFT", x0, 0)
+                        x0 = x0 + math.floor(15 * FK)
+                    end
+                end
                 b.spec:ClearAllPoints()
                 b.spec:SetPoint("LEFT", x0, 0)
                 b.spec:SetShown(ricon ~= nil)
@@ -1630,6 +1892,97 @@ function ns:LootRefresh()
     f.scroll.child:SetHeight(y + 10)
     -- bandes des colonnes : jusqu'au dernier nom, puis fondu
     self:LootPlaceStripes(#list > 0 and y or 0)
+end
+
+-- (Loot Dealer) objets échangeables des autres joueurs du raid (hors liste de tous), en tête de liste, pour lui seul :
+-- ligne fine (temps restant, icône, objet, porteur, ×) ; clic = demande au porteur (/tlc trade), retirée de la liste
+local HELD_H = 14
+function ns:LootHeldList(y)
+    local f, d = lc.win, db()
+    f.held = f.held or {}
+    d.heldHidden = d.heldHidden or {}
+    local list = {}
+    if X.iAmDealer() then
+        for key, it in pairs(d.items) do
+            if it.owner ~= me() and not X.isPublic(it.owner) and not it.attrib and not it.traded and not it.ask
+               and not stale(it) and not d.heldHidden[key] then list[#list + 1] = it end
+        end
+        table.sort(list, function(a, b) return tradeEndOf(a) < tradeEndOf(b) end)
+    end
+    if not f.heldHead then
+        f.heldHead = ns.Text(f.scroll.child, 10, 600, C.mute)
+        f.heldHead:SetJustifyH("LEFT")
+    end
+    f.heldHead:SetShown(#list > 0)
+    if #list == 0 then for _, r in ipairs(f.held) do r:Hide() end return y end
+    ns.SetFont(f.heldHead, 10, 600)
+    f.heldHead:SetText(L("Tradeable loot held by the raid (only you see this list) · click: ask for it"))
+    f.heldHead:ClearAllPoints()
+    f.heldHead:SetPoint("TOPLEFT", 10, -y)
+    y = y + 14
+    for i, it in ipairs(list) do
+        local r = f.held[i]
+        if not r then
+            r = CreateFrame("Button", nil, f.scroll.child)
+            r:SetSize(470, HELD_H)
+            r.fill = ns.Fill(r, C.panel, 0.75)
+            r.hl = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+            r.hl:SetAllPoints()
+            r.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.25)
+            r.hl:Hide()
+            r.timer = ns.Text(r, 10, 700, BLUE)
+            r.timer:SetPoint("LEFT", 2, 0)
+            r.timer:SetWidth(28)
+            r.timer:SetJustifyH("RIGHT")
+            r.icon = r:CreateTexture(nil, "ARTWORK")
+            r.icon:SetSize(HELD_H - 2, HELD_H - 2)
+            r.icon:SetPoint("LEFT", 34, 0)
+            r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            r.name = ns.Text(r, 11, 600)
+            r.name:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
+            r.name:SetWidth(230)
+            r.name:SetJustifyH("LEFT")
+            r.name:SetWordWrap(false)
+            r.who = ns.Text(r, 11, 600)
+            r.who:SetPoint("LEFT", r.name, "RIGHT", 6, 0)
+            r.who:SetPoint("RIGHT", -20, 0)
+            r.who:SetJustifyH("LEFT")
+            r.who:SetWordWrap(false)
+            r.x = ns.IconButton(r, "×", HELD_H + 2, L("Remove from this list"))
+            r.x:SetPoint("RIGHT", 0, 0)
+            r.x:SetScript("OnClick", function() local dd = db() dd.heldHidden = dd.heldHidden or {} dd.heldHidden[r.key] = true ns:LootRefresh() end)
+            r:SetScript("OnClick", function(self) ns:LootAskGive(self.key) end)
+            r:SetScript("OnEnter", function(self)
+                self.hl:Show()
+                if self.link then
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    GameTooltip:SetHyperlink(self.link)
+                    GameTooltip:AddLine(L("Click: ask {0} to trade it to you (/tlc trade).", self.ownerName or "?"), 0.44, 0.78, 1, true)
+                    GameTooltip:Show()
+                end
+            end)
+            r:SetScript("OnLeave", function(self) self.hl:Hide() GameTooltip:Hide() end)
+            f.held[i] = r
+        end
+        r.key, r.link, r.ownerName, r.tradeEnd = it.key, it.link, first(it.owner), tradeEndOf(it)
+        ns.SetFont(r.timer, 10, 700)
+        r.timer:SetText(fmtLeft(r.tradeEnd - time()))
+        r.icon:SetTexture(it.icon or (it.id and GetItemIcon and GetItemIcon(it.id)) or 134400)
+        local qc = ITEM_QUALITY_COLORS and it.q and ITEM_QUALITY_COLORS[it.q] or { r = 1, g = 1, b = 1 }
+        ns.SetFont(r.name, 11, 600)
+        r.name:SetText(it.name or it.link or "?")
+        r.name:SetTextColor(qc.r, qc.g, qc.b)
+        local cc = ns.ClassColor((classOf(it.owner)))
+        ns.SetFont(r.who, 11, 600)
+        r.who:SetText(first(it.owner))
+        r.who:SetTextColor(cc[1], cc[2], cc[3])
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 6, -y)
+        r:Show()
+        y = y + HELD_H + 1
+    end
+    for i = #list + 1, #f.held do f.held[i]:Hide() end
+    return y + 6
 end
 
 -- cadre refermé 1 s après que la souris l'a quitté (couleurs des officiers, « Received by »)
@@ -1890,8 +2243,9 @@ function ns:LootSoftResBar()
     ns.SetFont(f.srBox.ph, 10, 400)
     f.srBox.ph:SetText(src and L("{0} reserves", #src.list) or L("Paste CSV"))
     f.srBox.ph:SetShown(f.srBox:GetText() == "")
-    -- texte d'info coupé avant SoftRes
-    f.info:SetPoint("RIGHT", f.sr, "LEFT", -10, 0)
+    -- texte d'info (barre du titre) coupé avant le bouton Settings
+    f.info:SetPoint("RIGHT", f.gear, "LEFT", -10, 0)
+    f.info:SetJustifyH("LEFT")
 end
 
 -- Bandes des colonnes (SR en plus selon l'interrupteur SoftRes) : pleines jusqu'au bas de la liste (yEnd, après le
@@ -2031,6 +2385,22 @@ local function lootSwitch(parent, onClick)
     end
     return sw
 end
+-- case à cocher d'un réglage booléen de /tlc
+local function lootCheck(row, key)
+    local b = CreateFrame("Button", nil, row)
+    b:SetSize(16, 16)
+    b:SetPoint("RIGHT", -4, 0)
+    ns.Fill(b, C.input)
+    ns.Border(b, C.border)
+    b.mark = ns.Tex(b, C.accent, "OVERLAY")
+    b.mark:SetPoint("TOPLEFT", 3, -3)
+    b.mark:SetPoint("BOTTOMRIGHT", -3, 3)
+    b:SetScript("OnClick", function() local a = lootAp() a[key] = not a[key] row:Update() ns:LootRefresh() end)
+    b:SetScript("OnEnter", function(self) ns.SetBorderColor(self, C.hl) end)
+    b:SetScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) end)
+    function row:Update() b.mark:SetShown(lootAp()[key] and true or false) end
+    return b
+end
 -- bouton à confirmer : 1er clic « Confirm » pendant 2 s, 2e clic = action
 local function confirmButton(parent, text, w, onConfirm)
     local b = ns.Button(parent, text, w, 24)
@@ -2050,7 +2420,7 @@ end
 
 -- Fenêtre Settings de /tlc : onglets Appearance (apparence de cette fenêtre, réglages par défaut, publication pour la
 -- guilde) et Admin (officiers : listes de réactions visibles par tous) ; déplaçable par sa barre de titre
-local SET_ROWS = 12
+local SET_ROWS = 14
 function ns:LootSettings()
     local w = lc.setWin
     if w and w:IsShown() then w:Hide() return end
@@ -2132,6 +2502,9 @@ function ns:LootSettings()
         lootSlider(row(ap, "Not traded opacity"), "pendAlpha", 0, 1, 0.05, pct)
         -- taille de la fenêtre /tlc trade
         lootSlider(row(ap, "Trade window size"), "tradeScale", 0.5, 1.5, 0.05, pct)
+        -- réactions : objets équipés à la place du loot, différence d'EP (poids de la Bislist)
+        lootCheck(row(ap, "Equipped items next to the names"), "showEq")
+        lootCheck(row(ap, "EP difference next to the names"), "showEP")
         -- réglages par défaut (ceux publiés par la guilde, sinon ceux d'origine) ; publication (officiers) : écrite au
         -- /reload, l'exe l'envoie à la guilde à sa synchro et elle devient les réglages par défaut de tous
         w.def = ns.Button(ap, L("Default settings"), 150, 24)
@@ -2276,12 +2649,19 @@ function ns:LootTradeWindow()
     self:LootTradeFill()
     if not w:IsShown() then print("|cff6f7cffGuildTool|r: " .. L("Every attributed item has been traded.")) end
 end
+-- ouvre /tlc trade (sans la refermer si elle est déjà ouverte)
+function ns:LootTradeShow()
+    if lc.tradeWin and lc.tradeWin:IsShown() then self:LootTradeFill() else self:LootTradeWindow() end
+end
 function ns:LootTradeFill()
     local w = lc.tradeWin
     if not (w and w:IsShown()) then return end
+    -- mes objets attribués / à donner au Loot Dealer ; (Loot Dealer) objets demandés à leur porteur, à recevoir
     local list = {}
     for _, it in pairs(db().items) do
-        if it.owner == me() and it.attrib and not it.traded and not it.vendor then list[#list + 1] = it end
+        if not it.traded and not it.vendor and ((it.owner == me() and (it.attrib or it.give)) or (it.ask and it.owner ~= me())) then
+            list[#list + 1] = it
+        end
     end
     if #list == 0 then w:Hide() return end
     table.sort(list, function(a, b) return (a.tradeEnd or math.huge) < (b.tradeEnd or math.huge) end)
@@ -2294,7 +2674,7 @@ function ns:LootTradeFill()
             r:SetHeight(28)
             r.fill = ns.Fill(r, C.panel, 0.9)
             ns.Border(r, C.border)
-            r:SetScript("OnClick", function(self) ns:LootTrade(self.key) end)
+            r:SetScript("OnClick", function(self) ns:LootTradeWith(self.target) end)
             r:SetScript("OnEnter", function(self) ns.SetBorderColor(self, C.hl) end)
             r:SetScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) end)
             r.timer = ns.Text(r, 11, 700, BLUE)
@@ -2316,10 +2696,16 @@ function ns:LootTradeFill()
             r.to:SetWordWrap(false)
             r.forget = ns.IconButton(r, "×", 22, L("Forget (the attribution stays in the database)"))
             r.forget:SetPoint("RIGHT", -4, 0)
-            r.forget:SetScript("OnClick", function() db().items[r.key] = nil ns:LootTradeFill() ns:LootRefresh() end)
+            r.forget:SetScript("OnClick", function()
+                local it = db().items[r.key]
+                -- don / demande oubliés : l'objet reste ; attribution : oubliée (elle reste dans la base)
+                if it and it.give and not it.attrib then it.give = nil elseif it and it.ask then it.ask = nil else db().items[r.key] = nil end
+                ns:LootTradeFill() ns:LootRefresh()
+            end)
             w.rows[i] = r
         end
-        r.key, r.tradeEnd = it.key, tradeEndOf(it)
+        local incoming = it.owner ~= me()
+        r.key, r.tradeEnd, r.target = it.key, tradeEndOf(it), incoming and it.owner or (it.attrib or it.give)
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 8, -36 - (i - 1) * 30)
         r:SetPoint("TOPRIGHT", -8, -36 - (i - 1) * 30)
@@ -2331,9 +2717,9 @@ function ns:LootTradeFill()
         ns.SetFont(r.name, 11.5, 700)
         r.name:SetText(truncChars(it.name or "?", 26))
         r.name:SetTextColor(qc.r, qc.g, qc.b)
-        local cc = ns.ClassColor((classOf(it.attrib)))
+        local cc = ns.ClassColor((classOf(r.target)))
         ns.SetFont(r.to, 11.5, 700)
-        r.to:SetText("→ " .. truncChars(it.attrib, 26))
+        r.to:SetText((incoming and "← " or "→ ") .. truncChars(first(r.target), 26) .. ((it.give and not it.attrib and not incoming) and " |cff9a9aa2(Loot Dealer)|r" or ""))
         r.to:SetTextColor(cc[1], cc[2], cc[3])
         r:Show()
     end

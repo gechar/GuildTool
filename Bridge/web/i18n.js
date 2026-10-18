@@ -387,7 +387,7 @@ const FR = {
   "The players found by these names are not candidates for this one": "Les joueurs trouvés par ces noms ne sont pas candidats pour celui-ci",
   "Click again to delete this comp": "Clique encore pour supprimer cette compo",
   "Star": "Étoile", "Circle": "Cercle", "Diamond": "Losange", "Triangle": "Triangle", "Moon": "Lune", "Square": "Carré", "Cross": "Croix", "Skull": "Crâne", "{0}th {1}": "{0}e {1}", "Rename": "Renommer", "Phase name": "Nom de la phase", "Any": "Tous", "Delete phase": "Supprimer la phase",
-  "Allow Edit :": "Autoriser :", "Officers only": "Officiers seulement", "No Guild Tool user yet (log in and Sync).": "Aucun utilisateur de Guild Tool (connecte-toi et Synchro).",
+  "Allow Edit :": "Autoriser :", "Officers only": "Officiers seulement", "{0} allowed": "{0} autorisés", "No Guild Tool user yet (log in and Sync).": "Aucun utilisateur de Guild Tool (connecte-toi et Synchro).",
   "Officers and admins can always edit. Checked members can edit this spec too.": "Les officiers et admins peuvent toujours modifier. Les membres cochés peuvent aussi modifier cette spé.",
 };
 
