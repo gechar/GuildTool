@@ -1285,6 +1285,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   tag `vX.Y.Z`. Revenir en arrière : `git log --oneline`, `git diff <commit>`, `git checkout <commit> -- fichier`
   (un fichier) ou `git revert <commit>` (annule un commit en gardant l'historique).
 - Git et GitHub CLI installés (winget) : `C:\Program Files\Git\cmd\git.exe`, `C:\Program Files\GitHub CLI\gh.exe`.
+- Base git HORS du dossier du jeu (depuis le 2026-10-18, `git init --separate-git-dir`) : `C:\Users\Gabriel\dev\GuildTool.git`.
+  Dans GuildTool, `.git` est un simple fichier pointeur (« gitdir: … ») : ne pas le supprimer, ni le dossier de dev.
+  Raison : l'agent Battle.net vérifie tout `_classic_beta_` et échouait sur les objets git en lecture seule (bouton
+  Update de WoW Classic Beta en boucle) ; détail dans `BATTLENET_GIT_ISSUE.md`. L'exe reconnaît toujours le dossier
+  de développement (`os.path.exists(.git)`, pas de mise à jour automatique de l'addon ici) ; le zip ne prend pas `.git`.
 
 ## Vérifier
 - Lua : `node upvalues.js fichier.lua` (luaparse) ; le jeu ne peut être testé que par l'utilisateur (nouveau fichier = redémarrer le jeu).
