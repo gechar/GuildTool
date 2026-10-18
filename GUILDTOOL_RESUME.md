@@ -1218,6 +1218,17 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
 - 2026-10-18 : v2.30.1 PUBLIÉE (exe avec la nouvelle icône + zip dans Cloud\public, version.json 2.30.1) : publie aussi
   les 2.28.0 à 2.30.1 ; pas de changement serveur depuis la 2.25.0. Nouveaux fichiers de l'addon depuis la 2.27
   (Grouping.lua, BisTip.lua) : redémarrer le jeu.
+- 2026-10-18 : v2.31.0 PUBLIÉE (exe + zip dans Cloud\public, version.json 2.31.0). SERVEUR : redéployer l'Edge Function
+  (nouvelle route `bis`).
+  - Bislist : modifiable par les officiers / admins seulement, + les « éditeurs » de la spé. Sous l'équipement,
+    « Allow Edit : » (officiers) = liste déroulante des utilisateurs de Guild Tool de la guilde (état `guildUsers`,
+    depuis `cloudMembers`) avec une case chacun ; cochée = peut modifier cette spé (doc `bis_…`, champ `editors` =
+    ids Discord ; un membre voit la liste en lecture). JS `bisIsOfficer` / `bisCanEdit` / `bisAllowHtml`.
+    Exe `bis_save` : officier = envoi normal des docs ; éditeur (`_bis_editor`) = route serveur `bis` (RLS : un
+    membre ne peut pas écrire les docs) qui vérifie officier ou éditeur et garde la liste des éditeurs (seul un
+    officier la change).
+  - Choix d'un objet : EP à gauche de l'icône (tri déjà par EP décroissant).
+  - Case « import Pawn » : Entrée = bouton Import (Maj + Entrée : retour à la ligne).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

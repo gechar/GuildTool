@@ -155,7 +155,8 @@ function bisRecap(x, set, tals) {
 }
 
 // ---------------------------------------------------------------- données (guilde)
-const bisData = key => { const d = (ST.bis || {})[key] || {}; return { ep: d.ep || {}, talents: d.talents || {}, sets: d.sets && d.sets.length ? d.sets : [{ n: "Bis", g: {} }] }; };
+const bisData = key => { const d = (ST.bis || {})[key] || {}; return { ep: d.ep || {}, talents: d.talents || {}, sets: d.sets && d.sets.length ? d.sets : [{ n: "Bis", g: {} }],
+  editors: Array.isArray(d.editors) ? d.editors.map(String) : [] }; };
 let bisTimer = null;
 function bisSave(key, d) {
   ST.bis = ST.bis || {};
@@ -163,7 +164,20 @@ function bisSave(key, d) {
   clearTimeout(bisTimer);
   bisTimer = setTimeout(async () => { const r = await api().bis_save(key, ST.bis[key]); if (r && r.ok === false) toast(r.error, true); }, 400);
 }
-const bisCanEdit = () => canEdit() && (!ST.cloud || !ST.cloud.logged || isOfficerUser());
+// officiers / admins : tout ; éditeurs choisis pour une spé (« Allow Edit ») : cette spé seulement
+const bisIsOfficer = () => canEdit() && (!ST.cloud || !ST.cloud.logged || isOfficerUser());
+const bisCanEdit = () => bisIsOfficer() || (!!myId() && bisCur().d.editors.includes(String(myId())));
+let bisAllowOpen = false;
+// « Allow Edit : » sous l'équipement : utilisateurs de Guild Tool de la guilde, case cochée = peut modifier cette spé
+function bisAllowHtml(d) {
+  const users = ST.guildUsers || [], name = id => (users.find(u => u.id === id) || {}).n || id;
+  const label = d.editors.length ? d.editors.map(name).join(", ") : L("Officers only");
+  if (!bisIsOfficer()) return d.editors.length ? `<div class="bisallow"><span>${L("Allow Edit :")}</span><span class="mute">${esc(label)}</span></div>` : "";
+  const list = users.map(u => `<label><input type="checkbox" data-biseditor="${esc(u.id)}"${d.editors.includes(u.id) ? " checked" : ""}>${esc(u.n)}</label>`).join("")
+    || `<div class="mute">${L("No Guild Tool user yet (log in and Sync).")}</div>`;
+  return `<div class="bisallow"><span>${L("Allow Edit :")}</span><span class="bisallowdd"><button class="lootsel" data-bisallow="1" data-help="Officers and admins can always edit. Checked members can edit this spec too.">${esc(label)} ▾</button>
+    <div class="bisallowlist"${bisAllowOpen ? "" : " hidden"}>${list}</div></span></div>`;
+}
 // spé et set affichés
 function bisCur() {
   const specs = bisSpecs();
@@ -263,7 +277,7 @@ function renderLootBis() {
     <div class="bismain">
       <div class="biseps"><div class="bish">${L("Stat weights (EP)")}</div><div class="biseplist">${epRows}</div>
         ${ed ? `<textarea id="bisPawn" placeholder="${esc(L("Paste a Pawn string: ( Pawn: v1: \"Name\": Class=…, Strength=2.53, … )"))}" spellcheck="false"></textarea><button class="btn small" data-bispawn="1">${L("Import Pawn")}</button>` : ""}</div>
-      <div class="biscenter">${sets}${paper}${ed ? `<div class="mute bishelp">${L("Click a slot to choose its item · right-click: empty")}</div>` : ""}</div>
+      <div class="biscenter">${sets}${paper}${bisAllowHtml(d)}${ed ? `<div class="mute bishelp">${L("Click a slot to choose its item · right-click: empty")}</div>` : ""}</div>
       <div class="bistal tpanel">${talHead}${t.html}${ed ? `<div class="mute bishelp">${L("Click: +1 · right-click: -1")}</div>` : ""}</div>
     </div></div>`;
   if (bisPick) bisFillPick();
@@ -309,8 +323,8 @@ function bisFillPick() {
   const p = $("#bisPick");
   if (!p || !bisPick) return;
   const list = bisCandidates(bisPick.slot, $("#bisPickQ").value);
-  $("#bisPickList").innerHTML = list.map(c => `<button data-bispickid="${c.id}" data-item="${c.id}"><span class="lcic" style="background-image:url('${ICON_URL(c.it.icon || "inv_misc_questionmark")}')"></span>`
-    + `<span class="bpn" style="color:${QUALITY_COLOR[c.it.q] || "#fff"}">${esc(c.it.n || "?")}</span><em>${c.ep ? bisFmt(c.ep) : ""}</em></button>`).join("")
+  $("#bisPickList").innerHTML = list.map(c => `<button data-bispickid="${c.id}" data-item="${c.id}"><em class="bpep">${c.ep ? bisFmt(c.ep) : ""}</em><span class="lcic" style="background-image:url('${ICON_URL(c.it.icon || "inv_misc_questionmark")}')"></span>`
+    + `<span class="bpn" style="color:${QUALITY_COLOR[c.it.q] || "#fff"}">${esc(c.it.n || "?")}</span></button>`).join("")
     || `<div class="mute">${L("No known item for this slot (type its ID or a Wowhead link).")}</div>`;
 }
 function bisOpenPick(el) {
@@ -348,7 +362,9 @@ document.addEventListener("click", e => {
   }
   if (UI.page !== "loots" || UI.lootTab !== "bis") return;
   let el;
-  if ((el = t.closest("[data-bisspec]"))) { UI.bisSpec = el.dataset.bisspec; UI.bisSet = 0; bisClosePick(); renderLoots(); saveUI(); return; }
+  if ((el = t.closest("[data-bisspec]"))) { UI.bisSpec = el.dataset.bisspec; UI.bisSet = 0; bisAllowOpen = false; bisClosePick(); renderLoots(); saveUI(); return; }
+  if (t.closest("[data-bisallow]")) { bisAllowOpen = !bisAllowOpen; const l = $(".bisallowlist"); if (l) l.hidden = !bisAllowOpen; return; }
+  if (bisAllowOpen && !t.closest(".bisallowlist")) { bisAllowOpen = false; const l = $(".bisallowlist"); if (l) l.hidden = true; }
   if (!bisCanEdit()) return;
   if ((el = t.closest("[data-bislot]"))) { bisOpenPick(el); return; }
   bisClosePick();
@@ -390,6 +406,12 @@ document.addEventListener("change", e => {
   if (UI.page !== "loots" || UI.lootTab !== "bis") return;
   const t = e.target;
   if (t.id === "bisSetSel") { UI.bisSet = +t.value; renderLoots(); saveUI(); return; }
+  // éditeurs de la spé (officiers / admins seulement)
+  if (t.dataset.biseditor && bisIsOfficer()) {
+    const id = t.dataset.biseditor;
+    bisUpdate(d => { d.editors = t.checked ? [...new Set([...d.editors, id])] : d.editors.filter(x => x !== id); });
+    return;
+  }
   if (!bisCanEdit()) return;
   if (t.id === "bisOwnTal") { bisUpdate((d, si) => { const s = d.sets[si]; s.own = t.checked; if (t.checked && !s.talents) s.talents = { ...d.talents }; }); return; }
   if (t.dataset.bisep) {
@@ -399,6 +421,8 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("input", e => { if (e.target.id === "bisPickQ") bisFillPick(); });
 document.addEventListener("keydown", e => {
+  // chaîne Pawn collée : Entrée = « Import Pawn » (Maj + Entrée : retour à la ligne)
+  if (e.target.id === "bisPawn" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const b = $("[data-bispawn]"); if (b) b.click(); return; }
   if (e.target.id !== "bisPickQ") return;
   if (e.key === "Escape") bisClosePick();
   if (e.key === "Enter") { const b = $("#bisPickList [data-bispickid]"); if (b) b.click(); }

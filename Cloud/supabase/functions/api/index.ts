@@ -344,6 +344,25 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     return { ok: true, id: r?.id };
   },
 
+  // Bislist d'une spé (doc « bis_CLASSE_Spé ») écrite par un éditeur de cette spé (liste « editors », choisie par les
+  // officiers) ; un officier peut aussi passer par ici. Seul un officier change la liste des éditeurs.
+  async bis(req, { guildId, key, value }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    if (!/^[A-Z]+:[A-Za-z]+$/.test(String(key || ""))) throw new Fail(400, "Bad spec.");
+    const id = "bis_" + String(key).replace(":", "_");
+    const { data: cur } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", id).maybeSingle();
+    const editors: string[] = Array.isArray(cur?.data?.editors) ? cur.data.editors.map(String) : [];
+    if (!mem.officer && !editors.includes(me.discordId)) throw new Fail(403, "Only the officers and the editors of this spec can change its Bislist.");
+    const v = value && typeof value === "object" ? value : {};
+    const data = { ep: v.ep || {}, talents: v.talents || {}, sets: Array.isArray(v.sets) ? v.sets.slice(0, 12) : [],
+      editors: mem.officer && Array.isArray(v.editors) ? v.editors.map(String).filter((x: string) => /^\d+$/.test(x)).slice(0, 50) : editors };
+    if (JSON.stringify(data).length > 60000) throw new Fail(400, "Bislist too big.");
+    const t = Math.floor(Date.now() / 1000);
+    await db.from("docs").upsert({ guild_id: guildId, id, t, data });
+    return { ok: true, t };
+  },
+
   // noms des salons du serveur Discord (réglages Admin : nom affiché à la place de l'id)
   async channels(req, { guildId }) {
     const me = await caller(req);

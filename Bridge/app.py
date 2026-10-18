@@ -27,7 +27,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.30.1"
+APP_VERSION = "2.31.0"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/GuildTool.zip"
 
@@ -766,11 +766,19 @@ class Bridge:
         return {"ok": True, "hide": hide}
 
     # ------------------------------------------------------------ Bislist (Loots) : données de la guilde
+    def _bis_editor(self, key):
+        """Ce compte est-il éditeur de la Bislist de cette spé (liste « editors » choisie par les officiers) ?"""
+        me = self._my_discord()
+        return bool(me) and str(me) in [str(x) for x in ((self._data.get("bis") or {}).get(key) or {}).get("editors") or []]
+
     def bis_save(self, key, value):
-        """(officier) Bislist d'une spé « CLASSE:Spé » : {ep: {stat: poids}, talents: {sort: rang},
-        sets: [{n, g: {emplacement: objet}, own, talents}]}."""
-        if not self.can_edit():
-            return {"ok": False, "error": "Officers only."}
+        """Bislist d'une spé « CLASSE:Spé » : {ep: {stat: poids}, talents: {sort: rang},
+        sets: [{n, g: {emplacement: objet}, own, talents}], editors: [ids Discord]}. Officiers (envoi avec les autres
+        docs) ; éditeurs de la spé : envoi tout de suite par la route serveur « bis » (la liste des éditeurs, elle, ne
+        change que par un officier)."""
+        editor = not self.can_edit() and self._bis_editor(key)
+        if not self.can_edit() and not editor:
+            return {"ok": False, "error": "Officers only (or the editors of this spec)."}
         m = re.match(r"^([A-Z]+):([A-Za-z]+)$", str(key or ""))
         if not m or not isinstance(value, dict):
             return {"ok": False, "error": "Bad spec."}
@@ -789,7 +797,15 @@ class Bridge:
                 continue
             sets.append({"n": str(st.get("n") or "Bis")[:30], "g": {k: v for k, v in num_map(st.get("g"), int).items() if v > 0},
                          **({"own": True, "talents": num_map(st.get("talents"), int)} if st.get("own") else {})})
-        clean = {"ep": num_map(value.get("ep"), float), "talents": num_map(value.get("talents"), int), "sets": sets, "t": remote.now()}
+        old_editors = ((self._data.get("bis") or {}).get(key) or {}).get("editors") or []
+        editors = [str(x) for x in (value.get("editors") or []) if str(x).isdigit()][:50] if not editor else old_editors
+        clean = {"ep": num_map(value.get("ep"), float), "talents": num_map(value.get("talents"), int), "sets": sets,
+                 "editors": editors, "t": remote.now()}
+        if editor:
+            r = self._rh_call("bis", key=key, value={k: v for k, v in clean.items() if k != "t"})
+            if not r.get("ok"):
+                return r
+            clean["t"] = int(r.get("t") or clean["t"])
         with self._lock:
             self._data.setdefault("bis", {})[key] = clean
             _save(DATA_PATH, self._data)
@@ -1268,6 +1284,9 @@ class Bridge:
                 "mainSpecs": self._main_specs(), "online": self._online(), "lootDB": self._loot_list(),
                 "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(), "charImages": self._char_images(),
                 "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(), "bis": self._data.get("bis") or {},
+                # utilisateurs de Guild Tool de la guilde (Bislist : « Allow Edit », choisis par les officiers)
+                "guildUsers": sorted(({"id": str(m.get("discord_id")), "n": m.get("nick") or m.get("name") or m.get("username") or "?"}
+                                      for m in self._data.get("cloudMembers") or [] if m.get("discord_id")), key=lambda u: u["n"].lower()),
                 "rhSpecs": remote.rh_specs_by_class(), "rhChannels": self._rh_channels(),
                 "lastChange": self._data.get("lastChange") or 0,
                 "svItems": self._sv.get("items") or {},
