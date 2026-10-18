@@ -956,8 +956,9 @@ function sortUnits(list, order, cmp = CMP) {
   });
 }
 function headerHtml(primary, h, n) {
-  const icon = primary === "spec" && ROLE_ICON[h] ? `<img src="${ROLE_ICON[h]}" alt="">` : "";
-  return `<div class="lh${primary === "player" ? " lower" : ""}">${icon}<span>${esc(L(h))}</span><span class="n">${n ?? ""}</span></div>`;
+  const role = primary === "spec" && ROLE_ICON[h];
+  const icon = role ? `<img src="${ROLE_ICON[h]}" alt="">` : "";
+  return `<div class="lh${primary === "player" ? " lower" : ""}${role ? " role" : ""}">${icon}<span>${esc(L(h))}</span><span class="n">${n ?? ""}</span></div>`;
 }
 function chipsHtml(order) {
   return order.map((k, i) => (i ? '<span class="gt">›</span>' : "") + `<span class="chip" data-chip="${k}"><span class="gr">:::</span>${L(SORT_LABEL[k])}</span>`).join("");
@@ -987,10 +988,16 @@ function renderList() {
   sortUnits(visible, UI.order);
   const primary = UI.order[0], groupCount = {};
   visible.forEach(u => { const h = HEAD[primary](u); groupCount[h] = (groupCount[h] || 0) + 1; });
+  // groupes : en-tête + persos ; tri par rôle : ligne verticale de la couleur du rôle, de son icône au dernier perso
   let html = "", last = null;
   visible.forEach((u, i) => {
     const h = HEAD[primary](u);
-    if (h !== last) { html += headerHtml(primary, h, groupCount[h]); last = h; }
+    if (h !== last) {
+      const role = primary === "spec" && ROLE_ICON[h];
+      html += (last !== null ? "</div>" : "") + `<div class="lgrp${role ? " rline" : ""}"${role ? ` style="--rc:${ROLE_COLOR[h] || "#9a9ea9"}"` : ""}>`
+        + headerHtml(primary, h, groupCount[h]);
+      last = h;
+    }
     let rt = "";
     if (u.lock) rt = `<span class="rt locked" data-lock="${lockAttr(u.lock)}">${L("locked")}</span>`;
     else if (u.already) rt = `<span class="rt already">${esc(u.alreadyShort)}</span>`;
@@ -999,8 +1006,9 @@ function renderList() {
     // présence : absent / incertain (Rest), en retard (Signed)
     if (u.pres) rt = presIcon(u.pres) + rt;
     else if (!u.signed && !u.spec) rt = `<span class="rt nospec">${L("no spec")}</span>`;
-    html += `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${u.tag ? "@" + esc(u.tag) : ""}</span>${rt}</div>`;
+    html += `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${esc(discordName(u))}</span>${rt}</div>`;
   });
+  if (last !== null) html += "</div>";
   if (!visible.length) {
     const msg = UI.tab === "rest" ? L("No other level {0}+ in the guild roster.", ST.minLevel)
       : !eventsInWeek(currentWeek()).length ? L("No Raid-Helper event this lockout week.")
@@ -1009,6 +1017,10 @@ function renderList() {
   }
   const list = $("#list"), scroll = list.scrollTop;
   list.innerHTML = html;
+  // pseudos Discord alignés à gauche, juste après le nom de perso le plus long
+  const nms = [...list.querySelectorAll(".row .nm")];
+  const right = Math.max(0, ...nms.map(n => n.offsetLeft + n.offsetWidth));
+  nms.forEach(n => { n.style.minWidth = (right - n.offsetLeft) + "px"; });
   list.scrollTop = scroll;
   list._visible = visible;
 }
@@ -1382,6 +1394,7 @@ function tagNames() {
   tagNamesST = ST; tagNamesMap = names;
   return names;
 }
+const discordName = u => (u.tag && tagNames()[u.tag]) || (u.tag ? "@" + u.tag : "");
 const discordOf = name => { const tag = (ST.roster[name] || {}).tag; return tag ? (tagNames()[tag] || "@" + tag) : ""; };
 // perso retiré de la base partagée (caché par son joueur ou supprimé par un officier) : plus montré
 const charGone = name => !!(ST.charGone || {})[name];

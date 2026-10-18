@@ -1256,6 +1256,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     bijou / arme à une main : comparé au plus faible des deux ; deux mains : aux deux. Settings > Appearance : cases
     « Equipped items next to the names » (`showEq`) et « EP difference next to the names » (`showEP`).
   - Test hors jeu : scratchpad `test_tlc2.py` (Loot Dealer, liste, demande, EP).
+  - Compos, liste des persos (Signed et Rest) : pseudo Discord du serveur (nom de la dernière inscription Raid-Helper,
+    `discordName`, sinon @tag) à la place du tag, tous alignés à gauche juste après le nom de perso le plus long
+    (largeur mesurée après l'affichage). Tri par rôle : groupes `.lgrp.rline`, ligne verticale de la couleur du rôle
+    (`ROLE_COLOR`) du bas de son icône au milieu du dernier perso, persos décalés à droite ; en-tête du rôle plus à
+    gauche, nom du rôle 12 px de sa couleur.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
