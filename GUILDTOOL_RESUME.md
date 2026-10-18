@@ -1259,8 +1259,20 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Compos, liste des persos (Signed et Rest) : pseudo Discord du serveur (nom de la dernière inscription Raid-Helper,
     `discordName`, sinon @tag) à la place du tag, tous alignés à gauche juste après le nom de perso le plus long
     (largeur mesurée après l'affichage). Tri par rôle : groupes `.lgrp.rline`, ligne verticale de la couleur du rôle
-    (`ROLE_COLOR`) du bas de son icône au milieu du dernier perso, persos décalés à droite ; en-tête du rôle plus à
-    gauche, nom du rôle 12 px de sa couleur.
+    (`ROLE_COLOR`) du bas de son icône (22,5 px) jusqu'en bas du dernier perso, persos décalés à droite ; en-tête du
+    rôle plus à gauche, nom du rôle 14 px de sa couleur.
+  - Fenêtre de login Discord : bande du haut (`gateBar`, classe pywebview-drag-region) pour déplacer la fenêtre, avec
+    réduire / agrandir / fermer relayés aux vrais boutons (la barre du haut est sous le voile). Après le login :
+    fenêtre de premier réglage (`openSetupGate`, `#setupGate`) : dossier de la version du jeu (explication comme
+    l'infobulle), comptes WoW (mêmes lignes que le menu du compte : « All licences », + autre compte Battle.net) et,
+    dessous, serveurs et persos de chaque dossier de compte lu (exe `wow_account_tree` : WTF/Account/<compte>/
+    <serveur>/<perso>) ; « Done » la ferme (puis choix du serveur Discord si besoin). Gestionnaires du menu du compte
+    passés au niveau du document (`#userMenu, #setupGate`), `rerenderWow` redessine les deux.
+  - Calendrier : compté dans plusieurs compos du même event = icônes de spé de tous mes persos comptés
+    (`myCompSpots`) ; plus de trois : icône du premier (première compo) et « +X ».
+  - Wishlist : chaque option du choix du roll a sa couleur (`wishKindOpts`), plus celle du roll choisi pour toutes.
+  - Jeu, Loots > Tables : nom des raids en couleur de classe (barres réutilisées par la vue par perso) : couleur du
+    texte remise à chaque barre (`RefreshLootsBoss`).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

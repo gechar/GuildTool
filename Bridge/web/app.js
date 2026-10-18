@@ -137,9 +137,14 @@ const visibleCompsFor = ev => weekComps(weekStart(ev.start)).filter(c => c.event
 const eventDone = ev => visibleCompsFor(ev).length > 0;
 // Ma place dans les compos visibles d'un event : { cls, spec } si un de mes persos y est, false sinon (banc), null sans compo
 function myCompSpot(ev) {
+  const spots = myCompSpots(ev);
+  return spots ? spots[0] || false : null;
+}
+// toutes mes places dans les compos visibles d'un event (ordre des compos), [] : banc, null sans compo
+function myCompSpots(ev) {
   const comps = visibleCompsFor(ev), me = myId();
   if (!comps.length || !me) return null;
-  const mine = new Set((ST.myChars || []).map(c => c.name));
+  const mine = new Set((ST.myChars || []).map(c => c.name)), out = [];
   for (const comp of comps) for (const name of Object.values(comp.c || {})) {
     let su = null, ok = mine.has(name);
     if (name.startsWith("~")) {
@@ -154,9 +159,9 @@ function myCompSpot(ev) {
     const r = ST.roster[name] || {};
     const cls = r.c || (su && su.c) || (name.match(/#([A-Z]+)$/) || [])[1];
     const spec = (comp.sp || {})[name] || (su && su.s) || charSpec(name);
-    return { name, display: name.startsWith("~") ? name.replace(/^~/, "").replace(/#.*$/, "") : name, cls, spec };
+    out.push({ name, display: name.startsWith("~") ? name.replace(/^~/, "").replace(/#.*$/, "") : name, cls, spec });
   }
-  return false;
+  return out;
 }
 
 // ------------------------------------------------------------------ unités de la semaine
@@ -1129,10 +1134,13 @@ const myStatusIcon = ev => {
   const k = myStatus(ev);
   if (!k) return "";
   // compo visible de tous : ma spé dans la compo, sinon « Bench » (pas pour une absence)
-  const spot = k === "absence" ? null : myCompSpot(ev);
+  const spots = k === "absence" ? null : myCompSpots(ev), spot = spots ? spots[0] || false : null;
   if (spot) {
-    const src = spot.spec && ST.specIcons[`${spot.cls}:${spot.spec}`];
-    return `<span class="evme" data-help="${esc(L("You are in the comp: {0}", ((spot.spec || "") + " " + L(CLASS_NAME[spot.cls] || "")).trim()))}">${src ? `<img src="${src}" alt="">` : `<span class="signed">${L("In")}</span>`}</span>`;
+    // plusieurs persos comptés (plusieurs compos) : leurs icônes de spé ; plus de trois : la 1re et « +X »
+    const icon = x => { const src = x.spec && ST.specIcons[`${x.cls}:${x.spec}`]; return src ? `<img src="${src}" alt="">` : `<span class="signed">${L("In")}</span>`; };
+    const what = spots.map(x => ((x.spec || "") + " " + L(CLASS_NAME[x.cls] || "")).trim()).join(", ");
+    const inner = spots.length > 3 ? icon(spots[0]) + `<span class="evmore">+${spots.length - 1}</span>` : spots.map(icon).join("");
+    return `<span class="evme${spots.length > 1 ? " multi" : ""}" data-help="${esc(L("You are in the comp: {0}", what))}">${inner}</span>`;
   }
   // pas dans la compo visible : icône du banc (rouge) à la place du texte « Bench »
   if (spot === false) return `<span class="evme" data-help="${esc(L("Not in the comp of this event."))}"><span class="benchi"></span></span>`;

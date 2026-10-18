@@ -186,11 +186,12 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .lh .n { margin-left: auto; font-weight: 500; }
 .lh.lower { text-transform: none; letter-spacing: .02em; }
 /* tri par rôle : en-tête plus à gauche, nom du rôle plus grand de la couleur du rôle ; ligne verticale de la couleur
-   du rôle, du bas de son icône au milieu du dernier perso ; persos décalés à droite de la ligne */
+   du rôle, du bas de son icône au bas du dernier perso ; persos décalés à droite de la ligne */
 .lgrp { position: relative; }
 .lh.role { padding-left: 0; }
-.lh.role > span:not(.n) { font-size: 12px; color: var(--rc); }
-.lgrp.rline::before { content: ""; position: absolute; left: 8px; top: 29px; bottom: 11px; width: 2px; background: var(--rc); border-radius: 1px; }
+.lh.role > span:not(.n) { font-size: 14px; color: var(--rc); }
+.lh.role img { width: 22.5px; height: 22.5px; }
+.lgrp.rline::before { content: ""; position: absolute; left: 10.25px; top: 33px; bottom: 0; width: 2px; background: var(--rc); border-radius: 1px; }
 .lgrp.rline .row { padding-left: 22px; }
 .row { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 5px; cursor: pointer; }
 .row:hover { background: var(--sel); }
@@ -290,6 +291,9 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .ev .evme .emo, .dbtn.devt .evme .emo { font-size: calc(var(--rowh, 120px) / 5 - 9px); line-height: 1; }
 .evme .benchi { display: block; background: var(--red); -webkit-mask: url("icons/bench.png") center / contain no-repeat; mask: url("icons/bench.png") center / contain no-repeat; }
 .dbtn.devt .evme { margin-left: auto; flex: none; display: grid; place-items: center; }
+/* plusieurs persos dans les compos de l'event : icônes côte à côte, « +X » au-delà de trois */
+.evme.multi { display: flex !important; align-items: center; gap: 1px; }
+.evme .evmore { font-size: 10px; font-weight: 800; color: var(--text); margin-left: 2px; line-height: 1; }
 
 /* fenêtres d'event (création, réaction) : comme Settings, au milieu */
 .evwin { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 360px; max-height: calc(100vh - 60px); z-index: 60; }
@@ -820,6 +824,20 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .gatebox p { margin: 0; color: var(--text); }
 .gatebox p.ko { color: var(--red); }
 .gatebox .btn { padding: 10px; font-size: 13px; }
+/* bande du haut des fenêtres obligatoires : déplacement de la fenêtre, réduire / agrandir / fermer */
+.gatebar { position: absolute; top: 0; left: 0; right: 0; height: 46px; display: flex; align-items: stretch; justify-content: space-between; }
+.gatebar > span { display: flex; align-items: center; padding-left: 14px; font-weight: 700; color: var(--mute); }
+/* premier réglage : dossier du jeu, comptes, serveurs et persos de chaque compte */
+.setupbox { width: 520px; max-height: calc(100vh - 110px); overflow-y: auto; text-align: left; gap: 8px; }
+.setupbox h2 { text-align: center; }
+.setupbox .help { text-align: left; }
+.setupbox .usec { margin-top: 6px; }
+.sttree { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; padding: 6px 8px; border: 1px solid var(--border); background: rgba(0,0,0,.18); }
+.stacch { font-weight: 700; color: var(--gold); margin-bottom: 2px; }
+.strealm { padding-left: 8px; margin-bottom: 4px; }
+.strealm b { font-size: 12px; }
+.stchars { display: flex; flex-wrap: wrap; gap: 2px 10px; padding-left: 10px; color: var(--mute); font-size: 11.5px; }
+.setupbox > .btn.pri { margin-top: 6px; }
 .ugrip { width: 12px; height: 18px; display: grid; place-items: center; cursor: grab; color: var(--mute); flex: none; }
 .ugrip svg { width: 8px; height: 13px; fill: currentColor; }
 .ugrip:hover { color: #fff; }

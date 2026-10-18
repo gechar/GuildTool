@@ -2717,6 +2717,25 @@ class Bridge:
         return {"wowOk": self._is_wow_dir(p), "path": p, "installed": os.path.exists(toc),
                 "version": self._addon_version(os.path.dirname(toc)), "app": APP_VERSION}
 
+    def wow_account_tree(self):
+        """Fenêtre de premier réglage : pour chaque dossier de compte lu (licences comprises), ses serveurs et les
+        persos de chacun (dossiers WTF/Account/<compte>/<serveur>/<perso>), pour reconnaître le bon compte."""
+        root, out = os.path.join(self._config.get("wowPath") or "", "WTF", "Account"), []
+        for acc in self._account_folders():
+            realms = []
+            try:
+                for realm in sorted(os.listdir(os.path.join(root, acc))):
+                    rp = os.path.join(root, acc, realm)
+                    if realm == "SavedVariables" or not os.path.isdir(rp):
+                        continue
+                    chars = sorted(c for c in os.listdir(rp) if os.path.isdir(os.path.join(rp, c)))
+                    if chars:
+                        realms.append({"name": realm, "chars": chars})
+            except OSError:
+                pass
+            out.append({"folder": acc, "realms": realms})
+        return out
+
     def pick_wow_folder(self):
         """Choix du dossier de la version du jeu (celui qui contient WTF et Interface, ex. _classic_beta_). Dossier
         parent choisi (World of Warcraft) : la version qui contient déjà Guild Tool, sinon la seule version trouvée."""

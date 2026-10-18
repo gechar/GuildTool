@@ -389,6 +389,9 @@ const FR = {
   "Star": "Étoile", "Circle": "Cercle", "Diamond": "Losange", "Triangle": "Triangle", "Moon": "Lune", "Square": "Carré", "Cross": "Croix", "Skull": "Crâne", "{0}th {1}": "{0}e {1}", "Rename": "Renommer", "Phase name": "Nom de la phase", "Any": "Tous", "Delete phase": "Supprimer la phase",
   "Allow Edit :": "Autoriser :", "Officers only": "Officiers seulement", "{0} allowed": "{0} autorisés", "No Guild Tool user yet (log in and Sync).": "Aucun utilisateur de Guild Tool (connecte-toi et Synchro).",
   "Officers and admins can always edit. Checked members can edit this spec too.": "Les officiers et admins peuvent toujours modifier. Les membres cochés peuvent aussi modifier cette spé.",
+  "Game version folder": "Dossier de la version du jeu", "No character in this account yet.": "Aucun perso dans ce compte pour l'instant.",
+  "Choose the folder of your game version: the one that contains the WTF and Interface folders (for example …\World of Warcraft\_classic_beta_), not the World of Warcraft folder itself.": "Choisis le dossier de ta version du jeu : celui qui contient les dossiers WTF et Interface (par exemple …\World of Warcraft\_classic_beta_), pas le dossier World of Warcraft lui-même.",
+  "Choose your account folder: its servers and characters are listed below so you can recognize it. « All licences » reads every licence of this Battle.net account, + adds another Battle.net account.": "Choisis le dossier de ton compte : ses serveurs et ses persos sont listés en dessous pour le reconnaître. « All licences » lit toutes les licences de ce compte Battle.net, + ajoute un autre compte Battle.net.",
 };
 
 function L(s, ...args) {

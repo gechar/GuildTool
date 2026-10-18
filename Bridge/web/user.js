@@ -25,13 +25,16 @@ const FOLDER_SVG = '<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5
 // compte avec « All licences » : affiché sans son « #n » tant que la liste est fermée
 const bnetOf = f => String(f || "").split("#")[0];
 
-function wowAccountsHtml() {
+function wowAccRowsHtml() {
   const accs = (ST.wowAccounts && ST.wowAccounts.length) ? ST.wowAccounts : [{ folder: "", all: false }];
-  const rows = accs.map((a, i) => `<div class="uacc">
+  return accs.map((a, i) => `<div class="uacc">
       <select data-uacc="${i}" data-all="${a.all ? 1 : 0}">${["", ...ST.accounts].map(f => `<option value="${esc(f)}" data-full="${esc(f || "—")}"${f === a.folder ? " selected" : ""}>${esc(f === a.folder && a.all ? bnetOf(f) : (f || "—"))}</option>`).join("")}</select>
       <button class="switch${a.all ? " on" : ""}" data-uall="${i}" data-help="Read every licence of this Battle.net account (folders 123456#1, 123456#2…)"><i></i></button>
       ${accs.length > 1 ? `<button class="ib" data-udel="${i}" data-help="Remove this account">×</button>` : ""}
       ${i === accs.length - 1 ? `<button class="ib" data-uadd="1" data-help="Add another Battle.net account">+</button>` : ""}</div>`).join("");
+}
+function wowAccountsHtml() {
+  const rows = wowAccRowsHtml();
   const read = (ST.sv.folders || []).join(", ");
   return `<div class="usec">${L("World of Warcraft")}</div>
     <label class="sfield" data-help="The game version folder that contains WTF and Interface (for example _classic_beta_), not just World of Warcraft.">${L("World of Warcraft folder")}
@@ -106,6 +109,53 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#userM
 
 // Pas connecté : fenêtre obligatoire « Log in with Discord » (le serveur de la guilde, TWO - Forever, est choisi
 // ensuite tout seul : cloud.json « defaultGuild ») ; sinon choix du serveur dans le menu du compte
+// bande du haut des fenêtres obligatoires (login, premier réglage) : déplace la fenêtre comme la barre du haut, avec
+// réduire / agrandir / fermer (relayés aux vrais boutons, cachés sous le voile)
+function gateBar() {
+  const btn = (id, cls) => `<button data-gwin="${id}"${cls ? ` class="${cls}"` : ""}>${($("#" + id) || {}).innerHTML || ""}</button>`;
+  return `<div class="gatebar pywebview-drag-region"><span class="pywebview-drag-region">Guild Tool</span>
+    <div class="winctl">${btn("wMin")}${btn("wMax")}${btn("wClose", "close")}</div></div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-gwin]"); if (b) $("#" + b.dataset.gwin).click(); });
+
+// Après le login Discord : fenêtre de premier réglage, dossier de la version du jeu et comptes WoW (serveurs et persos
+// de chaque compte listés pour reconnaître le bon), comme dans le menu du compte
+let setupOpen = false, setupTree = null, setupAfter = null;
+async function openSetupGate(after) {
+  setupOpen = true; setupAfter = after || null;
+  setupTree = await api().wow_account_tree();
+  renderSetupGate();
+}
+function renderSetupGate() {
+  let g = $("#setupGate");
+  if (!setupOpen) { if (g) g.remove(); return; }
+  if (!g) { g = document.createElement("div"); g.id = "setupGate"; g.className = "gate"; document.body.appendChild(g); }
+  const tree = (setupTree || []).map(a => `<div class="stacc"><div class="stacch">${esc(a.folder)}</div>${a.realms.map(r =>
+    `<div class="strealm"><b>${esc(r.name)}</b><div class="stchars">${r.chars.map(c => `<span>${esc(c)}</span>`).join("")}</div></div>`).join("")
+    || `<div class="help">${L("No character in this account yet.")}</div>`}</div>`).join("");
+  const scroll = (g.querySelector(".setupbox") || {}).scrollTop || 0;
+  g.innerHTML = gateBar() + `<div class="gatebox setupbox"><h2>${L("World of Warcraft")}</h2>
+    <label class="sfield">${L("Game version folder")}
+      <span class="bgrow"><input id="uWowPath" value="${esc(ST.config.wowPath || "")}" autocomplete="off" placeholder="C:\\Program Files (x86)\\World of Warcraft\\_classic_beta_"><button class="uico dir" data-ubrowse="1" data-help="Choose the folder">${FOLDER_SVG}</button></span></label>
+    <div class="help">${L("Choose the folder of your game version: the one that contains the WTF and Interface folders (for example …\\World of Warcraft\\_classic_beta_), not the World of Warcraft folder itself.")}</div>
+    <div class="usec">${L("WoW accounts")}<span class="uall">${L("All licences")}</span></div>${wowAccRowsHtml()}
+    <div class="help">${L("Choose your account folder: its servers and characters are listed below so you can recognize it. « All licences » reads every licence of this Battle.net account, + adds another Battle.net account.")}</div>
+    ${tree ? `<div class="sttree">${tree}</div>` : ""}
+    <button class="btn pri" data-setupdone="1">${L("Done")}</button></div>`;
+  g.querySelector(".setupbox").scrollTop = scroll;
+}
+document.addEventListener("click", e => {
+  if (!(e.target.closest && e.target.closest("[data-setupdone]"))) return;
+  setupOpen = false; renderSetupGate();
+  const f = setupAfter; setupAfter = null;
+  if (f) f();
+});
+// menu du compte et fenêtre de premier réglage redessinés (et leurs listes relues) après un changement
+async function rerenderWow() {
+  renderUserMenu();
+  if (setupOpen) { setupTree = await api().wow_account_tree(); renderSetupGate(); }
+}
+
 function checkLoginGate() {
   const c = ST.cloud || {};
   let g = $("#loginGate");
@@ -116,7 +166,7 @@ function checkLoginGate() {
     g.className = "gate";
     document.body.appendChild(g);
   }
-  g.innerHTML = `<div class="gatebox"><h2>Guild Tool</h2>
+  g.innerHTML = gateBar() + `<div class="gatebox"><h2>Guild Tool</h2>
     <p>${L("Log in with your Discord account to use Guild Tool with your guild.")}</p>
     <button class="btn pri" id="gateLogin"${cloudBusy ? " disabled" : ""}>${L(cloudBusy ? "Waiting for Discord…" : "Log in with Discord")}</button>
     <div class="help">${L("Opens Discord in your browser: Guild Tool never sees your password.")}</div></div>`;
@@ -131,9 +181,9 @@ document.addEventListener("click", async e => {
   toast(L("Logged in with Discord."));
   await reload();
   checkLoginGate();
-  // serveur par défaut pas trouvé (pas membre) : choix dans le menu du compte
-  if (!ST.cloud.guild) toggleUserMenu(true);
-  else doSync();
+  // serveur par défaut pas trouvé (pas membre) : choix dans le menu du compte, après la fenêtre de premier réglage
+  if (!ST.cloud.guild) openSetupGate(() => toggleUserMenu(true));
+  else { doSync(); openSetupGate(); }
 });
 async function cloudCall(fn, ...args) {
   cloudBusy = true; renderUserMenu();
@@ -144,14 +194,16 @@ async function cloudCall(fn, ...args) {
   } finally { cloudBusy = false; }
 }
 
-$("#userMenu").addEventListener("click", async e => {
+document.addEventListener("click", async e => {
   const t = e.target;
+  if (!(t.closest && t.closest("#userMenu, #setupGate"))) return;
   let el;
   if (t.closest("[data-ulogin]")) {
     const r = await cloudCall("cloud_login");
     if (r) { ST.cloud = r.cloud; pickingGuild = !r.cloud.guild; toast(L("Logged in with Discord.")); }
     renderUserBtn(); renderUserMenu();
     if (r && r.cloud.guild) { await reload(); doSync(); }
+    if (r) { toggleUserMenu(false); openSetupGate(r.cloud.guild ? null : () => toggleUserMenu(true)); }
     return;
   }
   if (t.closest("[data-ulogout]")) { ST.cloud = await api().cloud_logout(); renderUserBtn(); renderUserMenu(); return; }
@@ -159,7 +211,7 @@ $("#userMenu").addEventListener("click", async e => {
     const r = await api().pick_wow_folder();
     if (r && r.ok === false) { toast(r.error, true); return; }
     // nouveau dossier : l'addon y est installé / mis à jour s'il manque
-    if (r && r.path) { await reload(); renderUserMenu(); toast(L("World of Warcraft folder: {0}", r.path)); checkAddon(); }
+    if (r && r.path) { await reload(); rerenderWow(); toast(L("World of Warcraft folder: {0}", r.path)); checkAddon(); }
     return;
   }
   if (t.closest("[data-upick]")) { pickingGuild = true; renderUserMenu(); return; }
@@ -172,7 +224,7 @@ $("#userMenu").addEventListener("click", async e => {
   }
   // comptes WoW
   const accs = (ST.wowAccounts && ST.wowAccounts.length ? ST.wowAccounts : [{ folder: "", all: false }]).map(a => ({ ...a }));
-  if (t.closest("[data-uadd]")) { accs.push({ folder: "", all: false }); ST.wowAccounts = accs; renderUserMenu(); return; }
+  if (t.closest("[data-uadd]")) { accs.push({ folder: "", all: false }); ST.wowAccounts = accs; rerenderWow(); return; }
   if ((el = t.closest("[data-udel]"))) { accs.splice(+el.dataset.udel, 1); return saveWowAccounts(accs); }
   if ((el = t.closest("[data-uall]"))) { accs[+el.dataset.uall].all = !accs[+el.dataset.uall].all; return saveWowAccounts(accs); }
   // persos cachés / partagés
@@ -204,18 +256,19 @@ $("#userMenu").addEventListener("pointerdown", e => {
   document.addEventListener("pointerup", up);
 });
 // liste d'un compte « All licences » : numéros complets pendant le choix, sans « #n » une fois fermée
-$("#userMenu").addEventListener("mousedown", e => {
-  const sel = e.target.closest("select[data-uacc]");
+document.addEventListener("mousedown", e => {
+  const sel = e.target.closest && e.target.closest("select[data-uacc]");
   if (sel) sel.querySelectorAll("option").forEach(o => { o.textContent = o.dataset.full; });
 });
-$("#userMenu").addEventListener("focusout", e => {
-  const sel = e.target.closest("select[data-uacc]");
+document.addEventListener("focusout", e => {
+  const sel = e.target.closest && e.target.closest("select[data-uacc]");
   if (sel && sel.dataset.all === "1") { const o = sel.selectedOptions[0]; if (o && o.value) o.textContent = bnetOf(o.value); }
 });
-$("#userMenu").addEventListener("change", async e => {
+document.addEventListener("change", async e => {
+  if (!(e.target.closest && e.target.closest("#userMenu, #setupGate"))) return;
   if (e.target.id === "uWowPath") {
     await api().save_config({ wowPath: e.target.value.trim() });
-    await reload(); renderUserMenu(); return;
+    await reload(); rerenderWow(); return;
   }
   const el = e.target.closest("[data-uacc]");
   if (!el) return;
@@ -228,5 +281,5 @@ async function saveWowAccounts(accs) {
   await api().save_config({ wowAccounts: accs.filter(a => a.folder) });
   await reload();
   ST.wowAccounts = accs;          // garde une ligne vide ajoutée avec « + »
-  renderUserMenu();
+  rerenderWow();
 }

@@ -831,6 +831,8 @@ function ns:RefreshLootsBoss(list)
         b.label:SetPoint("LEFT", img and 54 or 26, 0)
         ns.SetFont(b.label, size >= BAR_H and 13 or 12, 700)
         b.label:SetText(label)
+        -- barres réutilisées par les autres vues (couleur de classe) : couleur du texte remise
+        b.label:SetTextColor(C.text[1], C.text[2], C.text[3])
         ns.SetFont(b.count, 10.5, 600)
         b.count:SetText(count)
         b:Show()

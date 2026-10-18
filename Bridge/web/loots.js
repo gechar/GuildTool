@@ -593,12 +593,14 @@ function wishTargets() {
   const disc = (exact[0] || units.find(u => String(u.discord).toLowerCase().includes(q)) || {}).discord;
   return { own: false, who: disc, chars: disc ? units.filter(u => u.discord === disc).map(u => ({ name: u.name, class: u.class })) : [] };
 }
+// options de roll : chacune de sa couleur (sinon elles prennent toutes celle du roll choisi)
+const wishKindOpts = sel => WISH_KINDS.map(k => `<option value="${k}"${k === sel ? " selected" : ""} style="color:${LOOT_KIND_COL[k] || "#ccc"}">${esc(L(LOOT_KIND[k]))}</option>`).join("");
 // arch : ligne d'archive (seul un officier peut la retirer, pour tout le monde)
 function wishRow(char, x, own, arch) {
   const it = itemInfo(x.id), got = wishGot(char, x.id), col = LOOT_KIND_COL[x.k] || "#999ead";
   // obtenu ou archivé : roll figé
   const kind = own && !got && !arch
-    ? `<select class="lootsel wkind" data-wkind="${esc(char)}|${x.id}" style="color:${col}">${WISH_KINDS.map(k => `<option value="${k}"${k === x.k ? " selected" : ""}>${esc(L(LOOT_KIND[k]))}</option>`).join("")}</select>`
+    ? `<select class="lootsel wkind" data-wkind="${esc(char)}|${x.id}" style="color:${col}">${wishKindOpts(x.k)}</select>`
     : `<b class="wkind" style="color:${col}">${esc(L(LOOT_KIND[x.k] || x.k))}</b>`;
   const del = arch ? (isOfficerUser() ? `<button class="ldel" data-warch="${esc(char)}|${x.id}" data-help="Remove this archive for everyone (officers)">×</button>` : "")
     : own ? `<button class="ldel" data-wdel="${esc(char)}|${x.id}" data-help="Remove from the wishlist">×</button>` : "";
@@ -613,7 +615,7 @@ function wishNewRow() {
     <span class="efcombo"><input class="ef" id="wnItem" value="${esc(it ? it.name : n.itemTxt || "")}" placeholder="${esc(L("Item: name, ID or Wowhead link"))}" autocomplete="off"
       ${it ? ` style="color:${QUALITY_COLOR[it.q] || "#fff"}"` : ""}><span class="eflist" id="wnItemList" hidden></span></span>
     <select class="lootsel" id="wnChar">${mine.map(c => `<option value="${esc(c.name)}"${c.name === n.char ? " selected" : ""} style="color:${CLASS_COLOR[c.class] || "#fff"}">${esc(c.name)}</option>`).join("")}</select>
-    <select class="lootsel" id="wnKind">${WISH_KINDS.map(k => `<option value="${k}"${k === n.k ? " selected" : ""}>${esc(L(LOOT_KIND[k]))}</option>`).join("")}</select>
+    <select class="lootsel" id="wnKind">${wishKindOpts(n.k)}</select>
     <span class="lnbtns"><button class="lnok" data-wnsave="1" data-help="Save">✓</button><button class="ldel" data-wncancel="1" data-help="Cancel">×</button></span></div>`;
 }
 function renderLootWish() {
@@ -737,7 +739,7 @@ function openWishPop(id, anchor) {
   p.innerHTML = `<div class="wph" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${esc(it.name || "?")}</div>
     ${have.map(h => `<div class="wpon"><b style="color:${CLASS_COLOR[h.c.class] || "#fff"}">${esc(h.c.name)}</b><span style="color:${LOOT_KIND_COL[h.x.k] || "#999"}">${esc(L(LOOT_KIND[h.x.k]))}</span><button class="ldel" data-wpdel="${esc(h.c.name)}">×</button></div>`).join("")}
     <select class="lootsel" id="wpChar">${mine.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join("")}</select>
-    <select class="lootsel" id="wpKind">${WISH_KINDS.map(k => `<option value="${k}">${esc(L(LOOT_KIND[k]))}</option>`).join("")}</select>
+    <select class="lootsel" id="wpKind">${wishKindOpts()}</select>
     <button class="btn pri" data-wpadd="1">${esc(L("Add to wishlist"))}</button>`;
   const r = anchor.getBoundingClientRect();
   p.hidden = false;
