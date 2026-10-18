@@ -26,4 +26,5 @@ Loot.lua
 UI_Loots.lua
 UI_LootsTools.lua
 Grouping.lua
+BisTip.lua
 Minimap.lua

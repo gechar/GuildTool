@@ -531,11 +531,13 @@ function ns:CreateAssigns(page)
             r.bg = ns.Fill(r, C.slot)
             r.bar = ns.Tex(r, C.white, "ARTWORK")
             r.bar:SetPoint("TOPLEFT") r.bar:SetPoint("BOTTOMLEFT") r.bar:SetWidth(3)
+            -- icône de spé à gauche du nom
+            r.spec = r:CreateTexture(nil, "ARTWORK")
+            r.spec:SetSize(18, 18)
+            r.spec:SetPoint("LEFT", 8, 0)
             r.name = ns.Text(r, 12, 700)
             r.name:SetPoint("LEFT", 9, 0)
             r.cls = ns.Text(r, 11, 400, C.mute)
-            r.spec = r:CreateTexture(nil, "ARTWORK")
-            r.spec:SetSize(16, 16)
             r.specName = ns.Text(r, 11, 400, C.mute)
             r.role = r:CreateTexture(nil, "ARTWORK")
             r.role:SetSize(15, 15)
@@ -780,7 +782,7 @@ local function refreshRecap(self, a, comp)
     local W = a.page:GetWidth() - 2 * PAD
     -- grille « carrée » : même nombre de groupes par ligne (2 pour 10 et 20, 4 pour 40)
     local cols = raid.size >= 40 and 4 or 2
-    local gw = math.min(260, (W - (cols - 1) * 8) / cols)
+    local gw = math.min(180, (W - (cols - 1) * 8) / cols)
     local roles = { Tank = 0, Healer = 0, Melee = 0, Ranged = 0 }
     for g, gf in ipairs(a.recap.groups) do
         if g <= raid.size / 5 then
@@ -793,7 +795,7 @@ local function refreshRecap(self, a, comp)
                 local name = comp.c[(g - 1) * 5 + k]
                 local show = name ~= nil
                 r.cls:Hide() -- la couleur suffit : pas de nom de classe
-                r.bar:SetShown(show) r.spec:SetShown(show) r.specName:SetShown(show) r.role:SetShown(show) r.roleName:Hide() -- l'icône de rôle suffit
+                r.bar:SetShown(show) r.spec:SetShown(show) r.specName:Hide() r.role:SetShown(show) r.roleName:Hide() -- les icônes suffisent
                 if show then
                     local u = self:CompUnit(comp, name)
                     local c = ns.ClassColor(u.class)
@@ -802,27 +804,23 @@ local function refreshRecap(self, a, comp)
                     r.bar:SetColorTexture(c[1], c[2], c[3])
                     -- polices réappliquées : noms et spés visibles dès le premier affichage
                     ns.SetFont(r.name, 12, 700)
-                    ns.SetFont(r.specName, 11, 400)
                     r.name:SetTextColor(c[1], c[2], c[3])
                     local rw = gw - 12
-                    ns.SetName(r.name, u.display, rw * 0.44 - 12)
-                    -- rôle (icône seule, colonne étroite) juste avant la spé : les deux icônes côte à côte
+                    -- spé (icône) | nom | rôle (icône, à droite)
+                    r.name:ClearAllPoints()
+                    r.name:SetPoint("LEFT", 31, 0)
+                    ns.SetName(r.name, u.display, rw - 31 - 24)
                     r.role:ClearAllPoints()
-                    r.role:SetPoint("LEFT", rw * 0.44, 0)
+                    r.role:SetPoint("RIGHT", -6, 0)
                     r.role:SetShown(u.role ~= nil)
                     if u.role then r.role:SetTexture(ns.ROLE_ICON[u.role]) end
                     local icon = self:SpecIcon(u)
-                    r.spec:ClearAllPoints()
-                    r.spec:SetPoint("LEFT", rw * 0.44 + 19, 0)
                     r.spec:SetShown(icon ~= nil)
                     if icon then r.spec:SetTexture(icon) end
-                    r.specName:ClearAllPoints()
-                    r.specName:SetPoint("LEFT", r.spec, "RIGHT", 4, 0)
-                    r.specName:SetPoint("RIGHT", -6, 0)
-                    r.specName:SetJustifyH("LEFT")
-                    r.specName:SetText(((u.spec or ""):gsub("%d+$", "")))
                 else
                     r.bg:SetColorTexture(0, 0, 0, 0.35)
+                    r.name:ClearAllPoints()
+                    r.name:SetPoint("LEFT", 9, 0)
                     ns.ClearName(r.name)
                     r.name:SetText(ns.L("Empty"))
                     r.name:SetTextColor(C.mute[1], C.mute[2], C.mute[3])

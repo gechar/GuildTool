@@ -107,6 +107,16 @@ class Cloud:
         return bool((self.session.get("member") or {}).get("officer"))
 
     @property
+    def full_officer(self):
+        """Officier par le rôle officier du serveur Discord ou admin du serveur ; pas un officier temporaire (droits
+        donnés par un officier : contenu de l'appli seulement, pas les réglages de la guilde)."""
+        m = self.session.get("member") or {}
+        if m.get("admin"):
+            return True
+        role = (self.session.get("guild") or {}).get("officer_role")
+        return bool(m.get("officer") and role and any(isinstance(r, dict) and r.get("id") == role for r in m.get("roles") or []))
+
+    @property
     def user_id(self):
         return (self.session.get("user") or {}).get("uid")
 

@@ -358,6 +358,7 @@ const FR = {
   "Use guild appearance": "Reprendre l'apparence de la guilde", "Publish as guild appearance": "Publier comme apparence de la guilde",
   "Drop the settings of this PC and follow the guild appearance (background included).": "Abandonne les réglages de ce PC et suit l'apparence de la guilde (fond compris).",
   "Your current appearance and background become the default of every member who did not change theirs.": "Ton apparence et ton fond actuels deviennent ceux par défaut de chaque membre qui n'a pas changé les siens.",
+  "Your current appearance and background (the settings of each tab included) become the default of every member who did not change theirs.": "Ton apparence et ton fond actuels (réglages de chaque onglet compris) deviennent ceux par défaut de chaque membre qui n'a pas changé les siens.",
   "Guild appearance published.": "Apparence de la guilde publiée.",
   "Intensity": "Intensité", "Blue frame: part of the image used as the Assigns background.": "Cadre bleu : partie de l'image utilisée comme fond d'Assigns.",
   "Default background zone": "Zone de fond par défaut", "Assigns background zone": "Zone de fond d'Assigns",

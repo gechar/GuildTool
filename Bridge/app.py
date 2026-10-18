@@ -27,7 +27,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.29.0"
+APP_VERSION = "2.30.0"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/GuildTool.zip"
 
@@ -249,6 +249,79 @@ def _signature(value):
 
 TAB_PAGES = ("calendar", "comps", "assigns", "members", "loots", "craft")
 TAB_KEYS = ("bgAlpha", "tabsAlpha", "listGlass")
+
+
+# ---------------------------------------------------------------- Bislist : stats des objets (infobulle Wowhead)
+BIS_SLOTS = {"Head", "Neck", "Shoulder", "Back", "Chest", "Robe", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket",
+             "Main Hand", "One-Hand", "Two-Hand", "Off Hand", "Held In Off-hand", "Ranged", "Thrown", "Relic", "Projectile"}
+_BIS_EQUIP = [
+    (r"critical strike with spells by ([\d.]+)%", ("SpellCritRating",)),
+    (r"chance to hit with spells by ([\d.]+)%", ("SpellHitRating",)),
+    (r"chance to get a critical strike by ([\d.]+)%", ("CritRating",)),
+    (r"chance to hit by ([\d.]+)%", ("HitRating",)),
+    (r"damage and healing done by magical spells and effects by up to (\d+)", ("SpellDamage", "Healing")),
+    (r"healing done by (?:magical spells and effects by )?up to (\d+)", ("Healing",)),
+    (r"damage done by magical spells and effects by up to (\d+)", ("SpellDamage",)),
+    (r"(?i)^\+(\d+) ranged Attack Power\.?$", ("Rap",)),
+    (r"^\+(\d+) Attack Power\.?$", ("Ap",)),
+    (r"Restores (\d+) mana per 5 sec", ("Mp5",)),
+    (r"attack speed by ([\d.]+)%", ("HasteRating",)),
+    (r"(?i)haste[^\d]*([\d.]+)", ("HasteRating",)),
+    (r"dodged or parried by ([\d.]+)%", ("ExpertiseRating",)),
+    (r"(?i)expertise[^\d]*([\d.]+)", ("ExpertiseRating",)),
+]
+
+
+def bis_item_stats(tt):
+    """Stats d'un objet lues dans son infobulle : {Pawn: valeur} (sans les bonus de set)."""
+    if not tt:
+        return {}
+    txt = re.sub(r"<!--.*?-->", "", tt, flags=re.S)
+    lines = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", x).replace("&nbsp;", " ")).strip()
+             for x in re.split(r"(?i)<br\s*/?>|</td>|</th>|</div>|</tr>|<table[^>]*>", txt)]
+    st, slot, dps = {}, None, 0.0
+
+    def add(k, v):
+        st[k] = st.get(k, 0) + v
+    for raw in lines:
+        if not raw:
+            continue
+        if not slot and raw in BIS_SLOTS:
+            slot = raw
+            continue
+        m = re.match(r"^\(([\d.]+) damage per second\)$", raw)
+        if m:
+            dps = float(m.group(1))
+            continue
+        m = re.match(r"^\+(\d+) (Strength|Agility|Stamina|Intellect|Spirit)\.?$", raw)
+        if m:
+            add(m.group(2), int(m.group(1)))
+            continue
+        m = re.match(r"^\+(\d+) (Fire|Nature|Frost|Shadow|Arcane) Resistance\.?$", raw)
+        if m:
+            add(m.group(2) + "Resistance", int(m.group(1)))
+            continue
+        m = re.match(r"^\+(\d+) (?:to )?All Resistances\.?$", raw)
+        if m:
+            for r in ("Fire", "Nature", "Frost", "Shadow", "Arcane"):
+                add(r + "Resistance", int(m.group(1)))
+            continue
+        m = re.match(r"^(\d+) Armor$", raw)
+        if m:
+            add("Armor", int(m.group(1)))
+            continue
+        if not raw.startswith("Equip:"):
+            continue
+        line = re.sub(r"^Equip:\s*", "", raw)
+        for pat, keys in _BIS_EQUIP:
+            m = re.search(pat, line)
+            if m:
+                for k in keys:
+                    add(k, float(m.group(1)))
+                break
+    if dps:
+        add("RangedDps" if slot in ("Ranged", "Thrown") else "MeleeDps", dps)
+    return st
 
 
 def _clean_tabs(tabs):
@@ -651,7 +724,7 @@ class Bridge:
 
     def set_guild_flags(self, values):
         """(officier) Vues de Loots cachées aux membres : Compare, History, ordre de loot des Tables."""
-        if not self.can_edit():
+        if not self.can_admin():
             return {"ok": False, "error": "Officers only."}
         with self._lock:
             gs = dict(self._data.get("guildSettings") or {})
@@ -691,6 +764,63 @@ class Bridge:
             _save(DATA_PATH, self._data)
             self._safe_write()
         return {"ok": True, "hide": hide}
+
+    # ------------------------------------------------------------ Bislist (Loots) : données de la guilde
+    def bis_save(self, key, value):
+        """(officier) Bislist d'une spé « CLASSE:Spé » : {ep: {stat: poids}, talents: {sort: rang},
+        sets: [{n, g: {emplacement: objet}, own, talents}]}."""
+        if not self.can_edit():
+            return {"ok": False, "error": "Officers only."}
+        m = re.match(r"^([A-Z]+):([A-Za-z]+)$", str(key or ""))
+        if not m or not isinstance(value, dict):
+            return {"ok": False, "error": "Bad spec."}
+
+        def num_map(d, cast):
+            out = {}
+            for k, v in (d or {}).items() if isinstance(d, dict) else []:
+                try:
+                    out[str(k)[:40]] = cast(v)
+                except (TypeError, ValueError):
+                    pass
+            return out
+        sets = []
+        for st in (value.get("sets") or [])[:12]:
+            if not isinstance(st, dict):
+                continue
+            sets.append({"n": str(st.get("n") or "Bis")[:30], "g": {k: v for k, v in num_map(st.get("g"), int).items() if v > 0},
+                         **({"own": True, "talents": num_map(st.get("talents"), int)} if st.get("own") else {})})
+        clean = {"ep": num_map(value.get("ep"), float), "talents": num_map(value.get("talents"), int), "sets": sets, "t": remote.now()}
+        with self._lock:
+            self._data.setdefault("bis", {})[key] = clean
+            _save(DATA_PATH, self._data)
+            self._safe_write()
+        return {"ok": True}
+
+    def _bis_tip(self):
+        """Infobulle des objets de raid en jeu : {objet: {CLASSE: [{s: spé, e: EP, b: meilleur set}]}} ; objets des
+        tables de loot et des sets ; spés avec des poids, ou dont un set contient l'objet."""
+        bis = self._data.get("bis") or {}
+        if not bis:
+            return {}
+        ids = set()
+        for bosses in (self._boss_loot_view() or {}).values():
+            for items in (bosses or {}).values():
+                ids.update(str(i) for i in (items or {}))
+        for d in bis.values():
+            for st in d.get("sets") or []:
+                ids.update(str(i) for i in (st.get("g") or {}).values())
+        cache, out = self._data.get("items") or {}, {}
+        for i in ids:
+            stats = bis_item_stats((cache.get(i) or {}).get("tt"))
+            for key, d in bis.items():
+                cls, spec = key.split(":", 1)
+                ep = d.get("ep") or {}
+                e = sum(float(ep.get(k) or 0) * v for k, v in stats.items()) if ep else 0
+                best = next((st.get("n") or "Bis" for st in d.get("sets") or [] if int(i) in [int(x) for x in (st.get("g") or {}).values()]), None)
+                if not e and not best:
+                    continue
+                out.setdefault(i, {}).setdefault(cls, []).append({k: v for k, v in (("s", spec), ("e", round(e, 1) if e else None), ("b", best)) if v})
+        return out
 
     def wishlist_set(self, char, items):
         """Remplace la wishlist d'un de mes persos (appli) ; partagée au prochain envoi des persos, exportée au jeu."""
@@ -1096,6 +1226,8 @@ class Bridge:
                    "wishlistT": {n: int(w.get("t") or 0) for n, w in self._wishlist().items()},
                    # vues de Loots cachées aux membres, archives de wishlist retirées par un officier
                    "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(),
+                   # Bislist : EP des objets de raid pour chaque spé, meilleur set qui les contient (infobulle)
+                   "bisTip": self._bis_tip(),
                    # images de fond des persos (détail de Members) : textures media/chars
                    "charImages": self._char_images(game=True),
                    # spé principale de chaque perso (inscription à l'Event Class Raid-Helper, sinon talents)
@@ -1126,7 +1258,7 @@ class Bridge:
                 "chars": self._all_chars(),
                 "myChars": self._my_chars(),
                 "hideByDefault": bool(self._config.get("hideByDefault")),
-                "canEdit": self.can_edit(),
+                "canEdit": self.can_edit(), "canAdmin": self.can_admin(),
                 "title": self._title(),
                 "slash": self._slash(),
                 "guildPhase": self._guild_phase(), "isAdmin": self.is_admin(),
@@ -1135,7 +1267,7 @@ class Bridge:
                 "guildAbs": self._data.get("guildAbs") or {}, "charOwners": self._char_owners(),
                 "mainSpecs": self._main_specs(), "online": self._online(), "lootDB": self._loot_list(),
                 "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(), "charImages": self._char_images(),
-                "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(),
+                "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(), "bis": self._data.get("bis") or {},
                 "rhSpecs": remote.rh_specs_by_class(), "rhChannels": self._rh_channels(),
                 "lastChange": self._data.get("lastChange") or 0,
                 "svItems": self._sv.get("items") or {},
@@ -1299,9 +1431,14 @@ class Bridge:
         return self._cloud_call(go)
 
     def cloud_rh_key(self, key):
+        if not self.can_admin():
+            return {"ok": False, "error": "Officers only."}
         return self._cloud_call(lambda: self._cloud.guild_update(self._cloud.api("rhkey", guildId=self._cloud.guild_id, apiKey=key.strip())))
 
     def cloud_title(self, title):
+        if not self.can_admin():
+            return {"ok": False, "error": "Officers only."}
+
         def go():
             self._cloud.guild_update(self._cloud.api("settings", guildId=self._cloud.guild_id, title=title.strip()))
             self._safe_write()
@@ -1321,6 +1458,9 @@ class Bridge:
 
     def cloud_grant(self, discord_id, on):
         """Droits d'officier temporaires (appli) : demande datée, le serveur garde la plus récente."""
+        if not self.can_admin():
+            return {"ok": False, "error": "Officers only."}
+
         def go():
             self._cloud.api("grant", guildId=self._cloud.guild_id, discordId=str(discord_id), on=bool(on),
                             t=int(time.time() * 1000))
@@ -1342,7 +1482,7 @@ class Bridge:
         une seule fois, avec sa date ; le serveur ignore celles plus anciennes que le dernier changement (appli ou
         autre officier entre-temps). Liste des membres relue ensuite, exportée au jeu au prochain /reload."""
         cl = self._cloud
-        if not (cl.logged and cl.guild_id and cl.officer) or not self._sv_grants:
+        if not (cl.logged and cl.guild_id and cl.full_officer) or not self._sv_grants:
             return
         done = self._data.setdefault("grantDone", {})
         sent = False
@@ -1389,8 +1529,9 @@ class Bridge:
 
     def _game_members(self):
         """Membres de la guilde pour le jeu : id Discord, nom, admin / officier par rôle (o), droits temporaires
-        (g, date gt) et persos partagés ; vide pour un membre sans droits (il ne peut rien y changer)."""
-        if not (self._cloud.logged and self._cloud.officer):
+        (g, date gt) et persos partagés ; vide pour un membre sans droits ou un officier temporaire (réglages de la
+        guilde : il ne peut rien y changer)."""
+        if not (self._cloud.logged and self._cloud.full_officer):
             return []
         chars = {}
         for n, c in (self._data.get("cloudChars") or {}).items():
@@ -1747,6 +1888,11 @@ class Bridge:
         cl = self._cloud
         return not (cl.logged and cl.guild_id) or cl.officer
 
+    def can_admin(self):
+        """Réglages de la guilde : hors ligne, admin ou officier par le rôle (pas les officiers temporaires)."""
+        cl = self._cloud
+        return not (cl.logged and cl.guild_id) or cl.full_officer
+
     # ------------------------------------------------------------ persos : confidentialité, liaison automatique
     def _my_chars(self):
         """Persos joués sur les comptes WoW choisis (enregistrés par l'addon) ; les nouveaux sont cachés si « Hide by default »."""
@@ -1823,6 +1969,9 @@ class Bridge:
             docs["tlcap"] = (int(gl["t"]), {k: v for k, v in gl.items() if k != "t"})
         if self._data.get("bossLoot") and self._data.get("bossLootT"):
             docs["bossloot"] = (int(self._data["bossLootT"]), self._data["bossLoot"])
+        # Bislist : un doc par spé
+        for key, d in (self._data.get("bis") or {}).items():
+            docs["bis_" + key.replace(":", "_", 1)] = (int(d.get("t") or 0), {k: v for k, v in d.items() if k != "t"})
         gs = self._data.get("guildSettings") or {}
         if gs.get("t"):
             docs["settings"] = (int(gs["t"]), {k: v for k, v in gs.items() if k != "t"})
@@ -1990,6 +2139,9 @@ class Bridge:
                 self._merge_boss_loot([value], t)
                 if local_only:
                     self._data["bossLootT"] = remote.now()
+            elif doc_id.startswith("bis_") and "_" in doc_id[4:]:
+                cls, spec = doc_id[4:].split("_", 1)
+                self._data.setdefault("bis", {})[cls + ":" + spec] = {**(value or {}), "t": t}
             elif doc_id.startswith("abs_"):
                 # jours d'absence d'un joueur (calendrier : absents sous les events du jour)
                 self._data.setdefault("guildAbs", {})[doc_id[4:]] = {**(value or {}), "t": t}
@@ -2265,9 +2417,14 @@ class Bridge:
 
     # ------------------------------------------------------------ apparence de guilde (publiée par un officier)
     def publish_appearance(self):
-        """(officier) L'apparence actuelle (et l'image de fond) devient celle de la guilde."""
+        """(officier) L'apparence actuelle (et l'image de fond) devient celle de la guilde, réglages propres à chaque
+        onglet compris (« tabs », opacités / flous des onglets)."""
+        if not self.can_admin():
+            return {"ok": False, "error": "Officers only."}
+
         def go():
-            a = {k: v for k, v in self._appearance().items() if k not in ("t", "local", "lang")}
+            a = {k: (json.loads(json.dumps(v)) if isinstance(v, (dict, list)) else v)
+                 for k, v in self._appearance().items() if k not in ("t", "local", "lang")}
             if a.get("bg") and os.path.exists(self._bg_path()):
                 with open(self._bg_path(), "rb") as fh:
                     self._cloud.upload("app/bg_window.jpg", fh.read())
@@ -2714,6 +2871,8 @@ class Bridge:
         return out
 
     def save_phases(self, phases):
+        if not self.can_admin():
+            return {"ok": False, "error": "Officers only."}
         with self._lock:
             clean = []
             for ph in phases or []:

@@ -45,6 +45,13 @@ function ns.LootSearching()
     local _, any = typesOn()
     return ns.LootQ("boss") ~= "" or any
 end
+-- History : joueur (nom Discord ou perso) et types cochés
+function ns.LootHistoryMatch(rec, discord)
+    local q = strlower(ns.LootQ("all"))
+    if q ~= "" and not (strlower(rec.to or ""):find(q, 1, true) or strlower(discord or ""):find(q, 1, true)) then return false end
+    local on, any = typesOn()
+    return not any or on[itemType(rec.id) or ""] == true
+end
 function ns.LootItemMatch(id, name)
     local q = strlower(ns.LootQ("boss"))
     if q ~= "" and not strlower(name or ""):find(q, 1, true) then return false end
@@ -64,8 +71,9 @@ end
 function ns:CreateLootSearch()
     local sub = self.sub
     local e = CreateFrame("EditBox", nil, sub)
-    e:SetSize(220, 22)
-    e:SetPoint("LEFT", sub, "CENTER", 70, 0)
+    -- à gauche de l'engrenage (6 + 28 + 8) ; 230 de large, Type compris
+    e:SetSize(230, 22)
+    e:SetPoint("RIGHT", sub, "RIGHT", -42, 0)
     e:SetAutoFocus(false)
     e:SetFontObject(ChatFontNormal)
     e:SetTextInsets(6, 6, 0, 0)
@@ -88,8 +96,8 @@ function ns:CreateLootSearch()
     e:Hide()
     self.lootsQ = e
     -- types (vue Items) : liste à cocher, plusieurs choix
-    local b = ns.Button(sub, "Type", 86, 22)
-    b:SetPoint("LEFT", e, "RIGHT", 4, 0)
+    local b = ns.Button(sub, "Type", 74, 22)
+    b:SetPoint("RIGHT", e, "LEFT", -4, 0)
     -- petit triangle (le caractère ▾ n'existe pas dans la police du jeu)
     b.label:ClearAllPoints()
     b.label:SetPoint("CENTER", -6, 0)
@@ -106,7 +114,7 @@ function ns:LootTypeList()
         w = CreateFrame("Frame", nil, self.frame)
         w:SetFrameStrata("DIALOG")
         w:SetSize(200, #TYPES * 20 + 34)
-        w:SetPoint("TOPRIGHT", self.lootsTypeBtn, "BOTTOMRIGHT", 0, -4)
+        w:SetPoint("TOPLEFT", self.lootsTypeBtn, "BOTTOMLEFT", 0, -4)
         w:EnableMouse(true)
         ns.Fill(w, { 0.09, 0.094, 0.11 }, 0.97)
         ns.Border(w, C.border)
@@ -164,13 +172,20 @@ function ns:LootSearchUpdate()
     if not e then return end
     local tab = self.lootTab or "all"
     -- Wishlist : recherche d'un joueur (nom Discord) pour les officiers seulement
-    local show = self.db.ui.page == "loots" and (tab == "role" or tab == "boss" or (tab == "wish" and self:MayEdit()))
+    local show = self.db.ui.page == "loots" and (tab ~= "wish" or self:MayEdit())
+    local typ = show and (tab == "boss" or tab == "all")
     e:SetShown(show)
-    b:SetShown(show and tab == "boss")
+    b:SetShown(typ)
+    -- Type à gauche de la recherche, dans ses 230 ; sélecteur de phase à gauche des deux
+    e:SetWidth(typ and 230 - 78 or 230)
+    if self.lootsWheel then
+        self.lootsWheel:ClearAllPoints()
+        self.lootsWheel:SetPoint("RIGHT", self.sub, "RIGHT", show and -(42 + 230 + 12) or -42, 0)
+    end
     if not show then if self.lootTypeWin then self.lootTypeWin:Hide() end return end
     if not e:HasFocus() then e:SetText((ns.lootQ or {})[tab] or "") end
     ns.SetFont(e.ph, 11, 400)
-    e.ph:SetText(L(tab == "role" and "Players: name, name, …" or tab == "wish" and "Discord name" or "Search an item"))
+    e.ph:SetText(L(tab == "role" and "Players: name, name, …" or (tab == "wish" or tab == "all") and "Discord name" or "Search an item"))
     e.ph:SetShown(e:GetText() == "")
     local n = 0
     for _ in pairs(ns.lootTypes or {}) do n = n + 1 end

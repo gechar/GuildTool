@@ -145,6 +145,8 @@ function ns:MergeImport()
     -- archives de wishlist retirées par un officier ; vues de Loots cachées aux membres (réglages de la guilde)
     db.wishArchHideImp = type(imp.wishArchHide) == "table" and imp.wishArchHide or {}
     db.guildFlags = type(imp.guildFlags) == "table" and imp.guildFlags or {}
+    -- Bislist : EP des objets de raid par spé, meilleur set (infobulle, BisTip.lua)
+    db.bisTip = type(imp.bisTip) == "table" and imp.bisTip or {}
     -- images de fond des persos (choisies dans l'appli par leur joueur) : textures media/chars
     db.charImages = type(imp.charImages) == "table" and imp.charImages or {}
     -- réglages par défaut publiés par la guilde : apparence de /two, apparence de /tlc

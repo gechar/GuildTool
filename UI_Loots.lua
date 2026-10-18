@@ -972,6 +972,13 @@ function ns:RefreshLootsPage()
         for _, l in ipairs(self.lootsItems) do l:Hide() end
         return self:RefreshLootsWish()
     end
+    -- History : recherche par joueur et par type d'objet
+    local dn, kept = ns.DiscordNames and ns.DiscordNames() or {}, {}
+    for _, rec in ipairs(list) do
+        local u = rec.to and self:UnitFor(rec.to)
+        if ns.LootHistoryMatch(rec, u and u.tag and dn[u.tag]) then kept[#kept + 1] = rec end
+    end
+    list = kept
     -- colonne des objets : largeur du plus long nom ; colonnes suivantes à la suite
     local m, nameW = self.lootsMeasure, 140
     ns.SetFont(m, 12.5, 700)
@@ -1210,7 +1217,8 @@ function ns:RefreshLootsWish()
         local act = {}
         for _, x in ipairs(self:WishOf(c.name)) do
             local ph = self:WishItemPhase(x.id)
-            if ph and ph < latest then
+            -- seuls les objets obtenus sont archivés (non obtenus : restent dans la liste du perso)
+            if ph and ph < latest and self:WishGot(c.name, x.id) then
                 -- archive retirée par un officier : ne s'affiche plus nulle part
                 if not self:WishArchHidden(c.name, x.id) then
                     if not archived[ph] then archived[ph] = {} phaseList[#phaseList + 1] = ph end

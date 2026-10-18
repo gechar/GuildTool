@@ -1284,3 +1284,52 @@ body.pg-loots.lnosearch .sub .phwheel { right: 44px; }
 /* icônes des onglets : images de l'addon (masque teinté de la couleur du texte), nettes */
 .ptab .ptico.pimg { display: inline-block; width: 14px; height: 14px; flex: none; background: currentColor; stroke: none;
   -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
+
+/* Assigns > Recap : icône de spé (18 px) à gauche du nom, plus de nom de spé */
+.rc { grid-template-columns: 3px 18px minmax(0,1fr) 15px; }
+.rc .spn img { width: 18px; height: 18px; }
+
+/* Loots > Bislist : spés en haut à gauche ; poids des stats | équipement + récap des stats | talents */
+.bis { display: flex; flex-direction: column; gap: 10px; padding: 10px; height: 100%; box-sizing: border-box; overflow: auto; }
+.bisspecs { display: flex; flex-wrap: wrap; gap: 10px; }
+.bisclass { display: flex; gap: 2px; }
+.bisspec { width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); background: rgba(0,0,0,.35); cursor: pointer; border-bottom: 2px solid var(--c); }
+.bisspec img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(.6); opacity: .75; }
+.bisspec:hover img, .bisspec.on img { filter: none; opacity: 1; }
+.bisspec.on { border-color: var(--hl); box-shadow: 0 0 0 1px var(--hl); }
+.bismain { display: grid; grid-template-columns: 220px auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.biseps, .biscenter, .bistal { background: rgba(var(--panel-rgb), .85); padding: 8px 10px; }
+.bish { font-weight: 700; margin-bottom: 6px; }
+.biseplist { display: flex; flex-direction: column; gap: 2px; }
+.bisep { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--mute); }
+.bisep.set { color: var(--text); }
+.bisep input { width: 64px; height: 20px; border: 1px solid var(--border); background: rgba(var(--input-rgb), .92); color: #fff; font: inherit; padding: 0 4px; }
+.biseps textarea { width: 100%; box-sizing: border-box; height: 60px; margin: 8px 0 4px; border: 1px solid var(--border); background: rgba(var(--input-rgb), .92); color: #fff; font: inherit; font-size: 10.5px; resize: vertical; }
+.biscenter { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bissets { display: flex; align-items: center; gap: 4px; }
+.bispaper { display: grid; grid-template-columns: 40px 210px 40px; gap: 3px 12px; }
+.bispaper .pcol { display: flex; flex-direction: column; gap: 3px; }
+.bispaper .pbot { grid-column: 1 / 4; display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
+.bslot { position: relative; width: 40px; height: 40px; box-sizing: border-box; border: 1px solid var(--q); background: #15161a center / cover; }
+.bslot.empty { opacity: .45; }
+body:not(.readonly) .bslot { cursor: pointer; }
+.bslot i { position: absolute; left: 0; right: 0; bottom: 0; font-style: normal; font-size: 9.5px; font-weight: 700; text-align: center; color: #fff; background: rgba(0,0,0,.65); line-height: 12px; }
+.bisrecap { display: flex; flex-direction: column; justify-content: center; gap: 3px; font-size: 11.5px; }
+.bisrecap > div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgba(255,255,255,.05); }
+.bisrecap span { color: var(--mute); }
+.bisrecap small { color: var(--mute); font-weight: 400; }
+.bisrecap .bistot { margin-top: 4px; border: 0; font-size: 13px; }
+.bisrecap .bistot b { color: var(--gold); }
+.bistalh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.bistalh small { color: var(--gold); }
+.bistal .tal.ed { cursor: pointer; }
+.bishelp { font-size: 10.5px; margin-top: 4px; }
+.bispick { position: fixed; z-index: 80; width: 340px; max-height: 420px; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: rgba(23,24,28,.98); border: 1px solid var(--border); }
+.bispick[hidden] { display: none; }
+.bispick .bph { display: flex; justify-content: space-between; align-items: center; }
+.bispick input { height: 24px; border: 1px solid var(--border); background: rgba(var(--input-rgb), .92); color: #fff; font: inherit; padding: 0 6px; }
+.bplist { overflow-y: auto; display: flex; flex-direction: column; }
+.bplist button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.bplist button:hover { background: rgba(var(--hl-rgb), .15); }
+.bplist .bpn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.bplist em { font-style: normal; color: var(--gold); font-size: 11px; }

@@ -59,13 +59,14 @@ const lootTypesOn = () => LOOT_TYPES.map(t => t[0]).filter(k => (UI.lootTypes ||
 function renderLootSearch() {
   const tab = UI.lootTab || "all", box = $("#lootSearch");
   // Wishlist : recherche d'un joueur (nom Discord) pour les officiers seulement
-  box.hidden = UI.page !== "loots" || tab === "all" || (tab === "wish" && !isOfficerUser());
+  box.hidden = UI.page !== "loots" || tab === "bis" || (tab === "wish" && !isOfficerUser());
+  document.body.classList.toggle("lnosearch", box.hidden);
   if (box.hidden) return;
   const inp = $("#lootQ");
-  inp.placeholder = L(tab === "role" ? "Players: name, name, …" : tab === "wish" ? "Discord name" : "Search an item");
+  inp.placeholder = L(tab === "role" ? "Players: name, name, …" : tab === "wish" || tab === "all" ? "Discord name" : "Search an item");
   if (document.activeElement !== inp) inp.value = (UI.lootQ || {})[tab] || "";
   const on = lootTypesOn();
-  $("#lootTypeBtn").hidden = tab !== "boss";
+  $("#lootTypeBtn").hidden = tab !== "boss" && tab !== "all";
   $("#lootTypeBtn").innerHTML = `${L("Type")}${on.length ? ` <b>${on.length}</b>` : ""} ▾`;
   $("#lootTypeBtn").classList.toggle("on", on.length > 0);
   if (!$("#lootTypeList").hidden) fillLootTypes();
@@ -147,9 +148,14 @@ function renderLoots() {
   if ((UI.lootTab || "all") === "role") return renderLootRoles();
   if (UI.lootTab === "boss") return renderLootBoss();
   if (UI.lootTab === "wish") return renderLootWish();
+  if (UI.lootTab === "bis") return renderLootBis();
   const box = $("#page-loots");
-  const list = lootFiltered();
-  ensureItems(list.map(r => r.id).filter(Boolean));
+  // History : recherche par joueur (nom Discord ou perso) et par type d'objet (comme Tables)
+  const q = lootQ().toLowerCase(), types = lootTypesOn();
+  const all = lootFiltered();
+  ensureItems(all.map(r => r.id).filter(Boolean));
+  const list = all.filter(r => (!q || [discordOf(r.to), r.to].some(v => String(v || "").toLowerCase().includes(q)))
+    && (!types.length || (r.id && types.includes(lootItemType(r.id)))));
   const off = canEdit();
   const rows = list.map(r => {
     const it = r.id ? itemInfo(r.id) : { name: r.name };
@@ -622,8 +628,10 @@ function renderLootWish() {
   for (const c of T.chars) {
     const all = wishOf(c.name).map(x => ({ ...x, ph: wishItemPhase(x.id) }));
     all.forEach(x => ids.push(x.id));
-    const act = all.filter(x => x.ph === null || x.ph >= latest);
-    all.filter(x => x.ph !== null && x.ph < latest && !hidden[c.name + "|" + x.id])
+    // seuls les objets obtenus sont archivés (non obtenus : restent dans la liste du perso)
+    const isArch = x => x.ph !== null && x.ph < latest && wishGot(c.name, x.id);
+    const act = all.filter(x => !isArch(x));
+    all.filter(x => isArch(x) && !hidden[c.name + "|" + x.id])
       .forEach(x => { ((archived[x.ph] = archived[x.ph] || {})[c.name] = archived[x.ph][c.name] || []).push(x); });
     // obtenus en bas de la liste
     act.sort((a, b) => wishGot(c.name, a.id) - wishGot(c.name, b.id) || (a.t || 0) - (b.t || 0));

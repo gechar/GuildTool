@@ -1176,6 +1176,37 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     avec un membre non prévu dans ce groupe ; chef / assistant, hors combat) et « Stop » (grouping effacé, rappels
     « Start Grouping » relancés pour les officiers ; message de guilde « V	<moi>	<event> » -> `GroupingStopped`).
 
+- 2026-10-18 : v2.30.0 (compilée, PAS ENCORE PUBLIÉE ; nouveau fichier BisTip.lua : redémarrer le jeu).
+  - History (appli et jeu) : recherche par joueur (nom Discord ou perso) + liste Type (comme Tables) ; barre : la
+    recherche est visible sur toutes les vues sauf Bislist (et Wishlist pour un membre) ; classe `lnosearch` posée
+    par `renderLootSearch`. Jeu : recherche à gauche de l'engrenage (230, Type à sa gauche dans la même largeur),
+    sélecteur de phase à leur gauche (`LootSearchUpdate`), `ns.LootHistoryMatch`.
+  - Assigns > Recap (appli et jeu) : plus de nom de spé ; icône de spé (18 px) à gauche du nom ; groupes de 180 de
+    large au plus (260 avant).
+  - Wishlist : seuls les objets OBTENUS d'une phase passée sont archivés ; non obtenus : restent sous le perso.
+  - Officiers temporaires (droits donnés par un officier) : contenu de l'appli comme un officier, mais pas les
+    réglages de la guilde. `cloud.full_officer` (admin du serveur, ou rôle officier du serveur dans `member.roles`),
+    exe `can_admin()` -> état `canAdmin` ; refus côté exe : `set_guild_flags`, `cloud_rh_key`, `cloud_title`,
+    `cloud_grant`, `publish_appearance`, `save_phases`, droits donnés en jeu (`_process_grants`), liste des membres
+    du jeu (`_game_members`) ; appli : `isOfficer()` de settings.js = officier ET `canAdmin`, éditeur de phases en
+    lecture seule.
+  - « Publish as guild appearance » : 1er clic -> « Confirm » grisé 1,5 s, puis cliquable (annulé au bout de 8 s) ;
+    la publication contient toute l'apparence, réglages propres à chaque onglet compris (`tabs`, copie profonde).
+  - Loots > Bislist (appli, nouveau fichier web/bis.js) : spés en haut à gauche (par classe, + Shockadin = icône
+    Holy Shock) ; à gauche les poids des stats (EP, noms de Pawn : Strength, Ap, HitRating, SpellDamage, Healing,
+    MeleeDps…) saisis ou importés d'une chaîne Pawn (`parsePawn`) ; au milieu la liste des sets (Bis, Bis 2… ; + / ×)
+    puis l'équipement disposé comme dans Members (EP de chaque objet en bas de sa case ; clic = sélecteur des objets
+    connus de cet emplacement triés par EP, nom / n° / lien Wowhead ; clic droit = vider) avec au centre le récap des
+    stats (objets + buffs de raid selon le rôle + talents passifs + conversions de la classe, sans stats de base ni
+    bonus de set ; crit / toucher : mêlée ou sorts selon la spé, l'autre entre parenthèses) et l'EP total ; à droite le
+    calculateur de talents (clic +1, clic droit -1 ; paliers de 5 points, prérequis, 51 points) : talents de la spé
+    par défaut, un set peut avoir les siens (« Own talents for this set »). Stats lues dans l'infobulle Wowhead
+    (`itemStats` ; même parseur en Python : `bis_item_stats`). Données de la guilde : officiers (modif), tous
+    (lecture) ; exe `bis_save` -> `data.json bis["CLASSE:Spé"]`, doc cloud `bis_CLASSE_Spé`, état `bis`.
+    Pas (encore) de vue Bislist dans l'addon.
+  - Infobulle des objets de raid en jeu (BisTip.lua, `TooltipDataProcessor`) : EP de chaque spé de la classe jouée
+    et meilleur set qui contient l'objet ; export `bisTip` (exe `_bis_tip` : objets des tables de loot et des sets).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

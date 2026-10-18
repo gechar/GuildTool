@@ -549,7 +549,7 @@ function setPhase(i) {
 }
 // onglet Loots : vues affichées comme des onglets (même surbrillance que les onglets généraux)
 // History en dernier (comme dans l'addon)
-const LOOT_VIEWS = [["role", "Compare"], ["boss", "Tables"], ["all", "History"], ["wish", "Wishlist"]];
+const LOOT_VIEWS = [["role", "Compare"], ["boss", "Tables"], ["all", "History"], ["wish", "Wishlist"], ["bis", "Bislist"]];
 // réglage de la guilde (officiers) : caché aux membres
 const lootFlag = k => !isOfficerUser() && !!(ST.guildFlags || {})[k];
 const LOOT_VIEW_FLAG = { role: "lootHideCompare", all: "lootHideHistory" };
@@ -628,11 +628,10 @@ function renderTop() {
   // Assigns : plein écran de la carte seulement sur sa page (onglet de boss)
   document.body.classList.toggle("afull", !!UI.aFull && UI.page === "assigns" && UI.aTab > 0);
   // recherche : onglet Loots seulement (vues Player et Items)
-  $("#lootSearch").hidden = UI.page !== "loots" || (UI.lootTab || "all") === "all";
+  $("#lootSearch").hidden = UI.page !== "loots";
   if (UI.page !== "loots") $("#lootTypeList").hidden = true;
   if (UI.page === "loots") renderViewBtns();
   document.body.classList.toggle("pg-loots", UI.page === "loots");
-  document.body.classList.toggle("lnosearch", $("#lootSearch").hidden);
   $("#phaseWheel").classList.toggle("ro", UI.page === "comps" && !ST.isAdmin);
   document.querySelectorAll(".ptab").forEach(b => b.classList.toggle("on", b.dataset.page === UI.page));
   // nom de la guilde (serveur Discord choisi, renommable par un officier)

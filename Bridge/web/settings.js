@@ -119,13 +119,14 @@ $("#setTabs").addEventListener("click", e => {
 
 // ---------- Admin : guilde (nom affiché, rôle officier, officiers ajoutés à la main) et clé Raid-Helper
 const inGuild = () => !!(ST.cloud && ST.cloud.logged && ST.cloud.guild);
-const isOfficer = () => !!(ST.cloud && ST.cloud.member && ST.cloud.member.officer);
+// officier temporaire (droits donnés par un officier) : contenu de l'appli, pas les réglages de la guilde
+const isOfficer = () => !!(ST.cloud && ST.cloud.member && ST.cloud.member.officer) && ST.canAdmin !== false;
 let guildRoles = null, guildMembers = null, grantDraft = false;
 
 function renderGuildAdmin() {
   const box = $("#guildAdmin");
   if (!inGuild()) { box.innerHTML = ""; return; }
-  const c = ST.cloud, g = c.guild, m = c.member || {};
+  const c = ST.cloud, g = c.guild, m = { ...(c.member || {}), officer: isOfficer() };
   let h = `<div class="sec">${L("Guild")}</div>
     <label class="sfield" data-help="Name shown at the top left of the window (exe and addon).">${L("Displayed name")}
       <span class="bgrow"><input id="guildTitleIn" value="${esc(g.title || g.name || "")}"${m.officer ? "" : " disabled"}>${m.officer ? `<button class="btn small" id="guildTitleSave">${L("Save")}</button>` : ""}</span></label>`;
@@ -300,11 +301,26 @@ function renderGuildLook() {
   box.innerHTML = `<div class="sec">${L("Guild appearance")}</div>
     <p class="help">${L(local ? "This PC uses its own appearance." : "This PC follows the guild appearance.")}</p>
     <div class="bgrow">${local ? `<button class="btn small" id="useGuildLook" data-help="Drop the settings of this PC and follow the guild appearance (background included).">${L("Use guild appearance")}</button>` : ""}
-    ${isOfficer() ? `<button class="btn small" id="publishLook" data-help="Your current appearance and background become the default of every member who did not change theirs.">${L("Publish as guild appearance")}</button>` : ""}</div>`;
+    ${isOfficer() ? `<button class="btn small" id="publishLook" data-help="Your current appearance and background (the settings of each tab included) become the default of every member who did not change theirs.">${L("Publish as guild appearance")}</button>` : ""}</div>`;
 }
+// publication : 1er clic -> « Confirm », cliquable après 1,5 s ; annulée au bout de 8 s
+let publishArm = null;
 $("#guildLook").addEventListener("click", async e => {
   if (e.target.closest("#useGuildLook")) { ST.appearance = await api().use_guild_appearance(); await reload(); return; }
-  if (e.target.closest("#publishLook")) {
+  const pb = e.target.closest("#publishLook");
+  if (pb) {
+    if (!publishArm) {
+      pb.textContent = L("Confirm");
+      pb.disabled = true;
+      pb.classList.add("confirm");
+      publishArm = { ready: false, t1: setTimeout(() => { pb.disabled = false; publishArm.ready = true; }, 1500),
+        t2: setTimeout(() => { publishArm = null; renderGuildLook(); }, 8000) };
+      return;
+    }
+    if (!publishArm.ready) return;
+    clearTimeout(publishArm.t2);
+    publishArm = null;
+    renderGuildLook();
     const r = await api().publish_appearance();
     toast(r.ok ? L("Guild appearance published.") : r.error, !r.ok);
   }
@@ -761,7 +777,7 @@ async function savePhases(next, label, noUndo) {
 }
 function renderPhaseEditor() {
   // phases et raids : officiers seulement quand on est connecté à une guilde
-  const ro = ST.canEdit === false;
+  const ro = ST.canEdit === false || ST.canAdmin === false;
   $("#phasesRO").hidden = !ro;
   $("#phaseEd").hidden = ro;
   $("#fadeBtn").disabled = ro;

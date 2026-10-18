@@ -414,14 +414,14 @@ function recapHtml(comp) {
       if (!name) { rows += `<div class="rc empty">${L("Empty")}</div>`; continue; }
       const u = compUnit(comp, name);
       if (roles[u.role] !== undefined) roles[u.role]++;
-      rows += `<div class="rc" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span><span class="nm">${nameHtml(u.display)}</span>
-        <span class="ro">${u.role ? `<img src="${ROLE_ICON[u.role]}" alt="" title="${esc(L(u.role))}">` : ""}</span>
-        <span class="spn">${specImg(u)}<span>${esc(plainSpec(u.spec))}</span></span></div>`;
+      // icône de spé à gauche du nom (plus de nom de spé : cadres de groupe plus étroits)
+      rows += `<div class="rc" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span><span class="spn" title="${esc(plainSpec(u.spec || ""))}">${specImg(u)}</span><span class="nm">${nameHtml(u.display)}</span>
+        <span class="ro">${u.role ? `<img src="${ROLE_ICON[u.role]}" alt="" title="${esc(L(u.role))}">` : ""}</span></div>`;
     }
     html += `<div class="rgrp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span></div>${rows}</div>`;
   }
   const tot = ROLE_ORDER.map(ro => `<span title="${esc(L(ro))}"><img src="${ROLE_ICON[ro]}" alt="">${roles[ro]}</span>`).join("");
-  return `<div class="recap"><div class="rtot">${tot}</div><div class="rgrid" style="grid-template-columns:repeat(${r.size >= 40 ? 4 : 2}, minmax(0, 260px))">${html}</div></div>`;
+  return `<div class="recap"><div class="rtot">${tot}</div><div class="rgrid" style="grid-template-columns:repeat(${r.size >= 40 ? 4 : 2}, minmax(0, 180px))">${html}</div></div>`;
 }
 
 function bossHtml(comp, p, tab) {
