@@ -1207,6 +1207,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Infobulle des objets de raid en jeu (BisTip.lua, `TooltipDataProcessor`) : EP de chaque spé de la classe jouée
     et meilleur set qui contient l'objet ; export `bisTip` (exe `_bis_tip` : objets des tables de loot et des sets).
 
+- 2026-10-18 : v2.30.1 (compilée, PAS ENCORE PUBLIÉE).
+  - Loots (appli) : la roulette de phase est remplacée par les boutons du détail des persos (Members, assiduité :
+    « PHASE » + 5 boutons autour de la phase choisie, « All » après la dernière, molette) juste à droite du lockout
+    (`#lootPhSel`, `renderLootPhSel`) ; la roulette ne sert plus qu'à Raid Comps ; onglets de vue décalés à droite
+    (`body.pg-loots .sub .vbtns`).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

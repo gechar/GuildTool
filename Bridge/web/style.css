@@ -1333,3 +1333,9 @@ body:not(.readonly) .bslot { cursor: pointer; }
 .bplist button:hover { background: rgba(var(--hl-rgb), .15); }
 .bplist .bpn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .bplist em { font-style: normal; color: var(--gold); font-size: 11px; }
+
+/* Loots : sélecteur de phase (style du détail des persos) à droite du lockout */
+.sub .lphsel { margin: 0 0 0 6px; flex-wrap: nowrap; }
+.sub .lphsel[hidden] { display: none; }
+/* onglets de vue décalés : le sélecteur de phase est à droite du lockout */
+body.pg-loots .sub .vbtns { left: max(calc(25% + 190px), 590px); }

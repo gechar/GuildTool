@@ -558,6 +558,18 @@ function renderViewBtns() {
   const tab = UI.lootTab || "all";
   $("#viewBtns").innerHTML = lootViews().map(([k, l]) => `<button class="ltab${tab === k ? " on" : ""}" data-ltab="${k}">${L(l)}</button>`).join("");
 }
+// Loots : boutons de phase (comme l'assiduité du détail des persos) : jusqu'à 2 de chaque côté, « All » après la dernière
+function renderLootPhSel() {
+  const cur = lootPhaseIdx();
+  let ph = `<span>${L("Phase")}</span>`;
+  for (let d = -2; d <= 2; d++) {
+    const i = cur + d;
+    ph += i >= 0 && i <= PHASES.length ? `<button class="aphb${i === cur ? " on" : ""}" data-lootph="${i}">${i === PHASES.length ? L("All") : i + 1}</button>` : '<span class="aphb ph0"></span>';
+  }
+  $("#lootPhSel").innerHTML = ph;
+}
+$("#lootPhSel").addEventListener("click", e => { const b = e.target.closest("[data-lootph]"); if (b) setPhase(+b.dataset.lootph); });
+$("#lootPhSel").addEventListener("wheel", e => { e.preventDefault(); setPhase(lootPhaseIdx() + (e.deltaY < 0 ? -1 : 1)); }, { passive: false });
 $("#phaseWheel").addEventListener("wheel", e => { e.preventDefault(); setPhase((UI.page === "loots" ? lootPhaseIdx() : UI.phase) + (e.deltaY < 0 ? -1 : 1)); }, { passive: false });
 
 const HL = { a: "#6f7cff", b: "#3fc7eb", grad: false, timer: null };
@@ -623,7 +635,10 @@ function renderTop() {
   if (!lootViews().some(([k]) => k === (UI.lootTab || "all"))) UI.lootTab = "boss";
   renderPhaseWheel();
   // sélecteur de phase : barre de Raid Comps seulement ; modifiable par les admins
-  $("#phaseWheel").hidden = UI.page !== "comps" && UI.page !== "loots";
+  $("#phaseWheel").hidden = UI.page !== "comps";
+  // Loots : sélecteur de phase comme le détail des persos (Members), à droite du lockout
+  $("#lootPhSel").hidden = UI.page !== "loots";
+  if (UI.page === "loots") renderLootPhSel();
   $("#viewBtns").hidden = UI.page !== "loots";
   // Assigns : plein écran de la carte seulement sur sa page (onglet de boss)
   document.body.classList.toggle("afull", !!UI.aFull && UI.page === "assigns" && UI.aTab > 0);
