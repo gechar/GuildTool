@@ -1286,6 +1286,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     (`X.dealerWishFill`, base `wishlistsImp`, message « WR », réaction marquée `w`). Chaque joueur (fenêtre ouverte ou
     non : `X.autoWish` sur « O » / « WR » / « ST ») remplace une réaction `w` par son roll de wishlist (ou « none » si
     l'objet n'y est plus) : corrige une base pas synchronisée.
+  - /tlc trade : strate DIALOG (devant /tlc, HIGH), ouverte toute seule à chaque attribution (`LootTradeShow`).
+  - /tlc : noms des persos en « Prénom I. » (initiale du 2e nom : `shortName`, `ns.SetName(..., true)`) dans les
+    réactions, porteur, gagnants, liste du Loot Dealer et /tlc trade (annonces du chat et historique : nom complet).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

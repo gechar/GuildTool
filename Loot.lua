@@ -120,6 +120,12 @@ local function ownsGroup(key)
 end
 local function first(n) return n and (n:match("^(%S+)") or n) or "" end
 local function short(sender) return first(((sender or ""):gsub("%-.*$", ""))) end
+-- nom affiché dans /tlc : prénom + initiale du 2e nom (« Pexing T. »)
+local function shortName(n)
+    local a, rest = tostring(n or ""):match("^(%S+)%s+(.+)$")
+    if not a then return tostring(n or "") end
+    return a .. " " .. (rest:match("^[\1-\127\194-\244][\128-\191]*") or rest:sub(1, 1)) .. "."
+end
 -- officier / GM : liste de l'exe (officiers et droits temporaires) ; sans liste, rang de guilde (0 = GM, 1 = officier)
 local function iAmOfficer()
     if ns:IsOfficer(me()) or (IsGuildLeader and IsGuildLeader()) then return true end
@@ -920,7 +926,7 @@ function ns:LootAttrib(key, player, kind)
     if ch then SendChatMessage(("%s -> %s%s"):format(it.link or it.name or "?", player, r and KIND_LABEL[r.k] and (" (" .. KIND_LABEL[r.k] .. ")") or ""), ch) end
     lastSig = nil
     self:LootScan()
-    if not it.vendor then self:LootTrade(it.key) end
+    if not it.vendor then self:LootTrade(it.key) self:LootTradeShow() end
 end
 -- échange : ouvre la fenêtre de trade avec le joueur ; l'objet y est déposé dès qu'elle s'ouvre
 function ns:LootTrade(key)
@@ -1790,7 +1796,9 @@ function ns:LootRefresh()
         ns.SetFont(r.owner, 10, 400)
         -- attribués parmi plusieurs exemplaires : noms à la suite
         local partial = #e.winners > 0 and e.free > 0
-        r.owner:SetText(partial and ("→ " .. table.concat(e.winners, ", ")) or (it.owner ~= me() and it.owner or ""))
+        local wn = {}
+        for wi, n in ipairs(e.winners) do wn[wi] = shortName(n) end
+        r.owner:SetText(partial and ("→ " .. table.concat(wn, ", ")) or (it.owner ~= me() and shortName(it.owner) or ""))
         local attributed = e.free == 0
         r.attributed = attributed
         if attributed and lc.histWin and lc.histWin:IsShown() and lc.histKey == it.key then lc.histWin:Hide() end
@@ -1803,7 +1811,7 @@ function ns:LootRefresh()
         ns.SetFont(r.state, 10.5, 500)
         if attributed then
             local wc = ns.ClassColor((classOf(e.winners[1])))
-            r.winner:SetText(table.concat(e.winners, ", "))
+            r.winner:SetText(table.concat(wn, ", "))
             r.winner:SetTextColor(wc[1], wc[2], wc[3])
             r.state:SetText(L(not e.pending and "traded" or (ownsGroup(it.key) and "click to trade" or "not traded yet")))
         else
@@ -1921,7 +1929,7 @@ function ns:LootRefresh()
                 b.name:ClearAllPoints()
                 b.name:SetPoint("LEFT", x0, 0)
                 local note = rx.note or ""
-                ns.SetName(b.name, p, CW - 6 - x0 - rx0 - (#note > 0 and 18 or 2))
+                ns.SetName(b.name, p, CW - 6 - x0 - rx0 - (#note > 0 and 18 or 2), true)
                 b.name:SetTextColor(cc[1], cc[2], cc[3])
                 -- note de 2 caractères au plus affichée, sinon icône (survol)
                 ns.SetFont(b.note, 10 * FK, 400)
@@ -2054,7 +2062,7 @@ function ns:LootHeldList(y)
         r.name:SetTextColor(qc.r, qc.g, qc.b)
         local cc = ns.ClassColor((classOf(it.owner)))
         ns.SetFont(r.who, 11, 600)
-        r.who:SetText(first(it.owner))
+        r.who:SetText(shortName(it.owner))
         r.who:SetTextColor(cc[1], cc[2], cc[3])
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 6, -y)
@@ -2689,7 +2697,8 @@ function ns:LootTradeWindow()
         w = CreateFrame("Frame", "GuildToolLootTrades", UIParent)
         w:SetSize(456, 100)
         w:SetPoint("CENTER", 0, 140)
-        w:SetFrameStrata("HIGH")
+        -- devant /tlc (strate HIGH) : sinon cachée derrière quand elle s'ouvre
+        w:SetFrameStrata("DIALOG")
         w:SetToplevel(true)
         w:SetClampedToScreen(true)
         w:EnableMouse(true)
@@ -2799,7 +2808,7 @@ function ns:LootTradeFill()
         r.name:SetTextColor(qc.r, qc.g, qc.b)
         local cc = ns.ClassColor((classOf(r.target)))
         ns.SetFont(r.to, 11.5, 700)
-        r.to:SetText((incoming and "← " or "→ ") .. truncChars(first(r.target), 26) .. ((it.give and not it.attrib and not incoming) and " |cff9a9aa2(Loot Dealer)|r" or ""))
+        r.to:SetText((incoming and "← " or "→ ") .. truncChars(shortName(r.target), 26) .. ((it.give and not it.attrib and not incoming) and " |cff9a9aa2(Loot Dealer)|r" or ""))
         r.to:SetTextColor(cc[1], cc[2], cc[3])
         r:Show()
     end
