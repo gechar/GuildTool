@@ -1363,6 +1363,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Appli, Tables : lettres « verre » réalignées une fois l'animation d'un raid finie (`placeCrop` au transitionend).
   - Jeu, Tables : phase choisie (« Phase 1 » / « All Raids ») en grand (40) en bas à droite de la fenêtre, sur la page
     Loots (`self.lootPhaseMark`) ; triangle des raids blanc translucide, taille suivant le texte.
+  - Jeu, Tables : nom / taille / triangle des raids en blanc très translucide (alpha .42, ombre fine) pour approcher les
+    lettres « verre » de l'appli (le jeu ne peut pas remplir un texte d'une image) ; nom accroché au triangle, écart qui
+    grandit avec lui (raid replié : texte plus collé au triangle).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

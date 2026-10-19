@@ -1159,21 +1159,23 @@ function ns:RefreshLootsBoss(list)
             local rb = self.lootsBars[st.nb]
             rb.raidKey = raid.key
             -- nom et taille en grandes lettres claires translucides (lettres « verre » de l'appli) ; repliée : deux fois plus
+            -- lettres « verre » de l'appli (le jeu ne remplit pas un texte d'image) : claires et très translucides (l'image
+            -- du raid se voit à travers), ombre fine ; triangle pareil ; texte accroché au triangle (écart qui grandit avec lui)
             local k = 1 + math.max(0, math.min(1, shut))
+            rb.tri:SetSize(12 * k, 12 * k)
+            rb.tri:SetVertexColor(1, 1, 1, 0.42)
             ns.SetFont(rb.label, 26 * k, 700)
             rb.label:SetText(raid.name)
-            rb.label:SetTextColor(1, 1, 1, 0.78)
-            rb.label:SetShadowColor(0, 0, 0, 0.9)
-            rb.label:SetShadowOffset(1, -1)
+            rb.label:ClearAllPoints()
+            rb.label:SetPoint("LEFT", rb.tri, "RIGHT", 7 * k, 0)
             ns.SetFont(rb.num, 26 * k, 700)   -- même taille que le nom
             rb.num:SetText(raid.size or "")
-            rb.num:SetTextColor(1, 1, 1, 0.78)
-            rb.num:SetShadowColor(0, 0, 0, 0.9)
-            rb.num:SetShadowOffset(1, -1)
             rb.num:Show()
-            -- triangle : même style que le nom (blanc translucide), sa taille suit celle du texte
-            rb.tri:SetSize(12 * k, 12 * k)
-            rb.tri:SetVertexColor(1, 1, 1, 0.78)
+            for _, fs in ipairs({ rb.label, rb.num }) do
+                fs:SetTextColor(1, 1, 1, 0.42)
+                fs:SetShadowColor(0, 0, 0, 0.55)
+                fs:SetShadowOffset(1, -1)
+            end
             if raid.bg then
                 local cr = type(raid.bar) == "table" and raid.bar or {}
                 local al, bl = cr.a or 1, cr.b or 0
