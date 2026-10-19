@@ -506,20 +506,18 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 /* Loots > Tables, style de Craft : barre du raid (image du raid recadrée) = métier ; boss = bouton dans la marge, aussi
    haut que sa liste, sa bannière en fond (cadrage calculé : placeCrop) ; replié : une ligne « N items » */
 .lbosses > * { flex: none; }   /* liste longue : les barres ne s'aplatissent pas (elles défilent) */
-.lbosses .cfprof.lraidb { position: relative; height: 34px; margin-top: 6px; overflow: hidden; transition: height .28s ease; }
+.lbosses .cfprof.lraidb { position: relative; height: 34px; margin-top: 6px; overflow: hidden; }
 /* image recadrée dans un calque (opacité / flou de l'outil de recadrage) ; suit la hauteur pendant l'animation */
-.cimgbg { position: absolute; inset: 0; pointer-events: none; background-repeat: no-repeat;
-  transition: background-size .28s ease, background-position .28s ease; }
-.lbbtn .cimgbg { transition: none; }
+.cimgbg { position: absolute; inset: 0; pointer-events: none; background-repeat: no-repeat; }
 /* raid déplié : nom en grandes lettres « verre » (image floutée dans les lettres, comme la tuile « New raid ») */
 .lbosses .lraidb .glass { line-height: 1; color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text;
-  background-repeat: no-repeat; filter: drop-shadow(0 0 .8px rgba(0,0,0,.7)) drop-shadow(0 0 2.5px rgba(0,0,0,.45));
-  transition: font-size .28s ease, background-size .28s ease, background-position .28s ease; }
-.lraidb .lrn2.glass { font-size: 26px; }
-.lraidb .lrs.glass { font-size: 20px; font-weight: 800; }
-/* raid replié (barre haute) : lettres deux fois plus grandes */
-.lraidb:not(.open) .lrn2.glass { font-size: 52px; }
-.lraidb:not(.open) .lrs.glass { font-size: 40px; }
+  background-repeat: no-repeat; filter: drop-shadow(0 0 .8px rgba(0,0,0,.7)) drop-shadow(0 0 2.5px rgba(0,0,0,.45)); }
+/* nom et taille : même taille, même ligne de base ; raid replié (barre haute) : deux fois plus grands */
+.lbosses .cfprof.lraidb { align-items: center; }
+.lraidb .lrn2, .lraidb .lrs { align-self: center; }
+.lraidb .lrn2.glass, .lraidb .lrs.glass { font-size: 26px; font-weight: 700; }
+.lraidb .lrs.glass { margin-left: 4px; }
+.lraidb:not(.open) .lrn2.glass, .lraidb:not(.open) .lrs.glass { font-size: 52px; }
 /* boss d'un raid qui vient de s'ouvrir : en fondu */
 .lbcats.lbin { animation: lbin .3s ease both; }
 @keyframes lbin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
@@ -533,7 +531,10 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lraidb .lrs { color: #d6d8de; font-size: 11px; font-weight: 600; text-shadow: 0 1px 2px #000; }
 .lraidb em { color: #d6d8de; text-shadow: 0 1px 2px #000; }
 .lbcats { display: flex; flex-direction: column; }
-.lbblock { display: grid; grid-template-columns: 151px minmax(0, 1fr); margin: 3px 0 5px; }   /* 22 + bouton 127 + 2 */
+.lbblock { position: relative; display: grid; grid-template-columns: 151px minmax(0, 1fr); margin: 7px 0 7px; }
+/* entre deux boss : fine ligne qui s'efface sur les bords */
+.lbblock + .lbblock::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.16) 18%, rgba(255,255,255,.16) 82%, transparent); }   /* 22 + bouton 127 + 2 */
 .lbgut { position: relative; min-height: 29.4px; }
 .lbbtn { position: absolute; left: 22px; width: 127px; top: 0; bottom: 0; display: flex; align-items: flex-start; gap: 5px; padding: 6px 6px;
   font: inherit; text-align: left; color: var(--gold); cursor: pointer; overflow: hidden; background-repeat: no-repeat;

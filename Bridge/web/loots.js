@@ -521,8 +521,9 @@ function animateRaidBars(box, oldH) {
     // hauteur d'arrivée d'après l'état (un rendu en pleine animation mesurerait une hauteur intermédiaire)
     const from = oldH[el.dataset.lraid], to = el.classList.contains("open") ? 34 : RAID_BAR_H, w = el.clientWidth;
     if (!from || from === to) return;
+    // transitions posées seulement le temps de l'animation (sinon chaque nouveau rendu ferait glisser l'image)
     const layers = [el, ...el.querySelectorAll(".cimgbg, .glass")];
-    layers.forEach(x => { x.style.transition = "none"; });
+    const TR = "height .28s ease, font-size .28s ease, background-size .28s ease, background-position .28s ease";
     el.style.height = from + "px";
     placeCrop(el, w, from);
     void el.offsetHeight;
@@ -530,13 +531,14 @@ function animateRaidBars(box, oldH) {
     const big = to < from;
     el.querySelectorAll(".glass").forEach(g => { g.style.fontSize = parseFloat(getComputedStyle(g).fontSize) * (big ? 2 : 0.5) + "px"; });
     void el.offsetHeight;
-    layers.forEach(x => { x.style.transition = ""; });
+    layers.forEach(x => { x.style.transition = TR; });
     el.style.height = to + "px";
     el.querySelectorAll(".glass").forEach(g => { g.style.fontSize = ""; });
     placeCrop(el, w, to);
     el.addEventListener("transitionend", function done(e) {
       if (e.target !== el || e.propertyName !== "height") return;
       el.style.height = "";
+      layers.forEach(x => { x.style.transition = ""; });
       el.removeEventListener("transitionend", done);
     });
     if (to > from) return;

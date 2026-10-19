@@ -1136,7 +1136,8 @@ function ns:RefreshLootsBoss(list)
     end
     -- style de l'appli (Craft) : barre du raid avec son image recadrée (4 fois plus haute repliée), boss = bouton dans la
     -- marge aussi haut que sa liste, avec sa bannière ; replié : une ligne « N items »
-    local shownRaids, nbb, nsh = 0, 0, 0
+    local shownRaids, nbb, nsh, nsep = 0, 0, 0, 0
+    self.lootsSeps = self.lootsSeps or {}
     self.lootsBossBtns, self.lootsShuts, self.lootRaidBosses = self.lootsBossBtns or {}, self.lootsShuts or {}, {}
     for _, raid in ipairs(raids) do
         local bosses = data[raid.key] or {}
@@ -1164,7 +1165,7 @@ function ns:RefreshLootsBoss(list)
             rb.label:SetTextColor(1, 1, 1, 0.78)
             rb.label:SetShadowColor(0, 0, 0, 0.9)
             rb.label:SetShadowOffset(1, -1)
-            ns.SetFont(rb.num, 20 * k, 700)
+            ns.SetFont(rb.num, 26 * k, 700)   -- même taille que le nom
             rb.num:SetText(raid.size or "")
             rb.num:SetTextColor(1, 1, 1, 0.78)
             rb.num:SetShadowColor(0, 0, 0, 0.9)
@@ -1188,8 +1189,29 @@ function ns:RefreshLootsBoss(list)
                 rb.count:SetTextColor(0.84, 0.85, 0.87)
             end
             if ro then
-                for _, x in ipairs(list2) do
+                for bi, x in ipairs(list2) do
                     local bo, okey = x.bo, raid.key .. "|" .. x.bo.name
+                    -- entre deux boss : écart et fine ligne qui s'efface sur les bords (deux dégradés)
+                    if bi > 1 then
+                        nsep = nsep + 1
+                        local sp = self.lootsSeps[nsep]
+                        if not sp then
+                            sp = CreateFrame("Frame", nil, sf.child)
+                            sp:SetHeight(1)
+                            sp.l, sp.r = sp:CreateTexture(nil, "ARTWORK"), sp:CreateTexture(nil, "ARTWORK")
+                            sp.l:SetPoint("TOPLEFT") sp.l:SetPoint("BOTTOMRIGHT", sp, "BOTTOM")
+                            sp.r:SetPoint("TOPRIGHT") sp.r:SetPoint("BOTTOMLEFT", sp, "BOTTOM")
+                            for _, t in ipairs({ sp.l, sp.r }) do t:SetColorTexture(1, 1, 1, 1) end
+                            sp.l:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.16))
+                            sp.r:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0.16), CreateColor(1, 1, 1, 0))
+                            self.lootsSeps[nsep] = sp
+                        end
+                        sp:ClearAllPoints()
+                        sp:SetPoint("TOPLEFT", 0, -(st.y + 2))
+                        sp:SetWidth(st.w)
+                        sp:Show()
+                        st.y = st.y + 6
+                    end
                     local top, bopen = st.y, open[okey]
                     if bopen then self:LootBossItems(x.ids, receivers, st, raid.key, bo.name, ROWS_X)
                     else
@@ -1254,6 +1276,7 @@ function ns:RefreshLootsBoss(list)
         end
     end
     for i = nbb + 1, #self.lootsBossBtns do self.lootsBossBtns[i]:Hide() end
+    for i = nsep + 1, #self.lootsSeps do self.lootsSeps[i]:Hide() end
     for i = nsh + 1, #self.lootsShuts do self.lootsShuts[i]:Hide() end
     for i = st.nb + 1, #self.lootsBars do self.lootsBars[i]:Hide() end
     for i = st.ni + 1, #self.lootsItems do self.lootsItems[i]:Hide() end
@@ -1371,6 +1394,7 @@ function ns:RefreshLootsPage()
     end
     for _, b in ipairs(self.lootsBossBtns or {}) do b:Hide() end
     for _, t in ipairs(self.lootsShuts or {}) do t:Hide() end
+    for _, t in ipairs(self.lootsSeps or {}) do t:Hide() end
     if self.bossAddRowF then self.bossAddRowF:Hide() end
     local list = self:LootFiltered()
     self.lootsWheel:Update()

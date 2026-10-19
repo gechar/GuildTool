@@ -1345,6 +1345,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     (26 / 20, deux fois plus repliée) ; dépliage / repliage animé (`ns:LootAnimStart`, `ns:LootRaidBarH` : hauteur
     et taille du texte, page redessinée à chaque image pendant 0,28 s) ; opacité (`a`) et flou (`b`) du recadrage :
     image nette à a x (1 - b) + version floutée (`<bg>_blur`, bannières : `<id>_blur.tga` faite par l'exe) à a x b.
+  - Appli : transitions de l'image / des lettres posées seulement pendant l'animation d'un raid (`animateRaidBars`),
+    sinon chaque nouveau rendu faisait glisser l'image (aller-retour haut-bas à chaque clic). Taille du raid (10 / 20
+    / 40) à la taille du nom (26 / 52 px), centrée. Appli et jeu : écart entre les boss et fine ligne qui s'efface sur
+    les bords (`.lbblock + .lbblock::before` ; jeu : `self.lootsSeps`, deux dégradés).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
