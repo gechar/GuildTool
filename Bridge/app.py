@@ -330,6 +330,10 @@ def _crop_rect(v):
         return None
     try:
         r = {k: max(0.0, min(1.0, round(float(v[k]), 5))) for k in ("x", "y", "w", "h")}
+        # opacité (a) et flou (b) de l'image, réglés dans l'outil de recadrage (0-1)
+        for k in ("a", "b"):
+            if v.get(k) is not None:
+                r[k] = max(0.0, min(1.0, round(float(v[k]), 3)))
     except (KeyError, TypeError, ValueError):
         return None
     return r if r["w"] > 0 and r["h"] > 0 else None

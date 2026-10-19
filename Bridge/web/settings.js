@@ -692,7 +692,12 @@ $("#hooks").addEventListener("click", e => {
 
 // ------------------------------------------------------------------ recadrage (fond, raids, cartes et icônes d'assigns)
 let crop = null, cropDone = null;
-function openCrop(res, title, help, onSave, round, init) {
+// fx : curseurs Opacity / Blurred (image d'une barre de raid, bannière d'un boss), valeurs de départ dans init (a, b)
+function openCrop(res, title, help, onSave, round, init, fx) {
+  $("#cropFx").hidden = !fx;
+  $("#cropA").value = Math.round(((init && init.a) ?? 1) * 100);
+  $("#cropB").value = Math.round(((init && init.b) ?? 0) * 100);
+  cropFxPreview();
   $("#cropTitle").textContent = L(title);
   $("#cropHelp").textContent = L("Drag the frame to choose the visible part of the image, drag its corner or use the wheel to resize it.") + " " + L(help);
   $("#cropRect").classList.toggle("round", !!round);
@@ -712,6 +717,16 @@ function openCrop(res, title, help, onSave, round, init) {
   img.src = res.url;
   $("#cropModal").hidden = false;
 }
+// aperçu de l'opacité et du flou sur l'image de l'outil
+function cropFxPreview() {
+  const on = !$("#cropFx").hidden, a = $("#cropA").value, b = $("#cropB").value;
+  $("#cropAv").textContent = a + "%";
+  $("#cropBv").textContent = b + "%";
+  $("#cropImg").style.opacity = on ? a / 100 : "";
+  $("#cropImg").style.filter = on && +b ? `blur(${(b / 10).toFixed(1)}px)` : "";
+}
+$("#cropA").addEventListener("input", cropFxPreview);
+$("#cropB").addEventListener("input", cropFxPreview);
 function drawCrop() {
   Object.assign($("#cropRect").style, { left: crop.x + "px", top: crop.y + "px", width: crop.w + "px", height: crop.h + "px" });
 }
@@ -747,7 +762,9 @@ $("#cropBox").addEventListener("wheel", e => {
   drawCrop();
 }, { passive: false });
 $("#cropSave").addEventListener("click", async () => {
-  const ok = await cropDone({ x: crop.x / crop.W, y: crop.y / crop.H, w: crop.w / crop.W, h: crop.h / crop.H });
+  const rect = { x: crop.x / crop.W, y: crop.y / crop.H, w: crop.w / crop.W, h: crop.h / crop.H };
+  if (!$("#cropFx").hidden) Object.assign(rect, { a: $("#cropA").value / 100, b: $("#cropB").value / 100 });
+  const ok = await cropDone(rect);
   if (ok !== false) $("#cropModal").hidden = true;
 });
 
@@ -856,7 +873,7 @@ function editBosses(fn, label) {
 function cropOn(url, ratio, title, help, init) {
   return new Promise(resolve => {
     let done = false;
-    openCrop({ url, ratio }, title, help, rect => { done = true; resolve(rect); return true; }, false, init);
+    openCrop({ url, ratio }, title, help, rect => { done = true; resolve(rect); return true; }, false, init, true);
     const obs = new MutationObserver(() => { if ($("#cropModal").hidden) { obs.disconnect(); if (!done) resolve(null); } });
     obs.observe($("#cropModal"), { attributes: true, attributeFilter: ["hidden"] });
   });

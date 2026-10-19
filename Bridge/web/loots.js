@@ -441,7 +441,8 @@ function lootRunTip(list) {
 // Tables : même style que Craft. Barre du raid (image du raid recadrée, Settings > Phases & Raids) = métier ; boss =
 // bouton dans la marge, aussi haut que sa liste de loots, avec sa bannière (cadrage du bouton fermé, agrandi en hauteur
 // une fois déplié : placeCrop) ; clic droit sur un raid = tous ses boss dépliés / repliés
-const BOSS_BTN_W = 190, BOSS_BTN_H = 44, RAID_BAR_H = 136, RAID_BAR_RATIO = 8;
+// boutons des boss 33 % plus petits (127 x 29,4 : même format que 190 x 44, donc mêmes cadrages)
+const BOSS_BTN_W = 127, BOSS_BTN_H = 29.4, RAID_BAR_H = 136, RAID_BAR_RATIO = 8;
 let lootRaidBosses = {};
 function renderLootBoss() {
   const box = $("#page-loots"), list = lootFiltered(), data = bossLootData(list), recv = {};
@@ -486,15 +487,16 @@ function renderLootBoss() {
     if (searching && !shown.length) continue;
     lootRaidBosses[raid.key] = shown.map(x => raid.key + "|" + x.b.name);
     const total = shown.reduce((n, x) => n + x.items.length, 0);
-    const open = isOpen(raid.key), bg = raidBgUrl(raid);
-    html += `<div class="cfprof lraidb${open ? " open" : ""}" data-lopen="${esc(raid.key)}" data-lraid="${esc(raid.key)}"${bg ? ` data-cimg="${esc(bg)}" data-crop="${cropAttr(raid.bar)}"` : ""}
-      data-help="Right-click: expand / collapse all its bosses"><span class="car"></span><span class="lrn2">${esc(raid.name)}</span><span class="lrs">${raid.size}</span><em>${L("{0} items", total)}</em></div>`;
+    const open = isOpen(raid.key), bg = raidBgUrl(raid), blur = bg && raidBlurUrl(raid);
+    // déplié : nom en grandes lettres « verre » (comme la tuile « New raid » des compos)
+    html += `<div class="cfprof lraidb${open ? " open" : ""}" data-lopen="${esc(raid.key)}" data-lraid="${esc(raid.key)}"${bg ? ` data-cimg="${esc(bg)}" data-crop="${cropAttr(raid.bar)}"` : ""}${blur && open ? ` data-cblur="${esc(blur)}"` : ""}
+      data-help="Right-click: expand / collapse all its bosses"><span class="cimgbg"></span><span class="car"></span><span class="lrn2${open && blur ? " glass" : ""}">${esc(raid.name)}</span><span class="lrs">${raid.size}</span><em>${L("{0} items", total)}</em></div>`;
     if (!open) continue;
     html += `<div class="lbcats">`;
     for (const { b, items } of shown) {
       const key = raid.key + "|" + b.name, bo = isOpen(key);
       const ban = b.banner && imgUrl(b.banner), ico = !ban && b.img && imgUrl(b.img);
-      html += `<div class="lbblock${bo ? "" : " shut"}"><div class="lbgut"><button class="lbbtn${ban ? " ban" : ""}" data-lopen="${esc(key)}"${ban ? ` data-cimg="${esc(ban)}" data-crop="${cropAttr(b.bcrop)}"` : ""} data-help="${esc(L(b.name))} · ${items.length}">`
+      html += `<div class="lbblock${bo ? "" : " shut"}"><div class="lbgut"><button class="lbbtn${ban ? " ban" : ""}" data-lopen="${esc(key)}"${ban ? ` data-cimg="${esc(ban)}" data-crop="${cropAttr(b.bcrop)}"` : ""} data-help="${esc(L(b.name))} · ${items.length}"><span class="cimgbg"></span>`
         + `${ico ? `<span class="lbimg" style="background-image:url('${ico}')"></span>` : ""}<b>${esc(L(b.name))}</b><small>${items.length}</small></button></div>`
         + `<div class="lbrows">${bo ? itemsHtml(items) : `<div class="cfshut lbshut" data-lopen="${esc(key)}">${L("{0} items", items.length)}</div>`}</div></div>`;
     }
@@ -502,11 +504,37 @@ function renderLootBoss() {
   }
   // types : l'infobulle Wowhead de chaque objet connu est nécessaire
   ensureItems(searching ? ids : ids.slice(0, 40));
-  // défilement gardé quand un raid / boss est déplié ou replié
-  const old = box.querySelector(".lbosses"), scroll = old ? old.scrollTop : 0;
+  // défilement gardé quand un raid / boss est déplié ou replié ; hauteur des barres de raid d'avant (animation)
+  const old = box.querySelector(".lbosses"), scroll = old ? old.scrollTop : 0, oldH = {};
+  if (old) old.querySelectorAll(".lraidb").forEach(b => { oldH[b.dataset.lraid] = b.offsetHeight; });
   box.innerHTML = `<div class="lbosses">${html || `<div class="empty-list">${L(searching ? "No item found." : "No raid in this phase.")}</div>`}</div>`;
   box.querySelector(".lbosses").scrollTop = scroll;
   placeCrops(box);
+  animateRaidBars(box, oldH);
+}
+// raid déplié / replié : sa barre passe progressivement de l'ancienne hauteur à la nouvelle (image comprise : cadrage
+// calculé aux deux tailles, la transition CSS fait le reste) ; boss d'un raid qui vient de s'ouvrir : en fondu
+function animateRaidBars(box, oldH) {
+  box.querySelectorAll(".lraidb").forEach(el => {
+    const from = oldH[el.dataset.lraid], to = el.offsetHeight, w = el.clientWidth;
+    if (!from || from === to) return;
+    const layers = [el, ...el.querySelectorAll(".cimgbg, .glass")];
+    layers.forEach(x => { x.style.transition = "none"; });
+    el.style.height = from + "px";
+    placeCrop(el, w, from);
+    void el.offsetHeight;
+    layers.forEach(x => { x.style.transition = ""; });
+    el.style.height = to + "px";
+    placeCrop(el, w, to);
+    el.addEventListener("transitionend", function done(e) {
+      if (e.target !== el || e.propertyName !== "height") return;
+      el.style.height = "";
+      el.removeEventListener("transitionend", done);
+    });
+    if (to > from) return;
+    const cats = el.nextElementSibling;
+    if (cats && cats.classList.contains("lbcats")) cats.classList.add("lbin");
+  });
 }
 // clic droit sur la barre d'un raid : tous ses boss dépliés (s'il en reste un replié), sinon tous repliés
 document.addEventListener("contextmenu", e => {

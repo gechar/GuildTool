@@ -1327,6 +1327,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     « + » en haut à droite ; replié : « N items ». Lignes d'objets à droite (`ROWS_X`). Exe : `_lua_phases` exporte
     `bar` et `bgAspect` (`_img_aspect` de l'image du raid) des raids, `banner` (texture assign\<id>, 1024 x 512 :
     `_banner_tex`, faite à l'enregistrement et à la réception), `bAspect` et `bcrop` des boss.
+  - Appli, Tables : boutons des boss 33 % plus petits (127 x 29,4, même format donc mêmes cadrages ; marge 151 px).
+    Raid déplié : nom en grandes lettres « verre » comme la tuile « New raid » des compos (`.lrn2.glass`, image floutée
+    `raidBlurUrl` alignée sur le fond par `placeCrop`). Dépliage / repliage animé (`animateRaidBars` : hauteur et
+    cadrage de départ puis d'arrivée, transition CSS .28 s ; boss du raid ouvert en fondu `.lbcats.lbin`). Image dans un
+    calque `.cimgbg`. Outil de recadrage (barres de raid, bannières : `openCrop(..., fx)`) : curseurs Opacity et
+    Blurred (aperçu sur l'image), gardés dans le cadrage (`a`, `b` ; `_crop_rect`), appliqués au calque (flou 0-10 px).
+    Jeu : inchangé (opacité / flou pas encore repris).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

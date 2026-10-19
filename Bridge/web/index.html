@@ -151,6 +151,8 @@
     <h2 id="cropTitle">Window background</h2>
     <p class="help" id="cropHelp">Drag the frame to choose the visible part of the image, drag its corner to resize it. The frame has the shape of the window.</p>
     <div class="cropbox" id="cropBox"><img id="cropImg" alt=""><div class="croprect" id="cropRect"><span class="handle" id="cropHandle"></span></div></div>
+    <div class="cropfx" id="cropFx" hidden><label>Opacity <input type="range" id="cropA" min="0" max="100" value="100"><b id="cropAv">100%</b></label>
+      <label>Blurred <input type="range" id="cropB" min="0" max="100" value="0"><b id="cropBv">0%</b></label></div>
     <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn pri" id="cropSave">Save</button></div>
   </div>
 </div>

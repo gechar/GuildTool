@@ -399,6 +399,8 @@ const FR = {
   "Boss banner": "Bannière du boss", "Raid bar": "Barre du raid",
   "Part of the raid picture shown on its bar (Loots tab, Tables).": "Partie de l'image du raid montrée sur sa barre (onglet Loots, Tables).",
   "Frame = the closed boss button. Opened, the button shows more of the picture above and below this frame (narrower if the picture is not tall enough).": "Cadre = le bouton du boss fermé. Ouvert, le bouton montre plus d'image au-dessus et en dessous de ce cadre (plus étroit si l'image n'est pas assez haute).",
+  "Blurred": "Flou",
+  "Opacity": "Opacité",
 };
 
 function L(s, ...args) {

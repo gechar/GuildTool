@@ -836,7 +836,8 @@ function tileHtml() {
 // largeur et son centre : cadre plus haut = plus d'image en haut et en bas (autant que possible), image pas assez haute
 // = largeur resserrée ; cadre plus large que l'image = image entière en largeur, bande centrée sur le cadrage.
 const IMG_AR = {};
-function placeCrop(el) {
+// w, h : taille imposée (animation : taille de départ, puis d'arrivée) ; sinon celle du cadre
+function placeCrop(el, W, H) {
   const url = el.dataset.cimg;
   if (!url) return;
   const ar = IMG_AR[url];
@@ -849,24 +850,39 @@ function placeCrop(el) {
     }
     return;
   }
-  const bw = el.clientWidth, bh = el.clientHeight;
+  const bw = W || el.clientWidth, bh = H || el.clientHeight;
   if (!bw || !bh) return;
-  const [x, y, w, h] = (el.dataset.crop || "0,0.4,1,0.2").split(",").map(Number);
+  // « x,y,w,h[,a,b] » : a = opacité, b = flou (outil de recadrage)
+  const [x, y, w, h, a, b] = (el.dataset.crop || "0,0.4,1,0.2").split(",").map(Number);
   const iw = 1000, ih = 1000 / ar, cx = (x + w / 2) * iw, cy = (y + h / 2) * ih;
   let sw = w * iw, sh = sw * bh / bw, sx = x * iw, sy;
   if (sh > ih) { sh = ih; sw = ih * bw / bh; sx = cx - sw / 2; }
   if (sw > iw) { sw = iw; sh = iw * bh / bw; sx = 0; }
   sx = Math.min(Math.max(0, sx), iw - sw);
   sy = Math.min(Math.max(0, cy - sh / 2), ih - sh);
-  const k = bw / sw;
-  el.style.backgroundImage = `url('${url}')`;
-  el.style.backgroundSize = `${iw * k}px ${ih * k}px`;
-  el.style.backgroundPosition = `${-sx * k}px ${-sy * k}px`;
+  const k = bw / sw, size = `${iw * k}px ${ih * k}px`, pos = [-sx * k, -sy * k];
+  // image dans un calque (.cimgbg) : opacité et flou sans toucher au texte
+  const t = el.querySelector(":scope > .cimgbg") || el;
+  t.style.backgroundImage = `url('${url}')`;
+  t.style.backgroundSize = size;
+  t.style.backgroundPosition = `${pos[0]}px ${pos[1]}px`;
+  if (t !== el) {
+    t.style.opacity = isNaN(a) ? 1 : a;
+    t.style.filter = b > 0 ? `blur(${(b * 10).toFixed(1)}px)` : "";
+  }
+  // lettres « verre » (nom d'un raid déplié) : image floutée alignée sur celle du fond
+  const g = el.querySelector(".glass"), blur = el.dataset.cblur;
+  if (g && blur) {
+    g.style.backgroundImage = `linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,.16)), url('${blur}')`;
+    g.style.backgroundSize = `auto, ${size}`;
+    g.style.backgroundPosition = `0 0, ${pos[0] - g.offsetLeft}px ${pos[1] - g.offsetTop}px`;
+  }
 }
 const placeCrops = root => (root || document).querySelectorAll("[data-cimg]").forEach(placeCrop);
-const cropAttr = r => r ? `${r.x},${r.y},${r.w},${r.h}` : "";
+const cropAttr = r => r ? [r.x, r.y, r.w, r.h, r.a ?? 1, r.b ?? 0].join(",") : "";
 // image de fond d'un raid (la même que dans Settings > Phases & Raids)
 const raidBgUrl = r => r.custom ? (ST.raidImages[r.key] || {}).bg : `img/bg_${r.key}.jpg`;
+const raidBlurUrl = r => r.custom ? (ST.raidImages[r.key] || {}).blur : `img/bg_${r.key}_blur.jpg`;
 
 // Ordre d'affichage des compos : Main avant communautaires, puis raid 20 > 40 > 10, puis date de l'event (sans event : à la fin)
 const SIZE_RANK = { 20: 0, 40: 1, 10: 2 };

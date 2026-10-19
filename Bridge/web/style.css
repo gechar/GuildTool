@@ -506,33 +506,44 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 /* Loots > Tables, style de Craft : barre du raid (image du raid recadrée) = métier ; boss = bouton dans la marge, aussi
    haut que sa liste, sa bannière en fond (cadrage calculé : placeCrop) ; replié : une ligne « N items » */
 .lbosses > * { flex: none; }   /* liste longue : les barres ne s'aplatissent pas (elles défilent) */
-.lbosses .cfprof.lraidb { position: relative; height: 34px; margin-top: 6px; overflow: hidden; background-repeat: no-repeat; }
+.lbosses .cfprof.lraidb { position: relative; height: 34px; margin-top: 6px; overflow: hidden; transition: height .28s ease; }
+/* image recadrée dans un calque (opacité / flou de l'outil de recadrage) ; suit la hauteur pendant l'animation */
+.cimgbg { position: absolute; inset: 0; pointer-events: none; background-repeat: no-repeat;
+  transition: background-size .28s ease, background-position .28s ease; }
+.lbbtn .cimgbg { transition: none; }
+/* raid déplié : nom en grandes lettres « verre » (image floutée dans les lettres, comme la tuile « New raid ») */
+.lraidb .lrn2.glass { font-size: 26px; line-height: 1; color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text;
+  background-repeat: no-repeat; filter: drop-shadow(0 0 .8px rgba(0,0,0,.7)) drop-shadow(0 0 2.5px rgba(0,0,0,.45));
+  transition: background-size .28s ease, background-position .28s ease; }
+/* boss d'un raid qui vient de s'ouvrir : en fondu */
+.lbcats.lbin { animation: lbin .3s ease both; }
+@keyframes lbin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 /* raid replié : barre 4 fois plus haute (format de son recadrage) ; déplié : bande du milieu de ce cadrage */
 .lbosses .cfprof.lraidb:not(.open) { height: 136px; }
 .lraidb .car { flex: none; border-left: 7px solid #fff !important; border-top: 5px solid transparent !important; border-bottom: 5px solid transparent !important; filter: drop-shadow(0 1px 2px #000); margin-left: 2px; }
-.lraidb::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+.lraidb::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, rgba(0,0,0,.7), rgba(0,0,0,.25) 40%, rgba(0,0,0,.25) 70%, rgba(0,0,0,.65)); }
-.lraidb > * { position: relative; }
+.lraidb > :not(.cimgbg) { position: relative; z-index: 2; }
 .lraidb .lrn2 { font-size: 14px; text-shadow: 0 1px 3px #000; }
 .lraidb .lrs { color: #d6d8de; font-size: 11px; font-weight: 600; text-shadow: 0 1px 2px #000; }
 .lraidb em { color: #d6d8de; text-shadow: 0 1px 2px #000; }
 .lbcats { display: flex; flex-direction: column; }
-.lbblock { display: grid; grid-template-columns: 214px minmax(0, 1fr); margin: 3px 0 5px; }
-.lbgut { position: relative; min-height: 44px; }
-.lbbtn { position: absolute; left: 22px; width: 190px; top: 0; bottom: 0; display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px;
+.lbblock { display: grid; grid-template-columns: 151px minmax(0, 1fr); margin: 3px 0 5px; }   /* 22 + bouton 127 + 2 */
+.lbgut { position: relative; min-height: 29.4px; }
+.lbbtn { position: absolute; left: 22px; width: 127px; top: 0; bottom: 0; display: flex; align-items: flex-start; gap: 5px; padding: 6px 6px;
   font: inherit; text-align: left; color: var(--gold); cursor: pointer; overflow: hidden; background-repeat: no-repeat;
   background-color: rgba(var(--input-rgb), calc(.6 * var(--tabs-alpha, 1))); border: 1px solid rgba(255,210,122,.32); }
-.lbbtn::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0) 46px); }
-.lbbtn > * { position: relative; }
-.lbbtn b { flex: 1; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px #000; }
+.lbbtn::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0) 30px); }
+.lbbtn > :not(.cimgbg) { position: relative; z-index: 2; }
+.lbbtn b { flex: 1; min-width: 0; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px #000; }
 .lbbtn small { color: #d6d8de; font-weight: 600; font-size: 10.5px; text-shadow: 0 1px 2px #000; }
-.lbbtn .lbimg { width: 18px; height: 18px; }
+.lbbtn .lbimg { width: 16px; height: 16px; }
 .lbbtn:hover { border-color: var(--gold); }
 .lbblock.shut .lbbtn { color: var(--mute); border-color: var(--border); }
 .lbblock.shut .lbbtn.ban { color: #fff; filter: brightness(.75); }
 .lbblock.shut .lbbtn:hover { color: var(--gold); filter: none; }
 .lbrows .lbitem, .lbrows .lbempty { margin-left: 34px; }   /* étoile (wishlist) à gauche, hors du bouton du boss */
-.lbshut { height: 44px; }
+.lbshut { height: 29.4px; }
 /* Settings > Phases & Raids : aperçu de la bannière d'un boss (format du bouton fermé, 190 x 44 en petit) */
 .bossrow .bnr { flex: none; width: 76px; height: 18px; border: 1px solid var(--border); background-color: rgba(0,0,0,.3); background-repeat: no-repeat; }
 /* Settings > Phases : boss d'un raid */
@@ -1003,6 +1014,12 @@ input[type=range] { padding: 0; accent-color: var(--accent); }
 .croprect { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgba(0,0,0,.6); cursor: move; }
 .croprect .handle { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; background: var(--accent); cursor: nwse-resize; }
 .cropbox { overflow: hidden; }
+/* outil de recadrage : opacité et flou de l'image (barres de raid, bannières de boss) */
+.cropfx { display: flex; gap: 24px; justify-content: center; align-items: center; margin-top: 10px; }
+.cropfx[hidden] { display: none; }
+.cropfx label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.cropfx input[type=range] { width: 160px; accent-color: var(--hl); }
+.cropfx b { width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--mute); }
 /* liste des lockouts (Raid Comps) */
 .plist { display: flex; flex-direction: column; gap: 2px; }
 .pl { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 1px solid transparent; font-weight: 700; text-align: left; }
