@@ -1366,6 +1366,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Jeu, Tables : nom / taille / triangle des raids en blanc très translucide (alpha .42, ombre fine) pour approcher les
     lettres « verre » de l'appli (le jeu ne peut pas remplir un texte d'une image) ; nom accroché au triangle, écart qui
     grandit avec lui (raid replié : texte plus collé au triangle).
+- 2026-10-20 : v2.32.0 PUBLIÉE (release GitHub v2.32.0 sur gechar/GuildTool-releases : exe + version.json + zip ; icône
+  Icon3). SERVEUR : rien à redéployer depuis la 2.31.0. Nouvelles textures (transfer.tga, bannières) : redémarrer le jeu.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
