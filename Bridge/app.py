@@ -3043,12 +3043,15 @@ class Bridge:
         return out
 
     def _banner_tex(self, img, img_id):
-        """Texture de jeu d'une bannière : image entière étirée en 1024 x 512 (le cadrage se fait en fractions)."""
-        from PIL import Image
+        """Textures de jeu d'une bannière : image entière étirée en 1024 x 512 (le cadrage se fait en fractions) et
+        version floutée (le jeu ne floute pas : « Blurred » de l'outil de recadrage = mélange des deux)."""
+        from PIL import Image, ImageFilter
         media = self._media("assign")
         if os.path.isdir(self._media()):
             os.makedirs(media, exist_ok=True)
-            img.convert("RGB").resize((1024, 512), Image.LANCZOS).save(os.path.join(media, img_id + ".tga"))
+            tex = img.convert("RGB").resize((1024, 512), Image.LANCZOS)
+            tex.save(os.path.join(media, img_id + ".tga"))
+            tex.filter(ImageFilter.GaussianBlur(8)).resize((512, 256), Image.LANCZOS).save(os.path.join(media, img_id + "_blur.tga"))
 
     def _raid_img(self, key, blur=False):
         return os.path.join(APP_DIR, "raids", "%s%s.jpg" % (key, "_blur" if blur else ""))

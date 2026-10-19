@@ -1333,7 +1333,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     cadrage de départ puis d'arrivée, transition CSS .28 s ; boss du raid ouvert en fondu `.lbcats.lbin`). Image dans un
     calque `.cimgbg`. Outil de recadrage (barres de raid, bannières : `openCrop(..., fx)`) : curseurs Opacity et
     Blurred (aperçu sur l'image), gardés dans le cadrage (`a`, `b` ; `_crop_rect`), appliqués au calque (flou 0-10 px).
-    Jeu : inchangé (opacité / flou pas encore repris).
+    Jeu : repris le 2026-10-20 (voir dessous).
+- 2026-10-20 : v2.32.0 (suite, toujours pas publiée).
+  - Appli, Tables, corrections : `placeCrops` passait l'index et la liste de `forEach` comme largeur / hauteur à
+    `placeCrop` (barres des raids suivants floues / mal cadrées, carré minuscule à gauche = le « petit bouton » du
+    survol, bannières des boss absentes) ; hauteurs d'arrivée de l'animation d'après l'état (un 2e rendu en pleine
+    animation mesurait une hauteur intermédiaire) ; cadrages refaits quand la largeur de la liste change
+    (ResizeObserver : barre de défilement). Nom ET taille du raid en lettres « verre » (dépliée 26 / 20 px, repliée
+    deux fois plus : 52 / 40, taille animée), lettres plus claires (voile blanc .3).
+  - Jeu, Tables : boutons des boss 127 x 29 ; nom et taille du raid en grandes lettres blanches translucides ombrées
+    (26 / 20, deux fois plus repliée) ; dépliage / repliage animé (`ns:LootAnimStart`, `ns:LootRaidBarH` : hauteur
+    et taille du texte, page redessinée à chaque image pendant 0,28 s) ; opacité (`a`) et flou (`b`) du recadrage :
+    image nette à a x (1 - b) + version floutée (`<bg>_blur`, bannières : `<id>_blur.tga` faite par l'exe) à a x b.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

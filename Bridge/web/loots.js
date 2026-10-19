@@ -489,8 +489,10 @@ function renderLootBoss() {
     const total = shown.reduce((n, x) => n + x.items.length, 0);
     const open = isOpen(raid.key), bg = raidBgUrl(raid), blur = bg && raidBlurUrl(raid);
     // déplié : nom en grandes lettres « verre » (comme la tuile « New raid » des compos)
-    html += `<div class="cfprof lraidb${open ? " open" : ""}" data-lopen="${esc(raid.key)}" data-lraid="${esc(raid.key)}"${bg ? ` data-cimg="${esc(bg)}" data-crop="${cropAttr(raid.bar)}"` : ""}${blur && open ? ` data-cblur="${esc(blur)}"` : ""}
-      data-help="Right-click: expand / collapse all its bosses"><span class="cimgbg"></span><span class="car"></span><span class="lrn2${open && blur ? " glass" : ""}">${esc(raid.name)}</span><span class="lrs">${raid.size}</span><em>${L("{0} items", total)}</em></div>`;
+    // nom et taille en lettres « verre » (comme la tuile « New raid » des compos), deux fois plus grands replié
+    const gl = blur ? " glass" : "";
+    html += `<div class="cfprof lraidb${open ? " open" : ""}" data-lopen="${esc(raid.key)}" data-lraid="${esc(raid.key)}"${bg ? ` data-cimg="${esc(bg)}" data-crop="${cropAttr(raid.bar)}"` : ""}${blur ? ` data-cblur="${esc(blur)}"` : ""}
+      data-help="Right-click: expand / collapse all its bosses"><span class="cimgbg"></span><span class="car"></span><span class="lrn2${gl}">${esc(raid.name)}</span><span class="lrs${gl}">${raid.size}</span><em>${L("{0} items", total)}</em></div>`;
     if (!open) continue;
     html += `<div class="lbcats">`;
     for (const { b, items } of shown) {
@@ -516,15 +518,21 @@ function renderLootBoss() {
 // calculé aux deux tailles, la transition CSS fait le reste) ; boss d'un raid qui vient de s'ouvrir : en fondu
 function animateRaidBars(box, oldH) {
   box.querySelectorAll(".lraidb").forEach(el => {
-    const from = oldH[el.dataset.lraid], to = el.offsetHeight, w = el.clientWidth;
+    // hauteur d'arrivée d'après l'état (un rendu en pleine animation mesurerait une hauteur intermédiaire)
+    const from = oldH[el.dataset.lraid], to = el.classList.contains("open") ? 34 : RAID_BAR_H, w = el.clientWidth;
     if (!from || from === to) return;
     const layers = [el, ...el.querySelectorAll(".cimgbg, .glass")];
     layers.forEach(x => { x.style.transition = "none"; });
     el.style.height = from + "px";
     placeCrop(el, w, from);
     void el.offsetHeight;
+    // lettres : taille de départ (l'autre état), puis celle de la classe (transition CSS)
+    const big = to < from;
+    el.querySelectorAll(".glass").forEach(g => { g.style.fontSize = parseFloat(getComputedStyle(g).fontSize) * (big ? 2 : 0.5) + "px"; });
+    void el.offsetHeight;
     layers.forEach(x => { x.style.transition = ""; });
     el.style.height = to + "px";
+    el.querySelectorAll(".glass").forEach(g => { g.style.fontSize = ""; });
     placeCrop(el, w, to);
     el.addEventListener("transitionend", function done(e) {
       if (e.target !== el || e.propertyName !== "height") return;
@@ -550,8 +558,15 @@ document.addEventListener("contextmenu", e => {
   saveUI();
   renderLoots();
 });
-// fenêtre redimensionnée : cadrages des barres et des bannières recalculés
+// fenêtre redimensionnée, barre de défilement apparue : cadrages des barres et des bannières recalculés
 window.addEventListener("resize", () => { if (UI.page === "loots") placeCrops($("#page-loots")); });
+let lootListW = 0;
+new ResizeObserver(() => {
+  const l = UI.page === "loots" && document.querySelector("#page-loots .lbosses");
+  if (!l || l.clientWidth === lootListW) return;
+  lootListW = l.clientWidth;
+  placeCrops(l);
+}).observe($("#page-loots"));
 document.addEventListener("click", e => {
   if (UI.page !== "loots") return;
   let el;

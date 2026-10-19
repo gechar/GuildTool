@@ -870,15 +870,16 @@ function placeCrop(el, W, H) {
     t.style.opacity = isNaN(a) ? 1 : a;
     t.style.filter = b > 0 ? `blur(${(b * 10).toFixed(1)}px)` : "";
   }
-  // lettres « verre » (nom d'un raid déplié) : image floutée alignée sur celle du fond
-  const g = el.querySelector(".glass"), blur = el.dataset.cblur;
-  if (g && blur) {
-    g.style.backgroundImage = `linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,.16)), url('${blur}')`;
+  // lettres « verre » (nom et taille d'un raid) : image floutée alignée sur celle du fond
+  const blur = el.dataset.cblur;
+  if (blur) el.querySelectorAll(".glass").forEach(g => {
+    g.style.backgroundImage = `linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.3)), url('${blur}')`;
     g.style.backgroundSize = `auto, ${size}`;
     g.style.backgroundPosition = `0 0, ${pos[0] - g.offsetLeft}px ${pos[1] - g.offsetTop}px`;
-  }
+  });
 }
-const placeCrops = root => (root || document).querySelectorAll("[data-cimg]").forEach(placeCrop);
+// (pas forEach(placeCrop) : l'index et la liste passeraient pour la largeur et la hauteur)
+const placeCrops = root => (root || document).querySelectorAll("[data-cimg]").forEach(el => placeCrop(el));
 const cropAttr = r => r ? [r.x, r.y, r.w, r.h, r.a ?? 1, r.b ?? 0].join(",") : "";
 // image de fond d'un raid (la même que dans Settings > Phases & Raids)
 const raidBgUrl = r => r.custom ? (ST.raidImages[r.key] || {}).bg : `img/bg_${r.key}.jpg`;

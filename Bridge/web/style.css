@@ -512,9 +512,14 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
   transition: background-size .28s ease, background-position .28s ease; }
 .lbbtn .cimgbg { transition: none; }
 /* raid déplié : nom en grandes lettres « verre » (image floutée dans les lettres, comme la tuile « New raid ») */
-.lraidb .lrn2.glass { font-size: 26px; line-height: 1; color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text;
+.lbosses .lraidb .glass { line-height: 1; color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text;
   background-repeat: no-repeat; filter: drop-shadow(0 0 .8px rgba(0,0,0,.7)) drop-shadow(0 0 2.5px rgba(0,0,0,.45));
-  transition: background-size .28s ease, background-position .28s ease; }
+  transition: font-size .28s ease, background-size .28s ease, background-position .28s ease; }
+.lraidb .lrn2.glass { font-size: 26px; }
+.lraidb .lrs.glass { font-size: 20px; font-weight: 800; }
+/* raid replié (barre haute) : lettres deux fois plus grandes */
+.lraidb:not(.open) .lrn2.glass { font-size: 52px; }
+.lraidb:not(.open) .lrs.glass { font-size: 40px; }
 /* boss d'un raid qui vient de s'ouvrir : en fondu */
 .lbcats.lbin { animation: lbin .3s ease both; }
 @keyframes lbin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
