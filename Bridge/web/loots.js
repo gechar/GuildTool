@@ -539,6 +539,8 @@ function animateRaidBars(box, oldH) {
       if (e.target !== el || e.propertyName !== "height") return;
       el.style.height = "";
       layers.forEach(x => { x.style.transition = ""; });
+      // fin de l'animation : lettres « verre » réalignées sur l'image (leur place a bougé avec leur taille)
+      setTimeout(() => placeCrop(el), 40);
       el.removeEventListener("transitionend", done);
     });
     if (to > from) return;

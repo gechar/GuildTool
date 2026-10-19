@@ -18,7 +18,7 @@ local FR = {
     ["Then click the line of the boss that gets it (click here again: cancel)."] = "Puis clique la ligne du boss qui le reçoit (clic ici à nouveau : annuler).",
     ["Shift + click an item (or its ID + Enter)"] = "Maj + clic sur un objet (ou son ID + Entrée)",
     -- /tlc : Loot Dealer, objets équipés et EP des réactions
-    ["None"] = "Aucun", ["Loot Dealer"] = "Loot Dealer", ["Only the officers can change it."] = "Seuls les officiers peuvent le changer.",
+    ["All Raids"] = "Tous les raids", ["None"] = "Aucun", ["Loot Dealer"] = "Loot Dealer", ["Only the officers can change it."] = "Seuls les officiers peuvent le changer.",
     ["Counts as the master looter: holds the loot and attributes it. The tradeable loot of the other players is only listed for him."] = "Compte comme le maître du butin : il détient les loots et les attribue. Les loots échangeables des autres joueurs ne sont listés que pour lui.",
     ["{0} (Loot Dealer) asks for {1}: trade it to them (/tlc trade)."] = "{0} (Loot Dealer) demande {1} : échange-le-lui (/tlc trade).",
     ["Tradeable loot held by the raid (only you see this list) · click: ask for it"] = "Loots échangeables détenus par le raid (toi seul vois cette liste) · clic : le demander",

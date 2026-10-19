@@ -580,7 +580,7 @@ function ns:LootAddRow(parent, officer, cols)
         b.label = ns.Text(b, 16, 700, C.mute)
         b.label:SetPoint("CENTER")
         b:SetScript("OnEnter", function(s) ns.SetBorderColor(s, C.hl) s.label:SetTextColor(1, 1, 1)
-            GameTooltip:SetOwner(s, "ANCHOR_TOP") GameTooltip:SetText(L("Add an attribution by hand"), 1, 1, 1) GameTooltip:Show() end)
+            ns.TipOwner(s) GameTooltip:SetText(L("Add an attribution by hand"), 1, 1, 1) GameTooltip:Show() end)
         b:SetScript("OnLeave", function(s) ns.SetBorderColor(s, C.border) s.label:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) GameTooltip:Hide() end)
         b:SetScript("OnClick", function()
             ns.lootNew = { t = time() }

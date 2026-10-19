@@ -152,7 +152,7 @@ local function eventLine(cell, i)
         b:SetScript("OnEnter", function(self)
             setHover(cell, true)
             local ev = self.event
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            ns.TipOwner(self)
             GameTooltip:SetText(ev.title or "?", 1, 1, 1)
             GameTooltip:AddLine(ns:EventLabel(ev), 0.8, 0.8, 0.8)
             local n = 0

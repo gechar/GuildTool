@@ -251,7 +251,7 @@ function ns:CreateSide(page)
     local function bw(i) return math.floor((W_ALL - 3 * GAP_B) * weights[i] / wsum) end
     local function tip(b, title, text)
         b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            ns.TipOwner(self)
             GameTooltip:SetText(title, 1, 1, 1)
             if text then GameTooltip:AddLine(text, 0.8, 0.8, 0.8, true) end
             GameTooltip:Show()

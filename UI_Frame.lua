@@ -269,7 +269,7 @@ function ns:CreatePhaseWheel(parent, get, set, all)
     end
     w:SetScript("OnEnter", function(self)
         self.hl:Show()
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        ns.TipOwner(self)
         GameTooltip:SetText(ns.L("Phase · scroll or click to change"), 1, 1, 1)
         GameTooltip:Show()
     end)

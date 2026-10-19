@@ -33,7 +33,7 @@ local STATUS_TEXT = { primary = "Signed", tentative = "Tentative", late = "Late"
 
 function ns:UnitTooltip(owner, u)
     local c = ns.ClassColor(u.class)
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    ns.TipOwner(owner)
     GameTooltip:SetText(u.display, c[1], c[2], c[3])
     local cls = ns.CLASS_NAME[u.class or ""] or "Unknown class"
     GameTooltip:AddLine((u.spec and (u.spec:gsub("%d+$", "") .. " ") or "") .. cls, 0.8, 0.8, 0.8)
@@ -60,7 +60,7 @@ end
 
 function ns:LockTooltip(owner, lock)
     if not lock then return end
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    ns.TipOwner(owner)
     GameTooltip:SetText(ns.L("Locked"), 1, 0.3, 0.3)
     GameTooltip:AddLine(("Already in %s (%s), same lockout week."):format(self:CompLabel(lock.comp, lock.index), self:EventTitle(lock.comp.event)), 0.85, 0.85, 0.85, true)
     GameTooltip:AddLine("Click to go there.", 0.6, 0.6, 0.6)
@@ -77,7 +77,7 @@ local function variant(self) local b = self.buff return self.var and b.vars and 
 
 local function buffEnter(self)
     local b, v = self.buff, variant(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    ns.TipOwner(self)
     if v.spell and spellExists(v.spell) then
         GameTooltip:SetSpellByID(v.spell)
         GameTooltip:AddLine(" ")
@@ -226,7 +226,7 @@ local function newSlot(parent)
     wt:SetVertexColor(1, 0.3, 0.3)
     s.warn:EnableMouse(true)
     s.warn:SetScript("OnEnter", function(b)
-        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+        ns.TipOwner(b)
         GameTooltip:SetText(ns.L("Not signed for that event"), 1, 0.3, 0.3)
         GameTooltip:AddLine("This player has no Raid-Helper sign-up for the event of this comp.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
@@ -422,7 +422,7 @@ function ns:NewCompWidget()
         b.hl:Show()
         local comp = b:GetParent().comp
         local raid = ns:RaidByKey(comp.raid)
-        GameTooltip:SetOwner(b, "ANCHOR_TOP")
+        ns.TipOwner(b)
         GameTooltip:SetText((raid and raid.name or comp.raid) .. " " .. (raid and raid.size or ""), 1, 1, 1)
         GameTooltip:AddLine(ns:EventLabel(comp.event and ns:EventById(comp.event)), 0.8, 0.8, 0.8)
         GameTooltip:AddLine("Click to link this comp to another event of the week.", 0.6, 0.6, 0.6)
@@ -471,7 +471,7 @@ function ns:NewCompWidget()
     w.valid:SetScript("OnClick", function(b) ns:ToggleValid(b:GetParent().comp) ns:Refresh() end)
     w.valid:SetScript("OnEnter", function(b)
         local v = b:GetParent().comp.valid
-        GameTooltip:SetOwner(b, "ANCHOR_TOP")
+        ns.TipOwner(b)
         GameTooltip:SetText(ns.L(v and "Validated: visible to everyone" or "Hidden: officers only"), 1, 1, 1)
         GameTooltip:AddLine(ns.L(v and "The event is green in the calendar. Click to hide this comp again."
             or "Click to validate this comp and show it to everyone."), 0.7, 0.7, 0.7, true)

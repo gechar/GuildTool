@@ -1856,36 +1856,14 @@ function toast(text, err) {
   clearTimeout(toast.t);
   toast.t = setTimeout(() => t.classList.remove("on"), err ? 5000 : 2400);
 }
+// Infobulles : toujours en bas à droite de la fenêtre ; élément survolé surtout dans la moitié droite : en bas à gauche
 function showTip(html, el) {
   const tip = $("#tip"), r = el.getBoundingClientRect();
   tip.innerHTML = html;
   tip.hidden = false;
-  let x = r.right + 8, y = r.top - 4;
-  const day = el.closest && el.closest(".day");
-  if (day) {
-    // calendrier : en bas à droite de la fenêtre ; survol dans le tiers droit de l'écran : en bas à gauche
-    const d = day.getBoundingClientRect();
-    x = d.left + d.width / 2 > innerWidth * 2 / 3 ? 12 : innerWidth - tip.offsetWidth - 12;
-    y = innerHeight - tip.offsetHeight - 12;
-  } else if (el.closest && el.closest("#craftList")) {
-    // Craft : coin haut-gauche sur le haut de la ligne, à l'axe de la fin de la barre « Profession » ;
-    // trop bas : son bas sur le bas de la ligne
-    x = craftAxisX() + 4; y = r.top;
-    if (y + tip.offsetHeight > innerHeight - 8) y = Math.max(8, r.bottom - tip.offsetHeight);
-  } else {
-    if (x + tip.offsetWidth > innerWidth - 8) x = r.left - tip.offsetWidth - 8;
-    // élément trop large (barre d'un raid…) : ni à droite ni à gauche, sous l'élément (au-dessus si pas la place)
-    if (x < 8) {
-      x = r.left + 8;
-      y = r.bottom + 4;
-      if (y + tip.offsetHeight > innerHeight - 8) y = r.top - tip.offsetHeight - 4;
-    }
-    if (y + tip.offsetHeight > innerHeight - 8) y = innerHeight - tip.offsetHeight - 8;
-  }
-  // toujours dans la fenêtre (sinon seul un bout dépassait au bord)
-  x = Math.max(8, Math.min(x, innerWidth - tip.offsetWidth - 8));
-  y = Math.max(8, y);
-  tip.style.left = x + "px"; tip.style.top = y + "px";
+  const right = r.left + r.width / 2 > innerWidth / 2;
+  const x = right ? 12 : innerWidth - tip.offsetWidth - 12, y = innerHeight - tip.offsetHeight - 12;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
 }
 const hideTip = () => { $("#tip").hidden = true; };
 function unitTip(u) {

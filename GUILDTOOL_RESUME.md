@@ -1357,6 +1357,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Appli : infobulles (showTip) jamais hors de la fenêtre : élément trop large pour les mettre à droite ou à gauche
     (barre d'un raid) : sous l'élément ; avant, elle partait à gauche hors écran et seul son bout dépassait (le
     « petit rectangle » au survol des barres de raid).
+  - Infobulles ancrées en bas à droite de la fenêtre ; élément survolé surtout dans la moitié droite : en bas à gauche.
+    Appli : `showTip`. Jeu : `ns.TipOwner(owner)` (UI.lua) à la place de tous les `GameTooltip:SetOwner(…, ANCHOR_…)`
+    (46) : fenêtre = ancêtre posé sur UIParent (/two, /tlc, /tlc trade…), mini-carte : ancrage habituel.
+  - Appli, Tables : lettres « verre » réalignées une fois l'animation d'un raid finie (`placeCrop` au transitionend).
+  - Jeu, Tables : phase choisie (« Phase 1 » / « All Raids ») en grand (40) en bas à droite de la fenêtre, sur la page
+    Loots (`self.lootPhaseMark`) ; triangle des raids blanc translucide, taille suivant le texte.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

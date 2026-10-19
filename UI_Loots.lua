@@ -146,7 +146,7 @@ local function newRow(parent)
     r.item:SetSize(360, ROW_H - 4)
     r.item:EnableMouse(true)
     r.item:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        ns.TipOwner(self)
         GameTooltip:SetHyperlink(r.rec.link or ("item:" .. (r.rec.id or 0)))
         GameTooltip:Show()
     end)
@@ -163,7 +163,7 @@ local function newRow(parent)
     r.to.kind = ns.Text(r.to, 10.5, 500, C.mute)
     r.to:SetScript("OnDoubleClick", function(self) if ns:MayEdit() then openPicker(self, r.rec.k) end end)
     r.to:SetScript("OnEnter", function(self)
-        if ns:MayEdit() then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Double-click to give it to another character"), 1, 1, 1, 1, true) GameTooltip:Show() end
+        if ns:MayEdit() then ns.TipOwner(self) GameTooltip:SetText(ns.L("Double-click to give it to another character"), 1, 1, 1, 1, true) GameTooltip:Show() end
     end)
     r.to:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- réaction : colonne alignée, double-clic = changer (officiers) ; Off Spec : icône de la spé choisie
@@ -175,7 +175,7 @@ local function newRow(parent)
     r.kind.text = ns.Text(r.kind, 11.5, 700)
     r.kind:SetScript("OnDoubleClick", function(self) if ns:MayEdit() then ns:LootKindMenu(self, r.rec.k) end end)
     r.kind:SetScript("OnEnter", function(self)
-        if ns:MayEdit() then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Double-click to change the roll"), 1, 1, 1, 1, true) GameTooltip:Show() end
+        if ns:MayEdit() then ns.TipOwner(self) GameTooltip:SetText(ns.L("Double-click to change the roll"), 1, 1, 1, 1, true) GameTooltip:Show() end
     end)
     r.kind:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- dés : joueurs qui avaient la même intention
@@ -188,7 +188,7 @@ local function newRow(parent)
     r.dice:EnableMouse(true)
     r.dice:SetScript("OnEnter", function(self)
         local same = r.rec.same or {}
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        ns.TipOwner(self)
         GameTooltip:SetText(ns.L("Same roll: {0}", #same > 0 and table.concat(same, ", ") or ns.L("Nobody else")), 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -288,7 +288,7 @@ local function checkAll(parent, tip, onClick)
     b:SetScript("OnClick", onClick)
     b:SetScript("OnEnter", function(f)
         ns.SetBorderColor(f, C.hl)
-        GameTooltip:SetOwner(f, "ANCHOR_TOP") GameTooltip:SetText(ns.L(tip), 1, 1, 1) GameTooltip:Show()
+        ns.TipOwner(f) GameTooltip:SetText(ns.L(tip), 1, 1, 1) GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(f) ns.SetBorderColor(f, f.on and C.hl or C.border) GameTooltip:Hide() end)
     function b:Paint(on)
@@ -420,7 +420,7 @@ function ns:CreateLootsPage(page)
         b:SetScript("OnClick", function() ns.db.ui.lootClasses[cl] = not ns.db.ui.lootClasses[cl] or nil ns:RefreshLootsPage() end)
         b:SetScript("OnEnter", function(f)
             ns.SetBorderColor(f, C.hl)
-            GameTooltip:SetOwner(f, "ANCHOR_TOP") GameTooltip:SetText(ns.L(ns.CLASS_NAME[cl] or cl), 1, 1, 1) GameTooltip:Show()
+            ns.TipOwner(f) GameTooltip:SetText(ns.L(ns.CLASS_NAME[cl] or cl), 1, 1, 1) GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function(f) setTab(f, ns.db.ui.lootClasses[cl]) GameTooltip:Hide() end)
         rb.classes[cl] = b
@@ -447,7 +447,7 @@ end
 -- colonne d'un perso (vue Role) : nom Discord, icône de spé + nom, compteurs, puis ses loots (plus récent en haut)
 local COL_W, LINE_H = 210, 19
 local function itemEnter(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    ns.TipOwner(self)
     GameTooltip:SetHyperlink(self.link or ("item:" .. (self.id or 0)))
     GameTooltip:Show()
 end
@@ -817,7 +817,7 @@ local function newItemLine(parent)
     l.hit:SetPoint("LEFT", 0, 0)
     l.hit:SetSize(NAME_W + 24, ITEM_H)
     l.hit:EnableMouse(true)
-    l.hit:SetScript("OnEnter", function(f) GameTooltip:SetOwner(f, "ANCHOR_RIGHT") GameTooltip:SetHyperlink("item:" .. (l.id or 0)) GameTooltip:Show() end)
+    l.hit:SetScript("OnEnter", function(f) ns.TipOwner(f) GameTooltip:SetHyperlink("item:" .. (l.id or 0)) GameTooltip:Show() end)
     l.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- étoile (wishlist) à gauche de l'icône : vide, pleine si l'objet est dans la wishlist d'un de mes persos
     l.star = CreateFrame("Button", nil, l)
@@ -826,7 +826,7 @@ local function newItemLine(parent)
     l.star.tex = l.star:CreateTexture(nil, "ARTWORK")
     l.star.tex:SetAllPoints()
     l.star:SetScript("OnClick", function(b) ns:WishPopup(l.id, b) end)
-    l.star:SetScript("OnEnter", function(b) GameTooltip:SetOwner(b, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Wishlist"), 1, 1, 1) GameTooltip:Show() end)
+    l.star:SetScript("OnEnter", function(b) ns.TipOwner(b) GameTooltip:SetText(ns.L("Wishlist"), 1, 1, 1) GameTooltip:Show() end)
     l.star:SetScript("OnLeave", function() GameTooltip:Hide() end)
     l.name = ns.Text(l, 11.5, 600)
     l.name:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
@@ -859,7 +859,7 @@ local function newItemLine(parent)
     l.move.tex:SetVertexColor(0.92, 0.9, 0.86)
     l.move:SetScript("OnEnter", function(b)
         b.tex:SetVertexColor(1, 1, 1)
-        GameTooltip:SetOwner(b, "ANCHOR_TOP")
+        ns.TipOwner(b)
         GameTooltip:SetText(ns.L("Move to another boss"), 1, 1, 1)
         GameTooltip:AddLine(ns.L("Then click the line of the boss that gets it (click here again: cancel)."), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
@@ -893,7 +893,7 @@ local function itemCell(l, i)
     c:EnableMouse(true)
     c:SetScript("OnEnter", function(f)
         if not f.run then return end
-        GameTooltip:SetOwner(f, "ANCHOR_TOP")
+        ns.TipOwner(f)
         GameTooltip:SetText(f.run[1].to or "?", 1, 1, 1)
         local days, order = {}, {}
         for _, r in ipairs(f.run) do
@@ -1171,6 +1171,9 @@ function ns:RefreshLootsBoss(list)
             rb.num:SetShadowColor(0, 0, 0, 0.9)
             rb.num:SetShadowOffset(1, -1)
             rb.num:Show()
+            -- triangle : même style que le nom (blanc translucide), sa taille suit celle du texte
+            rb.tri:SetSize(12 * k, 12 * k)
+            rb.tri:SetVertexColor(1, 1, 1, 0.78)
             if raid.bg then
                 local cr = type(raid.bar) == "table" and raid.bar or {}
                 local al, bl = cr.a or 1, cr.b or 0
@@ -1386,10 +1389,26 @@ function ns:RefreshLootsPage()
     -- vue cachée aux membres : Tables à la place
     if TAB_FLAG[self.lootTab or "all"] and self:LootFlag(TAB_FLAG[self.lootTab or "all"]) then self.lootTab = "boss" end
     local officer, tab = self:MayEdit(), self.lootTab or "all"
+    -- phase choisie (« Phase 1 », « All Raids ») en grand en bas à droite de la fenêtre : posée sur la page Loots
+    -- (cachée avec elle), au-dessus du fond de la fenêtre, sous le reste
+    local pg = self.pages and self.pages.loots
+    if pg then
+        if not self.lootPhaseMark then
+            self.lootPhaseMark = ns.Text(pg, 40, 700, nil, "BACKGROUND")
+            self.lootPhaseMark:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -22, 14)
+            self.lootPhaseMark:SetShadowColor(0, 0, 0, 0.9)
+            self.lootPhaseMark:SetShadowOffset(1, -1)
+        end
+        local ph = ns.lootPhase and ns.PHASES[ns.lootPhase]
+        ns.SetFont(self.lootPhaseMark, 40, 700)
+        self.lootPhaseMark:SetText(ph and (ph.name or ("Phase " .. ns.lootPhase)) or ns.L("All Raids"))
+        self.lootPhaseMark:SetTextColor(1, 1, 1, 0.3)
+    end
     -- barres réutilisées par les vues (Tables) : « + », clé de boss et cadre remis à zéro
     for _, b in ipairs(self.lootsBars) do
         b.plus:Hide() b.bossKey = nil b.count:SetPoint("RIGHT", -12, 0) ns.SetBorderColor(b, C.border)
         b.raidKey = nil b.bgTex:Hide() b.shade:Hide() b.bgBlur:Hide() b.num:Hide() b.count:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
+        b.tri:SetSize(11, 11) b.tri:SetVertexColor(0.85, 0.86, 0.9, 1)
         b.label:SetShadowOffset(0, 0)
     end
     for _, b in ipairs(self.lootsBossBtns or {}) do b:Hide() end
@@ -1529,7 +1548,7 @@ local function newWishLine(parent)
     l.hit:SetPoint("LEFT", 8, 0)
     l.hit:SetSize(NAME_W + 24, ITEM_H)
     l.hit:EnableMouse(true)
-    l.hit:SetScript("OnEnter", function(f) GameTooltip:SetOwner(f, "ANCHOR_RIGHT") GameTooltip:SetHyperlink("item:" .. (l.id or 0)) GameTooltip:Show() end)
+    l.hit:SetScript("OnEnter", function(f) ns.TipOwner(f) GameTooltip:SetHyperlink("item:" .. (l.id or 0)) GameTooltip:Show() end)
     l.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     l.name = ns.Text(l, 11.5, 600)
     l.name:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
@@ -1650,7 +1669,7 @@ function ns:RefreshLootsWish()
         b.label = ns.Text(b, 16, 700, C.mute)
         b.label:SetPoint("CENTER")
         b:SetScript("OnEnter", function(s) ns.SetBorderColor(s, C.hl) s.label:SetTextColor(1, 1, 1)
-            GameTooltip:SetOwner(s, "ANCHOR_TOP") GameTooltip:SetText(ns.L("Add an item to the wishlist of one of your characters"), 1, 1, 1) GameTooltip:Show() end)
+            ns.TipOwner(s) GameTooltip:SetText(ns.L("Add an item to the wishlist of one of your characters"), 1, 1, 1) GameTooltip:Show() end)
         b:SetScript("OnLeave", function(s) ns.SetBorderColor(s, C.border) s.label:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) GameTooltip:Hide() end)
         b:SetScript("OnClick", function()
             local m = ns:WishMine()

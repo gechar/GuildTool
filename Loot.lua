@@ -1137,7 +1137,7 @@ local function createWindow()
     f.dealer:SetPoint("LEFT", f.add, "RIGHT", 8, 0)
     f.dealer:SetScript("OnClick", function(self) if iAmOfficer() then ns:OpenMenu(self, ns:LootDealerItems()) end end)
     f.dealer:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        ns.TipOwner(self)
         GameTooltip:SetText(L("Loot Dealer"), 1, 1, 1)
         GameTooltip:AddLine(L("Counts as the master looter: holds the loot and attributes it. The tradeable loot of the other players is only listed for him."), 0.8, 0.8, 0.8, true)
         if not iAmOfficer() then GameTooltip:AddLine(L("Only the officers can change it."), 1, 0.42, 0.42, true) end
@@ -1204,7 +1204,7 @@ local function createWindow()
     end)
     f.srBox:SetScript("OnEnter", function(self)
         ns.SetBorderColor(self, C.hl)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        ns.TipOwner(self)
         GameTooltip:SetText(L("Paste the CSV export of softres.it here (Ctrl+V)."), 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -1321,7 +1321,7 @@ local function createWindow()
     end
     f.grow:SetScript("OnEnter", function(self)
         self.l0:SetColorTexture(1, 1, 1) self.l1:SetColorTexture(1, 1, 1)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        ns.TipOwner(self)
         GameTooltip:SetText(L("Hold and drag: window height"), 1, 1, 1)
         GameTooltip:Show()
     end)
@@ -1393,7 +1393,7 @@ local function flatButton(parent, w, h)
     b.label = ns.Text(b, 11, 600)
     b.label:SetPoint("CENTER")
     b:SetScript("OnEnter", function(self) if self:IsEnabled() then ns.SetBorderColor(self, C.hl) end
-        if self.tipText then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(self.tipText, 1, 1, 1, 1, true) GameTooltip:Show() end end)
+        if self.tipText then ns.TipOwner(self) GameTooltip:SetText(self.tipText, 1, 1, 1, 1, true) GameTooltip:Show() end end)
     b:SetScript("OnLeave", function(self) ns.SetBorderColor(self, self.on and C.hl or C.border) GameTooltip:Hide() end)
     return b
 end
@@ -1433,7 +1433,7 @@ local function nameButton(parent)
         if e.EnableMouseMotion then e:EnableMouseMotion(true) else e:EnableMouse(true) end
         if e.SetPropagateMouseClicks then e:SetPropagateMouseClicks(true) end
         e:SetScript("OnEnter", function(self)
-            if self.link then GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetHyperlink(self.link) GameTooltip:Show() end
+            if self.link then ns.TipOwner(self) GameTooltip:SetHyperlink(self.link) GameTooltip:Show() end
         end)
         e:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b.eqIcons[i] = e
@@ -1447,7 +1447,7 @@ local function nameButton(parent)
     end
     b:SetScript("OnEnter", function(self)
         if self.fullNote and self.fullNote ~= "" then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            ns.TipOwner(self)
             GameTooltip:SetText(self.player, 1, 1, 1)
             GameTooltip:AddLine(self.fullNote, 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
@@ -1547,7 +1547,7 @@ local function lootRow(parent)
     r.iconBtn:SetAllPoints(r.icon)
     r.iconBtn:EnableMouse(true)
     r.iconBtn:SetScript("OnEnter", function(self)
-        if r.link then GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetHyperlink(r.link) GameTooltip:Show() end
+        if r.link then ns.TipOwner(self) GameTooltip:SetHyperlink(r.link) GameTooltip:Show() end
     end)
     r.iconBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.name = ns.Text(r.head, 12.5, 700)
@@ -2043,7 +2043,7 @@ function ns:LootHeldList(y)
             r:SetScript("OnEnter", function(self)
                 self.hl:Show()
                 if self.link then
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    ns.TipOwner(self)
                     GameTooltip:SetHyperlink(self.link)
                     GameTooltip:AddLine(L("Click: ask {0} to trade it to you (/tlc trade).", self.ownerName or "?"), 0.44, 0.78, 1, true)
                     GameTooltip:Show()
@@ -2216,7 +2216,7 @@ function ns:LootBagList()
             r.name:SetPoint("RIGHT", -50, 0)
             r.lvl = ns.Text(r, 10.5, 500, C.mute)
             r.lvl:SetPoint("RIGHT", -6, 0)
-            r:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetHyperlink(self.it.link) GameTooltip:Show() end)
+            r:SetScript("OnEnter", function(self) ns.TipOwner(self) GameTooltip:SetHyperlink(self.it.link) GameTooltip:Show() end)
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             r:SetScript("OnClick", function(self)
                 lc.pick = lc.pick or {}
@@ -2932,7 +2932,7 @@ local function pushTooltip(b)
         end
     end
     table.sort(missing)
-    GameTooltip:SetOwner(b, "ANCHOR_BOTTOM")
+    ns.TipOwner(b)
     GameTooltip:SetText(L("Push · {0}", date("%H:%M", a.t)), 1, 1, 1)
     if #missing == 0 then
         GameTooltip:AddLine(L("Everyone received it."), 0.3, 0.85, 0.45)

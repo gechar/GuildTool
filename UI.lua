@@ -247,7 +247,7 @@ function ns.IconBox(parent, icon, tip, w, h)
     b:SetScript("OnEnter", function(self)
         ns.SetBorderColor(self, C.hl)
         self.bg:SetColorTexture(C.hover[1], C.hover[2], C.hover[3])
-        if tip then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:SetText(ns.L(tip), 1, 1, 1) GameTooltip:Show() end
+        if tip then ns.TipOwner(self) GameTooltip:SetText(ns.L(tip), 1, 1, 1) GameTooltip:Show() end
     end)
     b:SetScript("OnLeave", function(self)
         ns.SetBorderColor(self, C.border)
@@ -268,7 +268,7 @@ function ns.IconButton(parent, glyph, size, tip)
     b.label:SetText(glyph)
     b:SetScript("OnEnter", function(self)
         self.hl:Show() self.label:SetTextColor(1, 1, 1)
-        if tip then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(tip, 1, 1, 1) GameTooltip:Show() end
+        if tip then ns.TipOwner(self) GameTooltip:SetText(tip, 1, 1, 1) GameTooltip:Show() end
     end)
     b:SetScript("OnLeave", function(self)
         self.hl:Hide() self.label:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) GameTooltip:Hide()
@@ -364,6 +364,26 @@ end
 ---------------------------------------------------------------------------
 -- Menu contextuel / liste déroulante (un seul, réutilisé)
 ---------------------------------------------------------------------------
+-- Infobulles : en bas à droite de la fenêtre de l'élément survolé (/two, /tlc, Settings…) ; élément surtout dans la
+-- moitié droite de sa fenêtre : en bas à gauche. Hors d'une fenêtre de l'addon : ancrage habituel à droite.
+function ns.TipOwner(owner)
+    -- fenêtre = l'ancêtre posé sur UIParent (mini-carte : ancrage habituel)
+    local win = owner
+    while win and win.GetParent and win:GetParent() and win:GetParent() ~= UIParent do win = win:GetParent() end
+    if not (win and win.GetParent and win:GetParent() == UIParent) or win == Minimap or win == MinimapCluster then
+        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+        return
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    local cx = owner:GetCenter()
+    local l, r = win:GetLeft(), win:GetRight()
+    -- (coordonnées à l'échelle de chacun : comparées en pixels écran)
+    local right = cx and l and r and (cx * owner:GetEffectiveScale()) > ((l + r) / 2 * win:GetEffectiveScale())
+    if right then GameTooltip:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 12, 12)
+    else GameTooltip:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -12, 12) end
+end
+
 function ns:OpenMenu(anchor, items, width)
     local m = self.menu
     if not m then
