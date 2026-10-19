@@ -1874,8 +1874,17 @@ function showTip(html, el) {
     if (y + tip.offsetHeight > innerHeight - 8) y = Math.max(8, r.bottom - tip.offsetHeight);
   } else {
     if (x + tip.offsetWidth > innerWidth - 8) x = r.left - tip.offsetWidth - 8;
+    // élément trop large (barre d'un raid…) : ni à droite ni à gauche, sous l'élément (au-dessus si pas la place)
+    if (x < 8) {
+      x = r.left + 8;
+      y = r.bottom + 4;
+      if (y + tip.offsetHeight > innerHeight - 8) y = r.top - tip.offsetHeight - 4;
+    }
     if (y + tip.offsetHeight > innerHeight - 8) y = innerHeight - tip.offsetHeight - 8;
   }
+  // toujours dans la fenêtre (sinon seul un bout dépassait au bord)
+  x = Math.max(8, Math.min(x, innerWidth - tip.offsetWidth - 8));
+  y = Math.max(8, y);
   tip.style.left = x + "px"; tip.style.top = y + "px";
 }
 const hideTip = () => { $("#tip").hidden = true; };
