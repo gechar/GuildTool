@@ -401,6 +401,8 @@ const FR = {
   "Frame = the closed boss button. Opened, the button shows more of the picture above and below this frame (narrower if the picture is not tall enough).": "Cadre = le bouton du boss fermé. Ouvert, le bouton montre plus d'image au-dessus et en dessous de ce cadre (plus étroit si l'image n'est pas assez haute).",
   "Blurred": "Flou",
   "Opacity": "Opacité",
+  "All Raids": "Tous les raids",
+  "Phase {0}": "Phase {0}",
 };
 
 function L(s, ...args) {

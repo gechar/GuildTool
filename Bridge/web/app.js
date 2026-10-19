@@ -486,6 +486,8 @@ function autofill(buffsOnly) {
 // ------------------------------------------------------------------ rendu
 function render() {
   if (!ST) return;
+  // phase choisie en grand en bas à droite (onglet Loots)
+  if (typeof renderPhaseMark === "function") setTimeout(renderPhaseMark, 0);
   U = buildUnits();
   LOCKS = [];
   SIGNED = {};
@@ -863,10 +865,13 @@ function placeCrop(el, W, H) {
   const k = bw / sw, size = `${iw * k}px ${ih * k}px`, pos = [-sx * k, -sy * k];
   // image dans un calque (.cimgbg) : opacité et flou sans toucher au texte
   const t = el.querySelector(":scope > .cimgbg") || el;
+  // flou : le calque déborde (bords flous transparents sinon : le fond de la barre apparaissait au survol)
+  const n = t !== el && b > 0 ? Math.ceil(b * 10 * 2) : 0;
   t.style.backgroundImage = `url('${url}')`;
   t.style.backgroundSize = size;
-  t.style.backgroundPosition = `${pos[0]}px ${pos[1]}px`;
+  t.style.backgroundPosition = `${pos[0] + n}px ${pos[1] + n}px`;
   if (t !== el) {
+    t.style.inset = n ? `-${n}px` : "";
     t.style.opacity = isNaN(a) ? 1 : a;
     t.style.filter = b > 0 ? `blur(${(b * 10).toFixed(1)}px)` : "";
   }

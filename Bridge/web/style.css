@@ -517,6 +517,15 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lraidb .lrn2, .lraidb .lrs { align-self: center; }
 .lraidb .lrn2.glass, .lraidb .lrs.glass { font-size: 26px; font-weight: 700; }
 .lraidb .lrs.glass { margin-left: 4px; }
+/* triangle du raid : même style « verre » (caractère ▶ / ▼), plus petit que le nom */
+.lraidb .lcar { flex: none; font-size: 14px; line-height: 1; color: #fff; }
+.lraidb .lcar.glass { font-size: 14px; }
+.lraidb:not(.open) .lcar.glass { font-size: 28px; }
+/* phase choisie (onglet Loots) en bas à droite de la fenêtre : au-dessus du fond, sous le reste */
+.phasemark { position: absolute; right: 22px; bottom: 14px; z-index: 0; pointer-events: none; font-size: 40px; font-weight: 700; line-height: 1;
+  color: transparent; -webkit-background-clip: text; background-clip: text; background-repeat: no-repeat; white-space: nowrap;
+  filter: drop-shadow(0 0 .8px rgba(0,0,0,.7)) drop-shadow(0 0 2.5px rgba(0,0,0,.45)); }
+.phasemark[hidden] { display: none; }
 .lraidb:not(.open) .lrn2.glass, .lraidb:not(.open) .lrs.glass { font-size: 52px; }
 /* boss d'un raid qui vient de s'ouvrir : en fondu */
 .lbcats.lbin { animation: lbin .3s ease both; }

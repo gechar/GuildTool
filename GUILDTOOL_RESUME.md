@@ -1349,6 +1349,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     sinon chaque nouveau rendu faisait glisser l'image (aller-retour haut-bas à chaque clic). Taille du raid (10 / 20
     / 40) à la taille du nom (26 / 52 px), centrée. Appli et jeu : écart entre les boss et fine ligne qui s'efface sur
     les bords (`.lbblock + .lbblock::before` ; jeu : `self.lootsSeps`, deux dégradés).
+  - Appli : phase choisie (« Phase 1 », « All Raids ») en grand (40 px) en bas à droite de la fenêtre, onglet Loots,
+    lettres « verre » remplies de l'image de fond de la fenêtre alignée dessus (`#phaseMark`, `renderPhaseMark`, au-dessus
+    de `#winBg`, sous le reste). Triangles des raids en caractères ▶ / ▼ au même style (`.lcar.glass`, 14 / 28 px).
+    Image floutée d'une barre / bannière : le calque déborde de 2 x le flou (`inset` négatif, position compensée) : ses
+    bords transparents laissaient voir la couleur de survol de la barre (forme à gauche au survol).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

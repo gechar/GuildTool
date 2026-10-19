@@ -492,7 +492,7 @@ function renderLootBoss() {
     // nom et taille en lettres « verre » (comme la tuile « New raid » des compos), deux fois plus grands replié
     const gl = blur ? " glass" : "";
     html += `<div class="cfprof lraidb${open ? " open" : ""}" data-lopen="${esc(raid.key)}" data-lraid="${esc(raid.key)}"${bg ? ` data-cimg="${esc(bg)}" data-crop="${cropAttr(raid.bar)}"` : ""}${blur ? ` data-cblur="${esc(blur)}"` : ""}
-      data-help="Right-click: expand / collapse all its bosses"><span class="cimgbg"></span><span class="car"></span><span class="lrn2${gl}">${esc(raid.name)}</span><span class="lrs${gl}">${raid.size}</span><em>${L("{0} items", total)}</em></div>`;
+      data-help="Right-click: expand / collapse all its bosses"><span class="cimgbg"></span><span class="lcar${gl}">${open ? "▼" : "▶"}</span><span class="lrn2${gl}">${esc(raid.name)}</span><span class="lrs${gl}">${raid.size}</span><em>${L("{0} items", total)}</em></div>`;
     if (!open) continue;
     html += `<div class="lbcats">`;
     for (const { b, items } of shown) {
@@ -546,6 +546,32 @@ function animateRaidBars(box, oldH) {
     if (cats && cats.classList.contains("lbcats")) cats.classList.add("lbin");
   });
 }
+// phase choisie en grand en bas à droite de la fenêtre (onglet Loots), lettres « verre » remplies de l'image de fond
+// de la fenêtre (alignée sur elle, en « cover ») : au-dessus du fond, sous le reste
+function renderPhaseMark() {
+  const m = $("#phaseMark");
+  if (!m) return;
+  const on = UI.page === "loots";
+  m.hidden = !on;
+  if (!on) return;
+  const ph = UI.lootPhase === null || UI.lootPhase === undefined ? null : PHASES[UI.lootPhase];
+  m.textContent = ph ? (ph.name || L("Phase {0}", UI.lootPhase + 1)) : L("All Raids");
+  const url = ST.bgUrl, ar = url && IMG_AR[url];
+  if (!url) { m.style.backgroundImage = "none"; m.style.color = "rgba(255,255,255,.35)"; return; }
+  m.style.color = "";
+  if (!ar) {
+    if (ar === undefined) { IMG_AR[url] = 0; const im = new Image(); im.onload = () => { IMG_AR[url] = im.naturalWidth / im.naturalHeight || 1; renderPhaseMark(); }; im.src = url; }
+    return;
+  }
+  const app = $("#app"), W = app.clientWidth, H = app.clientHeight;
+  let bw = W, bh = W / ar;
+  if (bh < H) { bh = H; bw = H * ar; }
+  const bx = (W - bw) / 2, by = (H - bh) / 2;
+  m.style.backgroundImage = `linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.3)), url('${url}')`;
+  m.style.backgroundSize = `auto, ${bw}px ${bh}px`;
+  m.style.backgroundPosition = `0 0, ${bx - m.offsetLeft}px ${by - m.offsetTop}px`;
+}
+window.addEventListener("resize", renderPhaseMark);
 // clic droit sur la barre d'un raid : tous ses boss dépliés (s'il en reste un replié), sinon tous repliés
 document.addEventListener("contextmenu", e => {
   const el = UI.page === "loots" && e.target.closest && e.target.closest("[data-lraid]");
