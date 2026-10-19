@@ -137,6 +137,12 @@ function ns:MergeImport()
     db.lootCounts, db.lootT = type(imp.lootCounts) == "table" and imp.lootCounts or {}, imp.lootT or 0
     -- loots vus sur chaque boss, base de la guilde (ceux relevés ici : db.bossLoot, lus par l'exe)
     db.bossLootDB = type(imp.bossLoot) == "table" and imp.bossLoot or {}
+    -- modifications à la main des tables de loot (base de la guilde) : les miennes déjà reçues par l'exe sont oubliées
+    db.bossLootEd = type(imp.bossLootEd) == "table" and imp.bossLootEd or {}
+    for k, e in pairs(db.bossLootEdits or {}) do
+        local g = db.bossLootEd[k]
+        if g and (g.t or 0) >= (e.t or 0) then db.bossLootEdits[k] = nil end
+    end
     -- spé principale de chaque perso (Event Class Raid-Helper, sinon talents) : icône dans les listes de /tlc
     db.mainSpecs = type(imp.mainSpecs) == "table" and imp.mainSpecs or {}
     -- wishlists connues (les miennes + celles partagées par la guilde) et date des miennes côté exe

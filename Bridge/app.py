@@ -537,6 +537,7 @@ class Bridge:
                 if isinstance(e, dict) and int(e.get("t") or 0) > int((edits.get(k) or {}).get("t") or 0):
                     edits[k] = e
         self._merge_loot([r for _, d in dbs for r in _as_list(d.get("lootHistory")) if isinstance(r, dict)], edits)
+        self._merge_boss_ed([d.get("bossLootEdits") for _, d in dbs])
         self._merge_boss_loot([d.get("bossLoot") for _, d in dbs])
         self._game_publish(dbs)
         self._merge_sv_comps()
@@ -850,6 +851,7 @@ class Bridge:
         """Loots vus sur chaque boss (/tlc en jeu, et la guilde) : {raid: {boss: {itemId: date}}}, réunis (jamais
         effacés). True si quelque chose de nouveau est arrivé ; bossLootT = date de la version (envoi à la guilde)."""
         store, changed = self._data.setdefault("bossLoot", {}), False
+        ed = self._data.get("bossLootEd") or {}
         for src in sources:
             if not isinstance(src, dict):
                 continue
@@ -861,11 +863,41 @@ class Bridge:
                         continue
                     cur = store.setdefault(str(raid), {}).setdefault(str(boss)[:60], {})
                     for iid, when in items.items():
+                        if (ed.get("%s|%s|%s" % (raid, str(boss)[:60], iid)) or {}).get("op") == "del":
+                            continue
                         if str(iid).isdigit() and str(iid) not in cur:
                             cur[str(iid)] = int(when or 0)
                             changed = True
         if changed:
             self._data["bossLootT"] = max(int(t or 0), remote.now()) if t is None else int(t)
+            _save(DATA_PATH, self._data)
+        return changed
+
+    def _merge_boss_ed(self, sources, t=None):
+        """Modifications des tables de loot (officiers, en jeu : ajout / suppression, transfert = les deux) :
+        {"raid|boss|objet": {op: add|del, t}}, la plus récente gagne par clé ; appliquées à la table de la guilde (un
+        objet supprimé n'y revient plus par la fusion). True si quelque chose a changé."""
+        ed, changed = self._data.setdefault("bossLootEd", {}), False
+        for src in sources:
+            for key, e in (src or {}).items() if isinstance(src, dict) else []:
+                parts = str(key).split("|")
+                if len(parts) != 3 or not parts[2].isdigit() or not isinstance(e, dict) or e.get("op") not in ("add", "del"):
+                    continue
+                if int(e.get("t") or 0) > int((ed.get(key) or {}).get("t") or 0):
+                    ed[key] = {"op": e["op"], "t": int(e.get("t") or 0)}
+                    changed = True
+        store = self._data.setdefault("bossLoot", {})
+        for key, e in ed.items():
+            raid, boss, iid = key.split("|")
+            cur = store.setdefault(raid, {}).setdefault(boss, {}) if e["op"] == "add" else (store.get(raid) or {}).get(boss) or {}
+            if e["op"] == "del" and iid in cur:
+                del cur[iid]
+                changed = True
+            elif e["op"] == "add" and iid not in cur:
+                cur[iid] = int(e["t"])
+                changed = True
+        if changed:
+            self._data["bossLootT"] = remote.now() if t is None else max(int(t), int(self._data.get("bossLootT") or 0))
             _save(DATA_PATH, self._data)
         return changed
 
@@ -1238,6 +1270,7 @@ class Bridge:
                    "lootCounts": self._loot_counts(), "lootT": remote.now(),
                    # onglet Loots du jeu : attributions de la base (sans infobulles)
                    "lootDB": self._loot_list(), "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(),
+                   "bossLootEd": self._data.get("bossLootEd") or {},
                    # date de mes wishlists (le jeu garde ses propres modifications si elles sont plus récentes)
                    "wishlistT": {n: int(w.get("t") or 0) for n, w in self._wishlist().items()},
                    # vues de Loots cachées aux membres, archives de wishlist retirées par un officier
@@ -1284,7 +1317,8 @@ class Bridge:
                 "ccomps": self._data.get("ccomps") or {}, "charGone": self._char_gone(),
                 "guildAbs": self._data.get("guildAbs") or {}, "charOwners": self._char_owners(),
                 "mainSpecs": self._main_specs(), "online": self._online(), "lootDB": self._loot_list(),
-                "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(), "charImages": self._char_images(),
+                "bossLoot": self._boss_loot_view(), "bossLootEd": self._data.get("bossLootEd") or {},
+                "wishlists": self._wishlists_view(), "charImages": self._char_images(),
                 "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(), "bis": self._data.get("bis") or {},
                 # utilisateurs de Guild Tool de la guilde (Bislist : « Allow Edit », choisis par les officiers)
                 "guildUsers": sorted(({"id": str(m.get("discord_id")), "n": m.get("nick") or m.get("name") or m.get("username") or "?"}
@@ -1989,7 +2023,7 @@ class Bridge:
         if gl and gl.get("t"):
             docs["tlcap"] = (int(gl["t"]), {k: v for k, v in gl.items() if k != "t"})
         if self._data.get("bossLoot") and self._data.get("bossLootT"):
-            docs["bossloot"] = (int(self._data["bossLootT"]), self._data["bossLoot"])
+            docs["bossloot"] = (int(self._data["bossLootT"]), {**self._data["bossLoot"], "~ed": self._data.get("bossLootEd") or {}})
         # Bislist : un doc par spé
         for key, d in (self._data.get("bis") or {}).items():
             docs["bis_" + key.replace(":", "_", 1)] = (int(d.get("t") or 0), {k: v for k, v in d.items() if k != "t"})
@@ -2154,11 +2188,17 @@ class Bridge:
             elif doc_id == "tlcap":
                 self._data["guildLootAp"] = {**(value or {}), "t": t}
             elif doc_id == "bossloot":
-                # réunion : ce qui manquait ici est ajouté ; ce que j'ai en plus repart avec une date plus récente
-                local_only = any(str(i) not in ((value or {}).get(r) or {}).get(b, {})
+                # réunion : ce qui manquait ici est ajouté ; ce que j'ai en plus repart avec une date plus récente ;
+                # modifications à la main (« ~ed ») : la plus récente gagne, appliquées avant la réunion
+                value = dict(value or {})
+                red = value.pop("~ed", None) or {}
+                led = self._data.get("bossLootEd") or {}
+                ed_only = any(int(e.get("t") or 0) > int((red.get(k) or {}).get("t") or 0) for k, e in led.items())
+                self._merge_boss_ed([red], t)
+                local_only = any(str(i) not in (value.get(r) or {}).get(b, {})
                                  for r, bs in (self._data.get("bossLoot") or {}).items() for b, its in bs.items() for i in its)
                 self._merge_boss_loot([value], t)
-                if local_only:
+                if local_only or ed_only:
                     self._data["bossLootT"] = remote.now()
             elif doc_id.startswith("bis_") and "_" in doc_id[4:]:
                 cls, spec = doc_id[4:].split("_", 1)

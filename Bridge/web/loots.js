@@ -410,6 +410,12 @@ function bossLootData(list) {
   const add = (raid, boss, id) => { if (raid && boss && id) ((out[raid] = out[raid] || {})[boss] = out[raid][boss] || new Set()).add(+id); };
   for (const [raid, bosses] of Object.entries(ST.bossLoot || {})) for (const [b, items] of Object.entries(bosses || {})) for (const id of Object.keys(items || {})) add(raid, b, id);
   for (const r of list) add(r.raid || lootZoneRaid(r.zone), r.boss, r.id);
+  // modifications à la main (officiers, en jeu) : supprimés / transférés retirés, ajoutés montrés
+  for (const [key, e] of Object.entries(ST.bossLootEd || {})) {
+    const [raid, boss, id] = key.split("|");
+    if (e.op === "del") { if (out[raid] && out[raid][boss]) out[raid][boss].delete(+id); }
+    else add(raid, boss, id);
+  }
   return out;
 }
 function lootZoneRaid(zone) {

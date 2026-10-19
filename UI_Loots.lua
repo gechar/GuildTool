@@ -675,7 +675,14 @@ local function newBar(parent)
     b.label = ns.Text(b, 13, 700)
     b.count = ns.Text(b, 10.5, 600, C.mute)
     b.count:SetPoint("RIGHT", -12, 0)
+    -- Tables (officiers) : « + » = ajouter des objets à la table de ce boss
+    b.plus = ns.IconButton(b, "+", 22, ns.L("Add items to this boss"))
+    b.plus:SetPoint("RIGHT", -6, 0)
+    b.plus:SetScript("OnClick", function(f) ns:BossAddOpen(f:GetParent().bossKey) end)
+    b.plus:Hide()
     b:SetScript("OnClick", function(f)
+        -- transfert en cours : la barre du boss cliquée reçoit l'objet
+        if ns.bossMove and f.bossKey then ns:BossLootMoveTo(f.bossKey) return end
         if f.wishKey then
             ns.wishOpen = ns.wishOpen or {}
             ns.wishOpen[f.wishKey] = not ns.wishOpen[f.wishKey] or nil
@@ -718,6 +725,43 @@ local function newItemLine(parent)
     l.name:SetJustifyH("LEFT")
     l.name:SetWordWrap(false)
     l.cells = {}
+    -- (officiers) tout à droite : × = supprimer (« Confirm », cliquable après 1,5 s) ; à sa gauche : transférer
+    l.hl = l:CreateTexture(nil, "BACKGROUND")
+    l.hl:SetAllPoints()
+    l.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.18)
+    l.hl:Hide()
+    l.del = ns.IconButton(l, "×", 22, ns.L("Remove this item from the table"))
+    l.del:SetPoint("RIGHT", -4, 0)
+    l.del:SetScript("OnClick", function() ns:BossLootArm(l) end)
+    l.confirm = ns.Button(l, ns.L("Confirm"), 70, 22)
+    l.confirm:SetPoint("RIGHT", -4, 0)
+    l.confirm:SetScript("OnClick", function(b)
+        if not b.ready then return end
+        ns:BossLootEdit(l.raid, l.boss, l.id, "del")
+        ns:RefreshLootsPage()
+    end)
+    l.confirm:Hide()
+    l.move = CreateFrame("Button", nil, l)
+    l.move:SetSize(20, 20)
+    l.move:SetPoint("RIGHT", l.del, "LEFT", -4, 0)
+    l.move.tex = l.move:CreateTexture(nil, "ARTWORK")
+    l.move.tex:SetAllPoints()
+    l.move.tex:SetTexture("Interface\\AddOns\\GuildTool\\media\\transfer")
+    l.move.tex:SetVertexColor(0.92, 0.9, 0.86)
+    l.move:SetScript("OnEnter", function(b)
+        b.tex:SetVertexColor(1, 1, 1)
+        GameTooltip:SetOwner(b, "ANCHOR_TOP")
+        GameTooltip:SetText(ns.L("Move to another boss"), 1, 1, 1)
+        GameTooltip:AddLine(ns.L("Then click the line of the boss that gets it (click here again: cancel)."), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    l.move:SetScript("OnLeave", function(b) b.tex:SetVertexColor(0.92, 0.9, 0.86) GameTooltip:Hide() end)
+    l.move:SetScript("OnClick", function()
+        local m = ns.bossMove
+        if m and m.raid == l.raid and m.boss == l.boss and m.id == l.id then ns.bossMove = nil
+        else ns.bossMove = { raid = l.raid, boss = l.boss, id = l.id } end
+        ns:RefreshLootsPage()
+    end)
     return l
 end
 local function itemCell(l, i)
@@ -774,7 +818,140 @@ local function bossData(list)
         local raid = r.raid or (r.zone and ns.LootZoneRaid and (ns.LootZoneRaid(r.zone) or {}).key)
         if r.boss and r.id then add(raid, r.boss, r.id) end
     end
+    -- modifications à la main (officiers) : base de la guilde puis les miennes, la plus récente par objet
+    for key, e in pairs(ns:BossLootEdits()) do
+        local raid, boss, id = key:match("^(.-)|(.-)|(%d+)$")
+        if raid then
+            if e.op == "del" then
+                if out[raid] and out[raid][boss] then out[raid][boss][tonumber(id)] = nil end
+            else add(raid, boss, id) end
+        end
+    end
     return out
+end
+-- modifications des tables de loot : celles de la guilde (exe) et les miennes pas encore envoyées, la plus récente gagne
+function ns:BossLootEdits()
+    local out = {}
+    for _, src in ipairs({ self.db.bossLootEd or {}, self.db.bossLootEdits or {} }) do
+        for k, e in pairs(src) do
+            if type(e) == "table" and (not out[k] or (e.t or 0) >= (out[k].t or 0)) then out[k] = e end
+        end
+    end
+    return out
+end
+-- (officiers) ajout / suppression d'un objet dans la table d'un boss (transfert = les deux), lu par l'exe à la synchro
+function ns:BossLootEdit(raid, boss, id, op)
+    id = tonumber(id)
+    if not (raid and boss and id and self:MayEdit()) then return end
+    self.db.bossLootEdits = self.db.bossLootEdits or {}
+    self.db.bossLootEdits[raid .. "|" .. boss .. "|" .. id] = { op = op, t = time() }
+    -- suppression : retirée aussi de mes relevés (sinon l'exe les relit)
+    local obs = self.db.bossLoot and self.db.bossLoot[raid] and self.db.bossLoot[raid][boss]
+    if op == "del" and obs then obs[tostring(id)] = nil end
+    if self.LogPending then self:LogPending(ns.L("Tables") .. " · " .. boss) end
+end
+-- transfert : objet choisi (flèches) envoyé au boss dont la barre est cliquée
+function ns:BossLootMoveTo(bk)
+    local m = self.bossMove
+    self.bossMove = nil
+    if m and bk and not (bk[1] == m.raid and bk[2] == m.boss) then
+        self:BossLootEdit(m.raid, m.boss, m.id, "del")
+        self:BossLootEdit(bk[1], bk[2], m.id, "add")
+    end
+    self:RefreshLootsPage()
+end
+-- × : devient « Confirm », cliquable après 1,5 s ; redevient × au bout de 6 s
+function ns:BossLootArm(l)
+    local token = GetTime()
+    l.armT = token
+    l.del:Hide()
+    l.confirm.ready = false
+    l.confirm:SetAlpha(0.45)
+    l.confirm:Show()
+    C_Timer.After(1.5, function() if l.armT == token then l.confirm.ready = true l.confirm:SetAlpha(1) end end)
+    C_Timer.After(6, function() if l.armT == token then l.armT = nil l.confirm:Hide() l.del:Show() end end)
+end
+-- « + » sur un boss : case d'ajout en haut de sa liste (Maj + clic sur un objet, son ID + Entrée, ou « Bags »)
+function ns:BossAddOpen(bk)
+    if not bk then return end
+    local key = bk[1] .. "|" .. bk[2]
+    self.bossAdd = self.bossAdd ~= key and key or nil
+    self.lootOpen = self.lootOpen or {}
+    self.lootOpen[bk[1]], self.lootOpen[key] = true, true
+    if self.lootSClosed then self.lootSClosed[bk[1]], self.lootSClosed[key] = nil, nil end
+    self:RefreshLootsPage()
+    if self.bossAdd and self.bossAddRowF then self.bossAddRowF.edit:SetFocus() end
+end
+function ns:BossAddItem(id)
+    local raid, boss = (self.bossAdd or ""):match("^(.-)|(.+)$")
+    if not (raid and tonumber(id)) then return end
+    self:BossLootEdit(raid, boss, id, "add")
+    self:RefreshLootsPage()
+end
+-- objets de mes sacs (vert et mieux), triés par nom : menu « Bags »
+function ns:BossBagItems()
+    local seen, list = {}, {}
+    local C_C = C_Container
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        for slot = 1, (C_C and C_C.GetContainerNumSlots or GetContainerNumSlots)(bag) or 0 do
+            local info = C_C and C_C.GetContainerItemInfo and C_C.GetContainerItemInfo(bag, slot)
+            local link = info and info.hyperlink or (not C_C and GetContainerItemLink(bag, slot))
+            local id = link and tonumber(link:match("item:(%d+)"))
+            local name, _, q, _, _, _, _, _, _, icon = GetItemInfo(link or "")
+            if id and not seen[id] and (q or 0) >= 2 then
+                seen[id] = true
+                local qc = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] or { r = 1, g = 1, b = 1 }
+                list[#list + 1] = { text = name or ("item " .. id), icon = icon, iconSize = 18, color = { qc.r, qc.g, qc.b },
+                                    func = function() ns:BossAddItem(id) end }
+            end
+        end
+    end
+    table.sort(list, function(a, b) return a.text < b.text end)
+    if #list == 0 then list[1] = { text = ns.L("No item in your bags."), color = C.mute } end
+    return list
+end
+function ns:BossAddRow()
+    local r = self.bossAddRowF
+    if r then return r end
+    r = CreateFrame("Frame", nil, self.lootsArea.child)
+    r:SetHeight(26)
+    local e = CreateFrame("EditBox", nil, r)
+    e:SetSize(300, 22)
+    e:SetPoint("LEFT", 0, 0)
+    e:SetAutoFocus(false)
+    e:SetFontObject(ChatFontNormal)
+    e:SetTextInsets(6, 6, 0, 0)
+    ns.Fill(e, C.input)
+    ns.Border(e, C.hl)
+    e.ph = ns.Text(e, 11, 400, C.mute)
+    e.ph:SetPoint("LEFT", 7, 0)
+    e:SetScript("OnTextChanged", function(s) s.ph:SetShown(s:GetText() == "") end)
+    e:SetScript("OnEnterPressed", function(s)
+        local t = s:GetText()
+        local id = tonumber(t:match("item:(%d+)") or t:match("^%s*(%d+)%s*$"))
+        s:SetText("")
+        if id then ns:BossAddItem(id) end
+    end)
+    e:SetScript("OnEscapePressed", function(s) s:SetText("") s:ClearFocus() ns.bossAdd = nil ns:RefreshLootsPage() end)
+    r.edit = e
+    r.bags = ns.Button(r, ns.L("Bags"), 70, 22)
+    r.bags:SetPoint("LEFT", e, "RIGHT", 6, 0)
+    r.bags:SetScript("OnClick", function(b) ns:OpenMenu(b, ns:BossBagItems(), 280) end)
+    r.close = ns.IconButton(r, "×", 22, ns.L("Close"))
+    r.close:SetPoint("LEFT", r.bags, "RIGHT", 6, 0)
+    r.close:SetScript("OnClick", function() ns.bossAdd = nil ns:RefreshLootsPage() end)
+    self.bossAddRowF = r
+    return r
+end
+-- Maj + clic sur un objet pendant que la case d'ajout d'une table de loot est active
+if ChatEdit_InsertLink then
+    hooksecurefunc("ChatEdit_InsertLink", function(link)
+        local r = ns.bossAddRowF
+        if r and r:IsVisible() and r.edit:HasFocus() and type(link) == "string" then
+            local id = tonumber(link:match("item:(%d+)"))
+            if id then ns:BossAddItem(id) end
+        end
+    end)
 end
 
 -- noms des boss d'un raid : ceux des Settings dans leur ordre, puis ceux vus seulement dans les données, « Trash »
@@ -804,6 +981,7 @@ function ns:RefreshLootsBoss(list)
     end
     table.sort(raids, function(a, b) if (a.size or 0) ~= (b.size or 0) then return (a.size or 0) > (b.size or 0) end return a.name < b.name end)
     local searching, st = ns.LootSearching(), { y = 0, nb = 0, ni = 0, w = sf:GetWidth() - 12 }
+    local officer = self:MayEdit()
     local open = setmetatable({}, { __index = function(_, k)
         if searching then return not (ns.lootSClosed or {})[k] end
         return (ns.lootOpen or {})[k]
@@ -855,7 +1033,12 @@ function ns:RefreshLootsBoss(list)
                 for _, x in ipairs(list2) do
                     local bo, okey = x.bo, raid.key .. "|" .. x.bo.name
                     bar(22, okey, ns.L(bo.name), ns.L("{0} items", #x.ids), bo.img and ("Interface\\AddOns\\GuildTool\\media\\" .. bo.img) or nil, BAR_H - 4)
-                    if open[okey] then self:LootBossItems(x.ids, receivers, st) end
+                    local bb = self.lootsBars[st.nb]
+                    bb.bossKey = { raid.key, bo.name }
+                    if officer then bb.plus:Show() bb.count:SetPoint("RIGHT", -34, 0) end
+                    -- transfert en cours : les autres boss sont des cibles (cadre Highlight)
+                    if self.bossMove then ns.SetBorderColor(bb, C.hl) end
+                    if open[okey] then self:LootBossItems(x.ids, receivers, st, raid.key, bo.name) end
                 end
             end
         end
@@ -867,8 +1050,22 @@ function ns:RefreshLootsBoss(list)
     sf.child:SetHeight(st.y + 10)
 end
 -- objets d'un boss : les plus reçus d'abord, puis par nom ; à droite les receveurs (Discord + date au-dessus)
-function ns:LootBossItems(ids, receivers, st)
+function ns:LootBossItems(ids, receivers, st, raidKey, bossName)
     local sf, items = self.lootsArea, {}
+    local officer = self:MayEdit()
+    -- case d'ajout (« + » du boss) en haut de sa liste
+    if officer and raidKey and self.bossAdd == raidKey .. "|" .. bossName then
+        local r = self:BossAddRow()
+        ns.SetFont(r.edit.ph, 11, 400)
+        r.edit.ph:SetText(ns.L("Shift + click an item (or its ID + Enter)"))
+        r.edit.ph:SetShown(r.edit:GetText() == "")
+        ns.SetFont(r.bags.label, 11, 600)
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 46, -st.y - 2)
+        r:SetPoint("RIGHT", sf.child, "RIGHT", -10, 0)
+        r:Show()
+        st.y = st.y + 30
+    end
     for _, id in ipairs(ids) do
         local name, icon, qc = itemLook({ id = id })
         items[#items + 1] = { id = id, name = name, icon = icon, qc = qc, rs = receivers[id] or {} }
@@ -878,7 +1075,13 @@ function ns:LootBossItems(ids, receivers, st)
         st.ni = st.ni + 1
         local l = self.lootsItems[st.ni] or newItemLine(sf.child)
         self.lootsItems[st.ni] = l
-        l.id = it.id
+        if l.id ~= it.id or l.boss ~= bossName then l.armT = nil end
+        l.id, l.raid, l.boss = it.id, raidKey, bossName
+        -- (officiers) transférer / supprimer ; ligne en surbrillance pendant son transfert
+        local mv = self.bossMove
+        l.move:SetShown(officer and raidKey ~= nil)
+        if not l.armT then l.del:SetShown(officer and raidKey ~= nil) l.confirm:Hide() end
+        l.hl:SetShown(mv ~= nil and mv.raid == raidKey and mv.boss == bossName and mv.id == it.id)
         local on = self:WishHasMine(it.id)
         l.star.tex:SetTexture("Interface\\Common\\ReputationStar")
         l.star.tex:SetTexCoord(on and 0 or 0.5, on and 0.5 or 1, on and 0 or 0, on and 0.5 or 0.5)
@@ -929,6 +1132,11 @@ function ns:RefreshLootsPage()
     -- vue cachée aux membres : Tables à la place
     if TAB_FLAG[self.lootTab or "all"] and self:LootFlag(TAB_FLAG[self.lootTab or "all"]) then self.lootTab = "boss" end
     local officer, tab = self:MayEdit(), self.lootTab or "all"
+    -- barres réutilisées par les vues (Tables) : « + », clé de boss et cadre remis à zéro
+    for _, b in ipairs(self.lootsBars) do
+        b.plus:Hide() b.bossKey = nil b.count:SetPoint("RIGHT", -12, 0) ns.SetBorderColor(b, C.border)
+    end
+    if self.bossAddRowF then self.bossAddRowF:Hide() end
     local list = self:LootFiltered()
     self.lootsWheel:Update()
     self:LootSearchUpdate()

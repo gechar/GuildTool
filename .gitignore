@@ -24,6 +24,7 @@ Cloud/supabase/.branches/
 # réactions) est téléchargé / réécrit par l'exe
 media/*
 !media/specs/
+!media/transfer.tga
 !media/assign_icon.tga
 !media/disc.tga
 !media/fade_right.tga

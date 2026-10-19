@@ -1289,6 +1289,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - /tlc trade : strate DIALOG (devant /tlc, HIGH), ouverte toute seule à chaque attribution (`LootTradeShow`).
   - /tlc : noms des persos en « Prénom I. » (initiale du 2e nom : `shortName`, `ns.SetName(..., true)`) dans les
     réactions, porteur, gagnants, liste du Loot Dealer et /tlc trade (annonces du chat et historique : nom complet).
+- 2026-10-19 : v2.32.0 (suite, toujours pas publiée ; nouvelle TGA media/transfer.tga : redémarrer le jeu).
+  - Jeu, Loots > Tables, modifications à la main (officiers, `MayEdit`) : « + » à droite de la barre d'un boss = case
+    d'ajout en haut de sa liste (`ns:BossAddOpen`, `ns:BossAddRow` : Maj + clic sur un objet, son ID + Entrée, ou
+    « Bags » = menu des objets verts et mieux des sacs). Sur chaque objet, tout à droite : × = suppression (devient
+    « Confirm », cliquable après 1,5 s, redevient × au bout de 6 s : `ns:BossLootArm`) ; à sa gauche, double flèche
+    blanc cassé (media/transfer.tga) = transfert : la ligne s'allume, les barres des boss deviennent des cibles, clic sur
+    une barre = objet transféré (`ns.bossMove`, `ns:BossLootMoveTo` = suppression + ajout).
+  - Modifications notées `GuildToolDB.bossLootEdits` {"raid|boss|objet": {op = add|del, t}} (`ns:BossLootEdit`), une
+    suppression retire aussi l'objet de mes relevés (`db.bossLoot`). Exe : `_merge_boss_ed` (la plus récente par clé)
+    les applique à `bossLoot` (`bossLootEd`) ; `_merge_boss_loot` ne remet jamais un objet supprimé ; doc « bossloot » +
+    clé « ~ed » (ignorée par les anciens exe). Exporté `bossLootEd` (jeu `db.bossLootEd`, mes modifications reçues
+    oubliées ; appli `bossLootData` filtrée aussi : attributions d'un boss supprimé / transféré).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
