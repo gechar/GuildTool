@@ -505,7 +505,11 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lbempty { margin-left: 46px; color: var(--mute); font-size: 11px; padding: 4px 0; }
 /* Loots > Tables, style de Craft : barre du raid (image du raid recadrée) = métier ; boss = bouton dans la marge, aussi
    haut que sa liste, sa bannière en fond (cadrage calculé : placeCrop) ; replié : une ligne « N items » */
+.lbosses > * { flex: none; }   /* liste longue : les barres ne s'aplatissent pas (elles défilent) */
 .lbosses .cfprof.lraidb { position: relative; height: 34px; margin-top: 6px; overflow: hidden; background-repeat: no-repeat; }
+/* raid replié : barre 4 fois plus haute (format de son recadrage) ; déplié : bande du milieu de ce cadrage */
+.lbosses .cfprof.lraidb:not(.open) { height: 136px; }
+.lraidb .car { flex: none; border-left: 7px solid #fff !important; border-top: 5px solid transparent !important; border-bottom: 5px solid transparent !important; filter: drop-shadow(0 1px 2px #000); margin-left: 2px; }
 .lraidb::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, rgba(0,0,0,.7), rgba(0,0,0,.25) 40%, rgba(0,0,0,.25) 70%, rgba(0,0,0,.65)); }
 .lraidb > * { position: relative; }
@@ -527,7 +531,7 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lbblock.shut .lbbtn { color: var(--mute); border-color: var(--border); }
 .lbblock.shut .lbbtn.ban { color: #fff; filter: brightness(.75); }
 .lbblock.shut .lbbtn:hover { color: var(--gold); filter: none; }
-.lbrows .lbitem, .lbrows .lbempty { margin-left: 8px; }
+.lbrows .lbitem, .lbrows .lbempty { margin-left: 34px; }   /* étoile (wishlist) à gauche, hors du bouton du boss */
 .lbshut { height: 44px; }
 /* Settings > Phases & Raids : aperçu de la bannière d'un boss (format du bouton fermé, 190 x 44 en petit) */
 .bossrow .bnr { flex: none; width: 76px; height: 18px; border: 1px solid var(--border); background-color: rgba(0,0,0,.3); background-repeat: no-repeat; }

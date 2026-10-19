@@ -650,6 +650,9 @@ end
 -- Vue Boss : une barre par raid (40 > 20 > 10), dépliée : ses boss (et « Trash »), dépliés : les objets vus sur
 -- ce boss (icône, nom tronqué à 25 caractères), à droite les persos qui l'ont reçu (du plus ancien au plus récent)
 local BAR_H, ITEM_H, CELL_W, NAME_W = 30, 34, 120, 200
+-- Tables : bouton d'un boss (190 x 44 fermé, comme l'appli) dans la marge ; lignes d'objets après (étoile comprise)
+local BOSS_W, BOSS_H, BOSS_X = 190, 44, 22
+local ROWS_X = BOSS_X + BOSS_W + 30
 local function trunc(s, n)
     s = s or ""
     local len = strlenutf8 and strlenutf8(s) or #s
@@ -675,12 +678,25 @@ local function newBar(parent)
     b.label = ns.Text(b, 13, 700)
     b.count = ns.Text(b, 10.5, 600, C.mute)
     b.count:SetPoint("RIGHT", -12, 0)
+    -- Tables : image du raid recadrée en fond de sa barre, assombrie aux bords (texte lisible)
+    b.bgTex = b:CreateTexture(nil, "BACKGROUND", nil, 2)
+    b.bgTex:SetPoint("TOPLEFT", 1, -1)
+    b.bgTex:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.bgTex:Hide()
+    b.shade = b:CreateTexture(nil, "BACKGROUND", nil, 3)
+    b.shade:SetAllPoints(b.bgTex)
+    b.shade:SetColorTexture(1, 1, 1, 1)
+    b.shade:SetGradient("HORIZONTAL", CreateColor(0, 0, 0, 0.7), CreateColor(0, 0, 0, 0.25))
+    b.shade:Hide()
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     -- Tables (officiers) : « + » = ajouter des objets à la table de ce boss
     b.plus = ns.IconButton(b, "+", 22, ns.L("Add items to this boss"))
     b.plus:SetPoint("RIGHT", -6, 0)
     b.plus:SetScript("OnClick", function(f) ns:BossAddOpen(f:GetParent().bossKey) end)
     b.plus:Hide()
-    b:SetScript("OnClick", function(f)
+    b:SetScript("OnClick", function(f, btn)
+        -- clic droit sur un raid (Tables) : tous ses boss dépliés / repliés
+        if btn == "RightButton" then if f.raidKey then ns:LootRaidToggleAll(f.raidKey) end return end
         -- transfert en cours : la barre du boss cliquée reçoit l'objet
         if ns.bossMove and f.bossKey then ns:BossLootMoveTo(f.bossKey) return end
         if f.wishKey then
@@ -696,6 +712,61 @@ local function newBar(parent)
     end)
     b:SetScript("OnEnter", function(f) ns.SetBorderColor(f, C.hl) end)
     b:SetScript("OnLeave", function(f) ns.SetBorderColor(f, C.border) end)
+    return b
+end
+-- texcoords d'une image (ar = largeur / hauteur) dans un cadre bw x bh, d'après son cadrage (fractions, au format du
+-- cadre fermé) : même calcul que placeCrop de l'appli (largeur et centre gardés ; cadre plus haut = plus d'image en haut
+-- et en bas ; image pas assez haute = largeur resserrée ; cadre plus large que l'image = bande centrée)
+function ns.CropCoords(crop, ar, bw, bh)
+    local x, y, w, h = 0, 0.4, 1, 0.2
+    if type(crop) == "table" and (crop.w or 0) > 0 then x, y, w, h = crop.x or 0, crop.y or 0, crop.w, crop.h or 0.2 end
+    local iw = 1000
+    local ih = iw / ((ar and ar > 0) and ar or 1.5)
+    local cx, cy = (x + w / 2) * iw, (y + h / 2) * ih
+    local sw = w * iw
+    local sh, sx = sw * bh / bw, x * iw
+    if sh > ih then sh, sw = ih, ih * bw / bh sx = cx - sw / 2 end
+    if sw > iw then sw, sh, sx = iw, iw * bh / bw, 0 end
+    sx = math.min(math.max(0, sx), iw - sw)
+    local sy = math.min(math.max(0, cy - sh / 2), ih - sh)
+    return sx / iw, (sx + sw) / iw, sy / ih, (sy + sh) / ih
+end
+-- bouton d'un boss (Tables) : bannière recadrée qui suit la hauteur de sa liste ; nom et nombre en haut ; « + »
+local GOLDL = { 1, 0.82, 0.48 }
+local function newBossBtn(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetWidth(BOSS_W)
+    b.fill = ns.Fill(b, C.input, 0.6)
+    b.ban = b:CreateTexture(nil, "BACKGROUND", nil, 2)
+    b.ban:SetPoint("TOPLEFT", 1, -1)
+    b.ban:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.shade = b:CreateTexture(nil, "BACKGROUND", nil, 3)
+    b.shade:SetPoint("TOPLEFT", 1, -1)
+    b.shade:SetPoint("TOPRIGHT", -1, -1)
+    b.shade:SetHeight(40)
+    b.shade:SetColorTexture(1, 1, 1, 1)
+    b.shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.6))
+    ns.Border(b, { 0.5, 0.42, 0.26 })
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(18, 18)
+    b.icon:SetPoint("TOPLEFT", 6, -6)
+    b.label = ns.Text(b, 12, 700, GOLDL)
+    b.label:SetJustifyH("LEFT")
+    b.label:SetWordWrap(false)
+    b.count = ns.Text(b, 10.5, 600, { 0.84, 0.85, 0.87 })
+    b.count:SetPoint("TOPRIGHT", -8, -8)
+    b.plus = ns.IconButton(b, "+", 18, ns.L("Add items to this boss"))
+    b.plus:SetPoint("TOPRIGHT", -26, -4)
+    b.plus:SetScript("OnClick", function(f) ns:BossAddOpen(f:GetParent().bossKey) end)
+    b:SetScript("OnClick", function(f)
+        if ns.bossMove and f.bossKey then ns:BossLootMoveTo(f.bossKey) return end
+        local set = ns.LootSearching() and "lootSClosed" or "lootOpen"
+        ns[set] = ns[set] or {}
+        ns[set][f.okey] = not ns[set][f.okey] or nil
+        ns:RefreshLootsPage()
+    end)
+    b:SetScript("OnEnter", function(f) ns.SetBorderColor(f, C.hl) end)
+    b:SetScript("OnLeave", function(f) ns.SetBorderColor(f, (ns.bossMove and C.hl) or f.edge) end)
     return b
 end
 local function newItemLine(parent)
@@ -964,7 +1035,10 @@ end
 local function bossNames(raid, bosses)
     local names, seen, extra = {}, {}, {}
     for _, b in ipairs(raid.bosses or {}) do
-        if b.name and not seen[b.name] then seen[b.name] = true names[#names + 1] = { name = b.name, img = b.img } end
+        if b.name and not seen[b.name] then
+            seen[b.name] = true
+            names[#names + 1] = { name = b.name, img = b.img, banner = b.banner, bAspect = b.bAspect, bcrop = b.bcrop }
+        end
     end
     for bn in pairs(bosses) do if not seen[bn] and bn ~= "Trash" then extra[#extra + 1] = bn end end
     table.sort(extra)
@@ -1022,7 +1096,10 @@ function ns:RefreshLootsBoss(list)
         b:Show()
         st.y = st.y + size + 3
     end
-    local shownRaids = 0
+    -- style de l'appli (Craft) : barre du raid avec son image recadrée (4 fois plus haute repliée), boss = bouton dans la
+    -- marge aussi haut que sa liste, avec sa bannière ; replié : une ligne « N items »
+    local shownRaids, nbb, nsh = 0, 0, 0
+    self.lootsBossBtns, self.lootsShuts, self.lootRaidBosses = self.lootsBossBtns or {}, self.lootsShuts or {}, {}
     for _, raid in ipairs(raids) do
         local bosses = data[raid.key] or {}
         local list2, total = {}, 0
@@ -1034,21 +1111,77 @@ function ns:RefreshLootsBoss(list)
         end
         if not searching or #list2 > 0 then
             shownRaids = shownRaids + 1
-            bar(0, raid.key, raid.name .. "  (" .. (raid.size or "?") .. ")", ns.L("{0} items", total), nil, BAR_H)
-            if open[raid.key] then
+            local keys = {}
+            for i, x in ipairs(list2) do keys[i] = raid.key .. "|" .. x.bo.name end
+            self.lootRaidBosses[raid.key] = keys
+            local ro = open[raid.key]
+            local rh = ro and BAR_H + 4 or (BAR_H + 4) * 4
+            bar(0, raid.key, raid.name .. "  (" .. (raid.size or "?") .. ")", ns.L("{0} items", total), nil, rh)
+            local rb = self.lootsBars[st.nb]
+            rb.raidKey = raid.key
+            if raid.bg then
+                rb.bgTex:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. raid.bg)
+                rb.bgTex:SetTexCoord(ns.CropCoords(raid.bar, raid.bgAspect, st.w, rh))
+                rb.bgTex:Show() rb.shade:Show()
+                rb.label:SetTextColor(1, 1, 1)
+                rb.count:SetTextColor(0.84, 0.85, 0.87)
+            end
+            if ro then
                 for _, x in ipairs(list2) do
                     local bo, okey = x.bo, raid.key .. "|" .. x.bo.name
-                    bar(22, okey, ns.L(bo.name), ns.L("{0} items", #x.ids), bo.img and ("Interface\\AddOns\\GuildTool\\media\\" .. bo.img) or nil, BAR_H - 4)
-                    local bb = self.lootsBars[st.nb]
-                    bb.bossKey = { raid.key, bo.name }
-                    if officer then bb.plus:Show() bb.count:SetPoint("RIGHT", -34, 0) end
-                    -- transfert en cours : les autres boss sont des cibles (cadre Highlight)
-                    if self.bossMove then ns.SetBorderColor(bb, C.hl) end
-                    if open[okey] then self:LootBossItems(x.ids, receivers, st, raid.key, bo.name) end
+                    local top, bopen = st.y, open[okey]
+                    if bopen then self:LootBossItems(x.ids, receivers, st, raid.key, bo.name, ROWS_X)
+                    else
+                        nsh = nsh + 1
+                        local t = self.lootsShuts[nsh] or ns.Text(sf.child, 11, 500, C.mute)
+                        self.lootsShuts[nsh] = t
+                        ns.SetFont(t, 11, 500)
+                        t:SetText(ns.L("{0} items", #x.ids))
+                        t:ClearAllPoints()
+                        t:SetPoint("LEFT", sf.child, "TOPLEFT", ROWS_X - 22, -(top + BOSS_H / 2))
+                        t:Show()
+                    end
+                    local h = math.max(BOSS_H, st.y - top)
+                    nbb = nbb + 1
+                    local b = self.lootsBossBtns[nbb] or newBossBtn(sf.child)
+                    self.lootsBossBtns[nbb] = b
+                    b.okey, b.bossKey = okey, { raid.key, bo.name }
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", BOSS_X, -top)
+                    b:SetHeight(h)
+                    local ban = bo.banner and bo.bAspect
+                    b.ban:SetShown(ban ~= nil)
+                    b.shade:SetShown(ban ~= nil)
+                    if ban then
+                        b.ban:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. bo.banner)
+                        b.ban:SetTexCoord(ns.CropCoords(bo.bcrop, bo.bAspect, BOSS_W, h))
+                        b.ban:SetVertexColor(bopen and 1 or 0.75, bopen and 1 or 0.75, bopen and 1 or 0.75)
+                    end
+                    b.icon:SetShown(not ban and bo.img ~= nil)
+                    if not ban and bo.img then b.icon:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. bo.img) end
+                    b.label:ClearAllPoints()
+                    b.label:SetPoint("TOPLEFT", (not ban and bo.img) and 28 or 8, -8)
+                    b.label:SetWidth(BOSS_W - ((not ban and bo.img) and 28 or 8) - (officer and 48 or 30))
+                    ns.SetFont(b.label, 12, 700)
+                    b.label:SetText(ns.L(bo.name))
+                    local lc = (bopen or ban) and GOLDL or C.mute
+                    if ban and not bopen then lc = { 1, 1, 1 } end
+                    b.label:SetTextColor(lc[1], lc[2], lc[3])
+                    ns.SetFont(b.count, 10.5, 600)
+                    b.count:SetText(#x.ids)
+                    b.plus:SetShown(officer)
+                    -- transfert en cours : les boss sont des cibles (cadre Highlight)
+                    b.edge = bopen and { 0.62, 0.52, 0.3 } or C.border
+                    ns.SetBorderColor(b, self.bossMove and C.hl or b.edge)
+                    b:Show()
+                    st.y = top + h + 5
                 end
             end
+            st.y = st.y + 2
         end
     end
+    for i = nbb + 1, #self.lootsBossBtns do self.lootsBossBtns[i]:Hide() end
+    for i = nsh + 1, #self.lootsShuts do self.lootsShuts[i]:Hide() end
     for i = st.nb + 1, #self.lootsBars do self.lootsBars[i]:Hide() end
     for i = st.ni + 1, #self.lootsItems do self.lootsItems[i]:Hide() end
     ns.SetFont(self.lootsEmpty, 12, 500)
@@ -1056,8 +1189,9 @@ function ns:RefreshLootsBoss(list)
     sf.child:SetHeight(st.y + 10)
 end
 -- objets d'un boss : les plus reçus d'abord, puis par nom ; à droite les receveurs (Discord + date au-dessus)
-function ns:LootBossItems(ids, receivers, st, raidKey, bossName)
+function ns:LootBossItems(ids, receivers, st, raidKey, bossName, x0)
     local sf, items = self.lootsArea, {}
+    x0 = x0 or 46
     local officer = self:MayEdit()
     -- case d'ajout (« + » du boss) en haut de sa liste
     if officer and raidKey and self.bossAdd == raidKey .. "|" .. bossName then
@@ -1067,7 +1201,7 @@ function ns:LootBossItems(ids, receivers, st, raidKey, bossName)
         r.edit.ph:SetShown(r.edit:GetText() == "")
         ns.SetFont(r.bags.label, 11, 600)
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 46, -st.y - 2)
+        r:SetPoint("TOPLEFT", x0 - 22, -st.y - 2)
         r:SetPoint("RIGHT", sf.child, "RIGHT", -10, 0)
         r:Show()
         st.y = st.y + 30
@@ -1093,8 +1227,8 @@ function ns:LootBossItems(ids, receivers, st, raidKey, bossName)
         l.star.tex:SetTexCoord(on and 0 or 0.5, on and 0.5 or 1, on and 0 or 0, on and 0.5 or 0.5)
         l.star:Show()
         l:ClearAllPoints()
-        l:SetPoint("TOPLEFT", 46, -st.y)
-        l:SetWidth(st.w - 46)
+        l:SetPoint("TOPLEFT", x0, -st.y)
+        l:SetWidth(st.w - x0)
         l.icon:SetTexture(it.icon)
         ns.SetFont(l.name, 11.5, 600)
         l.name:SetText(trunc(it.name, 25))
@@ -1127,6 +1261,21 @@ function ns:LootBossItems(ids, receivers, st, raidKey, bossName)
     end
     if #items == 0 then st.y = st.y + 4 end
 end
+-- clic droit sur la barre d'un raid : tous ses boss dépliés (s'il en reste un replié), sinon tous repliés
+function ns:LootRaidToggleAll(rk)
+    local searching = ns.LootSearching()
+    local function isOpen(k) if searching then return not (ns.lootSClosed or {})[k] end return (ns.lootOpen or {})[k] end
+    local function set(k, on)
+        if searching then ns.lootSClosed = ns.lootSClosed or {} ns.lootSClosed[k] = not on or nil
+        else ns.lootOpen = ns.lootOpen or {} ns.lootOpen[k] = on or nil end
+    end
+    local keys = (self.lootRaidBosses or {})[rk] or {}
+    local openAll = not isOpen(rk)
+    for _, k in ipairs(keys) do if not isOpen(k) then openAll = true end end
+    if openAll then set(rk, true) end
+    for _, k in ipairs(keys) do set(k, openAll) end
+    self:RefreshLootsPage()
+end
 
 function ns:RefreshLootsPage()
     local sf = self.lootsArea
@@ -1141,7 +1290,10 @@ function ns:RefreshLootsPage()
     -- barres réutilisées par les vues (Tables) : « + », clé de boss et cadre remis à zéro
     for _, b in ipairs(self.lootsBars) do
         b.plus:Hide() b.bossKey = nil b.count:SetPoint("RIGHT", -12, 0) ns.SetBorderColor(b, C.border)
+        b.raidKey = nil b.bgTex:Hide() b.shade:Hide() b.count:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
     end
+    for _, b in ipairs(self.lootsBossBtns or {}) do b:Hide() end
+    for _, t in ipairs(self.lootsShuts or {}) do t:Hide() end
     if self.bossAddRowF then self.bossAddRowF:Hide() end
     local list = self:LootFiltered()
     self.lootsWheel:Update()

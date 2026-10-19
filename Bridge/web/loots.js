@@ -441,7 +441,7 @@ function lootRunTip(list) {
 // Tables : même style que Craft. Barre du raid (image du raid recadrée, Settings > Phases & Raids) = métier ; boss =
 // bouton dans la marge, aussi haut que sa liste de loots, avec sa bannière (cadrage du bouton fermé, agrandi en hauteur
 // une fois déplié : placeCrop) ; clic droit sur un raid = tous ses boss dépliés / repliés
-const BOSS_BTN_W = 190, BOSS_BTN_H = 44, RAID_BAR_RATIO = 36;
+const BOSS_BTN_W = 190, BOSS_BTN_H = 44, RAID_BAR_H = 136, RAID_BAR_RATIO = 8;
 let lootRaidBosses = {};
 function renderLootBoss() {
   const box = $("#page-loots"), list = lootFiltered(), data = bossLootData(list), recv = {};
@@ -502,7 +502,10 @@ function renderLootBoss() {
   }
   // types : l'infobulle Wowhead de chaque objet connu est nécessaire
   ensureItems(searching ? ids : ids.slice(0, 40));
+  // défilement gardé quand un raid / boss est déplié ou replié
+  const old = box.querySelector(".lbosses"), scroll = old ? old.scrollTop : 0;
   box.innerHTML = `<div class="lbosses">${html || `<div class="empty-list">${L(searching ? "No item found." : "No raid in this phase.")}</div>`}</div>`;
+  box.querySelector(".lbosses").scrollTop = scroll;
   placeCrops(box);
 }
 // clic droit sur la barre d'un raid : tous ses boss dépliés (s'il en reste un replié), sinon tous repliés

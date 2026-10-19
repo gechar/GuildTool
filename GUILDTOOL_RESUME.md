@@ -1317,6 +1317,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     recadrer (`cropOn`, `openCrop(..., init)` repart du cadrage enregistré). `save_phases` garde `bar` (raid),
     `banner` / `bcrop` (boss) (`_crop_rect`). Le même éditeur est repris dans l'engrenage de l'onglet Loots
     (déplacé dans `#tlPhaseSlot`, rendu à Settings par `phaseEdHome`).
+  - Retouches (appli) : barres des raids repliés 4 fois plus hautes (136 px ; cadrage de la barre fait à ce format,
+    `RAID_BAR_H`) ; dépliés : bande du milieu de ce cadrage. Liste longue : barres plus aplaties (`.lbosses > *` :
+    flex none). Défilement gardé au dépliage / repliage. Étoiles de la wishlist à droite du bouton du boss. Triangle
+    de la barre de raid (« petit bouton » du survol) en blanc, plus visible.
+  - Jeu, Loots > Tables au même style (`RefreshLootsBoss`) : barre du raid avec son image recadrée (`ns.CropCoords`,
+    même calcul que `placeCrop`), 4 fois plus haute repliée ; clic droit = tous ses boss (`ns:LootRaidToggleAll`) ;
+    boss = bouton 190 px dans la marge (`newBossBtn`, `self.lootsBossBtns`) aussi haut que sa liste, bannière recadrée,
+    « + » en haut à droite ; replié : « N items ». Lignes d'objets à droite (`ROWS_X`). Exe : `_lua_phases` exporte
+    `bar` et `bgAspect` (`_img_aspect` de l'image du raid) des raids, `banner` (texture assign\<id>, 1024 x 512 :
+    `_banner_tex`, faite à l'enregistrement et à la réception), `bAspect` et `bcrop` des boss.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

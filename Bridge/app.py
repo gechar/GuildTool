@@ -2373,7 +2373,7 @@ class Bridge:
         sub, _, name = rel.partition("/")
         stem = name[:-4]
         if sub == "assign":
-            return "_Banner" not in stem and not os.path.exists(os.path.join(self._media("assign"), stem + ".tga"))
+            return not os.path.exists(os.path.join(self._media("assign"), stem + ".tga"))
         if sub == "app":
             return not os.path.exists(self._media("bg_window.tga"))
         if sub == "chars":
@@ -2421,7 +2421,7 @@ class Bridge:
                     img.resize((512, 512), Image.LANCZOS).save(self._media(tex + ".tga"))
                     blur(img).resize((512, 512), Image.LANCZOS).save(self._media(tex + "_blur.tga"))
         elif "_Banner" in stem:
-            pass
+            self._banner_tex(img, stem)
         elif os.path.isdir(self._media()):
             media = self._media("assign")
             os.makedirs(media, exist_ok=True)
@@ -2958,7 +2958,9 @@ class Bridge:
                                                  ("fullAspect", r.get("fullAspect") or r.get("aspect")),
                                                  ("fade", self._media_base(r) + "_fade" if r.get("fade") else None),
                                                  ("view", r.get("view")),
-                                                 ("bosses", [{"name": b["name"], **({"img": "assign\\" + b["img"]} if b.get("img") else {})}
+                                                 ("bar", r.get("bar")), ("bgAspect", self._img_aspect(self._raid_bg_path(r))),
+                                                 ("bosses", [{"name": b["name"], **({"img": "assign\\" + b["img"]} if b.get("img") else {}),
+                                                              **self._lua_banner(b)}
                                                              for b in r.get("bosses") or []] or None)) if v is not None})
             out.append({"name": ph["name"], "raids": raids})
         return out
@@ -3003,6 +3005,46 @@ class Bridge:
             _save(DATA_PATH, self._data)
             self._safe_write()
             return self._phases()
+
+    def _raid_bg_path(self, r):
+        """Image de fond d'un raid (celle de l'appli : copie du raid ajouté, sinon l'image d'origine)."""
+        return self._raid_img(r["key"]) if r.get("custom") else os.path.join(BASE_DIR, "web", "img", "bg_%s.jpg" % r["key"])
+
+    _aspects = {}
+
+    def _img_aspect(self, path):
+        """Rapport largeur / hauteur d'une image (gardé tant que le fichier ne change pas), None si absente."""
+        from PIL import Image
+        try:
+            mt = os.path.getmtime(path)
+        except OSError:
+            return None
+        hit = self._aspects.get(path)
+        if not hit or hit[0] != mt:
+            try:
+                with Image.open(path) as im:
+                    hit = (mt, round(im.size[0] / im.size[1], 4))
+            except Exception:
+                return None
+            self._aspects[path] = hit
+        return hit[1]
+
+    def _lua_banner(self, b):
+        """Bannière d'un boss pour l'addon : texture (media/assign), rapport de l'image d'origine, cadrage."""
+        if not b.get("banner") or not os.path.exists(self._media("assign", b["banner"] + ".tga")):
+            return {}
+        out = {"banner": "assign\\" + b["banner"], "bAspect": self._img_aspect(self._assign_img(b["banner"]))}
+        if b.get("bcrop"):
+            out["bcrop"] = b["bcrop"]
+        return out
+
+    def _banner_tex(self, img, img_id):
+        """Texture de jeu d'une bannière : image entière étirée en 1024 x 512 (le cadrage se fait en fractions)."""
+        from PIL import Image
+        media = self._media("assign")
+        if os.path.isdir(self._media()):
+            os.makedirs(media, exist_ok=True)
+            img.convert("RGB").resize((1024, 512), Image.LANCZOS).save(os.path.join(media, img_id + ".tga"))
 
     def _raid_img(self, key, blur=False):
         return os.path.join(APP_DIR, "raids", "%s%s.jpg" % (key, "_blur" if blur else ""))
@@ -3244,6 +3286,7 @@ class Bridge:
             img_id = base + str(self._next_index(base))
             os.makedirs(os.path.join(APP_DIR, "assign"), exist_ok=True)
             im.save(self._assign_img(img_id), quality=86)
+            self._banner_tex(im, img_id)
             return {"ok": True, "id": img_id, "url": self._cached_url(self._assign_img(img_id))}
 
     def assign_image(self, img_id):
