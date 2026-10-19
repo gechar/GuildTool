@@ -1303,6 +1303,20 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     oubliées ; appli `bossLootData` filtrée aussi : attributions d'un boss supprimé / transféré).
   - Retouches : menu « Bags » avec les icônes d'objets en couleurs d'origine (`item.noTint` dans `ns:OpenMenu`) ;
     pendant « Confirm », la double flèche recule à sa gauche (`ns.BossMovePlace`) ; double flèche plus fine.
+- 2026-10-19 : v2.32.0 (suite, toujours pas publiée).
+  - Appli, Loots > Tables, style de Craft (`renderLootBoss`) : barre du raid = barre de métier (`.cfprof.lraidb`) avec
+    l'image du raid en fond (`raidBgUrl`, recadrée : `raid.bar`) ; clic droit = tous ses boss dépliés / repliés
+    (`lootRaidBosses`). Boss = bouton dans la marge (`.lbblock` / `.lbbtn`, 190 x 44 fermé) aussi haut que sa liste de
+    loots, sa bannière en fond ; replié : une ligne « N items ».
+  - Cadrage automatique (`placeCrop` / `placeCrops`, app.js ; data-cimg + data-crop « x,y,w,h ») : le cadrage choisi
+    (au format du bouton fermé) garde sa largeur et son centre ; cadre plus haut = plus d'image autant en haut qu'en bas
+    (décalé au bord de l'image), image pas assez haute = largeur resserrée ; recalculé au redimensionnement.
+  - Settings > Phases & Raids : par raid, ⛶ = cadrage de son image sur la barre (format de la barre affichée, sinon
+    36:1) ; par boss, aperçu de la bannière, 🖼 = choisir (exe `save_boss_banner` : image entière 1600 px max dans
+    assign/<Phase…>_BannerN.jpg, partagée comme les autres images d'assigns, pas de texture de jeu) puis cadrer, ⛶ =
+    recadrer (`cropOn`, `openCrop(..., init)` repart du cadrage enregistré). `save_phases` garde `bar` (raid),
+    `banner` / `bcrop` (boss) (`_crop_rect`). Le même éditeur est repris dans l'engrenage de l'onglet Loots
+    (déplacé dans `#tlPhaseSlot`, rendu à Settings par `phaseEdHome`).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

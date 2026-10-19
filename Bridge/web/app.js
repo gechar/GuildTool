@@ -831,6 +831,43 @@ function tileHtml() {
   return `<div class="addtile mine" data-span="1"><div class="plus"><i>+</i>${L("New comp")}</div><div class="choices">${raids}</div></div>`;
 }
 
+// Image recadrée qui suit la taille de son cadre (bannières des boss, barres des raids : onglet Loots, Tables).
+// data-cimg = image, data-crop = « x,y,w,h » (fractions de l'image) choisi au format du cadre fermé. Le cadrage garde sa
+// largeur et son centre : cadre plus haut = plus d'image en haut et en bas (autant que possible), image pas assez haute
+// = largeur resserrée ; cadre plus large que l'image = image entière en largeur, bande centrée sur le cadrage.
+const IMG_AR = {};
+function placeCrop(el) {
+  const url = el.dataset.cimg;
+  if (!url) return;
+  const ar = IMG_AR[url];
+  if (!ar) {
+    if (ar === undefined) {
+      IMG_AR[url] = 0;
+      const im = new Image();
+      im.onload = () => { IMG_AR[url] = im.naturalWidth / im.naturalHeight || 1; document.querySelectorAll("[data-cimg]").forEach(x => { if (x.dataset.cimg === url) placeCrop(x); }); };
+      im.src = url;
+    }
+    return;
+  }
+  const bw = el.clientWidth, bh = el.clientHeight;
+  if (!bw || !bh) return;
+  const [x, y, w, h] = (el.dataset.crop || "0,0.4,1,0.2").split(",").map(Number);
+  const iw = 1000, ih = 1000 / ar, cx = (x + w / 2) * iw, cy = (y + h / 2) * ih;
+  let sw = w * iw, sh = sw * bh / bw, sx = x * iw, sy;
+  if (sh > ih) { sh = ih; sw = ih * bw / bh; sx = cx - sw / 2; }
+  if (sw > iw) { sw = iw; sh = iw * bh / bw; sx = 0; }
+  sx = Math.min(Math.max(0, sx), iw - sw);
+  sy = Math.min(Math.max(0, cy - sh / 2), ih - sh);
+  const k = bw / sw;
+  el.style.backgroundImage = `url('${url}')`;
+  el.style.backgroundSize = `${iw * k}px ${ih * k}px`;
+  el.style.backgroundPosition = `${-sx * k}px ${-sy * k}px`;
+}
+const placeCrops = root => (root || document).querySelectorAll("[data-cimg]").forEach(placeCrop);
+const cropAttr = r => r ? `${r.x},${r.y},${r.w},${r.h}` : "";
+// image de fond d'un raid (la même que dans Settings > Phases & Raids)
+const raidBgUrl = r => r.custom ? (ST.raidImages[r.key] || {}).bg : `img/bg_${r.key}.jpg`;
+
 // Ordre d'affichage des compos : Main avant communautaires, puis raid 20 > 40 > 10, puis date de l'event (sans event : à la fin)
 const SIZE_RANK = { 20: 0, 40: 1, 10: 2 };
 function sortedComps(list) {

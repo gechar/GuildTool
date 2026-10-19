@@ -392,6 +392,13 @@ const FR = {
   "Game version folder": "Dossier de la version du jeu", "No character in this account yet.": "Aucun perso dans ce compte pour l'instant.",
   "Choose the folder of your game version: the one that contains the WTF and Interface folders (for example …\World of Warcraft\_classic_beta_), not the World of Warcraft folder itself.": "Choisis le dossier de ta version du jeu : celui qui contient les dossiers WTF et Interface (par exemple …\World of Warcraft\_classic_beta_), pas le dossier World of Warcraft lui-même.",
   "Choose your account folder: its servers and characters are listed below so you can recognize it. « All licences » reads every licence of this Battle.net account, + adds another Battle.net account.": "Choisis le dossier de ton compte : ses serveurs et ses persos sont listés en dessous pour le reconnaître. « All licences » lit toutes les licences de ce compte Battle.net, + ajoute un autre compte Battle.net.",
+  "Right-click: expand / collapse all its bosses": "Clic droit : déplier / replier tous ses boss",
+  "Crop the picture on the raid bar (Loots tab, Tables)": "Recadrer l'image sur la barre du raid (onglet Loots, Tables)",
+  "Banner of the boss button (Loots tab, Tables)": "Bannière du bouton du boss (onglet Loots, Tables)",
+  "Choose the banner (Loots tab, Tables)": "Choisir la bannière (onglet Loots, Tables)", "Crop the banner again": "Recadrer la bannière",
+  "Boss banner": "Bannière du boss", "Raid bar": "Barre du raid",
+  "Part of the raid picture shown on its bar (Loots tab, Tables).": "Partie de l'image du raid montrée sur sa barre (onglet Loots, Tables).",
+  "Frame = the closed boss button. Opened, the button shows more of the picture above and below this frame (narrower if the picture is not tall enough).": "Cadre = le bouton du boss fermé. Ouvert, le bouton montre plus d'image au-dessus et en dessous de ce cadre (plus étroit si l'image n'est pas assez haute).",
 };
 
 function L(s, ...args) {

@@ -324,6 +324,17 @@ def bis_item_stats(tt):
     return st
 
 
+def _crop_rect(v):
+    """Cadrage {x, y, w, h} en fractions de l'image (0-1), sinon None."""
+    if not isinstance(v, dict):
+        return None
+    try:
+        r = {k: max(0.0, min(1.0, round(float(v[k]), 5))) for k in ("x", "y", "w", "h")}
+    except (KeyError, TypeError, ValueError):
+        return None
+    return r if r["w"] > 0 and r["h"] > 0 else None
+
+
 def _clean_tabs(tabs):
     """Réglages d'apparence propres à un onglet : {onglet: {bgAlpha, tabsAlpha, listGlass}} (0 à 1)."""
     out = {}
@@ -2362,7 +2373,7 @@ class Bridge:
         sub, _, name = rel.partition("/")
         stem = name[:-4]
         if sub == "assign":
-            return not os.path.exists(os.path.join(self._media("assign"), stem + ".tga"))
+            return "_Banner" not in stem and not os.path.exists(os.path.join(self._media("assign"), stem + ".tga"))
         if sub == "app":
             return not os.path.exists(self._media("bg_window.tga"))
         if sub == "chars":
@@ -2409,6 +2420,8 @@ class Bridge:
                 else:
                     img.resize((512, 512), Image.LANCZOS).save(self._media(tex + ".tga"))
                     blur(img).resize((512, 512), Image.LANCZOS).save(self._media(tex + "_blur.tga"))
+        elif "_Banner" in stem:
+            pass
         elif os.path.isdir(self._media()):
             media = self._media("assign")
             os.makedirs(media, exist_ok=True)
@@ -2963,11 +2976,17 @@ class Bridge:
                     keep = {k: r[k] for k in ("key", "name", "short", "size", "aspect", "custom", "img", "tex", "full", "fullAspect")
                             if r.get(k) is not None}
                     # boss du raid (onglet Loots, vue Boss) : nom + image ronde (comme les icônes de boss d'Assigns)
+                    # bannière (onglet Loots, Tables) : image entière + cadrage du bouton fermé (fractions 0-1)
                     bosses = [{"name": str(b.get("name") or "").strip()[:40],
-                               **({"img": b["img"]} if re.match(r"^[A-Za-z0-9_]+$", str(b.get("img") or "")) else {})}
+                               **({"img": b["img"]} if re.match(r"^[A-Za-z0-9_]+$", str(b.get("img") or "")) else {}),
+                               **({"banner": b["banner"]} if re.match(r"^[A-Za-z0-9_]+$", str(b.get("banner") or "")) else {}),
+                               **({"bcrop": _crop_rect(b["bcrop"])} if _crop_rect(b.get("bcrop")) else {})}
                               for b in (r.get("bosses") or []) if isinstance(b, dict) and str(b.get("name") or "").strip()]
                     if bosses:
                         keep["bosses"] = bosses
+                    # cadrage de l'image du raid sur sa barre (onglet Loots, Tables)
+                    if _crop_rect(r.get("bar")):
+                        keep["bar"] = _crop_rect(r.get("bar"))
                     f = r.get("fade")
                     if isinstance(f, dict) and f.get("shape") in ("rect", "circle"):
                         keep["fade"] = {"shape": f["shape"], **{k: max(0.0, min(1.0, float(f.get(k) or 0))) for k in ("x", "y", "w", "h")},
@@ -3209,6 +3228,22 @@ class Bridge:
                     tex = img.resize((128, 128), Image.LANCZOS).convert("RGBA")
                     tex.putalpha(mask.resize((128, 128), Image.LANCZOS))
                     tex.save(os.path.join(media, img_id + ".tga"))
+            return {"ok": True, "id": img_id, "url": self._cached_url(self._assign_img(img_id))}
+
+    def save_boss_banner(self, raid=None):
+        """Bannière d'un boss (onglet Loots, Tables) : la dernière image choisie gardée entière (1600 px au plus) ;
+        le cadrage est fait à l'affichage (bcrop du boss), il suit la hauteur du bouton."""
+        from PIL import Image
+        with self._lock:
+            src = getattr(self, "_img_src", None)
+            if not src:
+                return {"ok": False, "error": "Choose an image first."}
+            im = Image.open(src).convert("RGB")
+            im.thumbnail((1600, 1600))
+            base = "%s_Banner" % self._media_prefix(*self._raid_place(raid))
+            img_id = base + str(self._next_index(base))
+            os.makedirs(os.path.join(APP_DIR, "assign"), exist_ok=True)
+            im.save(self._assign_img(img_id), quality=86)
             return {"ok": True, "id": img_id, "url": self._cached_url(self._assign_img(img_id))}
 
     def assign_image(self, img_id):

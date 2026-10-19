@@ -107,8 +107,14 @@ function fillSettings() {
 }
 
 // ---------- onglets : Appearance, Phases & Raids, Admin
+// éditeur des phases remis à sa place (Settings > Phases & Raids)
+function phaseEdHome() {
+  const page = document.querySelector('[data-stabpage="phases"]'), ed = $("#phaseEd");
+  if (ed && page && ed.parentElement !== page) page.appendChild(ed);
+}
 function showSetTab(tab) {
   UI.setTab = tab;
+  if (tab === "phases") { phaseEdHome(); renderPhaseEditor(); }
   document.querySelectorAll("#setTabs [data-stab]").forEach(b => b.classList.toggle("on", b.dataset.stab === tab));
   document.querySelectorAll("#setBody [data-stabpage]").forEach(p => { p.hidden = p.dataset.stabpage !== tab; });
 }
@@ -541,7 +547,8 @@ function tabLookHtml(page) {
       + sw("Members custom background", "charImgOn", !a.charImgOff, "Show the background pictures chosen by the players for their characters (Members, character details).");
     if (!a.charImgOff) h += sl("Custom Background opac/blur", ["charImgA", "charImgBlur"], "Opacity and blur of the background picture of a character, and opacity of the background of the character details.");
   }
-  if (page === "loots") h += sl("List opac/blur", ["lootAlpha", "lootBlur"], "Opacity and blur of the item lines (History), of the raid and boss bars (Boss) and of the player frames (Player).");
+  if (page === "loots") h += sl("List opac/blur", ["lootAlpha", "lootBlur"], "Opacity and blur of the item lines (History), of the raid and boss bars (Boss) and of the player frames (Player).")
+    + `<div class="sec">${L("Phases & Raids")}</div><div id="tlPhaseSlot"></div>`;
   return h;
 }
 function renderTabLook() {
@@ -549,7 +556,14 @@ function renderTabLook() {
   tlPage = UI.page;
   $("#tlTitle").textContent = L("Appearance") + " · " + L(PAGE_NAME[tlPage] || tlPage);
   if ($("#tlBody").contains(document.activeElement) && document.activeElement.type === "color") return;
+  phaseEdHome();
   $("#tlBody").innerHTML = tabLookHtml(tlPage);
+  // onglet Loots : éditeur des phases et raids (boss, bannières, barres) ici aussi
+  if (tlPage === "loots") {
+    const ro = ST.canEdit === false || ST.canAdmin === false;
+    $("#tlPhaseSlot").innerHTML = ro ? `<p class="help">${L("Only officers can edit the phases and raids.")}</p>` : "";
+    if (!ro) { $("#tlPhaseSlot").appendChild($("#phaseEd")); renderPhaseEditor(); }
+  }
   w.querySelectorAll(".slider").forEach(updateSlider);
   updateUndo();
 }
@@ -678,7 +692,7 @@ $("#hooks").addEventListener("click", e => {
 
 // ------------------------------------------------------------------ recadrage (fond, raids, cartes et icônes d'assigns)
 let crop = null, cropDone = null;
-function openCrop(res, title, help, onSave, round) {
+function openCrop(res, title, help, onSave, round, init) {
   $("#cropTitle").textContent = L(title);
   $("#cropHelp").textContent = L("Drag the frame to choose the visible part of the image, drag its corner or use the wheel to resize it.") + " " + L(help);
   $("#cropRect").classList.toggle("round", !!round);
@@ -689,6 +703,10 @@ function openCrop(res, title, help, onSave, round) {
     let w = W, h = W / R;
     if (h > H) { h = H; w = H * R; }
     crop = { W, H, R, x: (W - w) / 2, y: (H - h) / 2, w, h };
+    if (init && init.w) {
+      w = Math.min(init.w * W, W, H * R); h = w / R;
+      crop = { W, H, R, w, h, x: Math.min(Math.max(0, init.x * W), W - w), y: Math.min(Math.max(0, (init.y + init.h / 2) * H - h / 2), H - h) };
+    }
     drawCrop();
   };
   img.src = res.url;
@@ -790,6 +808,7 @@ function renderPhaseEditor() {
     return `<div class="praid" data-ri="${i}"><span class="grip6" data-rgrip="${i}"></span>
       <span class="pthumb"${img ? ` style="background-image:url('${img}')"` : ""}></span><span class="pn">${esc(r.name)}</span><span class="ps">${r.size}</span>
       <button class="ibw${edBoss === r.key ? " on" : ""}" data-rboss="${i}" data-help="Bosses of this raid (Loots tab, Boss view): loots picked up on a known boss go to its list">${L("Bosses")} ${(r.bosses || []).length}</button>
+      ${img ? `<button class="ib" data-rbar="${i}" data-help="Crop the picture on the raid bar (Loots tab, Tables)">⛶</button>` : ""}
       ${r.custom ? `<button class="ib" data-rimg="${i}" data-help="Change picture">▣</button>` : ""}<button class="ib" data-rdel="${i}" data-help="Remove from this phase">×</button></div>`
       + (edBoss === r.key ? bossEdHtml(r) : "");
   }).join("");
@@ -798,6 +817,7 @@ function renderPhaseEditor() {
   $("#phaseEd").innerHTML = `<div class="phrow"><select id="edPhaseSel">${opts}</select><button class="ib" id="edPhaseAdd" data-help="Add a phase">+</button>${del}</div>
     <div class="praids" id="edRaids">${rows || `<div class="help">${L("No raid in this phase.")}</div>`}</div>
     <button class="btn small" id="edNewRaid">${L("New Raid")}</button>`;
+  placeCrops($("#phaseEd"));
 }
 $("#phaseEd").addEventListener("change", e => {
   if (e.target.id === "edPhaseSel") { edPhase = +e.target.value; renderPhaseEditor(); }
@@ -811,8 +831,12 @@ $("#phaseEd").addEventListener("change", e => {
 function bossEdHtml(r) {
   const rows = (r.bosses || []).map((b, j) => {
     const img = b.img && imgUrl(b.img);
+    const ban = b.banner && imgUrl(b.banner);
     return `<div class="bossrow"><span class="bthumb"${img ? ` style="background-image:url('${img}')"` : ""}></span>
       <input data-bname="${j}" value="${esc(b.name)}" autocomplete="off"><button class="ib" data-bimg="${j}" data-help="Change picture">▣</button>
+      <span class="bnr"${ban ? ` data-cimg="${esc(ban)}" data-crop="${cropAttr(b.bcrop)}"` : ""} data-help="Banner of the boss button (Loots tab, Tables)"></span>
+      <button class="ib" data-bban="${j}" data-help="Choose the banner (Loots tab, Tables)">🖼</button>
+      ${ban ? `<button class="ib" data-bbcrop="${j}" data-help="Crop the banner again">⛶</button>` : ""}
       <button class="ib" data-bup="${j}" data-help="Move up">↑</button><button class="ib" data-bdel="${j}" data-help="Remove this boss">×</button></div>`;
   }).join("");
   return `<div class="bossed">${rows}<div class="bossrow trash"><span class="bthumb"></span><span>${L("Trash")}</span><span class="help">${L("Epic soulbound loots without a known boss")}</span></div>
@@ -827,6 +851,27 @@ function editBosses(fn, label) {
   fn(r.bosses, r);
   r.bosses = r.bosses.filter(b => b && b.name);
   return savePhases(next, label);
+}
+// recadrage d'une image déjà là (url) au format demandé ; rect (fractions) ou null si annulé
+function cropOn(url, ratio, title, help, init) {
+  return new Promise(resolve => {
+    let done = false;
+    openCrop({ url, ratio }, title, help, rect => { done = true; resolve(rect); return true; }, false, init);
+    const obs = new MutationObserver(() => { if ($("#cropModal").hidden) { obs.disconnect(); if (!done) resolve(null); } });
+    obs.observe($("#cropModal"), { attributes: true, attributeFilter: ["hidden"] });
+  });
+}
+const BANNER_HELP = "Frame = the closed boss button. Opened, the button shows more of the picture above and below this frame (narrower if the picture is not tall enough).";
+// bannière d'un boss : image entière gardée par l'exe, cadrage au format du bouton fermé
+async function pickBossBanner(raidKey) {
+  const res = await api().pick_image(BOSS_BTN_W / BOSS_BTN_H);
+  if (!res) return null;
+  const rect = await cropOn(res.url, res.ratio, "Boss banner", BANNER_HELP);
+  if (!rect) return null;
+  const r = await api().save_boss_banner(raidKey);
+  if (!r.ok) { toast(r.error, true); return null; }
+  IMG[r.id] = r.url;
+  return { banner: r.id, bcrop: rect };
 }
 async function pickBossImage(raidKey) {
   const res = await api().pick_image(1);
@@ -881,6 +926,26 @@ $("#phaseEd").addEventListener("click", async e => {
   if ((el = e.target.closest("[data-bimg]"))) {
     const img = await pickBossImage(edBoss);
     if (img) await editBosses(list => { list[+el.dataset.bimg].img = img; }, "Boss picture");
+    return;
+  }
+  if ((el = e.target.closest("[data-bban]"))) {
+    const v = await pickBossBanner(edBoss);
+    if (v) await editBosses(list => { Object.assign(list[+el.dataset.bban], v); }, "Boss banner");
+    return;
+  }
+  if ((el = e.target.closest("[data-bbcrop]"))) {
+    const r = ST.phases[edPhase].raids.find(x => x.key === edBoss), b = r && (r.bosses || [])[+el.dataset.bbcrop];
+    const url = b && b.banner && (IMG[b.banner] || await api().assign_image(b.banner));
+    const rect = url && await cropOn(url, BOSS_BTN_W / BOSS_BTN_H, "Boss banner", BANNER_HELP, b.bcrop);
+    if (rect) await editBosses(list => { list[+el.dataset.bbcrop].bcrop = rect; }, "Boss banner");
+    return;
+  }
+  if ((el = e.target.closest("[data-rbar]"))) {
+    const i = +el.dataset.rbar, r = ST.phases[edPhase].raids[i], url = raidBgUrl(r);
+    // format de la barre telle qu'elle est affichée (sinon une barre large habituelle)
+    const bar = document.querySelector(".lraidb"), ratio = bar && bar.clientHeight ? bar.clientWidth / bar.clientHeight : RAID_BAR_RATIO;
+    const rect = url && await cropOn(url, ratio, "Raid bar", "Part of the raid picture shown on its bar (Loots tab, Tables).", r.bar);
+    if (rect) { const next = phasesData(); next[edPhase].raids[i].bar = rect; await savePhases(next, "Raid bar"); }
     return;
   }
   if ((el = e.target.closest("[data-bup]"))) {

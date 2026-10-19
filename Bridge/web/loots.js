@@ -438,6 +438,11 @@ function lootRunTip(list) {
   for (const r of list) { const d = lootDateTxt(r.t || 0).slice(0, 10); byDay.set(d, (byDay.get(d) || 0) + 1); }
   return [...byDay].map(([d, n]) => `<div>${d}${n > 1 ? ` <b>×${n}</b>` : ""}</div>`).join("");
 }
+// Tables : même style que Craft. Barre du raid (image du raid recadrée, Settings > Phases & Raids) = métier ; boss =
+// bouton dans la marge, aussi haut que sa liste de loots, avec sa bannière (cadrage du bouton fermé, agrandi en hauteur
+// une fois déplié : placeCrop) ; clic droit sur un raid = tous ses boss dépliés / repliés
+const BOSS_BTN_W = 190, BOSS_BTN_H = 44, RAID_BAR_RATIO = 36;
+let lootRaidBosses = {};
 function renderLootBoss() {
   const box = $("#page-loots"), list = lootFiltered(), data = bossLootData(list), recv = {};
   UI.lootOpen = UI.lootOpen || {};
@@ -451,6 +456,25 @@ function renderLootBoss() {
   const isOpen = key => searching ? !UI.lootSClosed[key] : UI.lootOpen[key];
   const ids = [];
   let html = "";
+  lootRaidBosses = {};
+  // objets d'un boss : les plus reçus d'abord ; à droite les receveurs (Discord + date au-dessus)
+  const itemsHtml = items => {
+    const rows = items.map(id => ({ id, it: itemInfo(id), rs: recv[id] || [] }))
+      .sort((a, b) => b.rs.length - a.rs.length || String(a.it.name || "").localeCompare(String(b.it.name || "")));
+    // ordre de loot (persos qui l'ont reçu) caché aux membres si un officier l'a choisi
+    const hideOrder = lootFlag("lootHideOrder");
+    let h = "";
+    for (const x of rows) {
+      const cells = hideOrder ? "" : lootRuns(x.rs).map(run => {
+        const r = run.list[run.list.length - 1], d = new Date((r.t || 0) * 1000), disc = discordOf(r.to), n = run.list.length;
+        const cnt = n > 1 ? `<span class="lrn" data-tiphtml="${esc(lootRunTip(run.list))}">${n} x</span> ` : "";
+        return `<span class="lrc"><small>${disc ? esc(disc) + " · " : ""}${p2(d.getDate())}/${p2(d.getMonth() + 1)}</small><b style="color:${CLASS_COLOR[lootClass(r.to)] || "#fff"}">${cnt}${nameHtml(r.to || "?")}</b></span>`;
+      }).join("");
+      h += `<div class="lbitem">${wishStar(x.id)}<span class="lcic"${x.it.icon ? ` style="background-image:url('${ICON_URL(x.it.icon)}')"` : ""} data-item="${x.id}"></span>`
+        + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[x.it.q] || "#fff"}">${esc(lootTrunc(x.it.name || "?", 25))}</span><span class="lrcs">${cells}</span></div>`;
+    }
+    return h || `<div class="lbempty">${L("No loot seen on this boss yet.")}</div>`;
+  };
   for (const raid of raids) {
     const bosses = data[raid.key] || {};
     for (const s of Object.values(bosses)) ids.push(...s);
@@ -460,35 +484,43 @@ function renderLootBoss() {
     names.push({ name: "Trash" });
     const shown = names.map(b => ({ b, items: [...(bosses[b.name] || [])].filter(match) })).filter(x => !searching || x.items.length);
     if (searching && !shown.length) continue;
+    lootRaidBosses[raid.key] = shown.map(x => raid.key + "|" + x.b.name);
     const total = shown.reduce((n, x) => n + x.items.length, 0);
-    const open = isOpen(raid.key);
-    html += `<div class="lbar lraid${open ? " open" : ""}" data-lopen="${esc(raid.key)}"><span class="tri"></span><b>${esc(raid.name)}</b><em>${raid.size}</em><span class="lbn">${L("{0} items", total)}</span></div>`;
+    const open = isOpen(raid.key), bg = raidBgUrl(raid);
+    html += `<div class="cfprof lraidb${open ? " open" : ""}" data-lopen="${esc(raid.key)}" data-lraid="${esc(raid.key)}"${bg ? ` data-cimg="${esc(bg)}" data-crop="${cropAttr(raid.bar)}"` : ""}
+      data-help="Right-click: expand / collapse all its bosses"><span class="car"></span><span class="lrn2">${esc(raid.name)}</span><span class="lrs">${raid.size}</span><em>${L("{0} items", total)}</em></div>`;
     if (!open) continue;
+    html += `<div class="lbcats">`;
     for (const { b, items } of shown) {
       const key = raid.key + "|" + b.name, bo = isOpen(key);
-      const img = b.img && imgUrl(b.img);
-      html += `<div class="lbar lboss${bo ? " open" : ""}" data-lopen="${esc(key)}"><span class="tri"></span>${img ? `<span class="lbimg" style="background-image:url('${img}')"></span>` : ""}<b>${esc(L(b.name))}</b><span class="lbn">${L("{0} items", items.length)}</span></div>`;
-      if (!bo) continue;
-      const rows = items.map(id => ({ id, it: itemInfo(id), rs: recv[id] || [] }))
-        .sort((a, b) => b.rs.length - a.rs.length || String(a.it.name || "").localeCompare(String(b.it.name || "")));
-      // ordre de loot (persos qui l'ont reçu) caché aux membres si un officier l'a choisi
-      const hideOrder = lootFlag("lootHideOrder");
-      for (const x of rows) {
-        const cells = hideOrder ? "" : lootRuns(x.rs).map(run => {
-          const r = run.list[run.list.length - 1], d = new Date((r.t || 0) * 1000), disc = discordOf(r.to), n = run.list.length;
-          const cnt = n > 1 ? `<span class="lrn" data-tiphtml="${esc(lootRunTip(run.list))}">${n} x</span> ` : "";
-          return `<span class="lrc"><small>${disc ? esc(disc) + " · " : ""}${p2(d.getDate())}/${p2(d.getMonth() + 1)}</small><b style="color:${CLASS_COLOR[lootClass(r.to)] || "#fff"}">${cnt}${nameHtml(r.to || "?")}</b></span>`;
-        }).join("");
-        html += `<div class="lbitem">${wishStar(x.id)}<span class="lcic"${x.it.icon ? ` style="background-image:url('${ICON_URL(x.it.icon)}')"` : ""} data-item="${x.id}"></span>`
-          + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[x.it.q] || "#fff"}">${esc(lootTrunc(x.it.name || "?", 25))}</span><span class="lrcs">${cells}</span></div>`;
-      }
-      if (!rows.length) html += `<div class="lbempty">${L("No loot seen on this boss yet.")}</div>`;
+      const ban = b.banner && imgUrl(b.banner), ico = !ban && b.img && imgUrl(b.img);
+      html += `<div class="lbblock${bo ? "" : " shut"}"><div class="lbgut"><button class="lbbtn${ban ? " ban" : ""}" data-lopen="${esc(key)}"${ban ? ` data-cimg="${esc(ban)}" data-crop="${cropAttr(b.bcrop)}"` : ""} data-help="${esc(L(b.name))} · ${items.length}">`
+        + `${ico ? `<span class="lbimg" style="background-image:url('${ico}')"></span>` : ""}<b>${esc(L(b.name))}</b><small>${items.length}</small></button></div>`
+        + `<div class="lbrows">${bo ? itemsHtml(items) : `<div class="cfshut lbshut" data-lopen="${esc(key)}">${L("{0} items", items.length)}</div>`}</div></div>`;
     }
+    html += `</div>`;
   }
   // types : l'infobulle Wowhead de chaque objet connu est nécessaire
   ensureItems(searching ? ids : ids.slice(0, 40));
   box.innerHTML = `<div class="lbosses">${html || `<div class="empty-list">${L(searching ? "No item found." : "No raid in this phase.")}</div>`}</div>`;
+  placeCrops(box);
 }
+// clic droit sur la barre d'un raid : tous ses boss dépliés (s'il en reste un replié), sinon tous repliés
+document.addEventListener("contextmenu", e => {
+  const el = UI.page === "loots" && e.target.closest && e.target.closest("[data-lraid]");
+  if (!el) return;
+  e.preventDefault();
+  const rk = el.dataset.lraid, keys = lootRaidBosses[rk] || [], searching = !!(lootQ() || lootTypesOn().length);
+  const isOpen = k => searching ? !UI.lootSClosed[k] : !!UI.lootOpen[k];
+  const openAll = !isOpen(rk) || keys.some(k => !isOpen(k));
+  for (const k of [rk, ...keys]) {
+    if (k !== rk || openAll) { if (searching) UI.lootSClosed[k] = !openAll; else UI.lootOpen[k] = openAll; }
+  }
+  saveUI();
+  renderLoots();
+});
+// fenêtre redimensionnée : cadrages des barres et des bannières recalculés
+window.addEventListener("resize", () => { if (UI.page === "loots") placeCrops($("#page-loots")); });
 document.addEventListener("click", e => {
   if (UI.page !== "loots") return;
   let el;
