@@ -1301,6 +1301,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     les applique à `bossLoot` (`bossLootEd`) ; `_merge_boss_loot` ne remet jamais un objet supprimé ; doc « bossloot » +
     clé « ~ed » (ignorée par les anciens exe). Exporté `bossLootEd` (jeu `db.bossLootEd`, mes modifications reçues
     oubliées ; appli `bossLootData` filtrée aussi : attributions d'un boss supprimé / transféré).
+  - Retouches : menu « Bags » avec les icônes d'objets en couleurs d'origine (`item.noTint` dans `ns:OpenMenu`) ;
+    pendant « Confirm », la double flèche recule à sa gauche (`ns.BossMovePlace`) ; double flèche plus fine.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

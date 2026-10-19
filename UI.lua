@@ -451,7 +451,8 @@ function ns:OpenMenu(anchor, items, width)
         local c = item.checked and C.accent or (item.color or C.text)
         b.c = c
         b.label:SetTextColor(c[1], c[2], c[3])
-        if atlas then b.icon:SetVertexColor(1, 1, 1) else b.icon:SetVertexColor(c[1], c[2], c[3]) end
+        -- item.noTint : icône d'objet en couleurs d'origine (pas teintée comme le texte)
+        if atlas or item.noTint then b.icon:SetVertexColor(1, 1, 1) else b.icon:SetVertexColor(c[1], c[2], c[3]) end
         -- item.keep : le menu reste ouvert (la fonction le remplit à nouveau)
         b:SetScript("OnClick", function()
             if item.keep then if item.func then item.func() end return end

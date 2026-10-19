@@ -743,7 +743,7 @@ local function newItemLine(parent)
     l.confirm:Hide()
     l.move = CreateFrame("Button", nil, l)
     l.move:SetSize(20, 20)
-    l.move:SetPoint("RIGHT", l.del, "LEFT", -4, 0)
+    ns.BossMovePlace(l, false)
     l.move.tex = l.move:CreateTexture(nil, "ARTWORK")
     l.move.tex:SetAllPoints()
     l.move.tex:SetTexture("Interface\\AddOns\\GuildTool\\media\\transfer")
@@ -829,6 +829,11 @@ local function bossData(list)
     end
     return out
 end
+-- double flèche à gauche du × (ou du bouton « Confirm », plus large, pendant la confirmation)
+function ns.BossMovePlace(l, armed)
+    l.move:ClearAllPoints()
+    l.move:SetPoint("RIGHT", armed and l.confirm or l.del, "LEFT", -4, 0)
+end
 -- modifications des tables de loot : celles de la guilde (exe) et les miennes pas encore envoyées, la plus récente gagne
 function ns:BossLootEdits()
     local out = {}
@@ -860,7 +865,7 @@ function ns:BossLootMoveTo(bk)
     end
     self:RefreshLootsPage()
 end
--- × : devient « Confirm », cliquable après 1,5 s ; redevient × au bout de 6 s
+-- × : devient « Confirm », cliquable après 1,5 s ; redevient × au bout de 6 s ; la double flèche recule à côté
 function ns:BossLootArm(l)
     local token = GetTime()
     l.armT = token
@@ -868,8 +873,9 @@ function ns:BossLootArm(l)
     l.confirm.ready = false
     l.confirm:SetAlpha(0.45)
     l.confirm:Show()
+    ns.BossMovePlace(l, true)
     C_Timer.After(1.5, function() if l.armT == token then l.confirm.ready = true l.confirm:SetAlpha(1) end end)
-    C_Timer.After(6, function() if l.armT == token then l.armT = nil l.confirm:Hide() l.del:Show() end end)
+    C_Timer.After(6, function() if l.armT == token then l.armT = nil l.confirm:Hide() l.del:Show() ns.BossMovePlace(l, false) end end)
 end
 -- « + » sur un boss : case d'ajout en haut de sa liste (Maj + clic sur un objet, son ID + Entrée, ou « Bags »)
 function ns:BossAddOpen(bk)
@@ -901,7 +907,7 @@ function ns:BossBagItems()
             if id and not seen[id] and (q or 0) >= 2 then
                 seen[id] = true
                 local qc = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] or { r = 1, g = 1, b = 1 }
-                list[#list + 1] = { text = name or ("item " .. id), icon = icon, iconSize = 18, color = { qc.r, qc.g, qc.b },
+                list[#list + 1] = { text = name or ("item " .. id), icon = icon, iconSize = 18, noTint = true, color = { qc.r, qc.g, qc.b },
                                     func = function() ns:BossAddItem(id) end }
             end
         end
@@ -1080,7 +1086,7 @@ function ns:LootBossItems(ids, receivers, st, raidKey, bossName)
         -- (officiers) transférer / supprimer ; ligne en surbrillance pendant son transfert
         local mv = self.bossMove
         l.move:SetShown(officer and raidKey ~= nil)
-        if not l.armT then l.del:SetShown(officer and raidKey ~= nil) l.confirm:Hide() end
+        if not l.armT then l.del:SetShown(officer and raidKey ~= nil) l.confirm:Hide() ns.BossMovePlace(l, false) end
         l.hl:SetShown(mv ~= nil and mv.raid == raidKey and mv.boss == bossName and mv.id == it.id)
         local on = self:WishHasMine(it.id)
         l.star.tex:SetTexture("Interface\\Common\\ReputationStar")
