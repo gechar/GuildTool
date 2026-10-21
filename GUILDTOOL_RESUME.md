@@ -1368,6 +1368,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     grandit avec lui (raid replié : texte plus collé au triangle).
 - 2026-10-20 : v2.32.0 PUBLIÉE (release GitHub v2.32.0 sur gechar/GuildTool-releases : exe + version.json + zip ; icône
   Icon3). SERVEUR : rien à redéployer depuis la 2.31.0. Nouvelles textures (transfer.tga, bannières) : redémarrer le jeu.
+- 2026-10-21 : addon (après la 2.32.0, pas publié). Bouton de la mini-carte : icône de l'exe (media/minimap.tga refaite
+  depuis Bridge/icon.ico, 64 x 64) sur le fond rond sombre des boutons de mini-carte (UI-Minimap-Background).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

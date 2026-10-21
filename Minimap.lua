@@ -1,4 +1,4 @@
--- GuildTool : bouton de la mini-carte (media/minimap)
+-- GuildTool : bouton de la mini-carte (media/minimap = icône de l'exe, Bridge/icon.ico)
 -- Clic : fenêtre principale ; Maj + clic : /tlc ; Alt + clic : /tlc trade ; glisser : déplacer autour de la mini-carte
 local _, ns = ...
 
@@ -20,6 +20,11 @@ function ns:CreateMinimapButton()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:RegisterForDrag("LeftButton")
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    -- fond rond sombre (l'icône, celle de l'exe, a un fond transparent)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(22, 22)
+    bg:SetPoint("CENTER", 0, 1)
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetSize(22, 22)
     icon:SetPoint("CENTER", 0, 1)
