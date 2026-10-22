@@ -1254,6 +1254,7 @@ local function createWindow()
         ns.db.ui.lootScale = v
         if pt then ns.db.ui.lootPoint = pt end
     end)
+    f.onCap = function() f.cropBg() ns:LootPlaceStripes() ns:LootRefresh() end
     -- temps restants des objets (ligne bleue) : décompte chaque seconde
     f:SetScript("OnUpdate", function(self, el)
         self.tick = (self.tick or 0) + el
@@ -1342,6 +1343,7 @@ local function createWindow()
             if not IsMouseButtonDown("LeftButton") then
                 self:SetScript("OnUpdate", nil)
                 ns.db.ui.lootH = math.floor(f:GetHeight() + 0.5)
+                f.baseH = ns.db.ui.lootH
                 ns:LootRefresh()
                 return
             end
@@ -1380,6 +1382,8 @@ function ns:LootFullscreen()
     end
     f.scroll.child:SetWidth(f:GetWidth() - 10)
     f.grow:SetShown(not lc.full)
+    -- plein écran : la hauteur n'est pas capée (elle est déjà celle de l'écran)
+    f.noCap = lc.full ~= nil
     f.cropBg()
     self:LootRefresh()
 end

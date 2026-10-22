@@ -274,10 +274,6 @@ function ns:LootSearchUpdate()
     b:SetShown(typ)
     -- Type à gauche de la recherche, dans ses 230 ; sélecteur de phase à gauche des deux
     e:SetWidth(typ and 230 - 78 or 230)
-    if self.lootsWheel then
-        self.lootsWheel:ClearAllPoints()
-        self.lootsWheel:SetPoint("RIGHT", self.sub, "RIGHT", show and -(42 + 230 + 12) or -42, 0)
-    end
     if not show then if self.lootTypeWin then self.lootTypeWin:Hide() end return end
     if not e:HasFocus() then e:SetText((ns.lootQ or {})[tab] or "") end
     ns.SetFont(e.ph, 11, 400)

@@ -424,6 +424,7 @@ function ns:CreateFrame()
         self.db.ui.scale = v
         if pt then self.db.ui.point = pt end
     end)
+    f.onCap = function() ns:Refresh() end
 
     self:CreateSettings(f)
     self.settingsBtn:SetPoint("RIGHT", close, "LEFT", -10, 0)

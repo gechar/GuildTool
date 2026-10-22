@@ -1380,6 +1380,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     d'objets au-delà de la hauteur animée cachées). Encadré du survol gardé après le redessin si la souris est encore
     sur la barre du raid / le bouton du boss (`IsMouseOver`).
   - Appli : barre d'un raid au survol encadrée en doré comme les boutons des boss.
+  - Jeu, Loots : sélecteur de phase comme l'appli à la place de la roulette (`self.lootsWheel` = « PHASE » + 5 boutons
+    autour de la phase choisie, « All » après la dernière, cases vides aux bouts, molette ; choisie : fond blanc ;
+    juste à droite du lockout, `sub.next`).
+  - Jeu, zoom Ctrl + molette (`ns.WheelScale`, fenêtre principale et /tlc) : plus de plafond à 150 %, le plus grand zoom
+    = la largeur de l'écran ; la hauteur est alors capée à celle de l'écran (`f.capToScreen`, hauteur normale
+    `f.baseH` rendue en dézoomant ; /tlc : hauteur de la poignée = `baseH`, plein écran `f.noCap`) ; mise en page
+    refaite (`f.onCap`). À l'affichage, échelle enregistrée trop grande pour l'écran ramenée au maximum.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

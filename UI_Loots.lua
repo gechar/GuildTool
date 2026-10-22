@@ -340,13 +340,68 @@ function ns:CreateLootsPage(page)
     self.lootsEmpty = ns.Text(page, 12, 500, C.mute)
     self.lootsEmpty:SetPoint("TOPLEFT", PAD + 6, -PAD - 8)
     -- barre : lockout (titre, flèches), sous-onglets, phase (comme Compos, « All » après la dernière : toutes)
+    -- phase (comme l'appli) : « PHASE » + 5 boutons autour de la phase choisie, « All » après la dernière (toutes),
+    -- molette = phase suivante / précédente ; juste à droite du lockout
     local function allIdx() return #ns.PHASES + 1 end
-    self.lootsWheel = self:CreatePhaseWheel(self.sub, function() return ns.lootPhase or allIdx() end,
-        function(p) ns.lootPhase = p < allIdx() and p or nil ns:Refresh() end, true)
-    self.lootsWheel:SetHeight(ns.TABS_H)
-    -- entre le lockout (à gauche) et le centre ; la vue (All / Role / Boss) au centre
-    self.lootsWheel:SetPoint("CENTER", self.sub, "CENTER", 0, 0)
-    self.lootsWheel:Hide()
+    local w = CreateFrame("Frame", nil, self.sub)
+    w:SetSize(200, ns.TABS_H)
+    w:SetPoint("LEFT", self.sub.next, "RIGHT", 14, 0)
+    w:EnableMouseWheel(true)
+    w.label = ns.Text(w, 9.5, 700, C.mute)
+    w.label:SetPoint("LEFT", 0, 0)
+    w.btns = {}
+    local function setPhase(p)
+        p = math.max(1, math.min(allIdx(), p))
+        ns.lootPhase = p < allIdx() and p or nil
+        ns:Refresh()
+    end
+    for j = 1, 5 do
+        local b = CreateFrame("Button", nil, w)
+        b:SetSize(24, 20)
+        b.bg = ns.Fill(b, C.input, 0.8)
+        ns.Border(b, C.border)
+        b.label = ns.Text(b, 10, 700, C.mute)
+        b.label:SetPoint("CENTER")
+        b:SetScript("OnClick", function(s) if s.p then setPhase(s.p) end end)
+        b:SetScript("OnEnter", function(s) if not s.on then ns.SetBorderColor(s, C.hl) end end)
+        b:SetScript("OnLeave", function(s) if not s.on then ns.SetBorderColor(s, C.border) end end)
+        b:EnableMouseWheel(false)
+        w.btns[j] = b
+    end
+    w:SetScript("OnMouseWheel", function(_, d) setPhase((ns.lootPhase or allIdx()) - d) end)
+    function w:Update()
+        local cur = ns.lootPhase or allIdx()
+        ns.SetFont(self.label, 9.5, 700)
+        self.label:SetText(strupper(ns.L("Phase")))
+        local x = self.label:GetStringWidth() + 10
+        for j, b in ipairs(self.btns) do
+            local i = cur + j - 3
+            b:ClearAllPoints()
+            b:SetPoint("LEFT", x, 0)
+            x = x + 27
+            -- hors des phases : case vide (les autres gardent leur place)
+            if i < 1 or i > allIdx() then b.p = nil b:Hide()
+            else
+                b.p, b.on = i, i == cur
+                ns.SetFont(b.label, 10, 700)
+                b.label:SetText(i == allIdx() and ns.L("All") or tostring(i))
+                -- choisie : fond blanc, texte sombre (comme le détail des persos de Members)
+                if b.on then
+                    b.bg:SetColorTexture(1, 1, 1, 1)
+                    b.label:SetTextColor(0.09, 0.09, 0.11)
+                    ns.SetBorderColor(b, C.white)
+                else
+                    b.bg:SetColorTexture(C.input[1], C.input[2], C.input[3], 0.8)
+                    b.label:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
+                    ns.SetBorderColor(b, C.border)
+                end
+                b:Show()
+            end
+        end
+        self:SetWidth(x)
+    end
+    w:Hide()
+    self.lootsWheel = w
     -- vues affichées comme des onglets (même surbrillance que les onglets de page), entre le lockout et la phase
     local tabs = CreateFrame("Frame", nil, self.sub)
     tabs:SetSize(4 * 80, ns.TABS_H)

@@ -285,9 +285,27 @@ function ns.ClassColor(class) return ns.Hex(ns.CLASS_COLOR[class or ""]) end
 
 -- Ctrl + molette sur le fond d'une fenêtre (pas sur un élément interactif) : échelle de 50 à 150 %, coin haut-droit
 -- fixe (la fenêtre grandit vers le bas et la gauche) ; set(valeur, point) enregistre
+-- Plus grand zoom : la fenêtre prend toute la largeur de l'écran ; sa hauteur est alors capée à celle de l'écran (proportions
+-- de l'écran), et revient à sa hauteur normale (f.baseH) en dézoomant. f.noCap : pas de cap (plein écran de /tlc) ;
+-- f.onCap() : appelée quand la hauteur change (mise en page de la fenêtre)
 function ns.WheelScale(f, get, set)
+    f.baseH = f.baseH or f:GetHeight()
+    local function maxScale() return UIParent:GetWidth() / math.max(1, f:GetWidth()) end
+    function f.capToScreen()
+        if f.noCap then return end
+        local h = math.min(f.baseH or f:GetHeight(), UIParent:GetHeight() / f:GetScale())
+        if math.abs(f:GetHeight() - h) > 0.5 then
+            f:SetHeight(h)
+            if f.onCap then f.onCap() end
+        end
+    end
+    -- écran plus petit qu'à l'enregistrement de l'échelle : ramenée au plus grand zoom permis
+    f:HookScript("OnShow", function()
+        if f:GetScale() > maxScale() then f:SetScale(maxScale()) end
+        f.capToScreen()
+    end)
     f.wheelScale = function(d)
-        local v = math.max(0.5, math.min(1.5, math.floor((get() + d * 0.05) * 20 + 0.5) / 20))
+        local v = math.max(0.5, math.min(maxScale(), math.floor((get() + d * 0.05) * 20 + 0.5) / 20))
         local s0, right, top = f:GetEffectiveScale(), f:GetRight(), f:GetTop()
         f:SetScale(v)
         local pt
@@ -299,6 +317,7 @@ function ns.WheelScale(f, get, set)
             f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", x, y)
             pt = { "TOPRIGHT", x, y }
         end
+        f.capToScreen()
         set(v, pt)
     end
     f:EnableMouseWheel(true)
