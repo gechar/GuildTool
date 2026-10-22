@@ -557,6 +557,8 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lbbtn small { color: #d6d8de; font-weight: 600; font-size: 10.5px; text-shadow: 0 1px 2px #000; }
 .lbbtn .lbimg { width: 16px; height: 16px; }
 .lbbtn:hover { border-color: var(--gold); }
+/* barre d'un raid au survol : même encadré doré que les boutons des boss */
+.lbosses .cfprof.lraidb:hover { border-color: var(--gold); }
 .lbblock.shut .lbbtn { color: var(--mute); border-color: var(--border); }
 .lbblock.shut .lbbtn.ban { color: #fff; filter: brightness(.75); }
 .lbblock.shut .lbbtn:hover { color: var(--gold); filter: none; }

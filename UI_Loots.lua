@@ -652,6 +652,8 @@ end
 local BAR_H, ITEM_H, CELL_W, NAME_W = 30, 34, 120, 200
 -- Tables : bouton d'un boss (190 x 44 fermé, comme l'appli) dans la marge ; lignes d'objets après (étoile comprise)
 local BOSS_W, BOSS_H, BOSS_X = 127, 29, 22
+-- boss replié : bouton 50 % plus large (format du recadrage de la bannière, comme l'appli)
+local BOSS_W_SHUT = 190
 -- barre d'un raid : dépliée / repliée (4 fois plus haute) ; animation de l'une à l'autre (0,28 s)
 local RAID_OPEN_H, RAID_SHUT_H, ANIM_T = BAR_H + 4, (BAR_H + 4) * 4, 0.28
 local ROWS_X = BOSS_X + BOSS_W + 30
@@ -728,25 +730,33 @@ local function newBar(parent)
     return b
 end
 -- animation d'une barre de raid : hauteur (et taille du texte) de « from » à « to », la page redessinée à chaque image
-function ns:LootAnimStart(rk, from, to)
-    if not from or math.abs(from - to) < 1 then return end
-    self.lootAnim = { key = rk, from = from, to = to, t0 = GetTime() }
+-- to = nil : arrivée calculée au rendu (boss : hauteur de sa liste) ; w0 : largeur de départ (bouton d'un boss)
+function ns:LootAnimStart(key, from, to, w0)
+    if not from or (to and math.abs(from - to) < 1) then return end
+    self.lootAnims = self.lootAnims or {}
+    self.lootAnims[key] = { from = from, to = to, w0 = w0, t0 = GetTime() }
     self.lootAnimF = self.lootAnimF or CreateFrame("Frame")
     self.lootAnimF:SetScript("OnUpdate", function(f)
-        local a = ns.lootAnim
-        if not a or GetTime() - a.t0 >= ANIM_T then ns.lootAnim = nil f:SetScript("OnUpdate", nil) end
+        local any = false
+        for k, a in pairs(ns.lootAnims) do
+            if GetTime() - a.t0 >= ANIM_T then ns.lootAnims[k] = nil else any = true end
+        end
+        if not any then f:SetScript("OnUpdate", nil) end
         ns:RefreshLootsPage()
     end)
 end
+-- avancée (0 … 1, ralentie à la fin) d'une animation en cours, nil sinon
+function ns:LootAnimP(key)
+    local a = self.lootAnims and self.lootAnims[key]
+    if not a then return nil end
+    local p = math.min(1, (GetTime() - a.t0) / ANIM_T)
+    return 1 - (1 - p) * (1 - p), a
+end
 -- hauteur d'une barre de raid (animée ou non) et avancée vers « repliée » (0 dépliée … 1 repliée : taille du texte)
 function ns:LootRaidBarH(rk, target)
-    local a = self.lootAnim
     local h = target
-    if a and a.key == rk then
-        local p = math.min(1, (GetTime() - a.t0) / ANIM_T)
-        p = 1 - (1 - p) * (1 - p)
-        h = a.from + (a.to - a.from) * p
-    end
+    local p, a = self:LootAnimP(rk)
+    if p then h = a.from + ((a.to or target) - a.from) * p end
     return h, (h - RAID_OPEN_H) / (RAID_SHUT_H - RAID_OPEN_H)
 end
 -- texcoords d'une image (ar = largeur / hauteur) dans un cadre bw x bh, d'après son cadrage (fractions, au format du
@@ -801,6 +811,7 @@ local function newBossBtn(parent)
         local set = ns.LootSearching() and "lootSClosed" or "lootOpen"
         ns[set] = ns[set] or {}
         ns[set][f.okey] = not ns[set][f.okey] or nil
+        ns:LootAnimStart(f.okey, f:GetHeight(), nil, f:GetWidth())
         ns:RefreshLootsPage()
     end)
     b:SetScript("OnEnter", function(f) ns.SetBorderColor(f, C.hl) end)
@@ -1218,6 +1229,10 @@ function ns:RefreshLootsBoss(list)
                         st.y = st.y + 6
                     end
                     local top, bopen = st.y, open[okey]
+                    local ni0 = st.ni
+                    local p, an = self:LootAnimP(okey)
+                    local wNat = bopen and BOSS_W or BOSS_W_SHUT
+                    local bw = p and an.w0 and (an.w0 + (wNat - an.w0) * p) or wNat
                     if bopen then self:LootBossItems(x.ids, receivers, st, raid.key, bo.name, ROWS_X)
                     else
                         nsh = nsh + 1
@@ -1226,10 +1241,19 @@ function ns:RefreshLootsBoss(list)
                         ns.SetFont(t, 11, 500)
                         t:SetText(ns.L("{0} items", #x.ids))
                         t:ClearAllPoints()
-                        t:SetPoint("LEFT", sf.child, "TOPLEFT", ROWS_X - 22, -(top + BOSS_H / 2))
+                        t:SetPoint("LEFT", sf.child, "TOPLEFT", BOSS_X + bw + 10, -(top + BOSS_H / 2))
                         t:Show()
                     end
                     local h = math.max(BOSS_H, st.y - top)
+                    -- animation : hauteur de l'ancienne à la nouvelle ; lignes au-delà cachées le temps qu'elle finisse
+                    if p then
+                        h = math.max(BOSS_H, an.from + (h - an.from) * p)
+                        for li = ni0 + 1, st.ni do
+                            local l = self.lootsItems[li]
+                            if l.ty and l.ty + ITEM_H > top + h then l:Hide() end
+                        end
+                        if self.bossAddRowF and self.bossAdd == okey and h < st.y - top then self.bossAddRowF:Hide() end
+                    end
                     nbb = nbb + 1
                     local b = self.lootsBossBtns[nbb] or newBossBtn(sf.child)
                     self.lootsBossBtns[nbb] = b
@@ -1237,6 +1261,7 @@ function ns:RefreshLootsBoss(list)
                     b:ClearAllPoints()
                     b:SetPoint("TOPLEFT", BOSS_X, -top)
                     b:SetHeight(h)
+                    b:SetWidth(bw)
                     local ban = bo.banner and bo.bAspect
                     b.ban:SetShown(ban ~= nil)
                     b.shade:SetShown(ban ~= nil)
@@ -1244,7 +1269,7 @@ function ns:RefreshLootsBoss(list)
                     if ban then
                         local cr = type(bo.bcrop) == "table" and bo.bcrop or {}
                         local al, bl, v = cr.a or 1, cr.b or 0, bopen and 1 or 0.75
-                        local l, r, t, bt = ns.CropCoords(bo.bcrop, bo.bAspect, BOSS_W, h)
+                        local l, r, t, bt = ns.CropCoords(bo.bcrop, bo.bAspect, bw, h)
                         b.ban:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. bo.banner)
                         b.ban:SetTexCoord(l, r, t, bt)
                         b.ban:SetVertexColor(v, v, v)
@@ -1261,7 +1286,7 @@ function ns:RefreshLootsBoss(list)
                     if not ban and bo.img then b.icon:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. bo.img) end
                     b.label:ClearAllPoints()
                     b.label:SetPoint("TOPLEFT", (not ban and bo.img) and 25 or 6, -8)
-                    b.label:SetWidth(BOSS_W - ((not ban and bo.img) and 25 or 6) - (officer and 40 or 24))
+                    b.label:SetWidth(bw - ((not ban and bo.img) and 25 or 6) - (officer and 40 or 24))
                     ns.SetFont(b.label, 11.5, 700)
                     b.label:SetText(ns.L(bo.name))
                     local lc = (bopen or ban) and GOLDL or C.mute
@@ -1272,7 +1297,7 @@ function ns:RefreshLootsBoss(list)
                     b.plus:SetShown(officer)
                     -- transfert en cours : les boss sont des cibles (cadre Highlight)
                     b.edge = bopen and { 0.62, 0.52, 0.3 } or C.border
-                    ns.SetBorderColor(b, self.bossMove and C.hl or b.edge)
+                    ns.SetBorderColor(b, (self.bossMove or b:IsMouseOver()) and C.hl or b.edge)
                     b:Show()
                     st.y = top + h + 5
                 end
@@ -1330,6 +1355,7 @@ function ns:LootBossItems(ids, receivers, st, raidKey, bossName, x0)
         l:ClearAllPoints()
         l:SetPoint("TOPLEFT", x0, -st.y)
         l:SetWidth(st.w - x0)
+        l.ty = st.y
         l.icon:SetTexture(it.icon)
         ns.SetFont(l.name, 11.5, 600)
         l.name:SetText(trunc(it.name, 25))
@@ -1408,7 +1434,9 @@ function ns:RefreshLootsPage()
     end
     -- barres réutilisées par les vues (Tables) : « + », clé de boss et cadre remis à zéro
     for _, b in ipairs(self.lootsBars) do
-        b.plus:Hide() b.bossKey = nil b.count:SetPoint("RIGHT", -12, 0) ns.SetBorderColor(b, C.border)
+        b.plus:Hide() b.bossKey = nil b.count:SetPoint("RIGHT", -12, 0)
+        -- souris encore dessus (raid déplié / replié au clic) : encadré du survol gardé
+        ns.SetBorderColor(b, b:IsShown() and b:IsMouseOver() and C.hl or C.border)
         b.raidKey = nil b.bgTex:Hide() b.shade:Hide() b.bgBlur:Hide() b.num:Hide() b.count:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
         b.tri:SetSize(11, 11) b.tri:SetVertexColor(0.85, 0.86, 0.9, 1)
         b.label:SetShadowOffset(0, 0)
