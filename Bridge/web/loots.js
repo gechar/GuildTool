@@ -443,6 +443,8 @@ function lootRunTip(list) {
 // une fois déplié : placeCrop) ; clic droit sur un raid = tous ses boss dépliés / repliés
 // boutons des boss 33 % plus petits (127 x 29,4 : même format que 190 x 44, donc mêmes cadrages)
 const BOSS_BTN_W = 127, BOSS_BTN_H = 29.4, RAID_BAR_H = 136, RAID_BAR_RATIO = 8;
+// boss replié : bouton 50 % plus large (format du recadrage de la bannière) ; déplié : 127 de large
+const BOSS_BTN_SHUT_W = BOSS_BTN_W * 1.5;
 let lootRaidBosses = {};
 function renderLootBoss() {
   const box = $("#page-loots"), list = lootFiltered(), data = bossLootData(list), recv = {};
@@ -507,12 +509,18 @@ function renderLootBoss() {
   // types : l'infobulle Wowhead de chaque objet connu est nécessaire
   ensureItems(searching ? ids : ids.slice(0, 40));
   // défilement gardé quand un raid / boss est déplié ou replié ; hauteur des barres de raid d'avant (animation)
-  const old = box.querySelector(".lbosses"), scroll = old ? old.scrollTop : 0, oldH = {};
+  const old = box.querySelector(".lbosses"), scroll = old ? old.scrollTop : 0, oldH = {}, oldB = {};
   if (old) old.querySelectorAll(".lraidb").forEach(b => { oldH[b.dataset.lraid] = b.offsetHeight; });
+  // boss : état et tailles d'avant (animation du bloc et du bouton)
+  if (old) old.querySelectorAll(".lbbtn").forEach(b => {
+    const blk = b.closest(".lbblock");
+    oldB[b.dataset.lopen] = { shut: blk.classList.contains("shut"), h: blk.offsetHeight, w: b.offsetWidth, bh: b.offsetHeight, cols: getComputedStyle(blk).gridTemplateColumns };
+  });
   box.innerHTML = `<div class="lbosses">${html || `<div class="empty-list">${L(searching ? "No item found." : "No raid in this phase.")}</div>`}</div>`;
   box.querySelector(".lbosses").scrollTop = scroll;
   placeCrops(box);
   animateRaidBars(box, oldH);
+  animateBossBlocks(box, oldB);
 }
 // raid déplié / replié : sa barre passe progressivement de l'ancienne hauteur à la nouvelle (image comprise : cadrage
 // calculé aux deux tailles, la transition CSS fait le reste) ; boss d'un raid qui vient de s'ouvrir : en fondu
@@ -574,6 +582,35 @@ function renderPhaseMark() {
   m.style.backgroundPosition = `0 0, ${bx - m.offsetLeft}px ${by - m.offsetTop}px`;
 }
 window.addEventListener("resize", renderPhaseMark);
+// boss déplié / replié : son bloc passe progressivement de l'ancienne hauteur à la nouvelle, la marge et le bouton de
+// l'ancienne largeur à la nouvelle (replié : 50 % plus large), la bannière suit (cadrage aux deux tailles)
+function animateBossBlocks(box, oldB) {
+  const TR = ".28s ease";
+  box.querySelectorAll(".lbbtn").forEach(btn => {
+    const o = oldB[btn.dataset.lopen], blk = btn.closest(".lbblock");
+    if (!o || o.shut === blk.classList.contains("shut")) return;
+    const to = { h: blk.offsetHeight, w: btn.offsetWidth, cols: getComputedStyle(blk).gridTemplateColumns };
+    const bg = btn.querySelector(".cimgbg");
+    Object.assign(blk.style, { height: o.h + "px", overflow: "hidden", gridTemplateColumns: o.cols });
+    btn.style.width = o.w + "px";
+    placeCrop(btn, o.w, o.bh);
+    void blk.offsetHeight;
+    blk.style.transition = `height ${TR}, grid-template-columns ${TR}`;
+    btn.style.transition = `width ${TR}`;
+    if (bg) bg.style.transition = `background-size ${TR}, background-position ${TR}`;
+    Object.assign(blk.style, { height: to.h + "px", gridTemplateColumns: to.cols });
+    btn.style.width = to.w + "px";
+    placeCrop(btn, to.w, to.h);
+    blk.addEventListener("transitionend", function done(e) {
+      if (e.target !== blk || e.propertyName !== "height") return;
+      blk.removeEventListener("transitionend", done);
+      Object.assign(blk.style, { height: "", overflow: "", gridTemplateColumns: "", transition: "" });
+      Object.assign(btn.style, { width: "", transition: "" });
+      if (bg) bg.style.transition = "";
+      placeCrop(btn);
+    });
+  });
+}
 // clic droit sur la barre d'un raid : tous ses boss dépliés (s'il en reste un replié), sinon tous repliés
 document.addEventListener("contextmenu", e => {
   const el = UI.page === "loots" && e.target.closest && e.target.closest("[data-lraid]");

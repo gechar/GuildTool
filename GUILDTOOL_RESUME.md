@@ -1368,8 +1368,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     grandit avec lui (raid replié : texte plus collé au triangle).
 - 2026-10-20 : v2.32.0 PUBLIÉE (release GitHub v2.32.0 sur gechar/GuildTool-releases : exe + version.json + zip ; icône
   Icon3). SERVEUR : rien à redéployer depuis la 2.31.0. Nouvelles textures (transfer.tga, bannières) : redémarrer le jeu.
-- 2026-10-21 : addon (après la 2.32.0, pas publié). Bouton de la mini-carte : icône de l'exe (media/minimap.tga refaite
+- 2026-10-21 : addon (v2.32.1, pas publiée). Bouton de la mini-carte : icône de l'exe (media/minimap.tga refaite
   depuis Bridge/icon.ico, 64 x 64) sur le fond rond sombre des boutons de mini-carte (UI-Minimap-Background).
+- 2026-10-22 : v2.32.1 (compilée dans Cloud\public, PAS ENCORE PUBLIÉE ; version.json encore en 2.32.0).
+  - Appli, Loots > Tables : bouton d'un boss replié 50 % plus large (190,5 x 29,4 ; `BOSS_BTN_SHUT_W`, `.lbblock.shut`),
+    déplié 127 de large ; outil de recadrage des bannières au format du bouton replié (anciens cadrages gardés : largeur
+    et centre). Dépliage / repliage d'un boss animé (`animateBossBlocks` : hauteur du bloc, largeur de la marge et du
+    bouton, cadrage de la bannière aux deux tailles, 0,28 s).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

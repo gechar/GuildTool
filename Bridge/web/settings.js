@@ -881,7 +881,7 @@ function cropOn(url, ratio, title, help, init) {
 const BANNER_HELP = "Frame = the closed boss button. Opened, the button shows more of the picture above and below this frame (narrower if the picture is not tall enough).";
 // bannière d'un boss : image entière gardée par l'exe, cadrage au format du bouton fermé
 async function pickBossBanner(raidKey) {
-  const res = await api().pick_image(BOSS_BTN_W / BOSS_BTN_H);
+  const res = await api().pick_image(BOSS_BTN_SHUT_W / BOSS_BTN_H);
   if (!res) return null;
   const rect = await cropOn(res.url, res.ratio, "Boss banner", BANNER_HELP);
   if (!rect) return null;
@@ -953,7 +953,7 @@ $("#phaseEd").addEventListener("click", async e => {
   if ((el = e.target.closest("[data-bbcrop]"))) {
     const r = ST.phases[edPhase].raids.find(x => x.key === edBoss), b = r && (r.bosses || [])[+el.dataset.bbcrop];
     const url = b && b.banner && (IMG[b.banner] || await api().assign_image(b.banner));
-    const rect = url && await cropOn(url, BOSS_BTN_W / BOSS_BTN_H, "Boss banner", BANNER_HELP, b.bcrop);
+    const rect = url && await cropOn(url, BOSS_BTN_SHUT_W / BOSS_BTN_H, "Boss banner", BANNER_HELP, b.bcrop);
     if (rect) await editBosses(list => { list[+el.dataset.bbcrop].bcrop = rect; }, "Boss banner");
     return;
   }
