@@ -1375,6 +1375,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     déplié 127 de large ; outil de recadrage des bannières au format du bouton replié (anciens cadrages gardés : largeur
     et centre). Dépliage / repliage d'un boss animé (`animateBossBlocks` : hauteur du bloc, largeur de la marge et du
     bouton, cadrage de la bannière aux deux tailles, 0,28 s).
+  - Jeu, Tables : mêmes changements (bouton d'un boss replié 190 de large, déplié 127 ; dépliage / repliage animé :
+    `ns:LootAnimStart(clé, from, to, w0)`, plusieurs animations à la fois `self.lootAnims`, `ns:LootAnimP` ; lignes
+    d'objets au-delà de la hauteur animée cachées). Encadré du survol gardé après le redessin si la souris est encore
+    sur la barre du raid / le bouton du boss (`IsMouseOver`).
+  - Appli : barre d'un raid au survol encadrée en doré comme les boutons des boss.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
