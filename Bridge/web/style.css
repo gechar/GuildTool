@@ -713,6 +713,15 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .mrow .mdel { height: 22px; min-width: 24px; padding: 0 6px; color: var(--mute); font-size: 15px; font-weight: 700; border: 1px solid transparent; }
 .mrow .mdel:hover { color: var(--red); border-color: rgba(255,107,107,.5); }
 .mrow .mdel.armed { color: #fff; background: var(--red); font-size: 11px; }
+/* corbeille (officiers) : bouton en haut à droite, lignes « nom · retiré par · jours restants · Restore » */
+.mtrash { height: 22px; padding: 0 10px; font-size: 11px; color: var(--mute); border: 1px solid rgba(255,255,255,.12); }
+.mtrash:hover, .mtrash.on { color: #fff; border-color: rgba(var(--hl-rgb),.6); }
+#page-members.trash .mhead, #page-members.trash .mtop small, #page-members.trash .mtop .chips { visibility: hidden; }
+.mrow.trow { grid-template-columns: 190px 200px 1fr auto; cursor: default; }
+.mrow.trow .dc, .mrow.trow .tl { justify-self: start; font-size: 11px; }
+.mrow .mrestore { height: 22px; padding: 0 10px; font-size: 11px; font-weight: 700; color: var(--green, #5fd37a); border: 1px solid rgba(95,211,122,.45); }
+.mrow .mrestore:hover { color: #fff; background: rgba(95,211,122,.35); }
+.tempty { padding: 18px; text-align: center; }
 .mrow:hover { background: var(--sel) !important; }
 .mrow.open { background: rgba(var(--hl-rgb),.12) !important; }
 .mhead { height: 24px; background: rgba(var(--head-rgb),.8); color: var(--mute); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }

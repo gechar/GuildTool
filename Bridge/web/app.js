@@ -176,7 +176,8 @@ function buildUnits() {
   for (const ev of eventsInWeek(currentWeek())) {
     if (!events.has(ev.id)) continue;
     for (const s of ev.signups) {
-      const ch = s.ch && roster[s.ch] ? s.ch : null;
+      // perso supprimé de Members : son inscription reste, mais sans lien vers lui
+      const ch = s.ch && roster[s.ch] && !charGone(s.ch) ? s.ch : null;
       // inscription non liée : clé unique par classe (un joueur peut inscrire 2 persos sous le même nom)
       const name = ch || "~" + s.n + "#" + (s.c || "");
       if (s.st === "absence" || s.st === "tentative") {
@@ -206,7 +207,7 @@ function buildUnits() {
   const cls = classEventEntries();
   for (const [name, r] of Object.entries(roster)) {
     // perso inscrit à l'Event Class : montré même sous le niveau minimum
-    if (byName[name] || !r || !r.c || ((r.l || 0) < ST.minLevel && !cls.byChar[name])) continue;
+    if (byName[name] || !r || !r.c || charGone(name) || ((r.l || 0) < ST.minLevel && !cls.byChar[name])) continue;
     const spec = charSpec(name);
     const u = { name, display: name, class: r.c, spec, role: roleOf(r.c, spec), tag: r.tag || null,
                 pres: away[name] || (r.tag && awayTag[r.tag]) || null };
@@ -216,7 +217,7 @@ function buildUnits() {
   // un perso au nom Discord du joueur, avec la classe / spé de chaque inscription
   for (const s of cls.unlinked) {
     const name = "~" + s.n + "#" + (s.c || "");
-    if (byName[name]) continue;
+    if (byName[name] || charGone(name)) continue;
     const u = { name, display: s.n, class: s.c, spec: s.s || null, role: s.r || roleOf(s.c, s.s), tag: s.tag || null, uid: s.uid,
                 unlinked: true, classEvent: true, rhName: s.n };
     rest.push(u); byName[name] = u;
@@ -239,6 +240,8 @@ function classEventEntries() {
   for (const s of (ev && ev.signups) || []) {
     if (!s.c || s.st === "absence" || !CLASS_NAME[s.c]) continue;
     const ch = s.ch && (ST.roster[s.ch] || owners[s.ch]) ? s.ch : ownChar(s);
+    // perso supprimé de Members : pas de perso « Nom Discord Classe » à sa place
+    if (ch && charGone(ch)) continue;
     if (ch) { if (!byChar[ch]) byChar[ch] = s; }
     else unlinked.push(s);
   }
@@ -1810,8 +1813,32 @@ function talentsHtml(u) {
     return `<div class="mspec"><div class="ttrees">${trees}</div></div>`;
   }).join("")}</div>`;
 }
+// corbeille (officiers) : persos retirés depuis moins de 7 jours, remis par Restore
+let memberTrash = false;
+function renderTrash(trash) {
+  $("#mCount").textContent = L("{0} characters in the trash · removed for good after 7 days", trash.length);
+  let html = "";
+  for (const [name, e] of trash) {
+    const m = name.match(/^~(.*)#([A-Z]*)$/), cls = e.c || (m && m[2]) || (ST.roster[name] || {}).c || "";
+    const days = Math.max(1, Math.ceil(e.left / 86400));
+    html += `<div class="mrow trow" style="--c:${CLASS_COLOR[cls] || "#9a9ea9"}">
+      <span class="cn">${cls ? `<img src="icons/class_${cls.toLowerCase()}.jpg" alt="">` : ""}<b>${nameHtml(m ? m[1] : name)}</b></span>
+      <span class="dc mute">${esc(e.by ? L("Removed by {0}", e.by) : "")}</span>
+      <span class="tl mute">${L(days > 1 ? "{0} days left" : "{0} day left", days)}</span>
+      <span class="mx"><button class="mrestore" data-mrestore="${esc(name)}">${L("Restore")}</button></span></div>`;
+  }
+  $("#mList").innerHTML = html || `<div class="mute tempty">${L("The trash is empty.")}</div>`;
+}
 function renderMembers() {
   ATT = null;
+  const trash = isOfficerUser() ? Object.entries(ST.charTrash || {}).sort((a, b) => b[1].t - a[1].t) : [];
+  if (!trash.length) memberTrash = false;
+  const tb = $("#mTrash");
+  tb.hidden = !trash.length;
+  tb.classList.toggle("on", memberTrash);
+  tb.textContent = memberTrash ? L("Back to members") : L("Trash ({0})", trash.length);
+  $("#page-members").classList.toggle("trash", memberTrash);
+  if (memberTrash) { renderTrash(trash); return; }
   const list = memberUnits();
   sortUnits(list, UI.membersOrder, MCMP);
   document.querySelector('[data-chipbar="membersOrder"]').innerHTML = chipsHtml(UI.membersOrder);
@@ -2137,11 +2164,19 @@ document.addEventListener("click", async e => {
       setTimeout(() => { if (el.isConnected) { el.classList.remove("armed"); el.textContent = "×"; } }, 4000);
       return;
     }
-    const name = el.dataset.mdel;
-    const r = await api().delete_char(name);
+    const name = el.dataset.mdel, u = memberUnits().find(x => x.name === name);
+    const r = await api().delete_char(name, (u && u.class) || null);
     if (!r || r.ok === false) { toast((r && r.error) || "Error", true); return; }
-    toast(L("{0} removed from the shared database.", name));
+    toast(L("{0} moved to the trash (restorable for 7 days).", (u && u.display) || name));
     if (expanded === name) expanded = null;
+    reload(); return;
+  }
+  if (t.closest("[data-mtrash]")) { memberTrash = !memberTrash; render(); return; }
+  if ((el = t.closest("[data-mrestore]"))) {
+    el.disabled = true;
+    const r = await api().restore_char(el.dataset.mrestore);
+    if (!r || r.ok === false) { el.disabled = false; toast((r && r.error) || "Error", true); return; }
+    toast(L("{0} restored.", el.dataset.mrestore.replace(/^~/, "").replace(/#.*$/, "")));
     reload(); return;
   }
   if ((el = t.closest("[data-detail]"))) { expanded = expanded === el.dataset.detail ? null : el.dataset.detail; render(); return; }

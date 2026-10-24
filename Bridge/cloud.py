@@ -274,6 +274,11 @@ class Cloud:
         rows = self._rest("docs?select=id,t,data&guild_id=eq.%s&t=gt.%d" % (self.guild_id, int(since))) or []
         return {r["id"]: (int(r["t"]), r["data"]) for r in rows}
 
+    def get_doc(self, doc_id):
+        """Un doc tel qu'il est sur le serveur maintenant : (t, data), (0, None) s'il n'existe pas."""
+        rows = self._rest("docs?select=t,data&guild_id=eq.%s&id=eq.%s" % (self.guild_id, urllib.parse.quote(doc_id))) or []
+        return (int(rows[0]["t"]), rows[0]["data"]) if rows else (0, None)
+
     def push_docs(self, docs):
         rows = [{"guild_id": self.guild_id, "id": k, "t": int(t), "data": v} for k, (t, v) in docs.items()]
         for i in range(0, len(rows), 200):

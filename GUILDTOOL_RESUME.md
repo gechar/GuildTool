@@ -1388,6 +1388,23 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     `f.baseH` rendue en dézoomant ; /tlc : hauteur de la poignée = `baseH`, plein écran `f.noCap`) ; mise en page
     refaite (`f.onCap`). À l'affichage, échelle enregistrée trop grande pour l'écran ramenée au maximum.
 
+- 2026-10-24 : v2.32.1 (suite, exe seulement : l'addon n'est pas touché, impossible de le tester en jeu avant la sortie
+  de WoW Forever ; serveur : rien à redéployer).
+  - Perso supprimé dans Members (officier) : plus considéré nulle part dans l'appli. Raid Comps (`buildUnits` : ni dans
+    Rest, ni lié à une inscription, qui reste mais sans lien ; ni perso « Nom Discord Classe » de l'Event Class :
+    `classEventEntries`), nom à la main d'Assigns (`fillNamePick`), en plus de Members / Craft (`charGone`). Les compos
+    déjà faites ne sont pas modifiées.
+  - **Corbeille** 7 jours (`TRASH_DAYS`) : doc « chartrash » {nom: {t, by, c}} écrit par l'exe de l'officier
+    (`delete_char(name, cls)` → `_edit_trash` : relu sur le serveur, purgé de ce qui a plus de 7 jours, renvoyé).
+    Members : bouton « Trash (n) » (officiers, s'il y a des persos) → liste nom / retiré par / jours restants /
+    **Restore** (`restore_char` : chardel relu sur le serveur, nom retiré, renvoyé ; entrée retirée de chartrash).
+    Après 7 jours : plus dans la corbeille, le perso reste retiré (tombstone chardel gardé).
+  - Doc « chardel » reçu = REMPLACE `charDel` (avant : fusion par max, un perso ne pouvait jamais revenir). Les
+    exe plus anciens fusionnent toujours : un perso restauré y reste caché jusqu'à leur mise à jour.
+  - Propriétaire : perso caché automatiquement par un retrait d'officier noté dans `marks.autoHid` ; s'il sort de
+    chardel (restauré), remontré et repartagé au Sync suivant. Un perso caché par son joueur (Hide) : inchangé,
+    retiré du serveur (delchar, pas dans la corbeille) mais gardé et visible chez lui.
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

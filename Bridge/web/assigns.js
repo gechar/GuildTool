@@ -261,7 +261,7 @@ function fillNamePick() {
   const q = $("#namePickQ").value.trim().toLowerCase(), seen = new Set(), list = [];
   const add = name => { if (!seen.has(name)) { seen.add(name); list.push(unitFor(name)); } };
   compMembers(npCtx.comp).forEach(u => add(u.name));
-  Object.keys(ST.roster).filter(n => ST.roster[n] && ST.roster[n].c).sort().forEach(add);
+  Object.keys(ST.roster).filter(n => ST.roster[n] && ST.roster[n].c && !charGone(n)).sort().forEach(add);
   const shown = list.filter(u => !q || u.display.toLowerCase().includes(q)).slice(0, 150);
   $("#namePickList").innerHTML = (q ? "" : `<button class="mute" data-np="">${L("Auto (criteria)")}</button>`)
     + shown.map(u => `<button data-np="${esc(u.name)}" style="color:${CLASS_COLOR[u.class] || "#fff"}">${esc(u.display)}</button>`).join("");

@@ -1329,7 +1329,7 @@ class Bridge:
                 "slash": self._slash(),
                 "guildPhase": self._guild_phase(), "isAdmin": self.is_admin(),
                 "notes": self._data.get("notes") or {}, "rhSettings": self._rh_settings(), "statusIcons": self._status_icon_urls(),
-                "ccomps": self._data.get("ccomps") or {}, "charGone": self._char_gone(),
+                "ccomps": self._data.get("ccomps") or {}, "charGone": self._char_gone(), "charTrash": self._char_trash(),
                 "guildAbs": self._data.get("guildAbs") or {}, "charOwners": self._char_owners(),
                 "mainSpecs": self._main_specs(), "online": self._online(), "lootDB": self._loot_list(),
                 "bossLoot": self._boss_loot_view(), "bossLootEd": self._data.get("bossLootEd") or {},
@@ -1826,16 +1826,76 @@ class Bridge:
                 self._data["lastError"] = "Community comp: %s" % e
 
     # ------------------------------------------------------------ persos retirés de la base partagée
-    def delete_char(self, name):
-        """(officier) Retire un perso de la base partagée : il disparaît chez tout le monde (son joueur le voit caché)."""
+    TRASH_DAYS = 7
+
+    def delete_char(self, name, cls=None):
+        """(officier) Retire un perso de la base partagée : il disparaît chez tout le monde (son joueur le voit caché).
+        Il passe TRASH_DAYS jours dans la corbeille (doc « chartrash »), d'où un officier peut le remettre."""
         r = self._rh_call("delchar", names=[str(name)])
         if r.get("ok"):
+            t = int(r.get("t") or remote.now())
             with self._lock:
                 for n in r.get("deleted") or []:
-                    self._data.setdefault("charDel", {})[n] = int(r.get("t") or remote.now())
+                    self._data.setdefault("charDel", {})[n] = t
                     (self._data.get("cloudChars") or {}).pop(n, None)
+            try:
+                self._edit_trash(lambda trash: trash.update({n: {"t": t, "by": self._my_display(), "c": cls}
+                                                             for n in r.get("deleted") or []}))
+            except Exception as e:      # le perso est retiré ; seule la corbeille n'a pas suivi
+                with self._lock:
+                    self._data["lastError"] = "Trash: %s" % e
+            with self._lock:
                 _save(DATA_PATH, self._data)
         return r
+
+    def restore_char(self, name):
+        """(officier) Sort un perso de la corbeille : retiré de la liste « chardel », il réapparaît chez tout le monde
+        (si son joueur l'avait vu caché par ce retrait, son appli le repartage)."""
+        cl = self._cloud
+        if not (cl.logged and cl.guild_id and cl.officer):
+            return {"ok": False, "error": "Officers only."}
+        name = str(name)
+        try:
+            t, dels = cl.get_doc("chardel")
+            dels = {n: v for n, v in (dels or {}).items() if n != name}
+            t = max(remote.now(), t + 1)
+            cl.push_docs({"chardel": (t, dels)})
+            self._edit_trash(lambda trash: trash.pop(name, None))
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+        with self._lock:
+            self._data["charDel"] = {n: int(v or 0) for n, v in dels.items()}
+            _save(DATA_PATH, self._data)
+        return {"ok": True}
+
+    def _edit_trash(self, fn):
+        """Corbeille relue sur le serveur, changée par fn, purgée de ce qui a plus de TRASH_DAYS jours, renvoyée."""
+        cl = self._cloud
+        t, trash = cl.get_doc("chartrash")
+        trash = dict(trash or {})
+        fn(trash)
+        limit = remote.now() - self.TRASH_DAYS * 86400
+        trash = {n: e for n, e in trash.items() if isinstance(e, dict) and int(e.get("t") or 0) > limit}
+        cl.push_docs({"chartrash": (max(remote.now(), t + 1), trash)})
+        with self._lock:
+            self._data["charTrash"] = trash
+
+    def _char_trash(self):
+        """(officiers) Persos de la corbeille encore retirés de moins de TRASH_DAYS jours : {nom: {t, by, c, left}}."""
+        if not self._cloud.officer:
+            return {}
+        now, dels = remote.now(), self._data.get("charDel") or {}
+        out = {}
+        for n, e in (self._data.get("charTrash") or {}).items():
+            left = int((e or {}).get("t") or 0) + self.TRASH_DAYS * 86400 - now
+            if n in dels and left > 0:
+                out[n] = {**e, "left": left}
+        return out
+
+    def _my_display(self):
+        u = self._cloud.session.get("user") or {}
+        m = self._cloud.session.get("member") or {}
+        return m.get("nick") or u.get("globalName") or u.get("username") or ""
 
     # arbres de talents dans l'ordre du jeu -> spé
     TALENT_SPECS = {"WARRIOR": ["Arms", "Fury", "Protection"], "PALADIN": ["Holy", "Protection", "Retribution"],
@@ -2188,9 +2248,10 @@ class Bridge:
                 if t >= int(cur.get("t") or 0):          # pas une modification d'ici plus récente, pas encore envoyée
                     self._data.setdefault("ccomps", {})[doc_id[6:]] = {**(value or {}), "commu": True, "t": t}
             elif doc_id == "chardel":
-                dels = self._data.setdefault("charDel", {})
-                for n, dt in (value or {}).items():
-                    dels[n] = max(int(dt or 0), int(dels.get(n) or 0))
+                # liste complète : un perso sorti de la corbeille n'y est plus (remplacée, pas fusionnée)
+                self._data["charDel"] = {n: int(dt or 0) for n, dt in (value or {}).items()}
+            elif doc_id == "chartrash":
+                self._data["charTrash"] = dict(value or {})
             elif doc_id.startswith("online_"):
                 # un autre joueur ouvre l'appli : je renvoie mon signal pour qu'il me compte aussi
                 uid, online = doc_id[7:], self._data.setdefault("online", {})
@@ -2448,7 +2509,19 @@ class Bridge:
         # perso retiré de la base par un officier depuis mon dernier envoi : caché ici aussi (« Show » le repartage)
         auto = [c["name"] for c in self._my_chars() if c["name"] not in hidden and c["name"] in push_t
                 and int(dels.get(c["name"]) or 0) > int(push_t[c["name"]])]
-        if auto:
+        auto_hid = marks.setdefault("autoHid", {})
+        # caché par ce retrait puis sorti de la corbeille par un officier : remontré et repartagé
+        back = [n for n in auto_hid if n not in dels and n in hidden]
+        for n in list(auto_hid):
+            if n in back or n not in hidden:
+                auto_hid.pop(n, None)
+        for n in back:
+            hidden.discard(n)
+            sent.pop(n, None)
+            marks["charSig"].pop(n, None)
+        for n in auto:
+            auto_hid[n] = int(time.time())
+        if auto or back:
             hidden.update(auto)
             self._config["hiddenChars"] = sorted(hidden)
             _save(CONFIG_PATH, self._config)
