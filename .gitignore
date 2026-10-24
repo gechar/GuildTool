@@ -8,6 +8,7 @@ build/
 # --- Publication : exe et zip recopiés à chaque version (seul version.json est suivi)
 Cloud/public/*.exe
 Cloud/public/*.zip
+Cloud/public/versions/
 
 # --- Données de la guilde écrites par l'exe (compos, events, pseudos, IDs Discord) : jamais versionnées
 Import.lua

@@ -1405,6 +1405,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     chardel (restauré), remontré et repartagé au Sync suivant. Un perso caché par son joueur (Hide) : inchangé,
     retiré du serveur (delchar, pas dans la corbeille) mais gardé et visible chez lui.
 
+- 2026-10-24 : v2.32.1 recompilée (corbeille incluse) directement dans `Cloud\public\GuildTool.exe` ; l'exe précédent
+  copié dans `Cloud\publicersions\GuildTool_2.32.1_2026-10-22_1910.exe`. Zip refait, version.json = 2.32.1
+  (2026-10-24). PAS ENCORE PUBLIÉE (release GitHub à faire).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
@@ -1421,6 +1425,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   Raison : l'agent Battle.net vérifie tout `_classic_beta_` et échouait sur les objets git en lecture seule (bouton
   Update de WoW Classic Beta en boucle) ; détail dans `BATTLENET_GIT_ISSUE.md`. L'exe reconnaît toujours le dossier
   de développement (`os.path.exists(.git)`, pas de mise à jour automatique de l'addon ici) ; le zip ne prend pas `.git`.
+
+## Compiler (à chaque modification de l'exe, depuis le 2026-10-24)
+- `Bridge/dist` n'est plus utilisé. Avant de compiler : copier `Cloud\public\GuildTool.exe` dans
+  `Cloud\publicersions\GuildTool_<version>_<date>_<heure>.exe` (ignoré par git).
+- Compiler directement dans `Cloud\public` (chemins ABSOLUS : PyInstaller résout `--add-data` depuis `--specpath`) :
+  `python -m PyInstaller --noconfirm --onefile --windowed --name GuildTool --icon <Bridge>\icon.ico --add-data "<Bridge>\web;web"
+  --add-data "<Bridge>\cloud.json;." --exclude-module numpy --distpath <GuildTool>\Cloud\public --workpath %TEMP%pbuild
+  --specpath %TEMP%pbuild <Bridge>pp.py`.
+- Puis `python Bridge/package_addon.py` (zip) et `Cloud/public/version.json` (version + date) ; fonction Edge à
+  redéployer seulement si `Cloud/supabase/functions/api/index.ts` a changé.
 
 ## Vérifier
 - Lua : `node upvalues.js fichier.lua` (luaparse) ; le jeu ne peut être testé que par l'utilisateur (nouveau fichier = redémarrer le jeu).
