@@ -211,7 +211,7 @@ const FR = {
   "Saved on the server for {0}: members don't need a key.": "Enregistrée sur le serveur pour {0} : les membres n'ont pas besoin de clé.",
   "No key saved for {0} yet.": "Pas encore de clé enregistrée pour {0}.", "Only the server admins can set it.": "Seuls les admins du serveur peuvent la définir.",
   "Raid-Helper key removed from the server.": "Clé Raid-Helper retirée du serveur.", "Raid-Helper key saved on the server for the guild.": "Clé Raid-Helper enregistrée sur le serveur pour la guilde.",
-  "{0} events": "{0} events", "guild: {0} received, {1} sent": "guilde : {0} reçus, {1} envoyés",
+  "{0} events": "{0} events", "{0} to refresh at next Sync (Raid-Helper limit)": "{0} à relire au prochain Sync (limite Raid-Helper)", "guild: {0} received, {1} sent": "guilde : {0} reçus, {1} envoyés",
   "Synced: {0}. Type /reload in game to load them.": "Synchronisé : {0}. Tape /reload en jeu pour les charger.",
   "Guild Tool {0} is available: click here to download it.": "Guild Tool {0} est disponible : clique ici pour le télécharger.",
   "Equipment sets": "Sets d'équipement", "Talents": "Talents", "Spec {0}": "Spé {0}", "active": "active",

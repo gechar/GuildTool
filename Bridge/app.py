@@ -1419,20 +1419,28 @@ class Bridge:
             try:
                 if in_guild:
                     cl.rejoin()                              # rôles et droits d'officier à jour
+                # events déjà reçus : {id: lastUpdated} -> seuls les events changés sont relus (quota Raid-Helper)
+                known = {e["id"]: e.get("lu") or "" for e in self._data["events"]}
+                lst = None
                 if in_guild and (cl.session.get("guild") or {}).get("raidHelper"):
-                    raws = cl.api("rhevents", guildId=cl.guild_id, timeout=120)["events"]
+                    r = cl.api("rhevents", guildId=cl.guild_id, known=known, timeout=150)
+                    raws, lst, result["pending"] = r["events"], r.get("list"), len(r.get("pending") or [])
                 elif cfg["apiKey"] and (cfg["serverId"] or in_guild):
                     server = cl.guild_id if in_guild else cfg["serverId"]
-                    raws = [remote.rh_event(cfg["apiKey"], p["id"]) for p in remote.rh_events(cfg["apiKey"], server)]
+                    raws, lst, result["pending"] = self._rh_events_local(cfg["apiKey"], server, known)
                 else:
                     raws = None
                 changed = False
                 if raws is not None:
-                    events = []
+                    fresh = {}
                     for raw in raws:
                         self._data["specEmotes"].update(remote.spec_emotes(raw))
                         self._data.setdefault("statusEmotes", {}).update(remote.status_emotes(raw))
-                        events.append(remote.normalize_event(raw))
+                        fresh[str(raw.get("id"))] = remote.normalize_event(raw)
+                    if lst is None:                      # serveur pas encore à jour : liste complète, comme avant
+                        events = list(fresh.values())
+                    else:
+                        events = self._merge_events(lst, fresh)
                     changed = _signature(events) != _signature(self._data["events"])
                     self._data["events"] = events
                     self._update_spec_icons()
@@ -1461,6 +1469,44 @@ class Bridge:
             if latest and _version_tuple(latest.get("version")) > _version_tuple(APP_VERSION):
                 result["update"] = {"version": latest["version"], "url": latest["_url"]}
             return result
+
+    ARCHIVE_AGE = 7 * 86400
+
+    def _rh_events_local(self, api_key, server, known):
+        """Clé Raid-Helper locale : mêmes règles que la route serveur « rhevents » -> (events relus, liste, en attente)."""
+        posted = sorted(remote.rh_events(api_key, server), key=lambda p: -int(p.get("startTime") or 0))
+        rs = self._rh_settings()
+        refs = {str(rs.get("rhClassEvent") or ""), str(rs.get("rhCopyFrom") or "")}
+        old = remote.now() - self.ARCHIVE_AGE
+        need = []
+        for p in posted:
+            pid = str(p.get("id"))
+            if pid not in known:
+                need.append(pid)
+            elif int(p.get("startTime") or 0) < old and pid not in refs:
+                continue                                   # archive déjà reçue : plus relue
+            elif str(known[pid] or "") != str(p.get("lastUpdated") or ""):
+                need.append(pid)
+        raws, pending = remote.rh_events_paced(api_key, need)
+        lst = [{"id": str(p.get("id")), "lu": p.get("lastUpdated"), "start": int(p.get("startTime") or 0)} for p in posted]
+        return raws, lst, len(pending)
+
+    def _merge_events(self, lst, fresh):
+        """Liste Raid-Helper + events relus -> events de l'appli. Pas relu : version en cache (archives jamais
+        actualisées). Plus dans la liste : retiré s'il est récent (supprimé), gardé s'il a plus de 7 jours (archive)."""
+        cache = {e["id"]: e for e in self._data["events"]}
+        listed, events = set(), []
+        for p in lst:
+            pid = str(p["id"])
+            listed.add(pid)
+            if pid in fresh:
+                events.append({**fresh[pid], "lu": p.get("lu")})
+            elif pid in cache:
+                events.append(cache[pid])
+        old = remote.now() - self.ARCHIVE_AGE
+        events += [e for pid, e in cache.items() if pid not in listed and int(e.get("start") or 0) < old]
+        events.sort(key=lambda e: int(e.get("start") or 0))
+        return events
 
     # ------------------------------------------------------------ compte Discord et guilde (Supabase)
     def _cloud_call(self, fn, *args):

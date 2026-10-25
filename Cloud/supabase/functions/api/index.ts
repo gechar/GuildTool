@@ -185,6 +185,33 @@ const rhSend = (key: string, method: string, url: string, body?: unknown) =>
 //  - events des lockouts passés des salons Main / Commu : déplacés dans le salon d'archive correspondant ;
 //  - events Main / Commu sans leur étiquette en tête de la description (créés directement sur Discord) : ajoutée.
 // Les events de référence (Event Class, copie des inscriptions) ne sont jamais touchés. Renvoie les ids modifiés.
+// Détail de plusieurs events Raid-Helper sans dépasser le quota « event1 » (20 / 5 s, 100 / min par clé) :
+// au plus 15 par 5 s et `max` par appel ; 429 : une attente (si courte) puis un nouvel essai ; le reste -> pending
+const RH_FETCH_MAX = 30;
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+async function rhEventsPaced(key: string, ids: string[], max: number) {
+  const got: any[] = [], stamps: number[] = [];
+  const one = (id: string) => call(`${RH}/events/${id}`, { headers: { Authorization: key } });
+  let i = 0;
+  for (; i < ids.length && got.length < max; i++) {
+    while (stamps.length && Date.now() - stamps[0] > 5000) stamps.shift();
+    if (stamps.length >= 15) await sleep(5100 - (Date.now() - stamps[0]));
+    stamps.push(Date.now());
+    try {
+      got.push(await one(ids[i]));
+    } catch (e) {
+      const msg = String((e as Error).message);
+      if (/HTTP 404/.test(msg)) continue;                  // supprimé entre la liste et le détail
+      const wait = /HTTP 429/.test(msg) ? Number((/Try again in (\d+)/.exec(msg) || [])[1] ?? 99) : -1;
+      if (wait < 0) throw e;
+      if (wait > 8) break;
+      await sleep((wait + 1) * 1000);
+      try { got.push(await one(ids[i])); } catch { break; }
+    }
+  }
+  return { got, pending: ids.slice(i) };
+}
+
 async function housekeep(guildId: string, key: string, events: any[]) {
   const now = Math.floor(Date.now() / 1000);
   const { data: lock } = await db.from("docs").select("t").eq("guild_id", guildId).eq("id", "hk_lock").maybeSingle();
@@ -293,29 +320,42 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     return { guild: await guildInfo(guildId) };
   },
 
-  async rhevents(req, { guildId }) {
+  async rhevents(req, { guildId, known }) {
     const me = await caller(req);
     await member(me.id, guildId);
     const { data: s } = await db.from("guild_secrets").select("raid_helper_key").eq("guild_id", guildId).maybeSingle();
     if (!s) throw new Fail(404, "No Raid-Helper key for this guild yet: an officer must set it (Settings > Admin).");
     const headers = { Authorization: s.raid_helper_key };
+    // liste (bucket « events », large) : id, titre, date, salon, description, lastUpdated, sans les inscriptions
     const posted: any[] = [];
     for (let page = 1, pages = 1; page <= pages; page++) {
       const d = await call(`${RH}/servers/${guildId}/events?page=${page}`, { headers });
       posted.push(...(d.postedEvents || []));
       pages = +d.pages || 1;
     }
-    const events = [];
-    for (const p of posted) events.push(await call(`${RH}/events/${p.id}`, { headers }));
-    // ménage (une fois par minute au plus, quel que soit le membre qui synchronise) : étiquettes et archives
-    try {
-      const done = await housekeep(guildId, s.raid_helper_key, events);
-      for (const id of done) {
-        const i = events.findIndex(e => String(e.id) === id);
-        if (i >= 0) events[i] = await call(`${RH}/events/${id}`, { headers });
-      }
-    } catch (e) { console.error("housekeep", e); }
-    return { events };
+    // ménage (une fois par minute au plus, quel que soit le membre qui synchronise) : étiquettes et archives,
+    // fait sur la liste (elle a le salon, la description et la date)
+    let touched: string[] = [];
+    try { touched = await housekeep(guildId, s.raid_helper_key, posted); } catch (e) { console.error("housekeep", e); }
+    // détail (bucket « event1 », 20 / 5 s et 100 / min pour toute la guilde) : appli récente = seulement les events
+    // changés depuis sa dernière synchro (known = {id: lastUpdated}), les plus récents d'abord ; ancienne appli = tous.
+    // Archives (commencés il y a plus de 7 jours) déjà reçues par l'appli : plus jamais relues, sauf les events de
+    // référence (Event Class, copie des inscriptions)
+    const incremental = !!known && typeof known === "object";
+    const gs = incremental ? await guildSettings(guildId) : {};
+    const refs = new Set([String(gs.rhClassEvent || ""), String(gs.rhCopyFrom || "")]);
+    const old = Math.floor(Date.now() / 1000) - 7 * 86400;
+    posted.sort((a, b) => Number(b.startTime || 0) - Number(a.startTime || 0));
+    const need = posted.filter(p => {
+      const id = String(p.id);
+      if (!incremental || touched.includes(id) || !(id in known)) return true;
+      if (Number(p.startTime || 0) < old && !refs.has(id)) return false;
+      return String(known[id] ?? "") !== String(p.lastUpdated ?? "");
+    }).map(p => String(p.id));
+    const { got, pending } = await rhEventsPaced(s.raid_helper_key, need, incremental ? RH_FETCH_MAX : 90);
+    if (!incremental) return { events: got };
+    return { events: got, pending,
+             list: posted.map(p => ({ id: String(p.id), lu: p.lastUpdated ?? null, start: Number(p.startTime || 0) })) };
   },
 
   // compo publiée par le bot dans un salon du serveur de la guilde (texte, mentions, image PNG de la compo) :

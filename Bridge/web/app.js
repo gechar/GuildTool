@@ -2443,6 +2443,8 @@ async function doSync() {
   if (!res.ok) { toast(res.error, true); return; }
   const parts = [];
   if (res.count != null) parts.push(L("{0} events", res.count));
+  // quota Raid-Helper atteint : les events pas encore relus le seront au prochain Sync
+  if (res.pending) parts.push(L("{0} to refresh at next Sync (Raid-Helper limit)", res.pending));
   if (res.cloud) parts.push(L("guild: {0} received, {1} sent", res.cloud.received, res.cloud.sent));
   toast(L("Synced: {0}. Type /reload in game to load them.", parts.join(" · ")));
   // nouvelle version de l'exe : fenêtre de mise à jour automatique

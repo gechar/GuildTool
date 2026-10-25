@@ -77,6 +77,40 @@ def rh_event(api_key, event_id):
     return _request("%s/events/%s" % (RH_BASE, event_id), {"Authorization": api_key})
 
 
+RH_FETCH_MAX = 30
+
+
+def rh_events_paced(api_key, ids, max_n=RH_FETCH_MAX):
+    """Détail de plusieurs events sans dépasser le quota « event1 » (20 / 5 s, 100 / min par clé) : au plus 15 par 5 s
+    et max_n par appel ; 429 : une attente (si courte) puis un nouvel essai. -> (events, ids pas encore relus)."""
+    got, stamps, i = [], [], 0
+    while i < len(ids) and len(got) < max_n:
+        stamps = [t for t in stamps if time.time() - t <= 5]
+        if len(stamps) >= 15:
+            time.sleep(max(0, 5.1 - (time.time() - stamps[0])))
+        stamps.append(time.time())
+        try:
+            got.append(rh_event(api_key, ids[i]))
+        except RemoteError as e:
+            msg = str(e)
+            if "HTTP 404" in msg:                     # supprimé entre la liste et le détail
+                i += 1
+                continue
+            if "HTTP 429" not in msg:
+                raise
+            m = re.search(r"Try again in (\d+)", msg)
+            wait = int(m.group(1)) if m else 99
+            if wait > 8:
+                break
+            time.sleep(wait + 1)
+            try:
+                got.append(rh_event(api_key, ids[i]))
+            except RemoteError:
+                break
+        i += 1
+    return got, ids[i:]
+
+
 def normalize_signup(s):
     """Inscription Raid-Helper -> {uid, n, c, s, r, st}."""
     cls_name = s.get("className") or ""

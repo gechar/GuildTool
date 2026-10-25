@@ -1409,6 +1409,23 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   copié dans `Cloud\publicersions\GuildTool_2.32.1_2026-10-22_1910.exe`. Zip refait, version.json = 2.32.1
   (2026-10-24). PAS ENCORE PUBLIÉE (release GitHub à faire).
 
+- 2026-10-25 : v2.32.1 (suite, exe + SERVEUR : REDÉPLOYER la fonction Edge `api`). Erreur constatée : « HTTP 429 Rate
+  limit encountered: 20 / 5s » avec 21 events (un appel de détail par event à chaque Sync).
+  - Quotas Raid-Helper mesurés (en-tête `ratelimit-limits`, par clé donc pour toute la guilde) : liste `events` 10 / 5 s,
+    50 / min ; liste avec `IncludeSignUps` (`fullevents`) 2 / 5 s, 10 / min ; détail `event1` 20 / 5 s, 100 / min,
+    400 / 10 min, 2000 / h. Filtres de la liste en en-têtes : `StartTimeFilter`, `EndTimeFilter` (pas stricts), `IncludeSignUps`
+    (inscriptions sans position ni emotes : pas utilisé). Chaque event de la liste a `lastUpdated`.
+  - Sync incrémental : l'exe envoie `known` {id: lastUpdated} (`lu` gardé dans chaque event) ; `rhevents` (Edge) /
+    `_rh_events_local` (clé locale) lisent la liste puis relisent seulement les events nouveaux ou changés, les plus récents
+    d'abord, au plus 15 / 5 s et 30 par Sync (`rhEventsPaced` / `remote.rh_events_paced` : 429 = une attente courte et un
+    nouvel essai, 404 ignoré) ; le reste au Sync suivant (« X to refresh at next Sync »).
+  - Archives : event commencé il y a plus de 7 jours (`ARCHIVE_AGE`) déjà en cache = plus jamais relu (sauf events de
+    référence Event Class / copie) ; disparu de la liste Raid-Helper = gardé (`_merge_events`), récent = retiré (supprimé).
+  - `housekeep` travaille sur la liste (salon, description, date) ; events déplacés en archive relus une fois.
+  - Ancien exe (sans `known`) : tous les events relus, au même rythme (90 max) : compatible.
+  - Test réel (clé locale) : 1er Sync 13 relus / 21, 2e Sync 0 relu. Exe recompilé dans Cloud\public (précédent dans
+    versions\GuildTool_2.32.1_2026-10-24_1931.exe), zip refait, version.json 2.32.1 (2026-10-25). Pas publiée.
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
@@ -1431,8 +1448,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   `Cloud\publicersions\GuildTool_<version>_<date>_<heure>.exe` (ignoré par git).
 - Compiler directement dans `Cloud\public` (chemins ABSOLUS : PyInstaller résout `--add-data` depuis `--specpath`) :
   `python -m PyInstaller --noconfirm --onefile --windowed --name GuildTool --icon <Bridge>\icon.ico --add-data "<Bridge>\web;web"
-  --add-data "<Bridge>\cloud.json;." --exclude-module numpy --distpath <GuildTool>\Cloud\public --workpath %TEMP%pbuild
-  --specpath %TEMP%pbuild <Bridge>pp.py`.
+  --add-data "<Bridge>\cloud.json;." --exclude-module numpy --distpath <GuildTool>\Cloud\public --workpath %TEMP%
+pbuild
+  --specpath %TEMP%
+pbuild <Bridge>pp.py`.
 - Puis `python Bridge/package_addon.py` (zip) et `Cloud/public/version.json` (version + date) ; fonction Edge à
   redéployer seulement si `Cloud/supabase/functions/api/index.ts` a changé.
 
