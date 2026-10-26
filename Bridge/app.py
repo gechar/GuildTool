@@ -53,6 +53,7 @@ RESERVED_SLASH = {"/g", "/gm", "/guild", "/gq", "/gr", "/go", "/o", "/officer", 
                   "/random", "/join", "/leave", "/macro", "/target", "/cast", "/use", "/afk", "/dnd", "/logout",
                   "/quit", "/camp", "/played", "/time", "/follow", "/assist", "/focus", "/bg", "/i", "/instance"}
 USERNAME_TTL = 7 * 86400
+DISCORD_MEMBERS_TTL = 30 * 60
 
 DEFAULT_CONFIG = {
     "apiKey": "", "serverId": "", "botToken": "", "wowPath": "", "account": "",
@@ -398,8 +399,8 @@ class Bridge:
             self._config["account"] = self._guess_account()
         self._rclc, self._rclc_mtime = {}, 0
         self._cloud = cloud.Cloud(APP_DIR, BASE_DIR)
-        # Preference Score : sommes par paire (officiers, autofill) et joueurs du serveur, en mémoire seulement
-        self._social_pairs, self._social_players = {}, None
+        # Preference Score : sommes par paire (officiers, autofill), en mémoire seulement
+        self._social_pairs = {}
         self._read_sv()
         self._migrate_comps()
         self._normalize_weeks()
@@ -1339,7 +1340,8 @@ class Bridge:
                 "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(), "bis": self._data.get("bis") or {},
                 # utilisateurs de Guild Tool de la guilde (Bislist : « Allow Edit », choisis par les officiers)
                 "guildUsers": sorted(({"id": str(m.get("discord_id")), "n": m.get("nick") or m.get("name") or m.get("username") or "?",
-                                       "u": m.get("username") or ""}
+                                       "u": m.get("username") or "", "r": [r.get("id") for r in m.get("roles") or [] if isinstance(r, dict)],
+                                       "rd": [r for r in m.get("roles") or [] if isinstance(r, dict) and r.get("name")]}
                                       for m in self._data.get("cloudMembers") or [] if m.get("discord_id")), key=lambda u: u["n"].lower()),
                 "rhSpecs": remote.rh_specs_by_class(), "rhChannels": self._rh_channels(),
                 "lastChange": self._data.get("lastChange") or 0,
@@ -1375,6 +1377,8 @@ class Bridge:
                 "cloud": self._cloud.public_state(),
                 # Preference Score : jamais les notes des autres, seulement (officiers) les sommes par paire
                 "socialPairs": self._social_pairs if self._cloud.officer else {},
+                # membres du serveur Discord (bot) : Members (sans perso, colonne Role), Settings > Social
+                "discordMembers": self._data.get("discordMembers") or {},
                 "version": APP_VERSION,
             }
 
@@ -1533,7 +1537,7 @@ class Bridge:
             return {"ok": False, "error": str(e)}
 
     def cloud_logout(self):
-        self._social_pairs, self._social_players = {}, None
+        self._social_pairs = {}
         self._cloud.logout()
         self._safe_write()
         return self._cloud.public_state()
@@ -1544,7 +1548,8 @@ class Bridge:
     def cloud_guild(self, guild_id):
         """Choix du serveur de guilde (rôles, droits), puis première synchro (tout ce qui manque est téléchargé)."""
         def go():
-            self._social_pairs, self._social_players = {}, None
+            self._social_pairs = {}
+            self._data.pop("discordMembers", None)
             self._cloud.select_guild(guild_id)
             self._cloud_sync()
             self._data["lastChange"] = remote.now()
@@ -1584,19 +1589,38 @@ class Bridge:
             print("social pairs: %s" % e)
             return self._social_pairs
 
+    def _fetch_discord_members(self, force=False):
+        """Membres du serveur Discord (bot), leurs rôles et le propriétaire : gardés dans les données (relus au Sync au plus
+        toutes les DISCORD_MEMBERS_TTL secondes) ; échec : liste précédente gardée, erreur notée."""
+        gid = self._cloud.guild_id
+        cur = self._data.get("discordMembers") or {}
+        if not gid or (not force and cur.get("guild") == gid and time.time() - (cur.get("t") or 0) < DISCORD_MEMBERS_TTL):
+            return cur
+        try:
+            r = self._cloud.api("social", guildId=gid, op="players", timeout=90)
+        except Exception as e:
+            r = {"players": None, "error": str(e)}
+        same = cur.get("guild") == gid
+        self._data["discordMembers"] = {
+            "guild": gid, "t": int(time.time()), "error": r.get("error"),
+            "players": r.get("players") if r.get("players") is not None else (cur.get("players") if same else None),
+            "roles": r.get("roles") or (cur.get("roles") if same else []) or [],
+            "ownerId": r.get("ownerId") or (cur.get("ownerId") if same else None),
+        }
+        _save(DATA_PATH, self._data)
+        return self._data["discordMembers"]
+
+    def discord_members_refresh(self):
+        """Relit tout de suite les membres du serveur Discord (bouton ↻ de Settings > Social)."""
+        return self._cloud_call(lambda: {"discordMembers": self._fetch_discord_members(force=True)})
+
     def social_get(self):
-        """Mes notes (personnelles, gardées sur le serveur) et les membres du serveur Discord (bot ; null sans le bot)."""
+        """Mes notes (personnelles, gardées sur le serveur)."""
         def go():
             gid = self._cloud.guild_id
             if not gid:
                 raise Exception("Choose your guild server first.")
-            r = self._cloud.api("social", guildId=gid, op="get")
-            if self._social_players is None:
-                try:
-                    self._social_players = self._cloud.api("social", guildId=gid, op="players", timeout=90).get("players")
-                except Exception:
-                    self._social_players = None
-            return {"scores": r.get("scores") or {}, "players": self._social_players}
+            return {"scores": self._cloud.api("social", guildId=gid, op="get").get("scores") or {}}
         return self._cloud_call(go)
 
     def social_set(self, target, score):
@@ -2216,6 +2240,7 @@ class Bridge:
         self._process_grants()
         self._data["cloudMembers"] = cl.members()
         self._social_pairs = self._fetch_social_pairs()
+        self._fetch_discord_members()
         if stats["received"] or stats["files"]:
             self._write_fade_masks()
             self._ensure_blur_textures()

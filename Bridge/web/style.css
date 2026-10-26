@@ -705,7 +705,7 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .mrow { cursor: pointer; }
 /* officiers : croix tout à droite pour retirer un perso de la base partagée */
 /* Professions : largeur fixe juste après Attendance (avant : tout le reste de la ligne, contenu centré trop loin) */
-.mhead, .mrow { grid-template-columns: 190px 150px 50px 70px 90px 220px 1fr !important; }
+.mhead, .mrow { grid-template-columns: 190px 150px 50px 70px 90px 220px 120px 1fr !important; }
 .mrow .at { font-weight: 700; } .mrow .at em { font-style: normal; font-weight: 500; color: var(--mute); }
 .mhead::after { content: ""; }
 .mrow .mx { justify-self: end; display: flex; align-items: center; gap: 8px; }
@@ -1504,3 +1504,16 @@ body.pg-loots .sub .vbtns { left: max(calc(25% + 190px), 590px); }
 .soclg .stars svg { width: 12px; height: 12px; }
 .soclg .stars.on1 svg:nth-child(-n+1) path, .soclg .stars.on2 svg:nth-child(-n+2) path, .soclg .stars.on3 svg:nth-child(-n+3) path,
 .soclg .stars.on4 svg:nth-child(-n+4) path, .soclg .stars.on5 svg:nth-child(-n+5) path { fill: #f5c542; }
+
+/* Members : rôle Discord (couleur du rôle, couronne du propriétaire) ; membres du serveur sans perso, en bas */
+.mrow .dr { display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; font-size: 11.5px; font-weight: 600; max-width: 100%; }
+.mrow .dr > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.dcrown { display: grid; place-items: center; flex: none; }
+.dcrown svg { width: 14px; height: 14px; fill: #f0b232; }
+.mnoch { display: flex; align-items: center; gap: 8px; height: 28px; margin-top: 10px; padding: 0 8px; cursor: pointer; user-select: none;
+  background: rgba(var(--head-rgb),.8); color: var(--mute); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.mnoch:hover { color: #fff; }
+.mnoch .tri { width: 0; height: 0; border: 5px solid transparent; border-left-color: currentColor; transform: translateX(2px); transition: transform .12s; }
+.mnoch.open .tri { transform: translate(-1px, 2px) rotate(90deg); }
+.mnoch .n { margin-left: 4px; color: var(--text); }
+.mrow.nochar { cursor: default; }

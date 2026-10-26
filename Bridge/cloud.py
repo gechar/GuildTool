@@ -299,7 +299,7 @@ class Cloud:
                        method="DELETE")
 
     def members(self):
-        rows = self._rest("members?select=discord_id,username,name,nick,admin,officer&guild_id=eq.%s" % self.guild_id) or []
+        rows = self._rest("members?select=discord_id,username,name,nick,admin,officer,roles&guild_id=eq.%s" % self.guild_id) or []
         # droits retirés : ligne gardée (revoked) avec sa date, pour écarter les demandes plus anciennes
         grants = self._rest("grants?select=*&guild_id=eq.%s" % self.guild_id) or []
         granted = {g["discord_id"]: g for g in grants if not g.get("revoked")}

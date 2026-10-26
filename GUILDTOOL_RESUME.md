@@ -1449,6 +1449,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     entre les deux compos grandit au-delà de 1. Test : 2 compos de 10, score total -1 -> +7.
   - Exe recompilé dans Cloud\public (précédent : versions\GuildTool_2.32.1_2026-10-26_2251.exe), zip refait,
     version.json 2.33.0 (2026-10-26). Pas publiée.
+  - Suite (même version, recompilée ; précédent : versions\GuildTool_2.33.0_2026-10-26_2324.exe). La liste des membres
+    ne se chargeait pas : fonction Edge pas encore redéployée (« Unknown route »).
+    - Membres du serveur Discord gardés par l'exe (`_data["discordMembers"]` : players {id, name, username, roles},
+      roles {id, name, color}, ownerId, error), relus au Sync au plus toutes les 30 min (`DISCORD_MEMBERS_TTL`) ou par ↻
+      (Settings > Social, `discord_members_refresh`). Échec : liste précédente gardée, erreur affichée dans Social
+      (la lecture des membres demande l'intent « Server Members » du bot, Developer Portal > Bot).
+    - Members : colonne « Role » à droite des métiers (Officier, Titulaire, La Relève : le premier que le joueur a,
+      couleur du rôle Discord ; couronne = propriétaire du serveur), critère de tri « Role » (propriétaire, Officier,
+      Titulaire, La Relève, autres). Rôles du bot, sinon ceux gardés pour les utilisateurs de Guild Tool (`guildUsers.r/rd`).
+    - Members : rubrique dépliable en bas « Discord members without character » (nom Discord + rôle, pas de détail).
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits

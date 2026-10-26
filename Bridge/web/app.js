@@ -7,7 +7,7 @@ const api = () => window.pywebview.api;
 const now = () => Math.floor(Date.now() / 1000);
 const ic = n => `icons/${n}.jpg`;
 const STATUS_TEXT = { primary: "Signed", tentative: "Tentative", late: "Late", bench: "Bench" };
-const SORT_LABEL = { spec: "Spec", class: "Class", player: "Player", alpha: "A-Z", level: "Level", raids: "Raids", loots: "Loots", discord: "Discord", attendance: "Attendance" };
+const SORT_LABEL = { spec: "Spec", class: "Class", player: "Player", alpha: "A-Z", level: "Level", raids: "Raids", loots: "Loots", discord: "Discord", attendance: "Attendance", drole: "Role" };
 const ASSIGN_SVG = '<svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v6.5l-2 2V7h-3V4H5v16h6l-.4 2H3V2zm2 6h8v1.6H7zm0 3.5h8v1.6H7zm0 3.5h5v1.6H7zm13.3-2.6 1.8 1.8-6.9 6.9-2.5.7.7-2.5z"/></svg>';
 const LOCK_SVG = '<svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9h-2zm-8 0V7a3 3 0 0 1 6 0v2H9z"/></svg>';
 const POST_SVG = '<svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>';
@@ -44,6 +44,7 @@ function loadUI() {
   ui.membersOrder = ui.membersOrder.filter(k => k !== "player" && k !== "class");
   if (!ui.membersOrder.includes("spec")) ui.membersOrder.unshift("spec");
   if (!ui.membersOrder.includes("attendance")) ui.membersOrder.push("attendance");
+  if (!ui.membersOrder.includes("drole")) ui.membersOrder.push("drole");
   return ui;
 }
 function saveUI() { try { localStorage.setItem("rp-ui2", JSON.stringify(UI)); } catch (e) { /* stockage indisponible */ } }
@@ -1016,6 +1017,8 @@ const MCMP = Object.assign({}, CMP, {
   spec: u => { const ci = CLASS_ORDER.indexOf(u.class), si = (SPECS[u.class] || []).findIndex(s => s[0] === u.spec);
                return (ci < 0 ? 99 : ci) * 100 + (si < 0 ? 99 : si); },
   attendance: u => -attendanceOf(u).n,
+  // rôle Discord du joueur (social.js) : propriétaire, Officier, Titulaire, La Relève, autres
+  drole: u => discordRoleRank(socialId(u)),
 });
 function sortUnits(list, order, cmp = CMP) {
   list.sort((a, b) => {
@@ -1476,7 +1479,7 @@ function memberUnits() {
     const key = "~" + s.n + "#" + s.c;
     if (seen.has(key) || charGone(key)) continue;
     seen.add(key);
-    extra.push({ name: key, display: `${s.n} ${L(CLASS_NAME[s.c] || s.c)}`, class: s.c, level: 0, tag: s.tag || null, discord: s.n,
+    extra.push({ name: key, display: `${s.n} ${L(CLASS_NAME[s.c] || s.c)}`, class: s.c, level: 0, tag: s.tag || null, uid: s.uid || null, discord: s.n,
                  specs: s.s ? [s.s] : [], spec: s.s || null, role: roleOf(s.c, s.s), info: null, notLinked: true });
   }
   return memberRoster().concat(extra);
@@ -1830,6 +1833,25 @@ function renderTrash(trash) {
   }
   $("#mList").innerHTML = html || `<div class="mute tempty">${L("The trash is empty.")}</div>`;
 }
+// Membres du serveur Discord sans perso identifié : en bas, sous un titre dépliable ; une ligne par joueur (nom
+// Discord et rôle seulement, pas de détail). Liste du bot si elle est lue, sinon les joueurs connus de l'appli
+function noCharHtml(list) {
+  const withChars = new Set(list.map(socialId).filter(Boolean)), dm = ST.discordMembers || {};
+  const players = (dm.players ? dm.players.map(p => ({ id: p.id, name: p.name || p.username })) : socialPlayers(true))
+    .filter(p => !withChars.has(p.id));
+  if (!players.length) return "";
+  const byRole = UI.membersOrder.indexOf("drole") < UI.membersOrder.indexOf("discord");
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  players.sort((a, b) => (byRole ? discordRoleRank(a.id) - discordRoleRank(b.id) : 0) || byName(a, b) || discordRoleRank(a.id) - discordRoleRank(b.id));
+  const open = !!UI.mNoCharOpen;
+  let h = `<div class="mnoch${open ? " open" : ""}" data-mnochar="1"><i class="tri"></i>${L("Discord members without character")}<span class="n">${players.length}</span></div>`;
+  if (open) for (const p of players) h += `<div class="mrow nochar"><span class="cn"></span><span class="dc">${esc(p.name)}</span><span class="lv"></span><span class="sp"></span><span class="at"></span><span class="pf"></span><span class="dr">${discordRoleHtml(p.id)}</span><span class="mx"></span></div>`;
+  return h;
+}
+document.addEventListener("click", e => {
+  if (!(e.target.closest && e.target.closest("[data-mnochar]"))) return;
+  UI.mNoCharOpen = !UI.mNoCharOpen; saveUI(); renderMembers();
+});
 function renderMembers() {
   ATT = null;
   const trash = isOfficerUser() ? Object.entries(ST.charTrash || {}).sort((a, b) => b[1].t - a[1].t) : [];
@@ -1863,9 +1885,10 @@ function renderMembers() {
       <span class="lv">${u.level || ""}</span>
       <span class="sp">${u.specs.map(s => specImg(u, "", s)).join("")}</span>
       <span class="at">${(() => { const a = attendanceOf(u); return a.total ? `${a.n} <em>(${a.total})</em>` : '<span class="mute">-</span>'; })()}</span>
-      <span class="pf">${profs}</span><span class="mx">${u.notLinked ? `<em class="nl" data-help="Signed up in the Event Class but no character linked through Guild Tool yet.">${L("Not linked")}</em>` : ""}${off ? `<button class="mdel" data-mdel="${esc(u.name)}" data-help="Remove this character from the shared database (everyone stops seeing it).">×</button>` : ""}</span></div>`;
+      <span class="pf">${profs}</span><span class="dr">${discordRoleHtml(socialId(u))}</span><span class="mx">${u.notLinked ? `<em class="nl" data-help="Signed up in the Event Class but no character linked through Guild Tool yet.">${L("Not linked")}</em>` : ""}${off ? `<button class="mdel" data-mdel="${esc(u.name)}" data-help="Remove this character from the shared database (everyone stops seeing it).">×</button>` : ""}</span></div>`;
     if (expanded === u.name) html += detailHtml(u);
   }
+  html += noCharHtml(list);
   const box = $("#mList"), scroll = box.scrollTop;
   box.innerHTML = html;
   box.scrollTop = scroll;

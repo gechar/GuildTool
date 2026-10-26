@@ -20,7 +20,7 @@
 //   presence  (membre) appli ouverte / fermée (doc « online_<id Discord> ») : compteur « X Online »
 //   absences  (membre) ses jours d'absence (doc « abs_<id Discord> ») : inscrit « Absence » aux events créés ces jours
 //   social    Preference Score (table « social », lue / écrite ici seulement) : « get » ses notes, « set » une note,
-//             « players » membres du serveur Discord (bot), « pairs » (officier) sommes par paire des deux notes
+//             « players » membres du serveur Discord, leurs rôles et le propriétaire (bot), « pairs » (officier) sommes par paire des deux notes
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -688,23 +688,34 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
       return { ok: true, scores: cur };
     }
     if (op === "players") {
-      // membres du serveur (bot : intent « Server Members » requis) ; sinon null, l'exe se contente des joueurs connus
+      // membres du serveur (bot : intent « Server Members » requis), rôles (nom, couleur, rang) et propriétaire ;
+      // erreur renvoyée telle quelle (l'exe garde la liste précédente et l'affiche)
+      const out: Record<string, unknown> = { players: null, roles: [], ownerId: null, error: null };
       try {
-        const out: { id: string; name: string; username: string }[] = [];
+        const g = await asBot(`/guilds/${guildId}`);
+        out.ownerId = String(g.owner_id || "") || null;
+        out.roles = (g.roles || []).map((r: any) => ({ id: r.id, name: r.name, color: r.color, position: r.position }));
+      } catch (e) {
+        out.error = "Discord bot: " + (e as Error).message;
+      }
+      try {
+        const list: { id: string; name: string; username: string; roles: string[] }[] = [];
         let after = "0";
         for (let page = 0; page < 10; page++) {
-          const list = await asBot(`/guilds/${guildId}/members?limit=1000&after=${after}`);
-          for (const m of list || []) {
+          const ms = await asBot(`/guilds/${guildId}/members?limit=1000&after=${after}`);
+          for (const m of ms || []) {
             if (!m.user || m.user.bot) continue;
-            out.push({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, username: m.user.username });
+            list.push({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, username: m.user.username, roles: m.roles || [] });
           }
-          if (!list || list.length < 1000) break;
-          after = list[list.length - 1].user.id;
+          if (!ms || ms.length < 1000) break;
+          after = ms[ms.length - 1].user.id;
         }
-        return { players: out };
-      } catch {
-        return { players: null };
+        out.players = list;
+      } catch (e) {
+        out.error = "Discord member list (the bot needs the « Server Members Intent », Discord Developer Portal > Bot): "
+          + (e as Error).message;
       }
+      return out;
     }
     if (op === "pairs") {
       if (!mem.officer) throw new Fail(403, "Officers only.");
