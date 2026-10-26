@@ -37,7 +37,7 @@ function wowAccountsHtml() {
   const rows = wowAccRowsHtml();
   const read = (ST.sv.folders || []).join(", ");
   return `<div class="usec">${L("World of Warcraft")}</div>
-    <label class="sfield" data-help="The game version folder that contains WTF and Interface (for example _classic_beta_), not just World of Warcraft.">${L("World of Warcraft folder")}
+    <label class="sfield" data-help="The game version folder that contains WTF and Interface (for example _forever_), not just World of Warcraft.">${L("World of Warcraft folder")}
       <span class="bgrow"><input id="uWowPath" value="${esc(ST.config.wowPath || "")}" autocomplete="off"><button class="uico dir" data-ubrowse="1" data-help="Choose the folder">${FOLDER_SVG}</button></span></label>
     <div class="usec">${L("WoW accounts")}<span class="uall">${L("All licences")}</span></div>${rows}
     <div class="help">${read ? esc(L("Read: {0}", read)) : esc(L("No SavedVariables found for these accounts."))}</div>
@@ -118,13 +118,23 @@ function gateBar() {
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-gwin]"); if (b) $("#" + b.dataset.gwin).click(); });
 
-// Après le login Discord : fenêtre de premier réglage, dossier de la version du jeu et comptes WoW (serveurs et persos
-// de chaque compte listés pour reconnaître le bon), comme dans le menu du compte
-let setupOpen = false, setupTree = null, setupAfter = null;
+// Après le login Discord : fenêtre de premier réglage, serveur Discord de la guilde (obligatoire, TWO présélectionné),
+// dossier de la version du jeu et comptes WoW (serveurs et persos de chaque compte listés pour reconnaître le bon)
+const DEFAULT_GUILD = "1480977917092692131";
+let setupOpen = false, setupTree = null, setupAfter = null, setupGuild = "", setupBusy = false;
 async function openSetupGate(after) {
   setupOpen = true; setupAfter = after || null;
+  const c = ST.cloud || {}, ids = (c.guilds || []).map(x => x.id);
+  setupGuild = (c.guild && c.guild.id) || (ids.includes(DEFAULT_GUILD) ? DEFAULT_GUILD : "");
   setupTree = await api().wow_account_tree();
   renderSetupGate();
+}
+// ce qui manque encore pour valider : serveur, dossier du jeu, compte WoW (s'il y en a à choisir)
+function setupMissing() {
+  if (!setupGuild) return L("Choose your guild server.");
+  if (!(ST.config.wowPath || "").trim()) return L("Choose the folder of your game version.");
+  if ((ST.accounts || []).length && !(ST.wowAccounts || []).some(a => a.folder)) return L("Choose your WoW account.");
+  return "";
 }
 function renderSetupGate() {
   let g = $("#setupGate");
@@ -134,21 +144,47 @@ function renderSetupGate() {
     `<div class="strealm"><b>${esc(r.name)}</b><div class="stchars">${r.chars.map(c => `<span>${esc(c)}</span>`).join("")}</div></div>`).join("")
     || `<div class="help">${L("No character in this account yet.")}</div>`}</div>`).join("");
   const scroll = (g.querySelector(".setupbox") || {}).scrollTop || 0;
-  g.innerHTML = gateBar() + `<div class="gatebox setupbox"><h2>${L("World of Warcraft")}</h2>
+  const guilds = (ST.cloud || {}).guilds || [], miss = setupMissing();
+  g.innerHTML = gateBar() + `<div class="gatebox setupbox"><h2>${L("Discord server")}</h2>
+    <label class="sfield">${L("Your guild server")}
+      <span class="bgrow"><select id="setupGuild"${setupBusy ? " disabled" : ""}><option value="">—</option>${guilds.map(x => `<option value="${esc(x.id)}"${x.id === setupGuild ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select><button class="ib" data-setupref="1" data-help="Refresh the list">↻</button></span></label>
+    <div class="help">${L("The Discord server of your guild: its events, comps and members are shared with you.")}</div>
+    <h2>${L("World of Warcraft")}</h2>
     <label class="sfield">${L("Game version folder")}
-      <span class="bgrow"><input id="uWowPath" value="${esc(ST.config.wowPath || "")}" autocomplete="off" placeholder="C:\\Program Files (x86)\\World of Warcraft\\_classic_beta_"><button class="uico dir" data-ubrowse="1" data-help="Choose the folder">${FOLDER_SVG}</button></span></label>
-    <div class="help">${L("Choose the folder of your game version: the one that contains the WTF and Interface folders (for example …\\World of Warcraft\\_classic_beta_), not the World of Warcraft folder itself.")}</div>
+      <span class="bgrow"><input id="uWowPath" value="${esc(ST.config.wowPath || "")}" autocomplete="off" placeholder="C:\\Program Files (x86)\\World of Warcraft\\_forever_"><button class="uico dir" data-ubrowse="1" data-help="Choose the folder">${FOLDER_SVG}</button></span></label>
+    <div class="help">${L("Choose the folder of your game version: the one that contains the WTF and Interface folders (for example …\\World of Warcraft\\_forever_), not the World of Warcraft folder itself.")}</div>
     <div class="usec">${L("WoW accounts")}<span class="uall">${L("All licences")}</span></div>${wowAccRowsHtml()}
     <div class="help">${L("Choose your account folder: its servers and characters are listed below so you can recognize it. « All licences » reads every licence of this Battle.net account, + adds another Battle.net account.")}</div>
     ${tree ? `<div class="sttree">${tree}</div>` : ""}
-    <button class="btn pri" data-setupdone="1">${L("Done")}</button></div>`;
+    ${miss ? `<div class="help stmiss">${esc(miss)}</div>` : ""}
+    <button class="btn pri" data-setupdone="1"${miss || setupBusy ? " disabled" : ""}>${L(setupBusy ? "Loading the guild…" : "Done")}</button></div>`;
   g.querySelector(".setupbox").scrollTop = scroll;
 }
-document.addEventListener("click", e => {
-  if (!(e.target.closest && e.target.closest("[data-setupdone]"))) return;
+document.addEventListener("click", async e => {
+  if (e.target.closest && e.target.closest("[data-setupref]")) {
+    const r = await cloudCall("cloud_refresh_guilds");
+    if (r) ST.cloud = r.cloud;
+    renderSetupGate(); return;
+  }
+  const b = e.target.closest && e.target.closest("[data-setupdone]");
+  if (!b || b.disabled || setupMissing() || setupBusy) return;
+  // autre serveur que celui déjà choisi : rejoint (rôles, droits, première synchro) avant de fermer
+  if (!ST.cloud.guild || ST.cloud.guild.id !== setupGuild) {
+    setupBusy = true; renderSetupGate();
+    let r = null;
+    try { r = await cloudCall("cloud_guild", setupGuild); } finally { setupBusy = false; }
+    if (!r) { renderSetupGate(); return; }
+    toast(L("Guild server: {0}", r.cloud.guild.name));
+    await reload(); renderUserBtn();
+    doSync();
+  }
   setupOpen = false; renderSetupGate();
   const f = setupAfter; setupAfter = null;
   if (f) f();
+});
+document.addEventListener("change", e => {
+  if (e.target.id !== "setupGuild") return;
+  setupGuild = e.target.value; renderSetupGate();
 });
 // menu du compte et fenêtre de premier réglage redessinés (et leurs listes relues) après un changement
 async function rerenderWow() {
@@ -181,9 +217,9 @@ document.addEventListener("click", async e => {
   toast(L("Logged in with Discord."));
   await reload();
   checkLoginGate();
-  // serveur par défaut pas trouvé (pas membre) : choix dans le menu du compte, après la fenêtre de premier réglage
-  if (!ST.cloud.guild) openSetupGate(() => toggleUserMenu(true));
-  else { doSync(); openSetupGate(); }
+  // serveur choisi (obligatoire) dans la fenêtre de premier réglage ; serveur par défaut déjà rejoint : synchro tout de suite
+  if (ST.cloud.guild) doSync();
+  openSetupGate();
 });
 async function cloudCall(fn, ...args) {
   cloudBusy = true; renderUserMenu();
@@ -203,7 +239,7 @@ document.addEventListener("click", async e => {
     if (r) { ST.cloud = r.cloud; pickingGuild = !r.cloud.guild; toast(L("Logged in with Discord.")); }
     renderUserBtn(); renderUserMenu();
     if (r && r.cloud.guild) { await reload(); doSync(); }
-    if (r) { toggleUserMenu(false); openSetupGate(r.cloud.guild ? null : () => toggleUserMenu(true)); }
+    if (r) { toggleUserMenu(false); openSetupGate(); }
     return;
   }
   if (t.closest("[data-ulogout]")) { ST.cloud = await api().cloud_logout(); renderUserBtn(); renderUserMenu(); return; }

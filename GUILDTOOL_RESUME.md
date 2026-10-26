@@ -1406,7 +1406,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     retiré du serveur (delchar, pas dans la corbeille) mais gardé et visible chez lui.
 
 - 2026-10-24 : v2.32.1 recompilée (corbeille incluse) directement dans `Cloud\public\GuildTool.exe` ; l'exe précédent
-  copié dans `Cloud\publicersions\GuildTool_2.32.1_2026-10-22_1910.exe`. Zip refait, version.json = 2.32.1
+  copié dans `Cloud\public\versions\GuildTool_2.32.1_2026-10-22_1910.exe`. Zip refait, version.json = 2.32.1
   (2026-10-24). PAS ENCORE PUBLIÉE (release GitHub à faire).
 
 - 2026-10-25 : v2.32.1 (suite, exe + SERVEUR : REDÉPLOYER la fonction Edge `api`). Erreur constatée : « HTTP 429 Rate
@@ -1425,6 +1425,30 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Ancien exe (sans `known`) : tous les events relus, au même rythme (90 max) : compatible.
   - Test réel (clé locale) : 1er Sync 13 relus / 21, 2e Sync 0 relu. Exe recompilé dans Cloud\public (précédent dans
     versions\GuildTool_2.32.1_2026-10-24_1931.exe), zip refait, version.json 2.32.1 (2026-10-25). Pas publiée.
+
+- 2026-10-26 : v2.33.0 (exe + SERVEUR : exécuter la migration `20261026000000_social.sql` dans le SQL Editor, PUIS
+  redéployer la fonction Edge `api`). Addon pas touché.
+  - Premier réglage (après le login Discord) : choix du serveur Discord OBLIGATOIRE en tête de la fenêtre (TWO
+    1480977917092692131 présélectionné s'il est dans la liste, ↻ relit la liste), avec le dossier du jeu et le compte WoW ;
+    « Done » grisé tant qu'il manque quelque chose (compte WoW exigé seulement s'il y a des dossiers WTF). Autre serveur
+    choisi : `cloud_guild` (rejoint + synchro) avant de fermer. Le menu du compte ne s'ouvre plus après pour le serveur.
+    Textes d'aide : `_classic_beta_` -> `_forever_`.
+  - Settings > Social (social.js) : rubrique dépliable « Preference Score » : tous les joueurs (membres du serveur via le
+    bot si l'intent « Server Members » est actif, + utilisateurs de Guild Tool, inscrits Raid-Helper, propriétaires de
+    persos), recherche par nom / pseudo Discord, tri Discord A-Z ou nombre de persos identifiés, 5 étoiles (survol =
+    blanc translucide, note = jaune, re-clic sur la note = retirée). Légende en infobulle (1 Hate … 5 BFF).
+  - Notes privées : table `social` (RLS sans aucune règle : seule la fonction Edge y accède), route `social` : `get` (ses
+    notes), `set`, `players` (bot), `pairs` (officier : somme des poids des DEUX notes par paire, jamais qui a noté quoi).
+    Poids : 1 -2, 2 -1, 3 ou pas de note 0, 4 +1, 5 +2. Paires gardées en mémoire seulement (`_social_pairs`, relues au
+    Sync et après une note), exportées dans get_state pour les officiers seulement.
+  - Raid Comps : score social de chaque compo (somme des paires de joueurs différents) à gauche de l'icône des assigns,
+    officiers seulement, ignoré par l'image envoyée (html2canvas) ; jamais dans les récaps ni les messages. Bouton « @ »
+    (copier les mentions) retiré des compos.
+  - Autofill (exe seulement, `afSocial`) : après le plan, échanges de nouveaux venus de même rôle entre compos du même
+    event qui augmentent le score social ; refusés si une compo perd tank / heal / étape de buffs, ou si l'écart d'une classe
+    entre les deux compos grandit au-delà de 1. Test : 2 compos de 10, score total -1 -> +7.
+  - Exe recompilé dans Cloud\public (précédent : versions\GuildTool_2.32.1_2026-10-26_2251.exe), zip refait,
+    version.json 2.33.0 (2026-10-26). Pas publiée.
 
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
@@ -1445,13 +1469,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
 
 ## Compiler (à chaque modification de l'exe, depuis le 2026-10-24)
 - `Bridge/dist` n'est plus utilisé. Avant de compiler : copier `Cloud\public\GuildTool.exe` dans
-  `Cloud\publicersions\GuildTool_<version>_<date>_<heure>.exe` (ignoré par git).
+  `Cloud\public\versions\GuildTool_<version>_<date>_<heure>.exe` (ignoré par git).
 - Compiler directement dans `Cloud\public` (chemins ABSOLUS : PyInstaller résout `--add-data` depuis `--specpath`) :
   `python -m PyInstaller --noconfirm --onefile --windowed --name GuildTool --icon <Bridge>\icon.ico --add-data "<Bridge>\web;web"
-  --add-data "<Bridge>\cloud.json;." --exclude-module numpy --distpath <GuildTool>\Cloud\public --workpath %TEMP%
-pbuild
-  --specpath %TEMP%
-pbuild <Bridge>pp.py`.
+  --add-data "<Bridge>\cloud.json;." --exclude-module numpy --distpath <GuildTool>\Cloud\public --workpath %TEMP%\rpbuild
+  --specpath %TEMP%\rpbuild <Bridge>\app.py`.
 - Puis `python Bridge/package_addon.py` (zip) et `Cloud/public/version.json` (version + date) ; fonction Edge à
   redéployer seulement si `Cloud/supabase/functions/api/index.ts` a changé.
 

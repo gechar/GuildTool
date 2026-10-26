@@ -95,7 +95,7 @@
 
 <div class="fwin" id="settingsWin" hidden>
   <div class="fwbar" id="setBar"><span>Settings</span><button class="fwx" id="setClose" data-help="Close (Esc)">×</button></div>
-  <div class="fwtabs" id="setTabs"><button data-stab="appearance">Appearance</button><button data-stab="phases">Phases &amp; Raids</button><button data-stab="admin">Admin</button></div>
+  <div class="fwtabs" id="setTabs"><button data-stab="appearance">Appearance</button><button data-stab="phases">Phases &amp; Raids</button><button data-stab="social">Social</button><button data-stab="admin">Admin</button></div>
   <div class="fwbody" id="setBody">
     <div class="stabpage" data-stabpage="appearance">
     <div class="srow" data-help="Translate the interface (exe and addon) into French."><span class="sl">Français</span><button class="switch" id="apLang"><i></i></button></div>
@@ -125,6 +125,7 @@
     <p class="help" id="phasesRO" hidden>Only officers can edit the phases and raids.</p>
     <div class="phed" id="phaseEd"></div>
     </div>
+    <div class="stabpage" data-stabpage="social"><div id="socialBox"></div></div>
     <div class="stabpage" data-stabpage="admin">
     <div id="guildAdmin"></div>
     <div class="sec">Raid-Helper</div>
@@ -198,6 +199,7 @@
 <script src="spells.js"></script>
 <script src="i18n.js"></script>
 <script src="autofill.js"></script>
+<script src="social.js"></script>
 <script src="app.js"></script>
 <script src="settings.js"></script>
 <script src="assigns.js"></script>

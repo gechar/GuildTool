@@ -106,7 +106,7 @@ function fillSettings() {
   if (!$("#tabLookWin").hidden) renderTabLook();
 }
 
-// ---------- onglets : Appearance, Phases & Raids, Admin
+// ---------- onglets : Appearance, Phases & Raids, Social (social.js), Admin
 // éditeur des phases remis à sa place (Settings > Phases & Raids)
 function phaseEdHome() {
   const page = document.querySelector('[data-stabpage="phases"]'), ed = $("#phaseEd");
@@ -115,6 +115,7 @@ function phaseEdHome() {
 function showSetTab(tab) {
   UI.setTab = tab;
   if (tab === "phases") { phaseEdHome(); renderPhaseEditor(); }
+  if (tab === "social") renderSocial();
   document.querySelectorAll("#setTabs [data-stab]").forEach(b => b.classList.toggle("on", b.dataset.stab === tab));
   document.querySelectorAll("#setBody [data-stabpage]").forEach(p => { p.hidden = p.dataset.stabpage !== tab; });
 }

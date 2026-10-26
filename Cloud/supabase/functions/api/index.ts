@@ -19,6 +19,8 @@
 //   cassign   noms des assigns d'une compo communautaire (doc « assign_<id> »), mêmes droits
 //   presence  (membre) appli ouverte / fermée (doc « online_<id Discord> ») : compteur « X Online »
 //   absences  (membre) ses jours d'absence (doc « abs_<id Discord> ») : inscrit « Absence » aux events créés ces jours
+//   social    Preference Score (table « social », lue / écrite ici seulement) : « get » ses notes, « set » une note,
+//             « players » membres du serveur Discord (bot), « pairs » (officier) sommes par paire des deux notes
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -665,6 +667,59 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     const t = Math.floor(Date.now() / 1000);
     await db.from("docs").upsert({ guild_id: guildId, id: "assign_" + id, t, data: { t, n } });
     return { ok: true, t };
+  },
+
+  // Notes personnelles : jamais renvoyées à quelqu'un d'autre. Officiers : pour chaque paire de joueurs, la somme des
+  // poids des deux notes (1 -> -2, 2 -> -1, 3 ou pas de note -> 0, 4 -> +1, 5 -> +2), sans dire qui a noté quoi
+  async social(req, { guildId, op, target, score }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    const own = async () => {
+      const { data } = await db.from("social").select("data").eq("guild_id", guildId).eq("user_id", me.id).maybeSingle();
+      return (data?.data || {}) as Record<string, number>;
+    };
+    if (op === "set") {
+      const id = String(target || "");
+      if (!/^\d{5,25}$/.test(id) || id === me.discordId) throw new Fail(400, "Invalid player.");
+      const cur = await own(), n = Math.round(Number(score));
+      if (n >= 1 && n <= 5) cur[id] = n; else delete cur[id];
+      if (Object.keys(cur).length > 2000) throw new Fail(400, "Too many scores.");
+      await db.from("social").upsert({ guild_id: guildId, user_id: me.id, discord_id: me.discordId, data: cur, t: Date.now() });
+      return { ok: true, scores: cur };
+    }
+    if (op === "players") {
+      // membres du serveur (bot : intent « Server Members » requis) ; sinon null, l'exe se contente des joueurs connus
+      try {
+        const out: { id: string; name: string; username: string }[] = [];
+        let after = "0";
+        for (let page = 0; page < 10; page++) {
+          const list = await asBot(`/guilds/${guildId}/members?limit=1000&after=${after}`);
+          for (const m of list || []) {
+            if (!m.user || m.user.bot) continue;
+            out.push({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, username: m.user.username });
+          }
+          if (!list || list.length < 1000) break;
+          after = list[list.length - 1].user.id;
+        }
+        return { players: out };
+      } catch {
+        return { players: null };
+      }
+    }
+    if (op === "pairs") {
+      if (!mem.officer) throw new Fail(403, "Officers only.");
+      const { data: rows } = await db.from("social").select("discord_id, data").eq("guild_id", guildId);
+      const W = [0, -2, -1, 0, 1, 2], pairs: Record<string, number> = {};
+      for (const r of rows || []) for (const [to, s] of Object.entries(r.data || {})) {
+        const w = W[Number(s)] || 0;
+        if (!w || to === r.discord_id) continue;
+        const k = r.discord_id < to ? `${r.discord_id}|${to}` : `${to}|${r.discord_id}`;
+        pairs[k] = (pairs[k] || 0) + w;
+      }
+      for (const k of Object.keys(pairs)) if (!pairs[k]) delete pairs[k];
+      return { pairs };
+    }
+    return { scores: await own() };
   },
 };
 

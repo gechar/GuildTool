@@ -10,6 +10,8 @@
 //    compos suivantes. Les joueurs déjà placés restent (Autofill complète, ne remplace pas)
 // 4. groupes : préférence de l'étape qui a choisi le perso, sinon heals 4, Shadow / Balance 4 > 3, tanks 1,
 //    mêlées et chasseurs 2 > 1, casters 3 > 4 (sans Shadow / Balance) > 1 > 2 ; chamans dans des groupes distincts
+// 5. affinités (Preference Score, exe seulement : afSocial) : échanges de nouveaux venus entre compos qui augmentent
+//    le score social, sans rien perdre (même rôle, aucune compo ne perd tank / heal / buff, classes toujours réparties)
 const AF_TANKS = 2;
 const AF_HEALS = { 10: 2, 20: 4, 40: 8 };
 const AF_STATUS = { primary: 0, late: 1, tentative: 2, bench: 3 };
@@ -232,4 +234,38 @@ function afFreeSlot(bySlot, u, size, prefs) {
   if (u.class === "SHAMAN") list = list.map((g, i) => [g, shams(g), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
   for (const g of list) for (let s = (g - 1) * 5 + 1; s <= g * 5; s++) if (!bySlot[s]) return s;
   return null;
+}
+
+// Affinités : comps = membres de chaque compo (les fixed[i] premiers déjà placés ne bougent pas) ; w(u, v) = poids de la
+// paire (somme des deux notes : +4 à -4). Échange de deux nouveaux venus de même rôle entre deux compos : le meilleur
+// gain d'abord, tant qu'un échange améliore ; refusé si une compo perd une priorité (tank, heal, étape de buffs) ou si
+// l'écart de nombre d'une classe entre les deux compos grandit (au-delà de 1)
+function afSocial(comps, fixed, size, w) {
+  const steps = AF_ROLE_STEPS.concat(AF_STEPS);
+  const sat = c => steps.map(st => st.need(c.slice(0, size)) ? 0 : 1);
+  const keeps = (a, b) => a.every((x, j) => b[j] >= x);
+  const nCls = (c, cls) => c.filter(m => m.class === cls).length;
+  const gainIn = (c, out, inn) => c.reduce((t, x) => x === out ? t : t + w(inn, x) - w(out, x), 0);
+  for (let guard = 0; guard < 200; guard++) {
+    const base = comps.map(sat);
+    let best = null, bestG = 0;
+    comps.forEach((c, ci) => comps.forEach((d, di) => {
+      if (di <= ci) return;
+      for (let i = fixed[ci] || 0; i < c.length; i++) for (let j = fixed[di] || 0; j < d.length; j++) {
+        const u = c[i], v = d[j];
+        if (afRoleKey(u) !== afRoleKey(v)) continue;
+        const g = gainIn(c, u, v) + gainIn(d, v, u);
+        if (g <= bestG) continue;
+        const c2 = c.slice(), d2 = d.slice();
+        c2[i] = v; d2[j] = u;
+        if (!keeps(base[ci], sat(c2)) || !keeps(base[di], sat(d2))) continue;
+        if (u.class !== v.class && [u.class, v.class].some(k =>
+          Math.abs(nCls(c2, k) - nCls(d2, k)) > Math.max(1, Math.abs(nCls(c, k) - nCls(d, k))))) continue;
+        best = { ci, di, i, j }; bestG = g;
+      }
+    }));
+    if (!best) return;
+    const c = comps[best.ci], d = comps[best.di], u = c[best.i];
+    c[best.i] = d[best.j]; d[best.j] = u;
+  }
 }

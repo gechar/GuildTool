@@ -1457,3 +1457,50 @@ body:not(.readonly) .bslot { cursor: pointer; }
 .sub .lphsel[hidden] { display: none; }
 /* onglets de vue décalés : le sélecteur de phase est à droite du lockout */
 body.pg-loots .sub .vbtns { left: max(calc(25% + 190px), 590px); }
+
+/* premier réglage : serveur Discord (obligatoire) au-dessus du dossier du jeu */
+.setupbox h2:not(:first-child) { margin-top: 12px; }
+#setupGuild { flex: 1; min-width: 0; padding: 4px 6px; }
+.setupbox .stmiss { color: var(--red); text-align: center; }
+
+/* Raid Comps : score social de la compo (officiers seulement, jamais dans les images envoyées) */
+.csoc { flex: none; min-width: 22px; height: 18px; padding: 0 4px; display: grid; place-items: center; font-size: 11px; font-weight: 700;
+  color: var(--mute); border: 1px solid var(--border); background: rgba(0,0,0,.25); cursor: default; }
+.csoc.pos { color: #6fdc8c; border-color: rgba(111,220,140,.45); }
+.csoc.neg { color: #ff6b6b; border-color: rgba(255,107,107,.45); }
+
+/* Settings > Social : Preference Score */
+.socsec { margin-top: 4px; }
+.sochead { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; font-size: 12px; font-weight: 700; color: var(--text);
+  text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--border); }
+.sochead:hover { color: #fff; }
+.sochead .tri { width: 0; height: 0; border: 5px solid transparent; border-left-color: currentColor; transform: translateX(2px); transition: transform .12s; }
+.socsec.open .sochead .tri { transform: translate(-1px, 2px) rotate(90deg); }
+.socbody { display: none; padding-top: 6px; }
+.socsec.open .socbody { display: block; }
+.soctop { display: flex; gap: 4px; align-items: center; margin: 6px 0; }
+.soctop input { flex: 1; min-width: 0; }
+.sochd, .socrow { display: grid; grid-template-columns: minmax(0, 1fr) 40px 112px; align-items: center; gap: 8px; padding: 0 6px; }
+.sochd { height: 22px; color: var(--mute); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.sochd > :nth-child(2), .socrow .socc { text-align: center; }
+.sochd [data-socsort] { cursor: pointer; user-select: none; }
+.sochd [data-socsort]:hover { color: var(--text); }
+.sochd [data-socsort].on { color: var(--hl); }
+.socrow { min-height: 28px; border-top: 1px solid rgba(255,255,255,.05); }
+.socrow:hover { background: var(--hover); }
+.socn { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.socn b { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.socn small { min-width: 0; color: var(--mute); font-size: 10px; text-transform: none; letter-spacing: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+/* étoiles : contour jaune ; survol = celle-ci et celles de gauche en blanc translucide ; note choisie = jaune */
+.stars { display: inline-flex; gap: 1px; }
+.stars .st { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; }
+.stars svg { width: 18px; height: 18px; }
+.stars svg path { fill: transparent; stroke: #f5c542; stroke-width: 1.6; stroke-linejoin: round; }
+.stars .st.on path { fill: #f5c542; }
+.stars:hover .st path { fill: transparent; }
+.stars .st:hover path, .stars .st:has(~ .st:hover) path { fill: rgba(255,255,255,.5); }
+/* légende (infobulle) */
+.soclg { display: flex; align-items: center; gap: 6px; }
+.soclg .stars svg { width: 12px; height: 12px; }
+.soclg .stars.on1 svg:nth-child(-n+1) path, .soclg .stars.on2 svg:nth-child(-n+2) path, .soclg .stars.on3 svg:nth-child(-n+3) path,
+.soclg .stars.on4 svg:nth-child(-n+4) path, .soclg .stars.on5 svg:nth-child(-n+5) path { fill: #f5c542; }

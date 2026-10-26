@@ -27,7 +27,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.32.1"
+APP_VERSION = "2.33.0"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/GuildTool.zip"
 
@@ -398,6 +398,8 @@ class Bridge:
             self._config["account"] = self._guess_account()
         self._rclc, self._rclc_mtime = {}, 0
         self._cloud = cloud.Cloud(APP_DIR, BASE_DIR)
+        # Preference Score : sommes par paire (officiers, autofill) et joueurs du serveur, en mémoire seulement
+        self._social_pairs, self._social_players = {}, None
         self._read_sv()
         self._migrate_comps()
         self._normalize_weeks()
@@ -1336,7 +1338,8 @@ class Bridge:
                 "wishlists": self._wishlists_view(), "charImages": self._char_images(),
                 "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(), "bis": self._data.get("bis") or {},
                 # utilisateurs de Guild Tool de la guilde (Bislist : « Allow Edit », choisis par les officiers)
-                "guildUsers": sorted(({"id": str(m.get("discord_id")), "n": m.get("nick") or m.get("name") or m.get("username") or "?"}
+                "guildUsers": sorted(({"id": str(m.get("discord_id")), "n": m.get("nick") or m.get("name") or m.get("username") or "?",
+                                       "u": m.get("username") or ""}
                                       for m in self._data.get("cloudMembers") or [] if m.get("discord_id")), key=lambda u: u["n"].lower()),
                 "rhSpecs": remote.rh_specs_by_class(), "rhChannels": self._rh_channels(),
                 "lastChange": self._data.get("lastChange") or 0,
@@ -1370,6 +1373,8 @@ class Bridge:
                 "presets": self._data.get("presets") or {},
                 "assigns": self._assigns(),
                 "cloud": self._cloud.public_state(),
+                # Preference Score : jamais les notes des autres, seulement (officiers) les sommes par paire
+                "socialPairs": self._social_pairs if self._cloud.officer else {},
                 "version": APP_VERSION,
             }
 
@@ -1528,6 +1533,7 @@ class Bridge:
             return {"ok": False, "error": str(e)}
 
     def cloud_logout(self):
+        self._social_pairs, self._social_players = {}, None
         self._cloud.logout()
         self._safe_write()
         return self._cloud.public_state()
@@ -1538,6 +1544,7 @@ class Bridge:
     def cloud_guild(self, guild_id):
         """Choix du serveur de guilde (rôles, droits), puis première synchro (tout ce qui manque est téléchargé)."""
         def go():
+            self._social_pairs, self._social_players = {}, None
             self._cloud.select_guild(guild_id)
             self._cloud_sync()
             self._data["lastChange"] = remote.now()
@@ -1564,6 +1571,40 @@ class Bridge:
         def go():
             self._cloud.guild_update(self._cloud.api("settings", guildId=self._cloud.guild_id, officerRole=role_id or ""))
             self._cloud.rejoin()
+        return self._cloud_call(go)
+
+    # ------------------------------------------------------------ Preference Score (Settings > Social)
+    def _fetch_social_pairs(self):
+        """Officiers : {"idA|idB": somme des poids des deux notes} (jamais qui a noté quoi) ; serveur sans la route : vide."""
+        if not (self._cloud.officer and self._cloud.guild_id):
+            return {}
+        try:
+            return self._cloud.api("social", guildId=self._cloud.guild_id, op="pairs").get("pairs") or {}
+        except Exception as e:
+            print("social pairs: %s" % e)
+            return self._social_pairs
+
+    def social_get(self):
+        """Mes notes (personnelles, gardées sur le serveur) et les membres du serveur Discord (bot ; null sans le bot)."""
+        def go():
+            gid = self._cloud.guild_id
+            if not gid:
+                raise Exception("Choose your guild server first.")
+            r = self._cloud.api("social", guildId=gid, op="get")
+            if self._social_players is None:
+                try:
+                    self._social_players = self._cloud.api("social", guildId=gid, op="players", timeout=90).get("players")
+                except Exception:
+                    self._social_players = None
+            return {"scores": r.get("scores") or {}, "players": self._social_players}
+        return self._cloud_call(go)
+
+    def social_set(self, target, score):
+        """Note 1..5 donnée à un joueur (0 = retirée, compte comme 3) ; officier : sommes par paire relues."""
+        def go():
+            r = self._cloud.api("social", guildId=self._cloud.guild_id, op="set", target=str(target), score=int(score or 0))
+            self._social_pairs = self._fetch_social_pairs()
+            return {"scores": r.get("scores") or {}, "pairs": self._social_pairs if self._cloud.officer else {}}
         return self._cloud_call(go)
 
     def cloud_roles(self):
@@ -2174,6 +2215,7 @@ class Bridge:
         # demandes de droits d'officier faites en jeu pas encore envoyées (exe fermé ou hors ligne à leur écriture)
         self._process_grants()
         self._data["cloudMembers"] = cl.members()
+        self._social_pairs = self._fetch_social_pairs()
         if stats["received"] or stats["files"]:
             self._write_fade_masks()
             self._ensure_blur_textures()

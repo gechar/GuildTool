@@ -413,7 +413,7 @@ function addonGate(error) {
   let g = $("#addonGate");
   if (!g) { g = document.createElement("div"); g.id = "addonGate"; g.className = "gate"; document.body.appendChild(g); }
   g.innerHTML = `<div class="gatebox"><h2>${esc(L("Install the Guild Tool addon"))}</h2>
-    <p>${esc(L("Guild Tool works with its World of Warcraft addon. Choose your WoW Forever game folder (the one that contains Interface and WTF, for example _classic_beta_): Guild Tool installs the addon there and keeps it up to date."))}</p>
+    <p>${esc(L("Guild Tool works with its World of Warcraft addon. Choose your WoW Forever game folder (the one that contains Interface and WTF, for example _forever_): Guild Tool installs the addon there and keeps it up to date."))}</p>
     ${error ? `<p class="ko">${esc(error)}</p>` : ""}
     <button class="btn pri" id="addonPick">${esc(L("Choose the game folder"))}</button>
     <button class="btn" id="addonLater">${esc(L("Later"))}</button>
@@ -470,6 +470,8 @@ function autofill(buffsOnly) {
     const size = +raid.size === 40 ? 20 : +raid.size;
     const current = g.comps.map(comp => Object.entries(comp.c).filter(([s, n]) => n && +s <= size).map(([, n]) => compUnit(comp, n)));
     const plan = afPlan(cands, size, current, buffsOnly);
+    // affinités (Preference Score, officiers) : échanges entre compos qui rapprochent les joueurs qui s'apprécient
+    if (Object.keys(ST.socialPairs || {}).length) afSocial(plan.comps, current.map(c => c.length), size, socialW);
     g.comps.forEach((comp, i) => {
       // nouveaux venus dans une case libre de leur groupe voulu, les autres ne bougent pas
       const bySlot = {};
@@ -806,9 +808,8 @@ function compHtml(comp) {
   return `<div class="comp${UI.selected === comp.id ? " selected" : ""}${narrow ? " narrow" : ""}${canEditComp(comp) ? " mine" : ""}" data-comp="${comp.id}" data-span="${LAY.span}" style="grid-column:span ${LAY.span};--bg-img:${r.bg ? `url('${r.bg}')` : "none"}">
     <div class="comp-h">
       <div class="evwrap${comp.event ? "" : " none"}"><span class="evtitle"><i class="tri"></i><b>${esc(eventTitle(comp.event))}</b></span><button class="evhit" data-evmenu="${comp.id}" title="${L("Link this comp to another event of the week")}"></button></div>
-      ${comp.commu ? `<span class="cbadge" data-help="Community event comp: made by the creator of the event (or an officer).">${L("Commu")}</span>` : ""}<button class="ib" data-assign="${comp.id}" data-help="${L("Assigns of this comp")}">${ASSIGN_SVG}</button>
+      ${comp.commu ? `<span class="cbadge" data-help="Community event comp: made by the creator of the event (or an officer).">${L("Commu")}</span>` : ""}${socialBadge(comp)}<button class="ib" data-assign="${comp.id}" data-help="${L("Assigns of this comp")}">${ASSIGN_SVG}</button>
       <button class="ib valid${comp.valid ? " on" : ""}" data-valid="${comp.id}" data-help="${comp.valid ? "Validated: visible to everyone, the event is green in the calendar. Click to hide it again." : comp.commu ? "Hidden: only the creator of the event and the officers see this comp. Click to validate it and show it to everyone." : "Hidden: only the officers see this comp. Click to validate it and show it to everyone."}">${comp.valid ? EYE : EYE_OFF}</button>
-      <button class="ib" data-at="${comp.id}" title="${L("Copy Discord mentions")}">@</button>
       <button class="ib" data-post="${comp.id}" title="${L("Post to Discord")}">${POST_SVG}</button>
       <button class="ib del" data-del="${comp.id}" title="${L("Remove this comp")}"><span>×</span></button>
     </div>
@@ -2229,12 +2230,6 @@ document.addEventListener("click", async e => {
     if (UI.selected === el.dataset.del) UI.selected = null;
     commit(); render(); return;
   }
-  if ((el = t.closest("[data-at]"))) {
-    const m = mentions(compById(el.dataset.at));
-    if (!m.text) { toast(L("No players with a Discord tag in this comp."), true); return; }
-    api().copy_text(m.text).then(ok => toast(ok === true ? L("Copied {0} mentions. Paste them in Discord.", m.text.split(" ").length) : L("Copy failed:") + " " + ok, ok !== true));
-    return;
-  }
   if ((el = t.closest("[data-post]"))) { openPost(el.dataset.post); return; }
   // case de compo : perso = choix de sa spé dans cette compo ; case réservée = choix de la spé ; case vide = réserver
   if ((el = t.closest(".slot[data-slot]"))) {
@@ -2359,7 +2354,7 @@ $("#postSend").addEventListener("click", async () => {
     let image = null;
     if ($("#postImage").checked) {
       const el = document.querySelector(`.comp[data-comp="${postComp.id}"]`);
-      const canvas = await html2canvas(el, { backgroundColor: "#1e1f24", scale: 2, logging: false, ignoreElements: x => x.classList && x.classList.contains("ib") });
+      const canvas = await html2canvas(el, { backgroundColor: "#1e1f24", scale: 2, logging: false, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc")) });
       image = canvas.toDataURL("image/png");
     }
     const target = $("#postHook").value;
