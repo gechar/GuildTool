@@ -1467,6 +1467,45 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   joueur compte (`socSeq`), les réponses en retard n'effacent plus les notes affichées. Liste des membres : Discord
   répond 403 « Missing Access » (50001) : l'intent « Server Members » du bot n'est pas activé.
 
+- 2026-10-28 : VERSION WEB (même appli, au choix de chaque joueur avec l'exe ; voir « Version web » plus bas). Exe
+  2.33.0 recompilé (précédent : versions\GuildTool_2.33.0_2026-10-28_0023.exe), Edge inchangée.
+  - Bug de l'exe 2.33.0 trouvé par les tests : `social.js` redéclarait `STAR_SVG` (déjà dans `loots.js`) -> loots.js
+    entier refusé par le navigateur, onglet Loots cassé. Renommé `SOC_STAR_SVG`.
+  - `cloud.py` : connexion en deux temps (`login_url` -> adresse + vérificateur PKCE, `finish_login(code, vérificateur)`) ;
+    `login()` de l'exe les enchaîne comme avant (petit serveur 127.0.0.1:53134).
+  - `user.js` : champ du dossier du jeu en lecture seule dans la version web (`window.GT_WEB`).
+  - Testé dans Edge et Firefox (sans compte Discord) : démarrage ~5 s, copie importée, comptes, roster, Import.lua
+    téléchargé, image recadrée (Pillow) et textures, dossier lié (OPFS : écriture, addon installé 1.0 -> 2.33.0, relu à la
+    visite suivante), appel réel à Supabase. Connexion Discord à tester une fois le site publié.
+
+## Version web (depuis le 2026-10-28)
+- Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
+  L'appli Python (`app.py`, `cloud.py`, `remote.py`, `luaio.py`) tourne TELLE QUELLE dans le navigateur (Pyodide 0.27.7,
+  Python 3.12, + Pillow, depuis cdn.jsdelivr.net), dans un Web Worker ; l'interface est `Bridge/web` sans changement.
+- `Bridge/webapp/` : `webrt.py` (remplace pywebview : module `webview` factice, `urlopen` -> XMLHttpRequest synchrone
+  sans User-Agent, threads / Timer -> setTimeout, session sans DPAPI, pas de mise à jour d'exe, clé Raid-Helper LOCALE
+  impossible : Raid-Helper refuse les requêtes des sites -> clé de la guilde gardée par le serveur obligatoire),
+  `worker.js` (Pyodide, fichiers, file d'appels), `shim.js` (`window.pywebview.api` = appels au Worker, dialogues de
+  fichiers, connexion par redirection, pastille du dossier du jeu en bas à gauche), `shim.css`.
+- Fichiers : `/appdata` = %APPDATA%\GuildTool de l'exe, `/wow` = copie utile du dossier du jeu (SavedVariables
+  GuildTool / RCLootCouncil, dossiers comptes / serveurs / persos, .toc de l'addon, `.git`, liste des images en
+  fichiers vides) ; les deux gardés dans IndexedDB (IDBFS). Fichiers de l'addon écrits par l'appli (Import.lua,
+  textures) repérés par leur date (`ws.known` / `ws.pending`, `/appdata/web_state.json`).
+- Dossier du jeu, deux façons (fenêtre ouverte par `pick_wow_folder`) :
+  - LIÉ (Chrome / Edge, File System Access) : lu et écrit directement, poignée gardée (IndexedDB « guildtool-web »),
+    accès redemandé à chaque visite (« Autoriser l'accès à … ») sauf « Autoriser à chaque visite ». SavedVariables
+    relues quand le jeu les réécrit. Addon installé / mis à jour depuis le site (`addon/GuildTool.zip`).
+    Chrome / Edge REFUSENT tout dossier sous C:\Program Files (liste noire de Chromium) : dossier du jeu par défaut.
+  - COPIE IMPORTÉE (tous navigateurs, <input webkitdirectory>) : relue avec « Importer de nouveau » ; changements
+    pour l'addon téléchargés (« Télécharger Import.lua », ou GuildTool.zip s'il y a des images) à recopier dans
+    Interface\AddOns\GuildTool ; lien « Addon x.y.z » si l'addon manque ou est plus ancien.
+- Connexion Discord : la page part vers Supabase (`web_login_start`, vérificateur PKCE dans sessionStorage) et revient
+  avec `?code=` (`web_login_finish`). L'ADRESSE DU SITE doit être dans Supabase > Authentication > URL Configuration >
+  Redirect URLs. Un seul onglet à la fois (Web Locks).
+- Fabriquer : `python Bridge/package_addon.py && python Bridge/build_web.py` -> `Cloud/web` (ignoré par git, ~10 Mo :
+  interface, Python, addon ; scripts versionnés `?v=<build>`). À publier tel quel (site statique, HTTPS).
+- Tests (scratchpad de la session du 2026-10-28, `webtest/`) : serveur local + Edge (DevTools) et Firefox (BiDi).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
@@ -1493,6 +1532,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   --specpath %TEMP%\rpbuild <Bridge>\app.py`.
 - Puis `python Bridge/package_addon.py` (zip) et `Cloud/public/version.json` (version + date) ; fonction Edge à
   redéployer seulement si `Cloud/supabase/functions/api/index.ts` a changé.
+- Version web : `python Bridge/build_web.py` (après le zip) puis publier `Cloud/web`.
 
 ## Vérifier
 - Lua : `node upvalues.js fichier.lua` (luaparse) ; le jeu ne peut être testé que par l'utilisateur (nouveau fichier = redémarrer le jeu).

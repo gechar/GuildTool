@@ -6,7 +6,7 @@
 // Poids : 1 Hate -2, 2 Avoid -1, 3 Even ou pas de note 0, 4 Like +1, 5 BFF +2. Jauge vide tant que le joueur n'a pas noté.
 
 const SOC_LABELS = ["", "Hate", "Avoid", "Even", "Like", "BFF"];
-const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>';
+const SOC_STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>';
 let SOC = null, socLoading = false;
 const socSeq = {};
 
@@ -106,11 +106,11 @@ function discordRoleHtml(id) {
 }
 
 const socLegend = () => `<b>${esc(L("Preference Score"))}</b>` + [5, 4, 3, 2, 1].map(i =>
-  `<div class="soclg"><span class="stars on${i}">${STAR_SVG.repeat(5)}</span>${i} : ${esc(L(SOC_LABELS[i]))}</div>`).join("")
+  `<div class="soclg"><span class="stars on${i}">${SOC_STAR_SVG.repeat(5)}</span>${i} : ${esc(L(SOC_LABELS[i]))}</div>`).join("")
   + `<div class="p">${esc(L("Only you see your scores. No score counts as 3."))}</div>`;
 function starsHtml(id, score) {
   return `<span class="stars" data-socid="${esc(id)}" data-tiphtml="${esc(socLegend())}">${[1, 2, 3, 4, 5].map(i =>
-    `<button class="st${i <= score ? " on" : ""}" data-star="${i}">${STAR_SVG}</button>`).join("")}</span>`;
+    `<button class="st${i <= score ? " on" : ""}" data-star="${i}">${SOC_STAR_SVG}</button>`).join("")}</span>`;
 }
 
 function renderSocial() {

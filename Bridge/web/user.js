@@ -38,7 +38,7 @@ function wowAccountsHtml() {
   const read = (ST.sv.folders || []).join(", ");
   return `<div class="usec">${L("World of Warcraft")}</div>
     <label class="sfield" data-help="The game version folder that contains WTF and Interface (for example _forever_), not just World of Warcraft.">${L("World of Warcraft folder")}
-      <span class="bgrow"><input id="uWowPath" value="${esc(ST.config.wowPath || "")}" autocomplete="off"><button class="uico dir" data-ubrowse="1" data-help="Choose the folder">${FOLDER_SVG}</button></span></label>
+      <span class="bgrow"><input id="uWowPath" value="${esc(ST.config.wowPath || "")}" autocomplete="off"${window.GT_WEB ? " readonly" : ""}><button class="uico dir" data-ubrowse="1" data-help="Choose the folder">${FOLDER_SVG}</button></span></label>
     <div class="usec">${L("WoW accounts")}<span class="uall">${L("All licences")}</span></div>${rows}
     <div class="help">${read ? esc(L("Read: {0}", read)) : esc(L("No SavedVariables found for these accounts."))}</div>
     ${myCharsHtml()}`;
@@ -151,7 +151,7 @@ function renderSetupGate() {
     <div class="help">${L("The Discord server of your guild: its events, comps and members are shared with you.")}</div>
     <h2>${L("World of Warcraft")}</h2>
     <label class="sfield">${L("Game version folder")}
-      <span class="bgrow"><input id="uWowPath" value="${esc(ST.config.wowPath || "")}" autocomplete="off" placeholder="C:\\Program Files (x86)\\World of Warcraft\\_forever_"><button class="uico dir" data-ubrowse="1" data-help="Choose the folder">${FOLDER_SVG}</button></span></label>
+      <span class="bgrow"><input id="uWowPath" value="${esc(ST.config.wowPath || "")}" autocomplete="off"${window.GT_WEB ? " readonly" : ""} placeholder="C:\\Program Files (x86)\\World of Warcraft\\_forever_"><button class="uico dir" data-ubrowse="1" data-help="Choose the folder">${FOLDER_SVG}</button></span></label>
     <div class="help">${L("Choose the folder of your game version: the one that contains the WTF and Interface folders (for example …\\World of Warcraft\\_forever_), not the World of Warcraft folder itself.")}</div>
     <div class="usec">${L("WoW accounts")}<span class="uall">${L("All licences")}</span></div>${wowAccRowsHtml()}
     <div class="help">${L("Choose your account folder: its servers and characters are listed below so you can recognize it. « All licences » reads every licence of this Battle.net account, + adds another Battle.net account.")}</div>

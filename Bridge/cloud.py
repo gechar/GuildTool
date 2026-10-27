@@ -153,11 +153,18 @@ class Cloud:
     def _auth(self, path, body):
         return _http("%s/auth/v1/%s" % (self.conf["url"], path), body, {"apikey": self.conf["anonKey"]})
 
-    def login(self, timeout=180):
+    def login_url(self, redirect=REDIRECT):
+        """Page de connexion Discord (Supabase, PKCE) -> (adresse, vérificateur à rendre à finish_login)."""
         if not self.configured:
             raise CloudError("Cloud not configured yet (cloud.json missing).")
         verifier = secrets.token_urlsafe(64)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        return "%s/auth/v1/authorize?%s" % (self.conf["url"], urllib.parse.urlencode({
+            "provider": "discord", "redirect_to": redirect, "scopes": SCOPES,
+            "code_challenge": challenge, "code_challenge_method": "s256"})), verifier
+
+    def login(self, timeout=180):
+        url, verifier = self.login_url()
         result = {}
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -181,9 +188,7 @@ class Cloud:
         except OSError:
             raise CloudError("Port %d is busy: close the other Guild Tool window and try again." % PORT)
         srv.timeout = 1
-        webbrowser.open("%s/auth/v1/authorize?%s" % (self.conf["url"], urllib.parse.urlencode({
-            "provider": "discord", "redirect_to": REDIRECT, "scopes": SCOPES,
-            "code_challenge": challenge, "code_challenge_method": "s256"})))
+        webbrowser.open(url)
         end = time.time() + timeout
         try:
             while time.time() < end and not result:
@@ -192,7 +197,11 @@ class Cloud:
             srv.server_close()
         if "code" not in result:
             raise CloudError("Discord login: %s" % result.get("error", "timed out"))
-        tok = self._auth("token?grant_type=pkce", {"auth_code": result["code"], "code_verifier": verifier})
+        return self.finish_login(result["code"], verifier)
+
+    def finish_login(self, code, verifier):
+        """Code renvoyé par Discord (Supabase) -> session, compte Discord, serveurs, serveur de guilde par défaut."""
+        tok = self._auth("token?grant_type=pkce", {"auth_code": code, "code_verifier": verifier})
         if not tok.get("provider_token"):
             raise CloudError("Discord did not return its token: check the Discord provider in Supabase.")
         self._apply_tokens(tok)

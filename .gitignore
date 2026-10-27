@@ -9,6 +9,8 @@ build/
 Cloud/public/*.exe
 Cloud/public/*.zip
 Cloud/public/versions/
+# version web : refaite par Bridge/build_web.py
+Cloud/web/
 
 # --- Données de la guilde écrites par l'exe (compos, events, pseudos, IDs Discord) : jamais versionnées
 Import.lua
