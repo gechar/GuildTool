@@ -42,7 +42,7 @@ def main():
     p = os.path.join(OUT, "index.html")
     html = open(p, encoding="utf-8").read()
     html = re.sub(r'(<(?:script src|link rel="stylesheet" href)="[^"?]+)(")', r"\1?v=%s\2" % build, html)
-    html = html.replace("</head>", '<link rel="icon" href="favicon.ico">\n<link rel="stylesheet" href="webapp/shim.css?v=%s">\n</head>' % build)
+    html = html.replace("</head>", '<meta name="robots" content="noindex, nofollow">\n<link rel="icon" href="favicon.ico">\n<link rel="stylesheet" href="webapp/shim.css?v=%s">\n</head>' % build)
     html = html.replace("</body>", '<script src="webapp/shim.js?v=%s"></script>\n</body>' % build)
     open(p, "w", encoding="utf-8").write(html)
     # addon de la même version
