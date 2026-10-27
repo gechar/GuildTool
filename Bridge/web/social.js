@@ -8,6 +8,7 @@
 const SOC_LABELS = ["", "Hate", "Avoid", "Even", "Like", "BFF"];
 const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>';
 let SOC = null, socLoading = false;
+const socSeq = {};
 
 // id Discord d'un perso (inscription, propriétaire du perso partagé, ou tag de la note de guilde)
 let sidST = null, sidMap = null;
@@ -183,17 +184,20 @@ document.addEventListener("click", async e => {
   const st = t.closest("[data-star]");
   if (!st || !SOC) return;
   // clic sur la note déjà choisie : retirée (jauge vide, compte comme 3)
+  // plusieurs clics d'affilée : chaque note garde son affichage immédiat ; seule la DERNIÈRE réponse d'un joueur est
+  // prise en compte (les réponses d'avant, arrivées en retard, n'effacent rien)
   const id = st.closest("[data-socid]").dataset.socid, old = +SOC.scores[id] || 0;
   const score = +st.dataset.star === old ? 0 : +st.dataset.star;
   if (score) SOC.scores[id] = score; else delete SOC.scores[id];
+  const seq = socSeq[id] = (socSeq[id] || 0) + 1;
   renderSocialList();
   const r = await api().social_set(id, score);
+  if (socSeq[id] !== seq) return;
   if (!r || r.ok === false) {
     if (old) SOC.scores[id] = old; else delete SOC.scores[id];
     renderSocialList();
     toast((r && r.error) || "Error", true); return;
   }
-  SOC.scores = r.scores || SOC.scores;
   if (r.pairs) { ST.socialPairs = r.pairs; render(); }
 });
 document.addEventListener("input", e => { if (e.target.id === "socQ") renderSocialList(); });

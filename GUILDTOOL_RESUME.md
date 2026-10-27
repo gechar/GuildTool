@@ -1460,6 +1460,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
       Titulaire, La Relève, autres). Rôles du bot, sinon ceux gardés pour les utilisateurs de Guild Tool (`guildUsers.r/rd`).
     - Members : rubrique dépliable en bas « Discord members without character » (nom Discord + rôle, pas de détail).
 
+- 2026-10-27 : v2.33.0 recompilée (précédent : versions\GuildTool_2.33.0_2026-10-27_1748.exe ; Edge à REDÉPLOYER).
+  Notes Social perdues au relancement et score des compos à 0 : la table `social` n'existait pas (migration pas
+  exécutée) et la route `social` ignorait l'erreur de la base (réponse « ok » sans rien écrire). Maintenant : erreur de la
+  base renvoyée (« Preference Score storage: … run the SQL migration »). Clics rapides : seule la dernière réponse d'un
+  joueur compte (`socSeq`), les réponses en retard n'effacent plus les notes affichées. Liste des membres : Discord
+  répond 403 « Missing Access » (50001) : l'intent « Server Members » du bot n'est pas activé.
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).

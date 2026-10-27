@@ -674,8 +674,13 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
   async social(req, { guildId, op, target, score }) {
     const me = await caller(req);
     const mem = await member(me.id, guildId);
+    // erreur de la base (table absente : migration 20261026000000_social.sql pas exécutée) : signalée, jamais ignorée
+    const check = (error: any) => {
+      if (error) throw new Fail(500, "Preference Score storage: " + error.message + " (run the SQL migration « social »).");
+    };
     const own = async () => {
-      const { data } = await db.from("social").select("data").eq("guild_id", guildId).eq("user_id", me.id).maybeSingle();
+      const { data, error } = await db.from("social").select("data").eq("guild_id", guildId).eq("user_id", me.id).maybeSingle();
+      check(error);
       return (data?.data || {}) as Record<string, number>;
     };
     if (op === "set") {
@@ -684,7 +689,8 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
       const cur = await own(), n = Math.round(Number(score));
       if (n >= 1 && n <= 5) cur[id] = n; else delete cur[id];
       if (Object.keys(cur).length > 2000) throw new Fail(400, "Too many scores.");
-      await db.from("social").upsert({ guild_id: guildId, user_id: me.id, discord_id: me.discordId, data: cur, t: Date.now() });
+      const { error } = await db.from("social").upsert({ guild_id: guildId, user_id: me.id, discord_id: me.discordId, data: cur, t: Date.now() });
+      check(error);
       return { ok: true, scores: cur };
     }
     if (op === "players") {
@@ -719,7 +725,8 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     }
     if (op === "pairs") {
       if (!mem.officer) throw new Fail(403, "Officers only.");
-      const { data: rows } = await db.from("social").select("discord_id, data").eq("guild_id", guildId);
+      const { data: rows, error } = await db.from("social").select("discord_id, data").eq("guild_id", guildId);
+      check(error);
       const W = [0, -2, -1, 0, 1, 2], pairs: Record<string, number> = {};
       for (const r of rows || []) for (const [to, s] of Object.entries(r.data || {})) {
         const w = W[Number(s)] || 0;
