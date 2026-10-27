@@ -20,7 +20,9 @@
 //   presence  (membre) appli ouverte / fermée (doc « online_<id Discord> ») : compteur « X Online »
 //   absences  (membre) ses jours d'absence (doc « abs_<id Discord> ») : inscrit « Absence » aux events créés ces jours
 //   social    Preference Score (table « social », lue / écrite ici seulement) : « get » ses notes, « set » une note,
-//             « players » membres du serveur Discord, leurs rôles et le propriétaire (bot), « pairs » (officier) sommes par paire des deux notes
+//             « players » membres du serveur Discord, leurs rôles et le propriétaire (bot), gardés dans le doc
+//             « discordmembers » (relu chez Discord au plus toutes les 10 min, force = tout de suite),
+//             « pairs » (officier) sommes par paire des deux notes
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -671,7 +673,7 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
 
   // Notes personnelles : jamais renvoyées à quelqu'un d'autre. Officiers : pour chaque paire de joueurs, la somme des
   // poids des deux notes (1 -> -2, 2 -> -1, 3 ou pas de note -> 0, 4 -> +1, 5 -> +2), sans dire qui a noté quoi
-  async social(req, { guildId, op, target, score }) {
+  async social(req, { guildId, op, target, score, force }) {
     const me = await caller(req);
     const mem = await member(me.id, guildId);
     // erreur de la base (table absente : migration 20261026000000_social.sql pas exécutée) : signalée, jamais ignorée
@@ -694,9 +696,15 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
       return { ok: true, scores: cur };
     }
     if (op === "players") {
-      // membres du serveur (bot : intent « Server Members » requis), rôles (nom, couleur, rang) et propriétaire ;
-      // erreur renvoyée telle quelle (l'exe garde la liste précédente et l'affiche)
-      const out: Record<string, unknown> = { players: null, roles: [], ownerId: null, error: null };
+      // Liste des membres gardée par le serveur (doc « discordmembers », reçu par toutes les applis avec les autres
+      // docs) : relue chez Discord au plus toutes les 10 min (ou ↻ : force), sinon la liste gardée est renvoyée.
+      // Échec du bot : la liste gardée reste, avec l'erreur. Membres partis du serveur Discord : retirés.
+      const { data: doc } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", "discordmembers").maybeSingle();
+      const kept = (doc?.data || {}) as Record<string, any>;
+      if (!force && kept.checked && Date.now() - kept.checked < 10 * 60 * 1000) {
+        return kept;
+      }
+      const out: Record<string, any> = { players: null, roles: [], ownerId: null, error: null };
       try {
         const g = await asBot(`/guilds/${guildId}`);
         out.ownerId = String(g.owner_id || "") || null;
@@ -721,6 +729,16 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
         out.error = "Discord member list (the bot needs the « Server Members Intent », Discord Developer Portal > Bot): "
           + (e as Error).message;
       }
+      if (out.players === null) out.players = kept.players ?? null;
+      if (!out.roles.length) out.roles = kept.roles || [];
+      out.ownerId = out.ownerId || kept.ownerId || null;
+      out.checked = Date.now();
+      // écrit seulement si quelque chose a changé (sinon la date de relecture, au plus une fois par heure) : les applis
+      // ne relisent le doc que quand il change
+      const same = JSON.stringify([out.players, out.roles, out.ownerId, out.error]) === JSON.stringify([kept.players, kept.roles, kept.ownerId, kept.error]);
+      if (!same || !kept.checked || Date.now() - kept.checked > 3600 * 1000) {
+        await db.from("docs").upsert({ guild_id: guildId, id: "discordmembers", t: Math.floor(Date.now() / 1000), data: out });
+      } else out.checked = kept.checked;
       return out;
     }
     if (op === "pairs") {

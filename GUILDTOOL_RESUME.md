@@ -1478,6 +1478,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     téléchargé, image recadrée (Pillow) et textures, dossier lié (OPFS : écriture, addon installé 1.0 -> 2.33.0, relu à la
     visite suivante), appel réel à Supabase. Connexion Discord à tester une fois le site publié.
 
+- 2026-10-28 (suite) : Social. Exe recompilé (précédent : versions\GuildTool_2.33.0_2026-10-28_0054.exe), site refait,
+  fonction Edge à REDÉPLOYER. Les notes étaient bien enregistrées (table `social` créée) ; le score des compos restait à 0
+  au lancement parce que les sommes par paire n'étaient relues qu'au Sync.
+  - Paires relues aussi par le direct (`live`, toutes les 30 s, officiers) : notes des autres prises en compte sans Sync.
+  - Mes notes copiées localement (`_data["socialScores"]`, par serveur ; effacées à la déconnexion), exportées
+    (`ST.socialScores`) : Settings > Social les montre tout de suite, relues sur le serveur à l'ouverture (au plus toutes
+    les 15 s) sans vider la liste ; une note en cours d'envoi garde sa valeur.
+  - Liste des membres Discord GARDÉE PAR LE SERVEUR : doc `discordmembers` écrit par la route `social` op `players`
+    (relue chez Discord au plus toutes les 10 min, `force` = ↻ ; échec : liste gardée + erreur ; membres partis retirés ;
+    doc réécrit seulement s'il change), reçue par toutes les applis avec les docs (`_sync_docs`, direct). Settings > Social
+    = seulement cette liste (les autres joueurs connus seulement tant qu'elle n'existe pas).
+
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
   L'appli Python (`app.py`, `cloud.py`, `remote.py`, `luaio.py`) tourne TELLE QUELLE dans le navigateur (Pyodide 0.27.7,
