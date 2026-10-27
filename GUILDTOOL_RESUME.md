@@ -1503,7 +1503,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   avec `?code=` (`web_login_finish`). L'ADRESSE DU SITE doit être dans Supabase > Authentication > URL Configuration >
   Redirect URLs. Un seul onglet à la fois (Web Locks).
 - Fabriquer : `python Bridge/package_addon.py && python Bridge/build_web.py` -> `Cloud/web` (ignoré par git, ~10 Mo :
-  interface, Python, addon ; scripts versionnés `?v=<build>`). À publier tel quel (site statique, HTTPS).
+  interface, Python, addon ; scripts versionnés `?v=<build>`, page en noindex).
+- Publier : `python Bridge/deploy_web.py` -> GitHub Pages du dépôt public `gechar/GuildTool-releases`, branche
+  `gh-pages`, dossier au nom aléatoire : https://gechar.github.io/GuildTool-releases/app-6b0251dfd276/ (lien seul : rien
+  ne pointe dessus, robots.txt + noindex ; visible quand même par qui parcourt la branche gh-pages du dépôt public).
+  Copie de travail hors du dossier du jeu : `C:\Users\Gabriel\dev\GuildTool-web`. Pages activé une fois (Settings >
+  Pages > branche gh-pages, dossier /).
 - Tests (scratchpad de la session du 2026-10-28, `webtest/`) : serveur local + Edge (DevTools) et Firefox (BiDi).
 
 ## Git / GitHub
