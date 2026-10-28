@@ -3326,11 +3326,15 @@ class Bridge:
                     if sw < 0.5 or sh < 0.5:
                         break
                     v = int(255 * min(1.0, (depth + 1 / N) / t))
-                    box = (cx - sw, cy - sh, cx + sw, cy + sh)
+                    # au pixel près : Pillow 10 (version web) refuse les petites formes arrondies aux coordonnées
+                    # décimales (« x1 must be greater than or equal to x0 »)
+                    bx0, by0 = round(cx - sw), round(cy - sh)
+                    box = (bx0, by0, max(bx0, round(cx + sw)), max(by0, round(cy + sh)))
                     if f["shape"] == "circle":
                         d.ellipse(box, fill=v)
                     else:
-                        d.rounded_rectangle(box, radius=min(feather * (1 - depth), sw, sh), fill=v)
+                        radius = max(0, min(int(feather * (1 - depth)), (box[2] - box[0]) // 2, (box[3] - box[1]) // 2))
+                        d.rounded_rectangle(box, radius=radius, fill=v)
                 m = m.filter(ImageFilter.GaussianBlur(max(2.0, feather / 4 * k))).crop((P, P, P + S, P + S))
                 m = m.point(lambda v: 255 - v)   # la forme disparaît, le reste est gardé
                 png = Image.new("RGBA", (S, S), (255, 255, 255, 0))

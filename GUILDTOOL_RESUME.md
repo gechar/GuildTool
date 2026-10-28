@@ -1501,6 +1501,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     les changements, persos disparus retirés, appli qui relit la copie), exe compagnon (dossier trouvé seul, menu,
     une seule instance, pas d'entrée de démarrage en test), fenêtre du site (Edge). PAS encore testé avec le vrai
     stockage (migration à faire) ni la connexion Discord depuis GuildTool Sync.
+- 2026-10-29 : v2.34.0 (pas encore publiée) recompilée (précédent : versions\GuildTool_2.34.0_2026-10-29_0007.exe),
+  site refait. Version web, Sync : « x1 must be greater than or equal to x0 ». Pillow 10.2 (celui de Pyodide) refuse
+  les petits rectangles arrondis aux coordonnées décimales (les dernières formes du fondu des images de raid,
+  `_write_fade_masks`) ; Pillow 12 (exe) les accepte. Formes et rayon arrondis au pixel : testé sur 9000 formes au
+  hasard (Pillow 10.2 et 12.3) et sur les fondus de la guilde.
 
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
