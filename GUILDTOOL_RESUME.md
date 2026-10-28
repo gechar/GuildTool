@@ -1490,6 +1490,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     doc réécrit seulement s'il change), reçue par toutes les applis avec les docs (`_sync_docs`, direct). Settings > Social
     = seulement cette liste (les autres joueurs connus seulement tant qu'elle n'existe pas).
 
+- 2026-10-28 : v2.34.0, GUILDTOOL SYNC (voir la section plus bas). Exe recompilé (précédent :
+  versions\GuildTool_2.33.0_2026-10-28_2324.exe), nouvel exe `Cloud\public\GuildToolSync.exe` (15 Mo), site refait,
+  Edge inchangée, MIGRATION `20261028000000_personal.sql` à exécuter (stockage `personal`). Addon inchangé (zip 2.34.0).
+  - app.py : verrou Windows `Local\GuildToolApp` tant que l'exe est ouvert (GuildTool Sync se met en pause) ;
+    `self_update` nomme ses fichiers d'après l'exe qui tourne (`<nom>.new.exe`, `<nom>_update.bat`) et garde sa
+    tentative sous `UPDATE_KEY` (`lastUpdate`, `lastSyncUpdate` pour GuildTool Sync).
+  - cloud.py : `personal_upload` / `personal_download` (stockage « personal/<id Supabase>/... »).
+  - Testé : envoi / relecture (gamesync, faux serveur : 7 fichiers + 14 dossiers, ~100 Ko compressés, puis seulement
+    les changements, persos disparus retirés, appli qui relit la copie), exe compagnon (dossier trouvé seul, menu,
+    une seule instance, pas d'entrée de démarrage en test), fenêtre du site (Edge). PAS encore testé avec le vrai
+    stockage (migration à faire) ni la connexion Discord depuis GuildTool Sync.
+
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
   L'appli Python (`app.py`, `cloud.py`, `remote.py`, `luaio.py`) tourne TELLE QUELLE dans le navigateur (Pyodide 0.27.7,
@@ -1523,6 +1535,34 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   Pages > branche gh-pages, dossier /).
 - Tests (scratchpad de la session du 2026-10-28, `webtest/`) : serveur local + Edge (DevTools) et Firefox (BiDi).
 
+## GuildTool Sync (depuis le 2026-10-28, v2.34.0)
+- Pour jouer avec la version web SANS dossier du jeu (Chrome / Edge refusent C:\Program Files, Firefox n'a que la copie
+  importée). Petit exe sans fenêtre, icône près de l'horloge : `Bridge/sync.py` -> `GuildToolSync.exe` (release).
+- Fait tourner `app.py` sans interface (`SyncBridge`) : SavedVariables relues (3 s), direct (`live` 10 s, complet 30 s),
+  Sync au lancement puis toutes les `autoSyncMinutes` (60 min par défaut, 15 min minimum), Import.lua / images écrits,
+  inscriptions et droits demandés en jeu exécutés, addon mis à jour (`update_addon`), pas de présence « Online ».
+- Envoie les données du jeu (`Bridge/gamesync.py`) dans le stockage PERSONNEL du joueur (bucket privé `personal`,
+  dossier = son id Supabase, lu / écrit par lui seul : migration `20261028000000_personal.sql`) : `game/manifest.json`
+  (`files` {chemin: date ms}, `dirs`, `t`) + un `game/f/<sha1>.gz` par fichier (SavedVariables GuildTool /
+  RCLootCouncil / RaidPlanner de chaque compte, .toc de l'addon). Seuls les fichiers changés sont renvoyés ; dernier
+  envoi gardé dans `APPDATA\GuildTool\sync.json` (`sent`, et `autostart`).
+- Même dossier de données que l'exe (réglages, session Discord) : EN PAUSE tant que l'exe est ouvert (verrou
+  `Local\GuildToolApp`), repris à sa fermeture (relit tout). Une seule instance (`Local\GuildToolSync`).
+- Dossier du jeu : celui de l'exe, sinon trouvé seul (`find_wow` : Battle.net, Program Files, X:\World of Warcraft ;
+  version qui contient Guild Tool, `_forever_` d'abord), sinon menu « Dossier du jeu » (dialogue de Windows).
+- Menu (FR / EN selon Windows) : état, Ouvrir Guild Tool (site), Synchroniser, connexion Discord (navigateur, comme
+  l'exe), Guilde, Dossier du jeu, Lancer avec Windows (activé au 1er lancement, HKCU\...\Run, `--startup` = sans
+  bulle), Mettre à jour (`GuildToolSync.exe` des releases, même `self_update` que l'exe), Se déconnecter, Quitter.
+- Version web, mode « cloud » (3e choix de la fenêtre du dossier, choisi d'office si rien n'est choisi et que des
+  données existent) : `webrt.cloud_pull` -> `gamesync.pull` refait `/wow` (index `.gtsync.json`), relu toutes les 20 s
+  (`tick` du Worker) ; rien n'est recopié vers le jeu (GuildTool Sync s'en charge) et le site ne fait pas les
+  inscriptions / droits demandés en jeu (`_process_queue` / `_process_grants` inactifs en mode cloud).
+- Compiler : `python -m PyInstaller --noconfirm --onefile --windowed --name GuildToolSync --icon <Bridge>\icon.ico
+  --add-data "<Bridge>\web\img;web\img" --add-data "<Bridge>\cloud.json;." --add-data "<Bridge>\icon.ico;."
+  --hidden-import pystray._win32 --exclude-module numpy --exclude-module webview --distpath <GuildTool>\Cloud\public
+  --workpath %TEMP%pbuild_sync --specpath %TEMP%pbuild_sync <Bridge>\sync.py` (pystray installé par pip).
+  Release : joindre `GuildToolSync.exe` à côté de `GuildTool.exe` (lien du site : releases/latest/download).
+
 ## Git / GitHub
 - Dépôt privé https://github.com/gechar/GuildTool (branche `main`), dossier GuildTool seul ; auteur des commits
   « Badboi » avec l'adresse noreply GitHub (config locale du dépôt).
@@ -1550,6 +1590,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
 - Puis `python Bridge/package_addon.py` (zip) et `Cloud/public/version.json` (version + date) ; fonction Edge à
   redéployer seulement si `Cloud/supabase/functions/api/index.ts` a changé.
 - Version web : `python Bridge/build_web.py` (après le zip) puis publier `Cloud/web`.
+- GuildTool Sync : compiler aussi `GuildToolSync.exe` (commande dans « GuildTool Sync »), même version.
 
 ## Vérifier
 - Lua : `node upvalues.js fichier.lua` (luaparse) ; le jeu ne peut être testé que par l'utilisateur (nouveau fichier = redémarrer le jeu).

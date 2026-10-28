@@ -14,7 +14,7 @@ BRIDGE = os.path.dirname(os.path.abspath(__file__))
 ADDON = os.path.dirname(BRIDGE)
 OUT = os.path.join(ADDON, "Cloud", "web")
 ZIP = os.path.join(ADDON, "Cloud", "public", "GuildTool.zip")
-PY = ("app.py", "cloud.py", "remote.py", "luaio.py", "cloud.json")
+PY = ("app.py", "cloud.py", "remote.py", "luaio.py", "gamesync.py", "cloud.json")
 APP_VERSION = re.search(r'^APP_VERSION = "([^"]+)"', open(os.path.join(BRIDGE, "app.py"), encoding="utf-8").read(), re.M).group(1)
 
 
