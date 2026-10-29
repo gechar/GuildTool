@@ -1506,6 +1506,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   les petits rectangles arrondis aux coordonnées décimales (les dernières formes du fondu des images de raid,
   `_write_fade_masks`) ; Pillow 12 (exe) les accepte. Formes et rayon arrondis au pixel : testé sur 9000 formes au
   hasard (Pillow 10.2 et 12.3) et sur les fondus de la guilde.
+- 2026-10-29 : GuildTool Sync avec FENÊTRE (même style que l'exe), GuildToolSync.exe recompilé (20 Mo : pywebview),
+  site refait (gamesync). Exe principal inchangé. « Bucket not found » = migration `personal` pas encore exécutée.
+  - Fenêtre (`sync.html` à la racine de Bridge pour voir `web/style.css`, + `syncui/sync.css|js`) : compte Discord,
+    guilde (liste déroulante, TWO déjà choisi par `defaultGuild`), dossier du jeu (Parcourir… = dialogue Windows),
+    Push Sync / Get Sync, Lancer avec Windows. Fermer = cacher (icône près de l'horloge : ouvrir / site / quitter).
+  - SavedVariables surveillées (FindFirstChangeNotification sur chaque WTF/Account/*/SavedVariables) : 1,5 s après le
+    dernier avis, Push puis Get (au plus 1 Get/min). gamesync compare le CONTENU (sha1) : un /reload qui réécrit à
+    l'identique n'envoie rien ; manifest avec `h`, relu par la version web d'après le sha1.
+  - Testé : envoi (réécriture identique = 0 fichier, changement = 1 fichier), avis de Windows immédiat, fenêtre
+    (déconnecté, connecté simulé), exe compilé.
 
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
@@ -1542,7 +1552,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
 
 ## GuildTool Sync (depuis le 2026-10-28, v2.34.0)
 - Pour jouer avec la version web SANS dossier du jeu (Chrome / Edge refusent C:\Program Files, Firefox n'a que la copie
-  importée). Petit exe sans fenêtre, icône près de l'horloge : `Bridge/sync.py` -> `GuildToolSync.exe` (release).
+  importée). Petit exe avec fenêtre (style de l'exe, `sync.html` + `syncui/`) et icône près de l'horloge :
+  `Bridge/sync.py` -> `GuildToolSync.exe` (release). Push Sync = SavedVariables (si contenu changé) + mes changements
+  (`live`) ; Get Sync = `sync()` (events, guilde, Import.lua). Automatique à chaque enregistrement des SavedVariables.
 - Fait tourner `app.py` sans interface (`SyncBridge`) : SavedVariables relues (3 s), direct (`live` 10 s, complet 30 s),
   Sync au lancement puis toutes les `autoSyncMinutes` (60 min par défaut, 15 min minimum), Import.lua / images écrits,
   inscriptions et droits demandés en jeu exécutés, addon mis à jour (`update_addon`), pas de présence « Online ».
@@ -1563,8 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   (`tick` du Worker) ; rien n'est recopié vers le jeu (GuildTool Sync s'en charge) et le site ne fait pas les
   inscriptions / droits demandés en jeu (`_process_queue` / `_process_grants` inactifs en mode cloud).
 - Compiler : `python -m PyInstaller --noconfirm --onefile --windowed --name GuildToolSync --icon <Bridge>\icon.ico
-  --add-data "<Bridge>\web\img;web\img" --add-data "<Bridge>\cloud.json;." --add-data "<Bridge>\icon.ico;."
-  --hidden-import pystray._win32 --exclude-module numpy --exclude-module webview --distpath <GuildTool>\Cloud\public
+  --add-data "<Bridge>\web;web" --add-data "<Bridge>\syncui;syncui" --add-data "<Bridge>\sync.html;."
+  --add-data "<Bridge>\cloud.json;." --add-data "<Bridge>\icon.ico;."
+  --hidden-import pystray._win32 --exclude-module numpy --distpath <GuildTool>\Cloud\public
   --workpath %TEMP%pbuild_sync --specpath %TEMP%pbuild_sync <Bridge>\sync.py` (pystray installé par pip).
   Release : joindre `GuildToolSync.exe` à côté de `GuildTool.exe` (lien du site : releases/latest/download).
 

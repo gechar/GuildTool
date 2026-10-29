@@ -1,12 +1,15 @@
-"""GuildTool Sync : petit exe sans fenêtre (icône près de l'horloge) pour jouer avec la version web sans dossier du jeu.
+"""GuildTool Sync : petit compagnon (fenêtre + icône près de l'horloge) pour jouer avec la version web sans dossier du jeu.
 
-- fait tourner l'appli de l'exe (app.py) sans son interface : SavedVariables relues quand le jeu les réécrit, synchro de
-  la guilde en direct, Sync régulier (events Raid-Helper), Import.lua et images écrits dans l'addon, addon mis à jour
-- envoie les données du jeu dans le stockage personnel du joueur sur le serveur (gamesync.py) : la version web les relit
-  à la place d'un dossier du jeu (dossier dans C:\\Program Files compris)
+- fait tourner l'appli de l'exe (app.py) sans son interface : synchro de la guilde en direct, Import.lua et images écrits
+  dans l'addon, inscriptions / droits demandés en jeu exécutés, addon mis à jour
+- SavedVariables SURVEILLÉES (avis de Windows sur leurs dossiers) : dès que le jeu les enregistre (/reload,
+  déconnexion), relues, envoyées au serveur si leur contenu a changé (Push), puis données de l'addon mises à jour (Get)
+- données du jeu dans le stockage personnel du joueur sur le serveur (gamesync.py) : la version web les relit à la
+  place d'un dossier du jeu (dossier dans C:\\Program Files compris)
+- fenêtre (syncui/, même style que l'exe) : compte Discord, guilde, dossier du jeu, Push Sync / Get Sync, lancement
+  avec Windows ; la fermer la cache (l'icône reste près de l'horloge)
 - même dossier de données que l'exe (APPDATA\\GuildTool : réglages, session Discord) ; en pause tant que l'exe est ouvert
-  (il fait déjà tout ça), repris à sa fermeture
-- se lance avec Windows (désactivable dans le menu), se met à jour seul (GuildToolSync.exe des releases)
+  (il fait déjà tout ça), repris à sa fermeture ; se met à jour seul (GuildToolSync.exe des releases)
 """
 import ctypes
 import ctypes.wintypes as wt
@@ -15,110 +18,47 @@ import sys
 import threading
 import time
 import traceback
-import types
 import webbrowser
 import winreg
+
+import pystray
+import webview
+from PIL import Image
+
+import app
+import gamesync
 
 WEB_URL = "https://gechar.github.io/GuildTool-releases/app-6b0251dfd276/"
 EXE_NAME = "GuildToolSync.exe"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-k32, shell32, ole32 = ctypes.windll.kernel32, ctypes.windll.shell32, ctypes.windll.ole32
+STATE_PATH = os.path.join(app.APP_DIR, "sync.json")
+GET_GAP = 60                 # Get Sync automatique (SavedVariables enregistrées) : au plus une fois par minute
+k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 FR = (k32.GetUserDefaultUILanguage() & 0x3FF) == 0x0C
 TEXT = {
-    "Open Guild Tool": "Ouvrir Guild Tool",
-    "Sync now": "Synchroniser maintenant",
-    "Log in with Discord": "Se connecter avec Discord",
-    "Log out": "Se déconnecter",
-    "Guild": "Guilde",
-    "Game folder: {0}": "Dossier du jeu : {0}",
-    "Game folder not found: choose it": "Dossier du jeu introuvable : le choisir",
-    "Start with Windows": "Lancer avec Windows",
-    "Update to {0}": "Mettre à jour en {0}",
+    "Open Guild Tool Sync": "Ouvrir Guild Tool Sync",
+    "Open Guild Tool (web)": "Ouvrir Guild Tool (web)",
     "Quit": "Quitter",
     "Paused: the Guild Tool app is open": "En pause : l'appli Guild Tool est ouverte",
     "Not logged in": "Pas connecté",
-    "Logged in, no guild chosen": "Connecté, aucune guilde choisie",
+    "Choose your guild": "Choisis ta guilde",
+    "Game folder not found": "Dossier du jeu introuvable",
     "Starting…": "Démarrage…",
-    "Syncing…": "Synchronisation…",
-    "synced {0}": "synchro {0}",
-    "game data sent {0}": "données du jeu envoyées {0}",
+    "Sending…": "Envoi…",
+    "Getting the guild data…": "Réception des données de la guilde…",
+    "Waiting for Discord in your browser…": "En attente de Discord dans ton navigateur…",
+    "Up to date": "À jour",
     "Error: {0}": "Erreur : {0}",
-    "Choose your World of Warcraft version folder (for example _forever_)":
-        "Choisis le dossier de ta version de World of Warcraft (par exemple _forever_)",
-    "Guild Tool Sync is running next to the clock: right-click its icon to log in with Discord.":
-        "Guild Tool Sync tourne près de l'horloge : clic droit sur son icône pour te connecter avec Discord.",
-    "Guild Tool Sync is running next to the clock.": "Guild Tool Sync tourne près de l'horloge.",
-    "Logged in with Discord.": "Connecté avec Discord.",
+    "Guild Tool Sync keeps running next to the clock.": "Guild Tool Sync continue de tourner près de l'horloge.",
     "Addon updated to {0}: /reload in game.": "Addon mis à jour en {0} : /reload en jeu.",
-    "Guild Tool Sync {0} is available: right-click the icon to update.":
-        "Guild Tool Sync {0} est disponible : clic droit sur l'icône pour mettre à jour.",
+    "Guild Tool Sync {0} is available: open the window to update.":
+        "Guild Tool Sync {0} est disponible : ouvre la fenêtre pour mettre à jour.",
 }
+TRAY = None
 
 
 def T(s, *a):
     return (TEXT.get(s, s) if FR else s).format(*a)
-
-
-# ---------------------------------------------------------------- choix d'un dossier (dialogue de Windows)
-class _BrowseInfo(ctypes.Structure):
-    _fields_ = [("hwndOwner", wt.HWND), ("pidlRoot", ctypes.c_void_p), ("pszDisplayName", wt.LPWSTR),
-                ("lpszTitle", wt.LPCWSTR), ("ulFlags", wt.UINT), ("lpfn", ctypes.c_void_p), ("lParam", wt.LPARAM),
-                ("iImage", ctypes.c_int)]
-
-
-shell32.SHBrowseForFolderW.restype = ctypes.c_void_p
-shell32.SHBrowseForFolderW.argtypes = [ctypes.POINTER(_BrowseInfo)]
-shell32.SHGetPathFromIDListW.argtypes = [ctypes.c_void_p, wt.LPWSTR]
-ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
-
-
-def pick_folder():
-    ole32.CoInitializeEx(None, 2)            # COINIT_APARTMENTTHREADED : le dialogue en a besoin
-    name = ctypes.create_unicode_buffer(260)
-    bi = _BrowseInfo(None, None, name, T("Choose your World of Warcraft version folder (for example _forever_)"),
-                     0x0001 | 0x0040, None, 0, 0)          # BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE
-    pidl = shell32.SHBrowseForFolderW(ctypes.byref(bi))
-    if not pidl:
-        return None
-    path = ctypes.create_unicode_buffer(1024)
-    ok = shell32.SHGetPathFromIDListW(pidl, path)
-    ole32.CoTaskMemFree(pidl)
-    return path.value if ok else None
-
-
-# ---------------------------------------------------------------- module « webview » factice (pas de fenêtre)
-class _Dialog:
-    OPEN, FOLDER, SAVE = 10, 20, 30
-
-
-class _Window:
-    def create_file_dialog(self, kind, *a, **k):
-        p = pick_folder() if kind == _Dialog.FOLDER else None
-        return [p] if p else None
-
-    def destroy(self):                       # fin de self_update : on quitte, le script remplace l'exe
-        if TRAY:
-            TRAY.quit()
-
-    def __getattr__(self, name):
-        return lambda *a, **k: None
-
-
-_webview = types.ModuleType("webview")
-_webview.FileDialog = _Dialog
-_webview.OPEN_DIALOG, _webview.FOLDER_DIALOG, _webview.SAVE_DIALOG = _Dialog.OPEN, _Dialog.FOLDER, _Dialog.SAVE
-_webview.windows = [_Window()]
-_webview.settings = {}
-sys.modules["webview"] = _webview
-
-import pystray            # noqa: E402
-from PIL import Image     # noqa: E402
-
-import app                # noqa: E402
-import gamesync           # noqa: E402
-
-STATE_PATH = os.path.join(app.APP_DIR, "sync.json")
-TRAY = None
 
 
 def find_wow():
@@ -174,6 +114,11 @@ class SyncBridge(app.Bridge):
             return {"version": latest["version"], "url": cl.releases_url(EXE_NAME)}
         return None
 
+    def self_update(self):
+        if TRAY:
+            TRAY.quitting = True           # la fenêtre fermée par la mise à jour ne doit pas seulement se cacher
+        return super().self_update()
+
 
 def app_open():
     """L'exe Guild Tool est ouvert (il garde ce verrou tant qu'il tourne)."""
@@ -186,7 +131,6 @@ def app_open():
 
 def autostart(on=None):
     """Lancement avec Windows : état actuel, ou activé / retiré."""
-    cmd = '"%s" --startup' % sys.executable
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
         if on is None:
             try:
@@ -194,7 +138,7 @@ def autostart(on=None):
             except OSError:
                 return False
         if on:
-            winreg.SetValueEx(k, "GuildToolSync", 0, winreg.REG_SZ, cmd)
+            winreg.SetValueEx(k, "GuildToolSync", 0, winreg.REG_SZ, '"%s" --startup' % sys.executable)
         else:
             try:
                 winreg.DeleteValue(k, "GuildToolSync")
@@ -203,90 +147,120 @@ def autostart(on=None):
         return on
 
 
-def hhmm(t):
-    return time.strftime("%H:%M", time.localtime(t)) if t else ""
+# ---------------------------------------------------------------- surveillance des SavedVariables
+k32.FindFirstChangeNotificationW.restype = wt.HANDLE
+k32.FindFirstChangeNotificationW.argtypes = [wt.LPCWSTR, wt.BOOL, wt.DWORD]
+k32.FindNextChangeNotification.argtypes = [wt.HANDLE]
+k32.FindCloseChangeNotification.argtypes = [wt.HANDLE]
+k32.WaitForMultipleObjects.argtypes = [wt.DWORD, ctypes.POINTER(wt.HANDLE), wt.BOOL, wt.DWORD]
+INVALID_HANDLE = wt.HANDLE(-1).value
 
 
-class Tray:
+class Watcher(threading.Thread):
+    """Avis de Windows sur les dossiers SavedVariables de chaque compte (fichier écrit ou renommé) -> on_change().
+    Liste des dossiers relue toutes les 30 s (dossier du jeu changé, nouveau compte)."""
+
+    def __init__(self, dirs, on_change, stop):
+        super().__init__(daemon=True)
+        self.dirs, self.on_change, self.stop = dirs, on_change, stop
+
+    def run(self):
+        while not self.stop.is_set():
+            handles = []
+            for d in self.dirs():
+                h = k32.FindFirstChangeNotificationW(d, False, 0x01 | 0x10)   # FILE_NAME | LAST_WRITE
+                if h and h != INVALID_HANDLE:
+                    handles.append(h)
+            if not handles:
+                self.stop.wait(5)
+                continue
+            arr = (wt.HANDLE * len(handles))(*handles)
+            end = time.time() + 30
+            try:
+                while time.time() < end and not self.stop.is_set():
+                    r = k32.WaitForMultipleObjects(len(handles), arr, False, 1000)
+                    if 0 <= r < len(handles):
+                        k32.FindNextChangeNotification(handles[r])
+                        self.on_change()
+            finally:
+                for h in handles:
+                    k32.FindCloseChangeNotification(h)
+
+
+# ---------------------------------------------------------------- le compagnon
+class Sync:
     def __init__(self):
-        self.state = app._load(STATE_PATH, {"sent": {}, "autostart": None})
+        self.state = app._load(STATE_PATH, {"sent": {}, "autostart": None, "lastPush": 0, "lastPushFiles": None, "lastGet": 0})
         self.bridge = None
+        self.window = None
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.wake = threading.Event()
+        self.quitting = False
         self.paused = False
         self.busy = ""
         self.error = ""
-        self.last_sync = 0
         self.update = None
         self.told_update = None
-        self.next = {"sync": 0, "live": 0, "full": 0, "push": 0, "update": 0}
+        self.sv_changed = 0          # dernier avis de Windows (attendre que le jeu ait fini d'écrire)
+        self.want = set()            # boutons Push / Get demandés depuis la fenêtre
+        self.next = {"get": 0, "live": 0, "full": 0, "push": 0, "update": 0}
         image = Image.open(os.path.join(app.BASE_DIR, "icon.ico"))
-        self.icon = pystray.Icon("GuildToolSync", image, "Guild Tool Sync", self.menu())
+        I = pystray.MenuItem
+        self.icon = pystray.Icon("GuildToolSync", image, "Guild Tool Sync", pystray.Menu(
+            I(T("Open Guild Tool Sync"), self.show, default=True),
+            I(T("Open Guild Tool (web)"), lambda: webbrowser.open(WEB_URL)),
+            pystray.Menu.SEPARATOR,
+            I(T("Quit"), self.quit)))
 
-    # ------------------------------------------------------------ menu
-    def menu(self):
-        I, M = pystray.MenuItem, pystray.Menu
-        b = lambda: self.bridge
-        cl = lambda: self.bridge._cloud if self.bridge else None
-        logged = lambda i: bool(cl() and cl().logged)
-        guilds = lambda: (cl().session.get("guilds") or []) if cl() else []
-        return M(
-            I(lambda i: "Guild Tool Sync %s" % app.APP_VERSION, None, enabled=False),
-            I(lambda i: self.status(), None, enabled=False),
-            M.SEPARATOR,
-            I(T("Open Guild Tool"), lambda: webbrowser.open(WEB_URL), default=True),
-            I(T("Sync now"), self.sync_now, enabled=lambda i: logged(i) and not self.busy),
-            M.SEPARATOR,
-            I(T("Log in with Discord"), self.login, visible=lambda i: bool(b()) and not logged(i),
-              enabled=lambda i: not self.busy),
-            I(T("Guild"), M(lambda: [I(g.get("name") or g["id"], self.guild_choice(g["id"]),
-                                         checked=lambda i, gid=g["id"]: cl() and cl().guild_id == gid, radio=True)
-                                       for g in guilds()]),
-              visible=lambda i: logged(i) and bool(guilds())),
-            I(lambda i: self.folder_text(), self.choose_folder, enabled=lambda i: bool(b())),
-            I(T("Start with Windows"), self.toggle_autostart, checked=lambda i: autostart(),
-              visible=lambda i: getattr(sys, "frozen", False)),
-            I(lambda i: T("Update to {0}", (self.update or {}).get("version", "")), self.do_update,
-              visible=lambda i: bool(self.update and b())),
-            M.SEPARATOR,
-            I(T("Log out"), self.logout, visible=logged),
-            I(T("Quit"), self.quit),
-        )
+    # ------------------------------------------------------------ état
+    def save(self):
+        app._save(STATE_PATH, self.state)
 
     def status(self):
+        """(texte, niveau) : niveau "" = tout va bien, "warn", "err"."""
         if self.paused:
-            return T("Paused: the Guild Tool app is open")
-        if not self.bridge:
-            return T("Starting…")
-        if self.busy:
-            return self.busy
-        if self.error:
-            return T("Error: {0}", self.error)[:120]
-        cl = self.bridge._cloud
-        if not cl.logged:
-            return T("Not logged in")
-        if not cl.guild_id:
-            return T("Logged in, no guild chosen")
-        g = (cl.session.get("guild") or {}).get("name") or ""
-        parts = [g] if g else []
-        if self.last_sync:
-            parts.append(T("synced {0}", hhmm(self.last_sync)))
-        if self.state["sent"].get("t") and self.state["sent"].get("uid") == cl.user_id:
-            parts.append(T("game data sent {0}", hhmm(self.state["sent"]["t"])))
-        return " · ".join(parts)
-
-    def folder_text(self):
+            return T("Paused: the Guild Tool app is open"), "warn"
         b = self.bridge
-        p = (b._config.get("wowPath") or "") if b else ""
-        if b and b._is_wow_dir(p):
-            return T("Game folder: {0}", os.path.basename(p.rstrip("\\/")) or p)
-        return T("Game folder not found: choose it")
+        if not b:
+            return T("Starting…"), "warn"
+        if self.busy:
+            return {"push": T("Sending…"), "get": T("Getting the guild data…"),
+                    "login": T("Waiting for Discord in your browser…")}.get(self.busy, "…"), ""
+        if self.error:
+            return T("Error: {0}", self.error), "err"
+        cl = b._cloud
+        if not cl.logged:
+            return T("Not logged in"), "warn"
+        if not cl.guild_id:
+            return T("Choose your guild"), "warn"
+        if not b._is_wow_dir(b._config.get("wowPath") or ""):
+            return T("Game folder not found"), "warn"
+        g = (cl.session.get("guild") or {}).get("name") or ""
+        return (g + " · " if g else "") + T("Up to date"), ""
+
+    def ui_state(self):
+        b = self.bridge
+        cl = b._cloud if b else None
+        text, level = self.status()
+        wow = (b._config.get("wowPath") or "") if b else ""
+        return {
+            "lang": "fr" if FR else "en", "version": app.APP_VERSION, "frozen": bool(getattr(sys, "frozen", False)),
+            "status": text, "error": level == "err", "warn": level == "warn",
+            "user": (cl.session.get("user") if cl and cl.logged else None),
+            "guilds": [{"id": g["id"], "name": g.get("name")} for g in ((cl.session.get("guilds") or []) if cl and cl.logged else [])],
+            "guild": cl.guild_id if cl and cl.logged else None,
+            "apiKey": bool(b and b._config.get("apiKey")),
+            "wowPath": wow, "wowOk": bool(b and b._is_wow_dir(wow)),
+            "busy": self.busy or ("paused" if not b else ""),
+            "lastPush": self.state.get("lastPush"), "lastPushFiles": self.state.get("lastPushFiles"),
+            "lastGet": self.state.get("lastGet"),
+            "autostart": autostart(), "update": (self.update or {}).get("version"),
+        }
 
     def refresh(self):
         try:
-            self.icon.title = ("Guild Tool Sync · " + self.status())[:127]
-            self.icon.update_menu()
+            self.icon.title = ("Guild Tool Sync · " + self.status()[0])[:127]
         except Exception:
             pass
 
@@ -296,8 +270,39 @@ class Tray:
         except Exception:
             pass
 
-    # ------------------------------------------------------------ actions du menu
+    # ------------------------------------------------------------ fenêtre et icône
+    def show(self):
+        if self.window:
+            self.window.show()
+            self.window.restore()
+
+    def on_closing(self):
+        if self.quitting or not self.window:
+            return True
+        self.window.hide()
+        if not self.state.get("toldTray"):
+            self.state["toldTray"] = True
+            self.save()
+            self.notify(T("Guild Tool Sync keeps running next to the clock."))
+        return False
+
+    def quit(self):
+        self.quitting = True
+        self.stop.set()
+        self.wake.set()
+        try:
+            self.icon.stop()
+        except Exception:
+            pass
+        w, self.window = self.window, None
+        if w:
+            try:
+                w.destroy()
+            except Exception:
+                pass
+
     def in_thread(self, label, fn):
+        """Action de la fenêtre (connexion, guilde, dossier) : faite entre deux passages du travail de fond."""
         def go():
             with self.lock:
                 if not self.bridge:
@@ -306,6 +311,7 @@ class Tray:
                 self.refresh()
                 try:
                     fn(self.bridge)
+                    self.error = ""
                 except Exception as e:
                     traceback.print_exc()
                     self.error = str(e)
@@ -315,65 +321,42 @@ class Tray:
             self.wake.set()
         threading.Thread(target=go, daemon=True).start()
 
-    def sync_now(self):
-        self.next["sync"] = 0
-        self.wake.set()
+    # ------------------------------------------------------------ Push / Get
+    def push(self, b, force=False):
+        """Push : SavedVariables relues, envoyées si leur contenu a changé ; mes changements envoyés à la guilde."""
+        cl = b._cloud
+        if not cl.logged:
+            return
+        b.poll()
+        if b._is_wow_dir(b._config.get("wowPath") or ""):
+            sent, n = gamesync.push(cl, b._config["wowPath"], self.state["sent"], force)
+            if sent:
+                self.state["sent"] = sent
+            self.state["lastPush"], self.state["lastPushFiles"] = int(time.time()), n
+            self.save()
+        if cl.guild_id:
+            b.live(True)
 
-    def login(self):
-        def go(b):
-            r = b.cloud_login()
-            if not r.get("ok"):
-                raise RuntimeError(r.get("error"))
-            self.error = ""
-            self.next["sync"] = 0
-            self.notify(T("Logged in with Discord."))
-        self.in_thread(T("Log in with Discord") + "…", go)
+    def get(self, b):
+        """Get : events et données de la guilde reçus, écrits pour l'addon (Import.lua, images)."""
+        r = b.sync()
+        if not r.get("ok"):
+            raise RuntimeError(r.get("error") or "Sync failed")
+        self.state["lastGet"] = int(time.time())
+        self.save()
 
-    def guild_choice(self, gid):
-        def choose():
-            def go(b):
-                r = b.cloud_guild(gid)
-                if not r.get("ok"):
-                    raise RuntimeError(r.get("error"))
-                self.next["sync"] = 0
-            self.in_thread(T("Syncing…"), go)
-        return choose
-
-    def logout(self):
-        def go(b):
-            b.cloud_logout()
-            self.state["sent"] = {}
-            app._save(STATE_PATH, self.state)
-        self.in_thread("…", go)
-
-    def choose_folder(self):
-        def go(b):
-            r = b.pick_wow_folder()
-            if not r.get("ok"):
-                raise RuntimeError(r.get("error"))
-            if r.get("path"):
-                self.error = ""
-                self.addon_update(b)
-                self.next["sync"] = self.next["push"] = 0
-        self.in_thread("…", go)
-
-    def toggle_autostart(self):
-        self.state["autostart"] = autostart(not autostart())
-        app._save(STATE_PATH, self.state)
+    def run_busy(self, label, fn, *a):
+        self.busy = label
         self.refresh()
-
-    def do_update(self):
-        def go(b):
-            b.check_update = lambda: self.update
-            r = b.self_update()
-            if r.get("error"):
-                raise RuntimeError(r["error"])
-        self.in_thread("…", go)
-
-    def quit(self):
-        self.stop.set()
-        self.wake.set()
-        self.icon.stop()
+        try:
+            fn(*a)
+            self.error = ""
+        except Exception as e:
+            traceback.print_exc()
+            self.error = str(e)
+        finally:
+            self.busy = ""
+            self.refresh()
 
     # ------------------------------------------------------------ travail de fond
     def addon_update(self, b):
@@ -381,14 +364,16 @@ class Tray:
         if r.get("updated"):
             self.notify(T("Addon updated to {0}: /reload in game.", r["updated"]))
 
-    def start_bridge(self):
-        b = SyncBridge()
-        self.bridge, self.paused, self.error = b, False, ""
-        self.next = {k: 0 for k in self.next}
-        try:
-            self.addon_update(b)
-        except Exception:
-            traceback.print_exc()
+    def sv_dirs(self):
+        b = self.bridge
+        if not b:
+            return []
+        root = os.path.join(b._config.get("wowPath") or "", "WTF", "Account")
+        return [p for p in (os.path.join(root, a, "SavedVariables") for a in gamesync._listdir(root)) if os.path.isdir(p)]
+
+    def on_sv_change(self):
+        self.sv_changed = time.time()
+        self.wake.set()
 
     def step(self):
         if app_open():
@@ -397,53 +382,56 @@ class Tray:
                 self.refresh()
             return
         if not self.bridge:
-            self.start_bridge()
-            self.refresh()
-        b, now = self.bridge, time.time()
-        cl, nx = b._cloud, self.next
-        in_guild = cl.logged and cl.guild_id
-        b.poll()
-        if now >= nx["sync"] and (in_guild or b._config.get("apiKey")):
-            self.busy = T("Syncing…")
-            self.refresh()
+            self.bridge, self.paused, self.error = SyncBridge(), False, ""
+            self.next = {k: 0 for k in self.next}
+            self.next["get"] = time.time() if time.time() - (self.state.get("lastGet") or 0) > 600 else time.time() + 3600
             try:
-                r = b.sync()
-            finally:
-                self.busy = ""
-            self.error = "" if r.get("ok") else str(r.get("error") or "")
-            self.last_sync = time.time()
-            nx["sync"] = now + max(15, int(b._config.get("autoSyncMinutes") or 0) or 60) * 60
-            nx["live"] = nx["full"] = now + 15
+                self.addon_update(self.bridge)
+            except Exception:
+                traceback.print_exc()
+            self.refresh()
+        b, now, nx = self.bridge, time.time(), self.next
+        cl = b._cloud
+        in_guild = cl.logged and cl.guild_id
+        can_get = in_guild or b._config.get("apiKey")
+        # SavedVariables enregistrées par le jeu (1,5 s sans nouvel avis : écriture finie) ou bouton Push
+        saved = self.sv_changed and now - self.sv_changed >= 1.5
+        if saved or "push" in self.want or now >= nx["push"]:
+            manual = "push" in self.want
+            self.want.discard("push")
+            if saved:
+                self.sv_changed = 0
+            before = self.state["sent"].get("t")
+            self.run_busy("push" if manual or saved else "", self.push, b)
+            nx["push"] = now + 60                        # filet si un avis de Windows manque
+            if saved and can_get:
+                nx["get"] = min(nx["get"], max(now, (self.state.get("lastGet") or 0) + GET_GAP))
+            elif before != self.state["sent"].get("t") and can_get:
+                nx["get"] = min(nx["get"], max(now, (self.state.get("lastGet") or 0) + GET_GAP))
+        if can_get and ("get" in self.want or now >= nx["get"]):
+            self.want.discard("get")
+            self.run_busy("get", self.get, b)
+            nx["get"] = time.time() + max(15, int(b._config.get("autoSyncMinutes") or 0) or 60) * 60
+            nx["live"] = nx["full"] = time.time() + 15
         elif in_guild and now >= nx["live"]:
             full = now >= nx["full"]
             b.live(full)
             nx["live"] = now + 10
             if full:
                 nx["full"] = now + 30
-        if cl.logged and now >= nx["push"] and b._is_wow_dir(b._config.get("wowPath") or ""):
-            try:
-                sent = gamesync.push(cl, b._config["wowPath"], self.state["sent"])
-                if sent:
-                    self.state["sent"] = sent
-                    app._save(STATE_PATH, self.state)
-                nx["push"] = now + 3
-            except Exception as e:
-                self.error = str(e)
-                nx["push"] = now + 60
         if now >= nx["update"]:
             nx["update"] = now + 6 * 3600
             self.update = b.check_update() if getattr(sys, "frozen", False) else None
             if self.update and self.told_update != self.update["version"]:
                 self.told_update = self.update["version"]
-                self.notify(T("Guild Tool Sync {0} is available: right-click the icon to update.", self.update["version"]))
+                self.notify(T("Guild Tool Sync {0} is available: open the window to update.", self.update["version"]))
         self.refresh()
 
-    def run(self, icon):
-        icon.visible = True
+    def loop(self):
         if self.state.get("autostart") is None and getattr(sys, "frozen", False):
             self.state["autostart"] = autostart(True)
-            app._save(STATE_PATH, self.state)
-        first = True
+            self.save()
+        Watcher(self.sv_dirs, self.on_sv_change, self.stop).start()
         while not self.stop.is_set():
             with self.lock:
                 try:
@@ -452,25 +440,100 @@ class Tray:
                     traceback.print_exc()
                     self.error = str(e)
                     self.refresh()
-            if first:
-                first = False
-                if "--startup" not in sys.argv:
-                    logged = self.bridge and self.bridge._cloud.logged
-                    self.notify(T("Guild Tool Sync is running next to the clock.") if logged else
-                                T("Guild Tool Sync is running next to the clock: right-click its icon to log in with Discord."))
-            self.wake.wait(3)
+            self.wake.wait(3 if not self.sv_changed else 0.5)
             self.wake.clear()
+
+
+class Api:
+    """Appelé par la fenêtre (window.pywebview.api.*)."""
+
+    def __init__(self, s):
+        self._s = s
+
+    def state(self):
+        return self._s.ui_state()
+
+    def login(self):
+        def go(b):
+            r = b.cloud_login()
+            if not r.get("ok"):
+                raise RuntimeError(r.get("error"))
+            self._s.next["get"] = 0
+        self._s.in_thread("login", go)
+
+    def logout(self):
+        def go(b):
+            b.cloud_logout()
+            self._s.state["sent"] = {}
+            self._s.save()
+        self._s.in_thread("logout", go)
+
+    def set_guild(self, gid):
+        def go(b):
+            r = b.cloud_guild(str(gid))
+            if not r.get("ok"):
+                raise RuntimeError(r.get("error"))
+            self._s.state["lastGet"] = int(time.time())
+            self._s.save()
+        self._s.in_thread("get", go)
+
+    def pick_folder(self):
+        def go(b):
+            r = b.pick_wow_folder()
+            if not r.get("ok"):
+                raise RuntimeError(r.get("error"))
+            if r.get("path"):
+                self._s.addon_update(b)
+                self._s.want.update(("push", "get"))
+        self._s.in_thread("folder", go)
+
+    def push(self):
+        self._s.want.add("push")
+        self._s.wake.set()
+
+    def get(self):
+        self._s.want.add("get")
+        self._s.wake.set()
+
+    def set_autostart(self, on):
+        self._s.state["autostart"] = autostart(bool(on))
+        self._s.save()
+
+    def open_web(self):
+        webbrowser.open(WEB_URL)
+
+    def update(self):
+        def go(b):
+            b.check_update = lambda: self._s.update
+            r = b.self_update()
+            if r.get("error"):
+                raise RuntimeError(r["error"])
+        self._s.in_thread("update", go)
+
+    def minimize(self):
+        if self._s.window:
+            self._s.window.minimize()
+
+    def hide(self):
+        self._s.on_closing()
 
 
 def main():
     global TRAY
-    # une seule fois par session Windows
-    k32w = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32w.CreateMutexW(None, False, "Local\\GuildToolSync")
+    # une seule fois par session Windows : relancé alors qu'il tourne déjà -> rien (sa fenêtre reste où elle est)
+    k32.CreateMutexW(None, False, "Local\\GuildToolSync")
     if ctypes.get_last_error() == 183:       # ERROR_ALREADY_EXISTS
         return
-    TRAY = Tray()
-    TRAY.icon.run(setup=TRAY.run)
+    TRAY = s = Sync()
+    webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
+    s.window = webview.create_window("Guild Tool Sync", os.path.join(app.BASE_DIR, "sync.html"), js_api=Api(s),
+                                     width=460, height=640, resizable=False, frameless=True, easy_drag=False,
+                                     background_color="#1e1f24", hidden="--startup" in sys.argv)
+    s.window.events.closing += s.on_closing
+    threading.Thread(target=s.icon.run, kwargs={"setup": lambda icon: setattr(icon, "visible", True)}, daemon=True).start()
+    threading.Thread(target=s.loop, daemon=True).start()
+    webview.start(debug="--debug" in sys.argv, private_mode=False, storage_path=os.path.join(app.APP_DIR, "syncview"))
+    s.quit()
 
 
 if __name__ == "__main__":

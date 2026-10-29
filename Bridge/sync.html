@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guild Tool Sync</title>
+<link rel="stylesheet" href="web/style.css">
+<link rel="stylesheet" href="syncui/sync.css">
+</head>
+<body>
+<div id="app">
+  <header class="top pywebview-drag-region">
+    <span class="title pywebview-drag-region">Guild Tool Sync</span>
+    <div class="status pywebview-drag-region"><span class="st-line" id="status"><i></i><span class="ls"></span></span></div>
+    <div class="winctl">
+      <button id="wMin" data-tip="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6.5h8v1H2z"/></svg></button>
+      <button id="wClose" class="close" data-tip="Close (keeps running next to the clock)"><svg viewBox="0 0 12 12"><path d="M2.7 2 6 5.3 9.3 2l.7.7L6.7 6 10 9.3l-.7.7L6 6.7 2.7 10 2 9.3 5.3 6 2 2.7z"/></svg></button>
+    </div>
+  </header>
+  <main class="sy">
+    <section>
+      <h3 data-t="Discord account"></h3>
+      <div class="row" id="userRow">
+        <img id="avatar" alt="" hidden><span id="userName" class="grow"></span>
+        <button class="btn pri small" id="login" data-t="Log in with Discord"></button>
+        <button class="btn small" id="logout" data-t="Log out"></button>
+      </div>
+    </section>
+    <section id="guildSec">
+      <h3 data-t="Guild"></h3>
+      <select id="guild"></select>
+    </section>
+    <section>
+      <h3 data-t="Game folder"></h3>
+      <div class="row">
+        <span id="folder" class="grow path"></span>
+        <button class="btn small" id="browse" data-t="Browse…"></button>
+      </div>
+      <p class="help" id="folderHelp" data-t="Your game version folder, the one that contains WTF and Interface (for example _forever_)."></p>
+    </section>
+    <section>
+      <h3 data-t="Synchronize"></h3>
+      <div class="syncbtns">
+        <div><button class="btn pri big" id="push"><span class="spin"></span><span data-t="Push Sync"></span></button>
+          <p class="help" data-t="Sends your game data (SavedVariables) and your changes to the guild server."></p>
+          <p class="when" id="pushWhen"></p></div>
+        <div><button class="btn pri big" id="get"><span class="spin"></span><span data-t="Get Sync"></span></button>
+          <p class="help" data-t="Gets the guild data (events, comps, assigns…) and writes it for the addon: /reload in game."></p>
+          <p class="when" id="getWhen"></p></div>
+      </div>
+      <p class="help" data-t="Automatic: as soon as the game saves its SavedVariables (/reload, logout), what changed is sent, then the addon data is updated. Guild changes arrive live."></p>
+    </section>
+    <section>
+      <label class="chk"><input type="checkbox" id="autostart"><span data-t="Start with Windows"></span></label>
+    </section>
+  </main>
+  <footer class="syfoot">
+    <span id="version"></span>
+    <button class="btn small pri" id="update" hidden></button>
+    <button class="btn small" id="openWeb" data-t="Open Guild Tool (web)"></button>
+  </footer>
+</div>
+<script src="syncui/sync.js"></script>
+</body>
+</html>
