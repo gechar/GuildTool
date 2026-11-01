@@ -1567,6 +1567,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-02 : VERSION WEB, RAPPEL DES DONNÉES DU JEU (webapp/shim.js seulement, exe inchangé).
+  - `staleGate()` : dossier lié sans accès, ou copie importée relue il y a plus de 24 h (`files.t`) -> fenêtre « Game
+    data out of date » avec un gros bouton Update (une fois par visite, « Later » ; vérifié 1,5 s après le démarrage
+    puis chaque minute, seulement quand aucune autre fenêtre `.gate` n'est ouverte). Pas pour GuildTool Sync.
+  - Update : lié = `requestPermission` sur le même dossier (rien à choisir) ; importé = fenêtre de choix du dossier
+    ouverte directement (le navigateur ne donne jamais le chemin complet, seulement le nom : relecture sans demander
+    impossible). « Change Path » (surligné au survol) : nom du dernier dossier + bouton Browse… (autre dossier, même mode).
 - 2026-11-01 : CALENDRIER SANS DÉFILEMENT HORIZONTAL, LARGEUR LIMITÉE. Exe + Sync recompilés (pas de fonction Edge).
   - La marge de -1 px des cases dépassait d'1 px à droite (barre horizontale, Maj + molette) : dernière case de chaque
     semaine sans marge + `overflow-x: hidden` sur `.calweeks`.
