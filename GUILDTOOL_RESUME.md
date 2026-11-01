@@ -1567,6 +1567,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-01 : CALENDRIER SANS DÉFILEMENT HORIZONTAL, LARGEUR LIMITÉE. Exe + Sync recompilés (pas de fonction Edge).
+  - La marge de -1 px des cases dépassait d'1 px à droite (barre horizontale, Maj + molette) : dernière case de chaque
+    semaine sans marge + `overflow-x: hidden` sur `.calweeks`.
+  - `calFit()` (rendu + redimensionnement) : hauteur des semaines (5 visibles) et `max-width` du calendrier pour des
+    cases de `CAL_RATIO` = 1,6 de large pour 1 de haut au plus, calendrier centré ; garde la même semaine en haut quand
+    la hauteur change.
 - 2026-11-01 : SÉLECTEURS DE PHASE, LOGS, ICÔNES D'OBJETS. Exe + Sync recompilés (pas de fonction Edge à redéployer).
   - Cases de phase : texte dans un `<span>` rogné à la hauteur des capitales (`text-box: trim-both cap alphabetic`) puis
     centré par le flex (centrage exact, web et exe) ; « P1 »… plus grand (16 px dans la sous-barre), « ALL » (classe
