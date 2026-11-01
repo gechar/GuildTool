@@ -583,9 +583,12 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     const editors: string[] = Array.isArray(cur?.data?.editors) ? cur.data.editors.map(String) : [];
     if (!mem.officer && !editors.includes(me.discordId)) throw new Fail(403, "Only the officers and the editors of this spec can change its Bislist.");
     const v = value && typeof value === "object" ? value : {};
-    const data = { ep: v.ep || {}, talents: v.talents || {}, sets: Array.isArray(v.sets) ? v.sets.slice(0, 12) : [],
+    // sets par phase (ph : {phase: [sets]}) en plus des anciens sets communs
+    const ph = v.ph && typeof v.ph === "object" && !Array.isArray(v.ph) ? Object.fromEntries(Object.entries(v.ph)
+      .filter(([k, x]) => /^\d{1,2}$/.test(k) && Array.isArray(x)).map(([k, x]) => [k, (x as any[]).slice(0, 12)])) : {};
+    const data = { ep: v.ep || {}, talents: v.talents || {}, sets: Array.isArray(v.sets) ? v.sets.slice(0, 12) : [], ph,
       editors: mem.officer && Array.isArray(v.editors) ? v.editors.map(String).filter((x: string) => /^\d+$/.test(x)).slice(0, 50) : editors };
-    if (JSON.stringify(data).length > 60000) throw new Fail(400, "Bislist too big.");
+    if (JSON.stringify(data).length > 200000) throw new Fail(400, "Bislist too big.");
     const t = Math.floor(Date.now() / 1000);
     await db.from("docs").upsert({ guild_id: guildId, id, t, data });
     return { ok: true, t };

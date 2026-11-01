@@ -1567,6 +1567,24 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-01 : CALENDRIER, PHASES, LOOTS, BISLIST PAR PHASE + WOWSIMS. Exe + Sync recompilés, fonction Edge à REDÉPLOYER.
+  - Calendrier : ordre des events d'un jour identique dans la case et dans le menu du survol (`dayEvOrder` : heure,
+    puis Main Raid à la même heure, puis id). Archivés (`march` / `carch`) : seulement sans fond, barre de gauche de
+    la même couleur que les autres (Main / commu, compo publiée…).
+  - Sélecteurs de phase : Raid Comps aussi en cases (`phaseBtns`, sans ALL ; plus de « Phase » ni de roulette de
+    chiffres) ; cases plus grandes dans Loots et Comps ; texte centré (inline-flex, l'exe le décalait) ; 2e case de
+    chaque côté à opacité .5.
+  - Loots : sous-onglets Tables > Wishlist > Bislist > Compare > History.
+  - Bislist : sets propres à chaque phase (`ph` {phase: [sets]} dans le doc bis_*, phase = sélecteur de Loots, ALL =
+    phase de la guilde ; phase sans sets = ceux de la phase précédente, sinon les anciens `sets`, copiés au 1er
+    changement) ; sets renommables (✎, `c: true`, rangés après les Bis qui gardent Bis / Bis 2…) ; bouton
+    Import / Export = JSON WoWSims (wowsims.com/forever) : `player.equipment.items` (17 cases, ordre `WS_SLOTS`),
+    `player.talentsString` (un chiffre par talent dans l'ordre des arbres de WoWSims : `web/wsimsref.js`, généré par
+    `Bridge/wsims_talents.py` depuis github.com/wowsims/forever) ; import : talents de la spé pour le 1er set, sinon
+    talents propres au set. ATTENTION : talentref.js (Wowhead) est en retard sur Forever (talents déplacés / nouveaux
+    chez WoWSims) : les talents importés absents de talentref.js ne s'affichent pas dans le calculateur.
+  - app.py `bis_save` garde `ph` et `c` ; `_bis_tip` lit les sets de la phase de la guilde. Fonction serveur `bis` :
+    garde `ph` (limite 200 ko).
 
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
