@@ -23,6 +23,8 @@
 //             « players » membres du serveur Discord, leurs rôles et le propriétaire (bot), gardés dans le doc
 //             « discordmembers » (relu chez Discord au plus toutes les 10 min, force = tout de suite),
 //             « pairs » (officier) sommes par paire des deux notes
+//   wcl       (membre) reports Warcraft Logs de la guilde (API v2, page réglée par un admin), gardés dans le doc
+//             « wcllogs » (relus au plus toutes les 10 min, force = au plus toutes les minutes)
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -31,6 +33,10 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const BOT = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
 const DISCORD = "https://discord.com/api/v10";
 const RH = "https://raid-helper.dev/api/v4";
+// Warcraft Logs : API v2 (GraphQL), identifiants d'un client créé sur https://www.warcraftlogs.com/api/clients/
+const WCL_ID = Deno.env.get("WCL_CLIENT_ID") ?? "";
+const WCL_SECRET = Deno.env.get("WCL_CLIENT_SECRET") ?? "";
+const WCL_DEFAULT = "https://sod.warcraftlogs.com/guild/reports-list/733861";
 const ADMIN_BITS = 0x8n | 0x20n; // Administrateur, Gérer le serveur
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" };
 
@@ -673,6 +679,61 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
 
   // Notes personnelles : jamais renvoyées à quelqu'un d'autre. Officiers : pour chaque paire de joueurs, la somme des
   // poids des deux notes (1 -> -2, 2 -> -1, 3 ou pas de note -> 0, 4 -> +1, 5 -> +2), sans dire qui a noté quoi
+  // Reports Warcraft Logs de la guilde (page réglée par un admin : settings.wclUrl), lus avec l'API v2 et gardés dans
+  // le doc « wcllogs » (reçu par toutes les applis avec les autres docs) : relus au plus toutes les 10 min (force :
+  // tout de suite, au plus une fois par minute) ; d'habitude seulement la 1re page (les plus récents), tout au 1er
+  // passage ou quand la page réglée change. Échec : liste gardée, avec l'erreur.
+  async wcl(req, { guildId, force }) {
+    const me = await caller(req);
+    await member(me.id, guildId);
+    const s = await guildSettings(guildId);
+    const source = String(s.wclUrl || WCL_DEFAULT).trim();
+    const { data: doc } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", "wcllogs").maybeSingle();
+    const kept = (doc?.data || {}) as Record<string, any>;
+    const age = Date.now() - (kept.checked || 0);
+    if (kept.source === source && age < (force ? 60 : 600) * 1000) return kept;
+    const out: Record<string, any> = { source, reports: kept.source === source ? kept.reports || [] : [], error: null };
+    try {
+      const m = source.match(/^https?:\/\/((?:[a-z]+\.)?warcraftlogs\.com)\/guild\/(?:[a-z-]+\/)?(\d+)/i);
+      if (!m) throw new Error("the Logs page must look like https://sod.warcraftlogs.com/guild/reports-list/<number>");
+      if (!WCL_ID || !WCL_SECRET) throw new Error("WCL_CLIENT_ID / WCL_CLIENT_SECRET missing (Supabase > Edge Functions > Secrets)");
+      const tok = await (await fetch("https://www.warcraftlogs.com/oauth/token", {
+        method: "POST", body: new URLSearchParams({ grant_type: "client_credentials" }),
+        headers: { Authorization: "Basic " + btoa(WCL_ID + ":" + WCL_SECRET) },
+      })).json();
+      if (!tok.access_token) throw new Error("token refused: " + (tok.error_description || tok.error || tok.message || "?"));
+      const q = `query($g: Int!, $p: Int!) { reportData { reports(guildID: $g, limit: 100, page: $p) { has_more_pages
+        data { code title startTime endTime visibility owner { name } zone { name } } } } }`;
+      const byCode: Record<string, any> = {};
+      for (const r of out.reports) byCode[r.code] = r;
+      const all = !out.reports.length;
+      for (let page = 1; page <= (all ? 20 : 1); page++) {
+        const r = await (await fetch(`https://${m[1]}/api/v2/client`, {
+          method: "POST", headers: { Authorization: "Bearer " + tok.access_token, "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q, variables: { g: Number(m[2]), p: page } }),
+        })).json();
+        if (r.errors?.length) throw new Error(r.errors[0].message);
+        const rep = r.data?.reportData?.reports;
+        for (const x of rep?.data || []) {
+          byCode[x.code] = { code: x.code, title: x.title || "", start: Math.round(x.startTime / 1000), end: Math.round(x.endTime / 1000),
+                             vis: x.visibility || "", owner: x.owner?.name || "", zone: x.zone?.name || "" };
+        }
+        if (!rep?.has_more_pages) break;
+      }
+      out.reports = Object.values(byCode).sort((a: any, b: any) => b.start - a.start);
+      out.site = m[1];
+    } catch (e) {
+      out.error = "Warcraft Logs: " + (e as Error).message;
+      out.site = kept.site;
+    }
+    out.checked = Date.now();
+    const same = JSON.stringify([out.reports, out.error, out.site]) === JSON.stringify([kept.reports, kept.error, kept.site]);
+    if (!same || kept.source !== source || age > 3600 * 1000) {
+      await db.from("docs").upsert({ guild_id: guildId, id: "wcllogs", t: Math.floor(Date.now() / 1000), data: out });
+    } else out.checked = kept.checked;
+    return out;
+  },
+
   async social(req, { guildId, op, target, score, force }) {
     const me = await caller(req);
     const mem = await member(me.id, guildId);

@@ -1523,6 +1523,22 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   -> ancien event rajouté, puis gardé comme archive (> 7 jours, absent de la liste). Correctifs : docs `rhev_` ignorés
   tant que l'appli n'a jamais synchronisé ; `_merge_events` ne garde une archive hors liste que si aucun event listé
   n'a la même date et le même titre (nettoie les doublons déjà présents au prochain Sync).
+- 2026-11-01 : LOGS (Warcraft Logs). Exe + GuildTool Sync recompilés (précédent :
+  versions\GuildTool_2.34.0_2026-11-01_0205.exe), site refait, fonction Edge à REDÉPLOYER + secrets WCL à créer.
+  - La page de la guilde sur Warcraft Logs est derrière Cloudflare (défi « Just a moment… » pour tout ce qui n'est pas
+    un navigateur) : liste lue avec l'API v2 (GraphQL) par la fonction serveur, route `wcl` : jeton client
+    (`WCL_CLIENT_ID` / `WCL_CLIENT_SECRET`, secrets Supabase ; client créé sur warcraftlogs.com/api/clients),
+    `reportData.reports(guildID)` sur `https://<site>/api/v2/client` (site et id lus dans l'adresse réglée). Doc
+    `wcllogs` {source, site, reports [{code, title, start, end, vis, owner, zone}], checked, error} : relu au plus
+    toutes les 10 min (force / ↻ : 1 min), seulement la 1re page sauf au 1er passage / adresse changée (20 pages max).
+  - Réglage admin `wclUrl` (Settings > Admin, avec les réglages Raid-Helper ; défaut
+    https://sod.warcraftlogs.com/guild/reports-list/733861) ; changé -> liste relue tout de suite.
+  - app.py : `wcl_refresh` (aussi à chaque Sync), `wcl_pick` (officier : report d'un event, doc `wcl_<event>`,
+    code vide = automatique), `ST.wcl` {reports, site, error, checked, source, picks}.
+  - Interface (`web/logs.js`, exe et web) : onglet Logs (description + zone, date « Ddd. JJ/MM/AA - hh:mm » alignée
+    sur le « - », durée, visibilité ; clic = report). Calendrier : events passés -> icône du report le plus proche
+    (début du report = startTime de l'API, à 12 h au plus) ; officier : icône grise sans report, clic droit = reports
+    à moins de 7 jours (+ « Automatique »), choix partagé avec la guilde.
 
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
