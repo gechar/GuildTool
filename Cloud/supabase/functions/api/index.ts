@@ -272,7 +272,7 @@ async function readMembers(guildId: string) {
 
 // ---------- Rôles Discord automatiques (réglage d'un admin : settings.dcRoles = { on, min, map: {clé: id du rôle | "-"} })
 // Clés : classe (« class:WARRIOR »), rôle de raid tiré de la spé des talents (« role:Tank », Healer, Melee, Ranged ;
-// « role:DPS » = Melee ou Ranged) et métier (« prof:alchemy »). Sans choix de l'admin, une clé prend le rôle du serveur
+// chasseur Survie = Melee) et métier (« prof:alchemy »). Sans choix de l'admin, une clé prend le rôle du serveur
 // qui porte l'un de ses noms (anglais / français, pluriel compris) ; « - » = pas de rôle. Persos pris en compte : ceux
 // partagés dans Guild Tool (table chars) ; classe et rôle seulement à partir du niveau min (60 par défaut), métiers à
 // tout niveau. Seuls les membres qui ont partagé au moins un perso sont touchés, et seulement pour les rôles de la liste.
@@ -284,8 +284,7 @@ const DC_KEYS: [string, string[], number?][] = [
   ["class:DRUID", ["Druid", "Druide"], 0xFF7C0A],
   ["role:Tank", ["Tank"]], ["role:Healer", ["Healer", "Heal", "Heals", "Soigneur", "Soin", "Soins"]],
   ["role:Melee", ["Melee", "Mêlée", "Melee DPS", "DPS Melee", "DPS Mêlée", "CAC", "DPS CAC", "Corps à corps"]],
-  ["role:Ranged", ["Ranged", "Ranged DPS", "DPS Ranged", "Distance", "DPS Distance", "Caster"]],
-  ["role:DPS", ["DPS"]],
+  ["role:Ranged", ["Ranged", "Range", "Ranged DPS", "DPS Ranged", "Range DPS", "DPS Range", "Distance", "DPS Distance", "Caster"]],
   ["prof:alchemy", ["Alchemy", "Alchemist", "Alchimie", "Alchimiste"]],
   ["prof:blacksmithing", ["Blacksmithing", "Blacksmith", "Forge", "Forgeron"]],
   ["prof:enchanting", ["Enchanting", "Enchanter", "Enchantement", "Enchanteur"]],
@@ -304,15 +303,16 @@ const dcNorm = (s: string) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/
   .replace(/[^a-z0-9]+/g, " ").trim().split(" ").map(w => w.length > 3 ? w.replace(/s$/, "") : w).join(" ");
 const DC_ALIAS: Record<string, string> = {};
 for (const [k, names] of DC_KEYS) for (const n of names) DC_ALIAS[dcNorm(n)] = k;
-// arbres de talents dans l'ordre du jeu -> spé (= TALENT_SPECS d'app.py) ; spé -> rôle (= SPECS de data.js)
+// arbres de talents dans l'ordre du jeu -> spé (= TALENT_SPECS d'app.py) ; spé -> rôle (= SPECS de data.js, sauf le
+// chasseur Survie : Melee pour les rôles Discord)
 const TALENT_SPECS: Record<string, string[]> = { WARRIOR: ["Arms", "Fury", "Protection"], PALADIN: ["Holy", "Protection", "Retribution"],
   DRUID: ["Balance", "Feral", "Restoration"], PRIEST: ["Discipline", "Holy", "Shadow"], SHAMAN: ["Elemental", "Enhancement", "Restoration"],
   ROGUE: ["Assassination", "Combat", "Subtlety"], HUNTER: ["Beastmastery", "Marksmanship", "Survival"], MAGE: ["Arcane", "Fire", "Frost"],
   WARLOCK: ["Affliction", "Demonology", "Destruction"] };
 const SPEC_ROLE: Record<string, string> = { Protection: "Tank", Holy: "Healer", Discipline: "Healer", Restoration: "Healer",
   Arms: "Melee", Fury: "Melee", Retribution: "Melee", Feral: "Melee", Enhancement: "Melee", Assassination: "Melee", Combat: "Melee",
-  Subtlety: "Melee", Balance: "Ranged", Shadow: "Ranged", Elemental: "Ranged", Beastmastery: "Ranged", Marksmanship: "Ranged",
-  Survival: "Ranged", Arcane: "Ranged", Fire: "Ranged", Frost: "Ranged", Affliction: "Ranged", Demonology: "Ranged", Destruction: "Ranged" };
+  Subtlety: "Melee", Survival: "Melee", Balance: "Ranged", Shadow: "Ranged", Elemental: "Ranged", Beastmastery: "Ranged",
+  Marksmanship: "Ranged", Arcane: "Ranged", Fire: "Ranged", Frost: "Ranged", Affliction: "Ranged", Demonology: "Ranged", Destruction: "Ranged" };
 const MANAGE_ROLES = 0x10000000n;
 
 // rôle de raid d'un perso : arbre le plus rempli de sa spé de talents active
@@ -340,7 +340,6 @@ async function dcWanted(guildId: string, min: number) {
       if (r.c) keys.add("class:" + r.c);
       const role = talentRole(r.c, r.talents);
       if (role) keys.add("role:" + role);
-      if (role === "Melee" || role === "Ranged") keys.add("role:DPS");
     }
     for (const p of (Array.isArray(r.profs) ? r.profs : Object.values(r.profs || {})) as any[]) {
       const k = DC_ALIAS[dcNorm(p?.n)];

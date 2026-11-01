@@ -532,7 +532,10 @@ def main():
     s.window.events.closing += s.on_closing
     threading.Thread(target=s.icon.run, kwargs={"setup": lambda icon: setattr(icon, "visible", True)}, daemon=True).start()
     threading.Thread(target=s.loop, daemon=True).start()
-    webview.start(debug="--debug" in sys.argv, private_mode=False, storage_path=os.path.join(app.APP_DIR, "syncview"))
+    # port à lui (42001, celui de pywebview par défaut, est celui de l'appli : les deux sur le même port, l'appli
+    # recevait les pages de GuildTool Sync -> « 404 index.html »)
+    webview.start(debug="--debug" in sys.argv, private_mode=False, http_port=app.free_port(42011),
+                  storage_path=os.path.join(app.APP_DIR, "syncview"))
     s.quit()
 
 

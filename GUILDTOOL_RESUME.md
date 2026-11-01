@@ -1540,7 +1540,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     (début du report = startTime de l'API, à 12 h au plus) ; officier : icône grise sans report, clic droit = reports
     à moins de 7 jours (+ « Automatique »), choix partagé avec la guilde.
 - 2026-11-01 : RÔLES DISCORD AUTOMATIQUES. Exe + GuildTool Sync recompilés, site refait, fonction Edge à REDÉPLOYER.
-  - Fonction serveur : clés `class:<CLASSE>`, `role:Tank|Healer|Melee|Ranged|DPS` (DPS = Melee ou Ranged), `prof:<métier>`
+  - Fonction serveur : clés `class:<CLASSE>`, `role:Tank|Healer|Melee|Ranged` (chasseur Survie = Melee ; « DPS Range » = Ranged), `prof:<métier>`
     (12 métiers, noms EN/FR des persos et des rôles reconnus : `DC_KEYS`, `dcNorm` sans accents/emojis/ponctuation/« s »
     final). Persos = table chars (persos partagés) ; rôle de raid = arbre le plus rempli de la spé de talents active
     (`TALENT_SPECS` / `SPEC_ROLE` = app.py / data.js) ; classe et rôle à partir du niveau min (défaut 60, niveau
@@ -1555,6 +1555,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - app.py : `_dc_roles_cfg`, `set_dc_roles` (admin, doc settings), `dc_roles(op, names)` ; `ST.dcRoles`.
   - Interface : `web/dcroles.js`, Settings > Admin > « Discord roles » (marche/arrêt, niveau min, rôle par clé avec
     « Auto : <rôle trouvé> », créer les rôles manquants, appliquer maintenant + liste des changements).
+- 2026-11-01 : CORRECTIFS + LOGS / PHASES / INFOBULLES. Exe + GuildTool Sync recompilés, fonction Edge à REDÉPLOYER.
+  - Exe « 404 index.html » : avec `private_mode=False` pywebview prend toujours le port 42001 ; GuildTool Sync l'avait
+    aussi, et sous Windows le 2e serveur s'y lie quand même sans rien recevoir (l'exe recevait les pages de Sync).
+    Sync passe sur 42011 ; l'exe garde 42001 (préférences du stockage liées à l'adresse) mais prend un port libre si
+    42001 est déjà écouté (`free_port`, aussi utilisé par sync.py).
+  - Sélecteurs de phase (Loots, assiduité Members, Logs : `phaseBtns`) : « P1 », « P2 »… « ALL », plus de « PHASE »
+    devant ; 5 cases au plus, la 2e de chaque côté estompée (`.aphb.far`, opacité .75).
+  - Logs : colonne Raid (zone du report) en premier ; sélecteur de phase (dates de début des phases = assiduité,
+    `attPhaseRange`) ; tri par colonne (clic sur le titre = critère en tête, priorité déplaçable `UI.logsOrder`).
+  - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
+    Ranged), Loots garde tous les chasseurs en Melee.
+  - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
 
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
