@@ -25,6 +25,8 @@
 //             « pairs » (officier) sommes par paire des deux notes
 //   wcl       (membre) reports Warcraft Logs de la guilde (API v2, page réglée par un admin), gardés dans le doc
 //             « wcllogs » (relus au plus toutes les 10 min, force = au plus toutes les minutes)
+//   dcroles   rôles Discord automatiques (classe, rôle de raid, métiers des persos partagés) : « plan » (officier),
+//             « apply » / « create » (admin) ; aussi appliqués à chaque relecture des membres (social « players »)
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -250,6 +252,183 @@ async function housekeep(guildId: string, key: string, events: any[]) {
     } catch (e) { console.error("housekeep", id, e); }
   }
   return changed;
+}
+
+// Membres (pas les bots) du serveur Discord, lus par le bot (« Server Members Intent » nécessaire)
+async function readMembers(guildId: string) {
+  const list: { id: string; name: string; username: string; roles: string[] }[] = [];
+  let after = "0";
+  for (let page = 0; page < 10; page++) {
+    const ms = await asBot(`/guilds/${guildId}/members?limit=1000&after=${after}`);
+    for (const m of ms || []) {
+      if (!m.user || m.user.bot) continue;
+      list.push({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, username: m.user.username, roles: m.roles || [] });
+    }
+    if (!ms || ms.length < 1000) break;
+    after = ms[ms.length - 1].user.id;
+  }
+  return list;
+}
+
+// ---------- Rôles Discord automatiques (réglage d'un admin : settings.dcRoles = { on, min, map: {clé: id du rôle | "-"} })
+// Clés : classe (« class:WARRIOR »), rôle de raid tiré de la spé des talents (« role:Tank », Healer, Melee, Ranged ;
+// « role:DPS » = Melee ou Ranged) et métier (« prof:alchemy »). Sans choix de l'admin, une clé prend le rôle du serveur
+// qui porte l'un de ses noms (anglais / français, pluriel compris) ; « - » = pas de rôle. Persos pris en compte : ceux
+// partagés dans Guild Tool (table chars) ; classe et rôle seulement à partir du niveau min (60 par défaut), métiers à
+// tout niveau. Seuls les membres qui ont partagé au moins un perso sont touchés, et seulement pour les rôles de la liste.
+const DC_KEYS: [string, string[], number?][] = [
+  ["class:WARRIOR", ["Warrior", "Guerrier"], 0xC69B6D], ["class:PALADIN", ["Paladin"], 0xF48CBA],
+  ["class:HUNTER", ["Hunter", "Chasseur"], 0xAAD372], ["class:ROGUE", ["Rogue", "Voleur"], 0xFFF468],
+  ["class:PRIEST", ["Priest", "Prêtre"], 0xF0F0F0], ["class:SHAMAN", ["Shaman", "Chaman"], 0x0070DD],
+  ["class:MAGE", ["Mage"], 0x3FC7EB], ["class:WARLOCK", ["Warlock", "Démoniste"], 0x8788EE],
+  ["class:DRUID", ["Druid", "Druide"], 0xFF7C0A],
+  ["role:Tank", ["Tank"]], ["role:Healer", ["Healer", "Heal", "Heals", "Soigneur", "Soin", "Soins"]],
+  ["role:Melee", ["Melee", "Mêlée", "Melee DPS", "DPS Melee", "DPS Mêlée", "CAC", "DPS CAC", "Corps à corps"]],
+  ["role:Ranged", ["Ranged", "Ranged DPS", "DPS Ranged", "Distance", "DPS Distance", "Caster"]],
+  ["role:DPS", ["DPS"]],
+  ["prof:alchemy", ["Alchemy", "Alchemist", "Alchimie", "Alchimiste"]],
+  ["prof:blacksmithing", ["Blacksmithing", "Blacksmith", "Forge", "Forgeron"]],
+  ["prof:enchanting", ["Enchanting", "Enchanter", "Enchantement", "Enchanteur"]],
+  ["prof:engineering", ["Engineering", "Engineer", "Ingénierie", "Ingénieur"]],
+  ["prof:herbalism", ["Herbalism", "Herbalist", "Herboristerie", "Herboriste"]],
+  ["prof:leatherworking", ["Leatherworking", "Leatherworker", "Travail du cuir", "Travailleur du cuir"]],
+  ["prof:mining", ["Mining", "Miner", "Minage", "Mineur"]],
+  ["prof:skinning", ["Skinning", "Skinner", "Dépeçage", "Dépeceur"]],
+  ["prof:tailoring", ["Tailoring", "Tailor", "Couture", "Couturier"]],
+  ["prof:cooking", ["Cooking", "Cook", "Cuisine", "Cuisinier"]],
+  ["prof:firstaid", ["First Aid", "Secourisme", "Secouriste"]],
+  ["prof:fishing", ["Fishing", "Fisher", "Fisherman", "Pêche", "Pêcheur"]],
+];
+// nom comparable : sans accents, emojis ni ponctuation, minuscules, sans « s » final (« Guerriers » = « guerrier »)
+const dcNorm = (s: string) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ").trim().split(" ").map(w => w.length > 3 ? w.replace(/s$/, "") : w).join(" ");
+const DC_ALIAS: Record<string, string> = {};
+for (const [k, names] of DC_KEYS) for (const n of names) DC_ALIAS[dcNorm(n)] = k;
+// arbres de talents dans l'ordre du jeu -> spé (= TALENT_SPECS d'app.py) ; spé -> rôle (= SPECS de data.js)
+const TALENT_SPECS: Record<string, string[]> = { WARRIOR: ["Arms", "Fury", "Protection"], PALADIN: ["Holy", "Protection", "Retribution"],
+  DRUID: ["Balance", "Feral", "Restoration"], PRIEST: ["Discipline", "Holy", "Shadow"], SHAMAN: ["Elemental", "Enhancement", "Restoration"],
+  ROGUE: ["Assassination", "Combat", "Subtlety"], HUNTER: ["Beastmastery", "Marksmanship", "Survival"], MAGE: ["Arcane", "Fire", "Frost"],
+  WARLOCK: ["Affliction", "Demonology", "Destruction"] };
+const SPEC_ROLE: Record<string, string> = { Protection: "Tank", Holy: "Healer", Discipline: "Healer", Restoration: "Healer",
+  Arms: "Melee", Fury: "Melee", Retribution: "Melee", Feral: "Melee", Enhancement: "Melee", Assassination: "Melee", Combat: "Melee",
+  Subtlety: "Melee", Balance: "Ranged", Shadow: "Ranged", Elemental: "Ranged", Beastmastery: "Ranged", Marksmanship: "Ranged",
+  Survival: "Ranged", Arcane: "Ranged", Fire: "Ranged", Frost: "Ranged", Affliction: "Ranged", Demonology: "Ranged", Destruction: "Ranged" };
+const MANAGE_ROLES = 0x10000000n;
+
+// rôle de raid d'un perso : arbre le plus rempli de sa spé de talents active
+function talentRole(cls: string, talents: any) {
+  const names = TALENT_SPECS[cls];
+  if (!names || !talents || typeof talents !== "object") return null;
+  const specs = Object.values(talents).filter((s: any) => s && typeof s === "object") as any[];
+  const spec = specs.find(s => s.active) || specs[0];
+  const pts = Object.values(spec?.tabs || {}).map((t: any) => Number(t?.p) || 0);
+  const m = Math.max(0, ...pts);
+  return m ? SPEC_ROLE[names[pts.indexOf(m)]] || null : null;
+}
+
+// {id Discord: clés voulues} d'après les persos partagés
+async function dcWanted(guildId: string, min: number) {
+  const { data: rows, error } = await db.from("chars")
+    .select("discord_id, c:data->>c, l:data->>l, profs:data->profs, talents:data->talents").eq("guild_id", guildId);
+  if (error) throw new Error("characters: " + error.message);
+  const out: Record<string, Set<string>> = {};
+  for (const r of (rows || []) as any[]) {
+    if (!r.discord_id) continue;
+    const keys = out[r.discord_id] ||= new Set();
+    const lvl = Number(r.l) || 0;
+    if (!lvl || lvl >= min) {
+      if (r.c) keys.add("class:" + r.c);
+      const role = talentRole(r.c, r.talents);
+      if (role) keys.add("role:" + role);
+      if (role === "Melee" || role === "Ranged") keys.add("role:DPS");
+    }
+    for (const p of (Array.isArray(r.profs) ? r.profs : Object.values(r.profs || {})) as any[]) {
+      const k = DC_ALIAS[dcNorm(p?.n)];
+      if (k && k.startsWith("prof:")) keys.add(k);
+    }
+  }
+  return out;
+}
+
+// rôles du serveur, rôle choisi pour chaque clé, droits du bot (Gérer les rôles, rôle du bot au-dessus des rôles gérés)
+async function dcContext(guildId: string, s: any) {
+  const roles = ((await asBot(`/guilds/${guildId}`)).roles || []) as any[];
+  const bot = await asBot(`/users/@me`);
+  const bm = await asBot(`/guilds/${guildId}/members/${bot.id}`);
+  const mine = roles.filter(r => r.id === guildId || (bm.roles || []).includes(r.id));
+  const top = Math.max(0, ...mine.map(r => r.position));
+  const perms = mine.reduce((a, r) => a | BigInt(r.permissions || "0"), 0n);
+  const canManage = (perms & (0x8n | MANAGE_ROLES)) !== 0n;
+  const byName: Record<string, any> = {};
+  for (const r of [...roles].sort((a, b) => b.position - a.position)) {
+    if (r.id !== guildId && !r.managed) byName[dcNorm(r.name)] ||= r;
+  }
+  const cfg = s.dcRoles || {}, map: Record<string, string> = {};
+  const keys = DC_KEYS.map(([key, names]) => {
+    const pick = String(cfg.map?.[key] || "");
+    const role = pick === "-" ? null : pick ? roles.find(r => r.id === pick) : names.map(n => byName[dcNorm(n)]).find(Boolean);
+    const bad = !role ? null : role.managed || role.id === guildId ? "managed" : role.position >= top ? "above" : null;
+    if (role && !bad) map[key] = role.id;
+    return { key, role: role?.id || null, auto: !pick && !!role, off: pick === "-", missing: !!pick && pick !== "-" && !role, bad };
+  });
+  return { roles, map, keys, canManage, top };
+}
+
+// changements à faire : rôles voulus absents, rôles gérés présents mais plus voulus
+function dcChanges(ctx: { map: Record<string, string> }, wanted: Record<string, Set<string>>, players: any[]) {
+  const managed = new Set(Object.values(ctx.map)), out: { id: string; name: string; add: string[]; del: string[] }[] = [];
+  for (const p of players) {
+    const keys = wanted[p.id];
+    if (!keys) continue;
+    const want = new Set([...keys].map(k => ctx.map[k]).filter(Boolean));
+    const add = [...want].filter(r => !p.roles.includes(r)), del = p.roles.filter((r: string) => managed.has(r) && !want.has(r));
+    if (add.length || del.length) out.push({ id: p.id, name: p.name, add, del });
+  }
+  return out;
+}
+
+async function botRole(method: string, path: string) {
+  for (let i = 0; i < 4; i++) {
+    const r = await fetch(DISCORD + path, { method, headers: { Authorization: "Bot " + BOT, "X-Audit-Log-Reason": "Guild Tool: characters" } });
+    if (r.status === 429) {
+      const j = await r.json().catch(() => ({}));
+      await sleep(Math.min(10, Number(j.retry_after) || 1) * 1000 + 100);
+      continue;
+    }
+    if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 150)}`);
+    return;
+  }
+  throw new Error("Discord rate limit");
+}
+
+// applique les changements (au plus max, et au plus ~90 s) ; rôles des joueurs (players) mis à jour sur place
+async function dcApply(guildId: string, changes: ReturnType<typeof dcChanges>, players: any[], max: number) {
+  const byId = Object.fromEntries(players.map(p => [p.id, p])), end = Date.now() + 90 * 1000;
+  let done = 0, left = 0;
+  const errors: string[] = [];
+  for (const c of changes) {
+    for (const [method, list] of [["PUT", c.add], ["DELETE", c.del]] as const) {
+      for (const r of list) {
+        if (done >= max || Date.now() > end || errors.length >= 5) { left++; continue; }
+        try {
+          await botRole(method, `/guilds/${guildId}/members/${c.id}/roles/${r}`);
+          done++;
+          const p = byId[c.id];
+          p.roles = method === "PUT" ? [...p.roles, r] : p.roles.filter((x: string) => x !== r);
+        } catch (e) {
+          errors.push(`${c.name}: ${(e as Error).message}`);
+        }
+      }
+    }
+  }
+  return { done, left, error: errors.length ? "Discord roles: " + errors.join(" · ") : null };
+}
+
+async function dcSync(guildId: string, s: any, players: any[], max: number) {
+  const ctx = await dcContext(guildId, s);
+  if (!ctx.canManage) return { t: Date.now(), done: 0, left: 0, error: "Discord roles: the bot needs the « Manage Roles » permission." };
+  const changes = dcChanges(ctx, await dcWanted(guildId, Number(s.dcRoles?.min) || 60), players);
+  return { t: Date.now(), ...(await dcApply(guildId, changes, players, max)) };
 }
 
 const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
@@ -734,6 +913,42 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     return out;
   },
 
+  // Rôles Discord automatiques : « plan » (officier) rôle de chaque clé et changements à faire ; « apply » (admin)
+  // les fait tout de suite ; « create » (admin) crée sur le serveur les rôles des clés demandées qui n'en ont pas
+  // (names : {clé: nom du rôle}), sous le rôle du bot
+  async dcroles(req, { guildId, op, names }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    if (!mem.officer) throw new Fail(403, "Officers only.");
+    if (op !== "plan" && !mem.admin) throw new Fail(403, "Admins only.");
+    const s = await guildSettings(guildId) as any;
+    let created = 0;
+    if (op === "create") {
+      const color = Object.fromEntries(DC_KEYS.map(([k, , c]) => [k, c || 0]));
+      for (const k of (await dcContext(guildId, s)).keys) {
+        const name = String(names?.[k.key] || "").trim().slice(0, 100);
+        if (!name || k.role || k.off) continue;
+        await botPost(`/guilds/${guildId}/roles`, { name, color: color[k.key], mentionable: false, hoist: false });
+        created++;
+      }
+    }
+    const players = await readMembers(guildId);
+    const ctx = await dcContext(guildId, s);
+    const wanted = await dcWanted(guildId, Number(s.dcRoles?.min) || 60);
+    let changes = ctx.canManage ? dcChanges(ctx, wanted, players) : [], result = null;
+    if (op === "apply" && changes.length) {
+      result = await dcApply(guildId, changes, players, 150);
+      changes = dcChanges(ctx, wanted, players);
+    }
+    const rname = Object.fromEntries(ctx.roles.map(r => [r.id, r.name]));
+    return {
+      canManage: ctx.canManage, keys: ctx.keys, created, result, users: Object.keys(wanted).length,
+      roles: ctx.roles.filter(r => r.id !== guildId && !r.managed).sort((a, b) => b.position - a.position)
+        .map(r => ({ id: r.id, name: r.name, color: r.color, ok: r.position < ctx.top })),
+      changes: changes.map(c => ({ id: c.id, name: c.name, add: c.add.map(r => rname[r] || r), del: c.del.map(r => rname[r] || r) })),
+    };
+  },
+
   async social(req, { guildId, op, target, score, force }) {
     const me = await caller(req);
     const mem = await member(me.id, guildId);
@@ -774,21 +989,19 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
         out.error = "Discord bot: " + (e as Error).message;
       }
       try {
-        const list: { id: string; name: string; username: string; roles: string[] }[] = [];
-        let after = "0";
-        for (let page = 0; page < 10; page++) {
-          const ms = await asBot(`/guilds/${guildId}/members?limit=1000&after=${after}`);
-          for (const m of ms || []) {
-            if (!m.user || m.user.bot) continue;
-            list.push({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, username: m.user.username, roles: m.roles || [] });
-          }
-          if (!ms || ms.length < 1000) break;
-          after = ms[ms.length - 1].user.id;
-        }
-        out.players = list;
+        out.players = await readMembers(guildId);
       } catch (e) {
         out.error = "Discord member list (the bot needs the « Server Members Intent », Discord Developer Portal > Bot): "
           + (e as Error).message;
+      }
+      // rôles Discord automatiques (classe, rôle, métiers des persos) : appliqués à chaque relecture de la liste
+      const s = await guildSettings(guildId) as any;
+      if (s.dcRoles?.on && out.players && !out.error) {
+        try {
+          out.roleSync = await dcSync(guildId, s, out.players, 40);
+        } catch (e) {
+          out.roleSync = { t: Date.now(), done: 0, left: 0, error: "Discord roles: " + (e as Error).message };
+        }
       }
       if (out.players === null) out.players = kept.players ?? null;
       if (!out.roles.length) out.roles = kept.roles || [];
@@ -796,7 +1009,8 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
       out.checked = Date.now();
       // écrit seulement si quelque chose a changé (sinon la date de relecture, au plus une fois par heure) : les applis
       // ne relisent le doc que quand il change
-      const same = JSON.stringify([out.players, out.roles, out.ownerId, out.error]) === JSON.stringify([kept.players, kept.roles, kept.ownerId, kept.error]);
+      const same = JSON.stringify([out.players, out.roles, out.ownerId, out.error, out.roleSync?.error ?? null, !!out.roleSync?.left])
+        === JSON.stringify([kept.players, kept.roles, kept.ownerId, kept.error, kept.roleSync?.error ?? null, !!kept.roleSync?.left]);
       if (!same || !kept.checked || Date.now() - kept.checked > 3600 * 1000) {
         await db.from("docs").upsert({ guild_id: guildId, id: "discordmembers", t: Math.floor(Date.now() / 1000), data: out });
       } else out.checked = kept.checked;

@@ -1539,6 +1539,22 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     sur le « - », durée, visibilité ; clic = report). Calendrier : events passés -> icône du report le plus proche
     (début du report = startTime de l'API, à 12 h au plus) ; officier : icône grise sans report, clic droit = reports
     à moins de 7 jours (+ « Automatique »), choix partagé avec la guilde.
+- 2026-11-01 : RÔLES DISCORD AUTOMATIQUES. Exe + GuildTool Sync recompilés, site refait, fonction Edge à REDÉPLOYER.
+  - Fonction serveur : clés `class:<CLASSE>`, `role:Tank|Healer|Melee|Ranged|DPS` (DPS = Melee ou Ranged), `prof:<métier>`
+    (12 métiers, noms EN/FR des persos et des rôles reconnus : `DC_KEYS`, `dcNorm` sans accents/emojis/ponctuation/« s »
+    final). Persos = table chars (persos partagés) ; rôle de raid = arbre le plus rempli de la spé de talents active
+    (`TALENT_SPECS` / `SPEC_ROLE` = app.py / data.js) ; classe et rôle à partir du niveau min (défaut 60, niveau
+    inconnu compté), métiers à tout niveau. Seuls les membres Discord avec au moins un perso partagé sont touchés, et
+    seulement les rôles de la liste (ajout des voulus, retrait des gérés plus voulus). Rôle d'une clé : choix de l'admin
+    (`settings.dcRoles.map`, « - » = aucun), sinon le rôle du serveur qui porte un de ses noms. Rôle au-dessus du rôle
+    du bot / géré par une intégration : ignoré (signalé). Bot : permission « Gérer les rôles » nécessaire.
+  - Automatique (`settings.dcRoles.on`) : appliqué à chaque relecture des membres (social « players », au plus toutes
+    les 10 min, à chaque Sync d'un membre), 40 changements par passage ; résultat `roleSync` {t, done, left, error} dans
+    le doc `discordmembers`. Route `dcroles` : « plan » (officier), « apply » (admin, 150 max, ~90 s), « create »
+    (admin : crée les rôles manquants, nom traduit, couleur de classe).
+  - app.py : `_dc_roles_cfg`, `set_dc_roles` (admin, doc settings), `dc_roles(op, names)` ; `ST.dcRoles`.
+  - Interface : `web/dcroles.js`, Settings > Admin > « Discord roles » (marche/arrêt, niveau min, rôle par clé avec
+    « Auto : <rôle trouvé> », créer les rôles manquants, appliquer maintenant + liste des changements).
 
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
