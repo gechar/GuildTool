@@ -1567,6 +1567,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-01 : SÉLECTEURS DE PHASE, LOGS, ICÔNES D'OBJETS. Exe + Sync recompilés (pas de fonction Edge à redéployer).
+  - Cases de phase : texte dans un `<span>` rogné à la hauteur des capitales (`text-box: trim-both cap alphabetic`) puis
+    centré par le flex (centrage exact, web et exe) ; « P1 »… plus grand (16 px dans la sous-barre), « ALL » (classe
+    `all`) garde sa taille.
+  - Logs : sélecteur de phase dans la sous-barre (même `#lootPhSel` que Loots, `data-logsph` sur l'onglet Logs) ;
+    bouton Refresh à droite, juste avant le lien Warcraft Logs. Onglet Logs placé entre Assigns et Members.
+  - Members et Loots : clic sur l'icône d'un objet (`ITEM_ICON_SEL` dans app.js : stuff, historique RCLC, sets, lignes
+    de loots) = `open_url` de https://www.wowhead.com/forever/item=ID (exe : navigateur par défaut ; web : nouvel
+    onglet). Pas dans la Bislist (clic = choisir l'objet).
 - 2026-11-01 : CALENDRIER, PHASES, LOOTS, BISLIST PAR PHASE + WOWSIMS. Exe + Sync recompilés, fonction Edge à REDÉPLOYER.
   - Calendrier : ordre des events d'un jour identique dans la case et dans le menu du survol (`dayEvOrder` : heure,
     puis Main Raid à la même heure, puis id). Archivés (`march` / `carch`) : seulement sans fond, barre de gauche de
