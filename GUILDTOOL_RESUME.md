@@ -1516,6 +1516,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     l'identique n'envoie rien ; manifest avec `h`, relu par la version web d'après le sha1.
   - Testé : envoi (réécriture identique = 0 fichier, changement = 1 fichier), avis de Windows immédiat, fenêtre
     (déconnecté, connecté simulé), exe compilé.
+- 2026-11-01 : exe + GuildTool Sync recompilés (précédent : versions\GuildTool_2.34.0_2026-11-01_0120.exe), site refait.
+  Version web : events archivés affichés DEUX fois. Raid-Helper archive un event en le RECRÉANT sous un autre id dans
+  le salon d'archive ; les docs `rhev_<id>` (event changé par Guild Tool) gardent l'ancien id et ne sont jamais
+  effacés. Une appli jamais synchronisée (lastSync 0 : version web, nouveau PC) les appliquait TOUS au 1er Sync
+  -> ancien event rajouté, puis gardé comme archive (> 7 jours, absent de la liste). Correctifs : docs `rhev_` ignorés
+  tant que l'appli n'a jamais synchronisé ; `_merge_events` ne garde une archive hors liste que si aucun event listé
+  n'a la même date et le même titre (nettoie les doublons déjà présents au prochain Sync).
 
 ## Version web (depuis le 2026-10-28)
 - Contourne Smart App Control et sert sur Mac / Linux : les mêmes fichiers que l'exe, rien à mettre à jour côté joueur.
