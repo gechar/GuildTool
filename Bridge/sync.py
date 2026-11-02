@@ -33,6 +33,9 @@ EXE_NAME = "GuildToolSync.exe"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 STATE_PATH = os.path.join(app.APP_DIR, "sync.json")
 GET_GAP = 60                 # Get Sync automatique (SavedVariables enregistrées) : au plus une fois par minute
+# direct (docs de la guilde, persos) seulement jeu lancé : Import.lua n'est relu par l'addon qu'au /reload ou à la
+# connexion ; jeu fermé, le Get de chaque heure suffit (quota de données du serveur)
+LIVE_GAP, FULL_GAP = 30, 60
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 FR = (k32.GetUserDefaultUILanguage() & 0x3FF) == 0x0C
 TEXT = {
@@ -129,6 +132,35 @@ def app_open():
     return False
 
 
+class _PE(ctypes.Structure):
+    _fields_ = [("dwSize", wt.DWORD), ("cntUsage", wt.DWORD), ("th32ProcessID", wt.DWORD),
+                ("th32DefaultHeapID", ctypes.c_void_p), ("th32ModuleID", wt.DWORD), ("cntThreads", wt.DWORD),
+                ("th32ParentProcessID", wt.DWORD), ("pcPriClassBase", ctypes.c_long), ("dwFlags", wt.DWORD),
+                ("szExeFile", ctypes.c_wchar * 260)]
+
+
+k32.CreateToolhelp32Snapshot.restype = wt.HANDLE
+
+
+def wow_running():
+    """Le jeu est lancé (Wow.exe, WowClassic.exe…)."""
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)                   # TH32CS_SNAPPROCESS
+    if not snap or snap == wt.HANDLE(-1).value:
+        return False
+    try:
+        e = _PE()
+        e.dwSize = ctypes.sizeof(_PE)
+        ok = k32.Process32FirstW(snap, ctypes.byref(e))
+        while ok:
+            n = e.szExeFile.lower()
+            if n.startswith("wow") and n.endswith(".exe"):
+                return True
+            ok = k32.Process32NextW(snap, ctypes.byref(e))
+        return False
+    finally:
+        k32.CloseHandle(snap)
+
+
 def autostart(on=None):
     """Lancement avec Windows : état actuel, ou activé / retiré."""
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
@@ -204,7 +236,8 @@ class Sync:
         self.told_update = None
         self.sv_changed = 0          # dernier avis de Windows (attendre que le jeu ait fini d'écrire)
         self.want = set()            # boutons Push / Get demandés depuis la fenêtre
-        self.next = {"get": 0, "live": 0, "full": 0, "push": 0, "update": 0}
+        self.next = {"get": 0, "live": 0, "full": 0, "push": 0, "update": 0, "wow": 0}
+        self.wow = False             # jeu lancé (relu toutes les 10 s)
         image = Image.open(os.path.join(app.BASE_DIR, "icon.ico"))
         I = pystray.MenuItem
         self.icon = pystray.Icon("GuildToolSync", image, "Guild Tool Sync", pystray.Menu(
@@ -322,8 +355,9 @@ class Sync:
         threading.Thread(target=go, daemon=True).start()
 
     # ------------------------------------------------------------ Push / Get
-    def push(self, b, force=False):
-        """Push : SavedVariables relues, envoyées si leur contenu a changé ; mes changements envoyés à la guilde."""
+    def push(self, b, force=False, live=True):
+        """Push : SavedVariables relues, envoyées si leur contenu a changé ; mes changements envoyés à la guilde
+        (live : aussi les docs de la guilde reçus)."""
         cl = b._cloud
         if not cl.logged:
             return
@@ -334,7 +368,7 @@ class Sync:
                 self.state["sent"] = sent
             self.state["lastPush"], self.state["lastPushFiles"] = int(time.time()), n
             self.save()
-        if cl.guild_id:
+        if cl.guild_id and live:
             b.live(True)
 
     def get(self, b):
@@ -393,6 +427,12 @@ class Sync:
         b, now, nx = self.bridge, time.time(), self.next
         cl = b._cloud
         in_guild = cl.logged and cl.guild_id
+        if now >= nx["wow"]:
+            nx["wow"] = now + 10
+            wow = wow_running()
+            if wow and not self.wow:
+                nx["live"] = nx["full"] = now            # jeu lancé : données à jour avant la connexion
+            self.wow = wow
         can_get = in_guild or b._config.get("apiKey")
         # SavedVariables enregistrées par le jeu (1,5 s sans nouvel avis : écriture finie) ou bouton Push
         saved = self.sv_changed and now - self.sv_changed >= 1.5
@@ -402,7 +442,7 @@ class Sync:
             if saved:
                 self.sv_changed = 0
             before = self.state["sent"].get("t")
-            self.run_busy("push" if manual or saved else "", self.push, b)
+            self.run_busy("push" if manual or saved else "", self.push, b, False, bool(manual or saved or self.wow))
             nx["push"] = now + 60                        # filet si un avis de Windows manque
             if saved and can_get:
                 nx["get"] = min(nx["get"], max(now, (self.state.get("lastGet") or 0) + GET_GAP))
@@ -413,12 +453,12 @@ class Sync:
             self.run_busy("get", self.get, b)
             nx["get"] = time.time() + max(15, int(b._config.get("autoSyncMinutes") or 0) or 60) * 60
             nx["live"] = nx["full"] = time.time() + 15
-        elif in_guild and now >= nx["live"]:
+        elif in_guild and self.wow and now >= nx["live"]:
             full = now >= nx["full"]
             b.live(full)
-            nx["live"] = now + 10
+            nx["live"] = now + LIVE_GAP
             if full:
-                nx["full"] = now + 30
+                nx["full"] = now + FULL_GAP
         if now >= nx["update"]:
             nx["update"] = now + 6 * 3600
             self.update = b.check_update() if getattr(sys, "frozen", False) else None

@@ -1567,6 +1567,22 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-02 : DONNÉES SORTANTES (QUOTA SUPABASE) + ÉTOILES. Exe + Sync recompilés (pas de fonction Edge).
+  - Défaut corrigé : la fenêtre de recouvrement de 2 min (`marks.docs/chars - 120`) retéléchargeait à chaque appel
+    direct les derniers docs / persos avec leurs données (ex. un perso de 11 Ko toutes les 30 s, sans fin).
+    `cloud.pull_docs(since, known)` / `pull_chars(since, known)` : d'abord `id,t` (`name,t`) seuls, puis les données des
+    seuls nouveaux (`id=in.(…)`, plus de 40 : tout d'un coup) ; docs déjà reçus renvoyés en `(t, None)` (sautés par
+    `seen`). Mesuré au repos : persos 3,2 Ko -> 40 octets par appel, mêmes résultats qu'avant (premier Sync compris).
+  - `_http` : `Accept-Encoding: gzip` (Supabase compresse, JSON ~5x plus petit), décompressé si `Content-Encoding`
+    gzip + octets 1F 8B (`GZ_MAGIC`) ; fichiers .gz du stockage intacts (pas de Content-Encoding) ; navigateur (web) :
+    en-tête interdit, il compresse / décompresse lui-même.
+  - Sync : direct seulement jeu lancé (`wow_running()`, processus wow*.exe relu toutes les 10 s), toutes les 30 s
+    (`LIVE_GAP`), complet toutes les 60 s (`FULL_GAP`) au lieu de 10 / 30 s ; jeu qui démarre : direct tout de suite ;
+    jeu fermé : seulement le Get de chaque heure et le Push des SavedVariables (live du Push seulement si enregistrées,
+    bouton, ou jeu lancé).
+  - Estimation (8 h de PC / jour, 16 relogs) : avant ~2 Go / mois par joueur avec Sync ; après < 100 Mo.
+  - Settings > Social : sans note, 3 étoiles affichées (compte comme 3) ; couleur par note (1-2 rouge `--evred`, 3 jaune,
+    4-5 vert `--evgreen`), opacité 2 et 4 : .8, 3 : .6, pleine au survol (`.stars.sc1..5`, légende aussi).
 - 2026-11-02 : CASES DU CALENDRIER. Exe + Sync recompilés (pas de fonction Edge).
   - `dayEvOrder` : Main Raids d'abord (case et menu du survol), puis à l'heure, puis id.
   - Case : tous les events dans `.evs` (heure grisée `.dt` puis titre `.dl`, comme le menu du survol, en permanence) ;
