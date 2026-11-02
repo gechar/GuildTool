@@ -1567,6 +1567,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-02 : CASES DU CALENDRIER. Exe + Sync recompilés (pas de fonction Edge).
+  - `dayEvOrder` : Main Raids d'abord (case et menu du survol), puis à l'heure, puis id.
+  - Case : tous les events dans `.evs` (heure grisée `.dt` puis titre `.dl`, comme le menu du survol, en permanence) ;
+    plus de 4 : « +x events ⇩ » en haut à droite (`.dmore`) et liste qui défile, barre toujours visible (`.evs.over`).
+  - Survol : plus d'éclairage de tout le lockout (`lockhl` retiré) ; la case survolée garde son fond et prend le néon
+    des infobulles, moitié moins lumineux et plus étendu (z-index 5).
 - 2026-11-02 : VERSION WEB, RAPPEL DES DONNÉES DU JEU (webapp/shim.js seulement, exe inchangé).
   - `staleGate()` : dossier lié sans accès, ou copie importée relue il y a plus de 24 h (`files.t`) -> fenêtre « Game
     data out of date » avec un gros bouton Update (une fois par visite, « Later » ; vérifié 1,5 s après le démarrage
