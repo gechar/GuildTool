@@ -746,6 +746,13 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .mhead [data-msort]:hover { color: #fff; }
 .mhead [data-msort].on { color: var(--hl); }
 .mrow .sp { display: flex; gap: 4px; } .mrow .sp img { width: 18px; height: 18px; }
+/* spés de Members : principale, secondaire ; modifiables (propriétaire / officier) : clic = choix ; case vide = à remplir */
+.mrow .spbox { width: 18px; height: 18px; padding: 0; border: 0; background: none; display: grid; place-items: center; flex: none; border-radius: 3px; }
+.mrow button.spbox { cursor: pointer; }
+.mrow button.spbox:hover { box-shadow: 0 0 0 1px var(--hl), 0 0 6px rgba(var(--hl-rgb), .45); }
+.mrow .spbox .sptx { font-size: 9px; font-weight: 700; color: var(--mute); }
+.mrow .spbox.add { border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.05); box-sizing: border-box; }
+.mrow .spbox.add:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.5); }
 .mrow .pf { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mrow .pf em { font-style: normal; color: var(--mute); margin: 0 14px 0 5px; font-size: 13px; line-height: 18px; }
 .mrow .btn { padding: 3px 0; }

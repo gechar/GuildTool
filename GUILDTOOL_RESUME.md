@@ -1567,6 +1567,23 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-03 : SPÉS CHOISIES DANS MEMBERS + SHOCKADIN + WEBHOOKS RETIRÉS. Exe + Sync recompilés (pas de fonction Edge).
+  - Members, colonne Spec : case principale + case secondaire (`memberSpecsHtml`, `data-mspick` ; `data-mspec` = onglets
+    de spé de talents du détail, ne pas confondre). Sans choix : principale = spé des compos (`charSpec`), secondaire =
+    2e spé des talents. Propriétaire du perso ou officier (`member.officer`) : clic = menu des spés de la classe
+    (`memberSpecMenu`), « From the talents » retire le choix ; une seule spé -> case vide (`.spbox.add`) à remplir.
+    Icône pas reçue : initiales (`.sptx`).
+  - Choix `{m, o, t}` : `set_spec_pick` (droits revérifiés) -> `data.specPicks` ; partagé par le propriétaire dans les
+    données de son perso (`chars.data.sp`) et par un officier en doc `spec_<perso>` (RLS docs : officiers) ;
+    `_spec_picks()` = le plus récent des deux -> `ST.specPicks`. La principale passe avant tout dans `charSpec` /
+    `unitFor` (compos, autofill, buffs) et Import.lua ; menu de spé d'une case de compo : MS / OS en tête ; clic droit
+    de la liste des compos : principale partagée si permis.
+  - Shockadin (paladin) : `SPEC_EXTRA`, `classSpecs`, `baseSpec` (data.js) / `base_spec` (app.py) : un Retribution
+    pour rôle, buffs, Raid-Helper et l'addon (Import.lua écrit Retribution), icône Holy Shock (`specIcon`, `u.sk`).
+    Détecté quand la spé de talents a Holy Shock ET Consecrated Ground (`isShockadin` / `_shockadin`, rang `r` > 0).
+    La Bislist garde son Shockadin à elle (rôle Healer, bis.js).
+  - Webhooks retirés (Settings, `check_webhook`, `remote.post_webhook`) : les compos partent seulement par le bot du
+    serveur de la guilde (`post_discord` -> route « post ») ; hors guilde : message pour se connecter.
 - 2026-11-02 : SETTINGS > SOCIAL, LÉGENDE DES NOTES dans la description en haut du cadre (`socLegend()` sous le texte
   d'aide, `.soclgs`) au lieu de l'infobulle des étoiles et du titre « Score ». Exe + Sync recompilés (pas de fonction Edge).
 - 2026-11-02 : DONNÉES SORTANTES (QUOTA SUPABASE) + ÉTOILES. Exe + Sync recompilés (pas de fonction Edge).
