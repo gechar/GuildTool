@@ -1567,6 +1567,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-02 : SETTINGS > SOCIAL, LÉGENDE DES NOTES dans la description en haut du cadre (`socLegend()` sous le texte
+  d'aide, `.soclgs`) au lieu de l'infobulle des étoiles et du titre « Score ». Exe + Sync recompilés (pas de fonction Edge).
 - 2026-11-02 : DONNÉES SORTANTES (QUOTA SUPABASE) + ÉTOILES. Exe + Sync recompilés (pas de fonction Edge).
   - Défaut corrigé : la fenêtre de recouvrement de 2 min (`marks.docs/chars - 120`) retéléchargeait à chaque appel
     direct les derniers docs / persos avec leurs données (ex. un perso de 11 Ko toutes les 30 s, sans fin).

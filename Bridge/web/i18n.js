@@ -409,6 +409,7 @@ const FR = {
   "Identified characters of the player (sort by this column)": "Persos identifiés du joueur (trier par cette colonne)",
   "Hate": "Déteste", "Avoid": "Évite", "Even": "Neutre", "Like": "Apprécie", "BFF": "Meilleur ami",
   "Only you see your scores. No score counts as 3.": "Toi seul vois tes notes. Pas de note = 3.",
+  "No score counts as 3.": "Pas de note = 3.",
   "How much you like to play with each player. Your scores are private: nobody sees them, not even the officers. Autofill uses them to put players who get along in the same comps.":
     "À quel point tu aimes jouer avec chaque joueur. Tes notes sont privées : personne ne les voit, même pas les officiers. L'autofill s'en sert pour mettre ensemble les joueurs qui s'apprécient.",
   "Search a Discord name": "Chercher un nom Discord", "Sort by this column": "Trier par cette colonne",
