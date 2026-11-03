@@ -569,8 +569,21 @@ const LOOT_VIEW_FLAG = { role: "lootHideCompare", all: "lootHideHistory" };
 const lootViews = () => LOOT_VIEWS.filter(([k]) => !LOOT_VIEW_FLAG[k] || !lootFlag(LOOT_VIEW_FLAG[k]));
 function renderViewBtns() {
   const tab = UI.lootTab || "all";
-  $("#viewBtns").innerHTML = lootViews().map(([k, l]) => `<button class="ltab${tab === k ? " on" : ""}" data-ltab="${k}">${L(l)}</button>`).join("");
+  $("#viewBtns").innerHTML = lootViews().map(([k, l]) => `<button class="ltab${tab === k ? " on" : ""}" data-ltab="${k}"><span>${L(l)}</span></button>`).join("");
 }
+// Loots : sous-onglets à gauche, sélecteur de phase au milieu (comme Raid Comps) ; s'il touche le dernier sous-onglet,
+// décalé à droite (léger écart) tant qu'il ne touche pas le lockout (ou la recherche)
+function layoutLootSub() {
+  const sel = $("#lootPhSel"), sub = sel && sel.parentElement;
+  if (!sel || UI.page !== "loots" || sel.hidden) { if (sel) sel.style.left = ""; return; }
+  const box = sub.getBoundingClientRect(), w = sel.offsetWidth, GAP = 14;
+  const tabs = [...$("#viewBtns").children], last = tabs.length && tabs[tabs.length - 1].getBoundingClientRect();
+  const minL = last ? last.right - box.left + GAP : 0;
+  const right = [$("#navPrev"), $("#lootSearch"), $("#tabLookBtn")].find(e => e && !e.hidden && e.offsetWidth);
+  const maxL = (right ? right.getBoundingClientRect().left - box.left : box.width) - GAP - w;
+  sel.style.left = Math.max(0, Math.min(Math.max((box.width - w) / 2, minL), maxL)) + "px";
+}
+addEventListener("resize", () => layoutLootSub());
 // Sélecteur de phase (Loots, assiduité des Members, Logs) : 5 cases au plus, la choisie au milieu en blanc, une de
 // chaque côté normale, la 2e de chaque côté estompée ; « P1 », « P2 »… puis « ALL » après la dernière (attr = data-…)
 function phaseBtns(cur, attr, max = PHASES.length) {
@@ -701,6 +714,8 @@ function renderTop() {
   // sous-barre
   const nav = UI.page !== "members" && UI.page !== "craft" && UI.page !== "logs";
   ["#navPrev", "#navNext", "#navToday"].forEach(id => { $(id).hidden = !nav; });
+  $("#subTitle").hidden = UI.page === "loots" && !["role", "all"].includes(UI.lootTab || "all");
+  requestAnimationFrame(layoutLootSub);
   // Loots : pas de « Today » (le lockout se choisit par les flèches ou la liste)
   if (UI.page === "loots") $("#navToday").hidden = true;
   $("#navAbsence").hidden = UI.page !== "calendar";
@@ -719,7 +734,11 @@ function renderTop() {
     $("#subTitle").textContent = a ? a.label : L("No comp");
     $("#subInfo").textContent = L("Click the title to choose a comp (wheel: next / previous) · click a name to change it");
   } else if (UI.page === "loots") {
-    // lockout du tri des loots (jamais dans le futur ; « All » = pas de filtre)
+    // lockout du tri des loots (jamais dans le futur ; « All » = pas de filtre) : Compare et History seulement, à
+    // gauche de la recherche
+    const week = ["role", "all"].includes(UI.lootTab || "all");
+    ["#navPrev", "#navNext"].forEach(id => { $(id).hidden = !week; });
+    document.body.classList.toggle("lweek", week);
     if (UI.lootWeek) $("#subTitle").innerHTML = weekLabelHtml(UI.lootWeek); else $("#subTitle").textContent = L("All lockouts");
     renderLootFilter();
   } else if (UI.page === "logs") {

@@ -1567,6 +1567,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-03 : ONGLETS ET SOUS-BARRE DE LOOTS. Exe + Sync recompilés (pas de fonction Edge).
+  - Onglets : contenu dans `.ptl` (index.html), agrandi de 30 % au survol / choisi (transform, voisins immobiles,
+    padding 20px) ; fine ligne entre deux onglets (`.ptab + .ptab::before`, 30 % du haut et du bas).
+  - Sous-onglets de Loots (`.vbtns`, texte dans un span) : à gauche ; choisi = cadre + néon fondu de la surbrillance,
+    texte de la surbrillance ; agrandis de 30 % au survol / choisi. Ancienne règle `left: max(25% + 190px…)` retirée.
+  - Lockout de Loots : seulement Compare et History (`body.lweek`), à droite juste à gauche de la recherche
+    (`#navPrev` margin-left auto, `#navNext` margin-right 236px : même place pour les deux) ; `#subTitle` caché sinon.
+  - Phase de Loots (`#lootPhSel`, absolue) : `layoutLootSub()` (à chaque rendu et redimensionnement) = au milieu,
+    décalée à droite du dernier sous-onglet (écart 14px) sans toucher le lockout / la recherche.
+  - Members : cases de spé vides aussi seulement au survol de la ligne.
 - 2026-11-03 : Members, case vide de Main en pointillés seulement au survol de la ligne ; Loots, choix de la spé d'un
   Off Spec = rangée d'icônes des spés de la classe (`.eflist.osspecs`, nom et rôle en infobulle). Exe + Sync recompilés.
 - 2026-11-03 : MAIN / MAIN², LARGEUR DES COLONNES DE MEMBERS, OFF SPEC AVEC SA SPÉ. Exe + Sync recompilés (pas de

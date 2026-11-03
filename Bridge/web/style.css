@@ -34,6 +34,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .pagetabs { display: flex; gap: 2px; align-self: stretch; margin-left: 10px; }
 .ptab { padding: 0 16px; color: var(--mute); border-bottom: 2px solid transparent; font-weight: 600; font-size: 12.5px; }
 .ptab:hover { color: var(--text); }
+/* onglets : fine ligne entre deux noms (sans toucher le haut ni la sous-barre) ; choisi ou survolé : nom et icône
+   agrandis de 30 % (sans bouger les voisins) */
+.ptab { position: relative; padding: 0 20px; }       /* place pour le nom agrandi */
+.ptab + .ptab::before { content: ""; position: absolute; left: 0; top: 30%; bottom: 30%; width: 1px; background: rgba(255,255,255,.14); pointer-events: none; }
+.ptab .ptl { display: inline-flex; align-items: center; transition: transform .12s; }
+.ptab:hover .ptl, .ptab.on .ptl { transform: scale(1.3); }
 .ptab.on { color: #fff; border-bottom-color: var(--accent); background: var(--sel); }
 .status { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; overflow: hidden; padding-left: 12px; }
 .pagetabs { flex: none; }
@@ -776,7 +782,8 @@ body.mcoldrag, body.mcoldrag * { cursor: col-resize !important; user-select: non
 .mrow button.spbox { cursor: pointer; }
 .mrow button.spbox:hover { box-shadow: 0 0 0 1px var(--hl), 0 0 6px rgba(var(--hl-rgb), .45); }
 .mrow .spbox .sptx { font-size: 9px; font-weight: 700; color: var(--mute); }
-.mrow .spbox.add { border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.05); box-sizing: border-box; }
+.mrow .spbox.add { border: 1px solid transparent; background: none; box-sizing: border-box; }
+.mrow:hover .spbox.add { border-color: rgba(255,255,255,.28); background: rgba(255,255,255,.05); }
 .mrow .spbox.add:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.5); }
 .mrow .pf { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mrow .pf em { font-style: normal; color: var(--mute); margin: 0 14px 0 5px; font-size: 13px; line-height: 18px; }
@@ -1428,9 +1435,21 @@ body.afull .amain { padding: 4px 6px 6px; }
 /* Loots : vues en onglets (comme les onglets généraux), recherche calée à gauche de l'engrenage,
    Type à gauche de la recherche (dans la même largeur), sélecteur de phase à gauche, flèches du lockout resserrées */
 .sub .vbtns { align-self: stretch; height: 100%; top: 0; transform: translateX(-50%); gap: 2px; }
-.vbtns .ltab { width: auto; height: 100%; padding: 0 16px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--mute); font-weight: 600; font-size: 12.5px; }
+/* sous-onglets de Loots : à gauche ; choisi = cadre de la couleur de surbrillance avec néon fondu (comme les jours
+   du calendrier), texte de la même couleur ; choisi ou survolé : texte agrandi de 30 % (sans bouger les voisins) */
+body.pg-loots .sub .vbtns { left: 12px; transform: none; align-items: center; gap: 4px; }
+.vbtns .ltab { width: auto; height: 26px; padding: 0 18px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--mute); font-weight: 600; font-size: 12.5px; }
+.vbtns .ltab > span { display: inline-block; transition: transform .12s; }
+.vbtns .ltab:hover > span, .vbtns .ltab.on > span { transform: scale(1.3); }
 .vbtns .ltab:hover { color: var(--text); background: none; }
-.vbtns .ltab.on { color: #fff; border-bottom-color: var(--hl, var(--accent)); background: linear-gradient(180deg, rgba(var(--hl-rgb, 111,124,255),0) 0%, rgba(var(--hl-rgb, 111,124,255),.22) 100%); }
+.vbtns .ltab.on { color: var(--hl); border-color: var(--hl); background: rgba(var(--hl-rgb), .08);
+  box-shadow: 0 0 4px 0 rgba(var(--hl-rgb), .45), 0 0 12px 2px rgba(var(--hl-rgb), .22), 0 0 26px 6px rgba(var(--hl-rgb), .1); }
+/* lockout : à droite, juste à gauche de la recherche (même place pour Compare et History) ; phase : placée par
+   layoutLootSub */
+body.pg-loots .sub #navPrev { margin-left: auto; }
+body.pg-loots .sub #navNext { margin-right: 236px; }
+body.pg-loots .subinfo { display: none; }
+body.pg-loots .sub .lphsel { position: absolute; top: 50%; transform: translateY(-50%); margin: 0; }
 .sub .lsearch { left: auto; right: 44px; width: 230px; }
 .sub .lsearch .ltypebtn { order: -1; flex: none; }
 .sub .lsearch input { flex: 1; min-width: 0; width: auto; }
@@ -1507,8 +1526,6 @@ body:not(.readonly) .bslot { cursor: pointer; }
 /* Loots : sélecteur de phase (style du détail des persos) à droite du lockout */
 .sub .lphsel { margin: 0 0 0 6px; flex-wrap: nowrap; }
 .sub .lphsel[hidden] { display: none; }
-/* onglets de vue décalés : le sélecteur de phase est à droite du lockout */
-body.pg-loots .sub .vbtns { left: max(calc(25% + 190px), 590px); }
 
 /* premier réglage : serveur Discord (obligatoire) au-dessus du dossier du jeu */
 .setupbox h2:not(:first-child) { margin-top: 12px; }
