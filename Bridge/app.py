@@ -636,6 +636,7 @@ class Bridge:
                     cur["to"] = e["to"]
                 if e.get("kind"):
                     cur["kind"] = e["kind"]
+                    cur["spec"] = e.get("spec") if e["kind"] == "os" else None
                 cur["at"] = int(e["t"])
                 changed = True
         if changed:
@@ -659,8 +660,8 @@ class Bridge:
             self._kick_live()
         return {"ok": True, "k": k}
 
-    def loot_edit(self, k, to=None, delete=False, kind=None):
-        """(officier) Onglet Loots : attribution changée de joueur, de réaction, ou supprimée de la base."""
+    def loot_edit(self, k, to=None, delete=False, kind=None, spec=None):
+        """(officier) Onglet Loots : attribution changée de joueur, de réaction (Off Spec : avec sa spé), ou supprimée."""
         with self._lock:
             cur = (self._data.get("lootDB") or {}).get(str(k))
             if not cur:
@@ -671,6 +672,7 @@ class Bridge:
                 cur["to"] = str(to)
             if kind:
                 cur["kind"] = str(kind)
+                cur["spec"] = str(spec) if kind == "os" and spec else None
             cur["at"] = remote.now()
             _save(DATA_PATH, self._data)
             self._safe_write()
@@ -2965,22 +2967,39 @@ class Bridge:
                 out[n] = dict(sp)
         return out
 
+    def _char_player(self, name):
+        """Joueur d'un perso : id Discord de son propriétaire (persos partagés), sinon tag Discord du roster."""
+        o = self._char_owners().get(name) or {}
+        if o.get("id"):
+            return "id:" + str(o["id"])
+        tag = (self.roster().get(name) or {}).get("tag")
+        return "tag:" + str(tag).lower() if tag else None
+
     def set_spec_pick(self, name, slot, spec):
-        """Spé principale (slot « m ») ou secondaire (« o ») d'un perso, None = celle des talents : propriétaire du
-        perso ou officier (hors guilde : réglage local)."""
+        """Spé principale (slot « m ») ou secondaire (« o ») d'un perso, None = celle des talents ; « mn » : 1 = Main,
+        2 = Main² (un seul de chaque par joueur), None = rien. Propriétaire du perso ou officier (hors guilde : local)."""
         cl = self._cloud
         with self._lock:
             mine = {c["name"] for c in self._my_chars()}
             if cl.logged and cl.guild_id and not (cl.officer or name in mine):
                 return {"ok": False, "error": "Only the owner of this character or an officer can change its specs."}
-            if slot not in ("m", "o"):
+            if slot not in ("m", "o", "mn"):
                 return {"ok": False, "error": "Unknown spec slot."}
-            p = {k: v for k, v in (self._spec_picks().get(name) or {}).items() if k in ("m", "o")}
+            picks, t = self._spec_picks(), remote.now()
+            p = {k: v for k, v in (picks.get(name) or {}).items() if k in ("m", "o", "mn")}
+            if slot == "mn":
+                spec = int(spec) if spec in (1, 2, "1", "2") else None
+                # un seul Main et un seul Main² par joueur : retiré de ses autres persos
+                if spec:
+                    me = self._char_player(name)
+                    for n, q in picks.items():
+                        if n != name and int(q.get("mn") or 0) == spec and me and self._char_player(n) == me:
+                            self._data.setdefault("specPicks", {})[n] = {**{k: v for k, v in q.items() if k in ("m", "o")}, "t": t}
             if spec:
-                p[slot] = str(spec)
+                p[slot] = spec if slot == "mn" else str(spec)
             else:
                 p.pop(slot, None)
-            self._data.setdefault("specPicks", {})[name] = {**p, "t": remote.now()}
+            self._data.setdefault("specPicks", {})[name] = {**p, "t": t}
             _save(DATA_PATH, self._data)
             self._safe_write()
         self.live(True)                 # envoyé tout de suite (officier : doc ; propriétaire : avec son perso)

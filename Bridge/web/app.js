@@ -7,7 +7,7 @@ const api = () => window.pywebview.api;
 const now = () => Math.floor(Date.now() / 1000);
 const ic = n => `icons/${n}.jpg`;
 const STATUS_TEXT = { primary: "Signed", tentative: "Tentative", late: "Late", bench: "Bench" };
-const SORT_LABEL = { spec: "Spec", class: "Class", player: "Player", alpha: "A-Z", level: "Level", raids: "Raids", loots: "Loots", discord: "Discord", attendance: "Attendance", drole: "Role" };
+const SORT_LABEL = { spec: "Spec", class: "Class", player: "Player", alpha: "A-Z", level: "Level", raids: "Raids", loots: "Loots", discord: "Discord", attendance: "Attendance", drole: "Role", main: "Main" };
 const ASSIGN_SVG = '<svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v6.5l-2 2V7h-3V4H5v16h6l-.4 2H3V2zm2 6h8v1.6H7zm0 3.5h8v1.6H7zm0 3.5h5v1.6H7zm13.3-2.6 1.8 1.8-6.9 6.9-2.5.7.7-2.5z"/></svg>';
 const LOCK_SVG = '<svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9h-2zm-8 0V7a3 3 0 0 1 6 0v2H9z"/></svg>';
 const POST_SVG = '<svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>';
@@ -45,6 +45,7 @@ function loadUI() {
   if (!ui.membersOrder.includes("spec")) ui.membersOrder.unshift("spec");
   if (!ui.membersOrder.includes("attendance")) ui.membersOrder.push("attendance");
   if (!ui.membersOrder.includes("drole")) ui.membersOrder.push("drole");
+  if (!ui.membersOrder.includes("main")) ui.membersOrder.push("main");
   return ui;
 }
 function saveUI() { try { localStorage.setItem("rp-ui2", JSON.stringify(UI)); } catch (e) { /* stockage indisponible */ } }
@@ -1048,6 +1049,7 @@ const MCMP = Object.assign({}, CMP, {
   spec: u => { const ci = CLASS_ORDER.indexOf(u.class), si = (SPECS[u.class] || []).findIndex(s => s[0] === u.spec);
                return (ci < 0 ? 99 : ci) * 100 + (si < 0 ? 99 : si); },
   attendance: u => -attendanceOf(u).n,
+  main: u => mainRank(u.name),
   // rôle Discord du joueur (social.js) : propriétaire, Officier, Titulaire, La Relève, autres
   drole: u => discordRoleRank(socialId(u)),
 });
@@ -1563,6 +1565,20 @@ function isShockadin(sp) {
   const got = new Set(asList(sp && sp.tabs).flatMap(tab => asList(tab && tab.t)).filter(t => t && +t.r > 0).map(t => t.n));
   return got.has("Holy Shock") && got.has("Consecrated Ground");
 }
+// « Main » (1) / « Main² » (2) d'un perso : un de chaque par joueur, choisi dans Members ; 0 = rien
+const mainOf = name => +specPick(name).mn || 0;
+// rang pour trier / l'autofill : Main, Main², puis les autres
+const mainRank = name => ({ 1: 0, 2: 1 })[mainOf(name)] ?? 2;
+const MAIN_LABEL = { 1: "Main", 2: "Main²" };
+function memberMainHtml(u) {
+  const v = mainOf(u.name), edit = !u.notLinked && !String(u.name).startsWith("~") && canEditSpecs(u.name);
+  const badge = v ? `<b class="mnb m${v}">${L(MAIN_LABEL[v])}</b>` : "";
+  return edit ? `<button class="mnbox${v ? "" : " add"}" data-mmain="${esc(u.name)}" data-help="${esc(L("Main character of the player (one Main and one Main² per player) · click to change"))}">${badge}</button>` : badge;
+}
+function memberMainMenu(el, u) {
+  const v = mainOf(u.name), set = x => () => api().set_spec_pick(u.name, "mn", x).then(r => { if (r && r.ok === false) toast(r.error, true); reload(); });
+  openMenu(el, [{ text: L("Main"), on: v === 1, fn: set(1) }, { text: L("Main²"), on: v === 2, fn: set(2) }, { text: L("None"), mute: true, on: !v, fn: set(null) }]);
+}
 // spés modifiables : propriétaire du perso ou officier (hors guilde : réglage local)
 // (même règle que set_spec_pick : officier du serveur, qui peut écrire les docs de la guilde)
 const canEditSpecs = name => !(ST.cloud && ST.cloud.logged && ST.cloud.guild) || !!(ST.cloud.member && ST.cloud.member.officer)
@@ -1781,6 +1797,44 @@ function setAttPhase(i) {
   render();
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-attph]"); if (b) { e.stopPropagation(); setAttPhase(+b.dataset.attph); } });
+// Members : largeur des colonnes (perso, Main, Discord, niveau, spés, présence, métiers, rôle ; le reste = la croix) ;
+// survol de l'en-tête : un trait à chaque séparation, à glisser pour régler la largeur de la colonne de gauche
+const MCOLS = [190, 64, 150, 50, 70, 90, 220, 120], MCOL_GAP = 8, MCOL_PAD = 8;
+const mCols = () => MCOLS.map((w, i) => Math.max(30, +((UI.mCols || [])[i]) || w));
+function applyMCols() {
+  const page = $("#page-members"), head = page && page.querySelector(".mhead");
+  if (!head) return;
+  const w = mCols();
+  page.style.setProperty("--mcols", w.map(x => x + "px").join(" ") + " 1fr");
+  if (!head.querySelector(".mcolh")) head.insertAdjacentHTML("beforeend", w.map((_, i) => `<i class="mcolh" data-mcol="${i}"></i>`).join(""));
+  let x = MCOL_PAD;
+  head.querySelectorAll(".mcolh").forEach((h, i) => { x += w[i]; h.style.left = (x + MCOL_GAP / 2) + "px"; x += MCOL_GAP; });
+}
+let mColDrag = null;
+document.addEventListener("pointerdown", e => {
+  const h = e.button === 0 && e.target.closest && e.target.closest(".mcolh");
+  if (!h) return;
+  e.preventDefault(); e.stopPropagation();
+  mColDrag = { i: +h.dataset.mcol, x: e.clientX, w: mCols() };
+  h.classList.add("on"); document.body.classList.add("mcoldrag");
+}, true);
+document.addEventListener("pointermove", e => {
+  if (!mColDrag) return;
+  const w = mColDrag.w.slice();
+  w[mColDrag.i] = Math.max(30, Math.round(w[mColDrag.i] + e.clientX - mColDrag.x));
+  UI.mCols = w; applyMCols();
+});
+document.addEventListener("pointerup", () => {
+  if (!mColDrag) return;
+  mColDrag = null; saveUI();
+  document.querySelectorAll(".mcolh.on").forEach(h => h.classList.remove("on")); document.body.classList.remove("mcoldrag");
+});
+// double-clic sur un trait : largeur d'origine de la colonne
+document.addEventListener("dblclick", e => {
+  const h = e.target.closest && e.target.closest(".mcolh");
+  if (!h) return;
+  const w = mCols(); w[+h.dataset.mcol] = MCOLS[+h.dataset.mcol]; UI.mCols = w; saveUI(); applyMCols();
+});
 // Members : clic sur le titre d'une colonne = ce critère passe en tête de la priorité de tri
 document.addEventListener("click", e => {
   const h = e.target.closest && e.target.closest("#page-members .mhead [data-msort]");
@@ -1920,7 +1974,7 @@ function noCharHtml(list) {
   players.sort((a, b) => (byRole ? discordRoleRank(a.id) - discordRoleRank(b.id) : 0) || byName(a, b) || discordRoleRank(a.id) - discordRoleRank(b.id));
   const open = !!UI.mNoCharOpen;
   let h = `<div class="mnoch${open ? " open" : ""}" data-mnochar="1"><i class="tri"></i>${L("Discord members without character")}<span class="n">${players.length}</span></div>`;
-  if (open) for (const p of players) h += `<div class="mrow nochar"><span class="cn"></span><span class="dc">${esc(p.name)}</span><span class="lv"></span><span class="sp"></span><span class="at"></span><span class="pf"></span><span class="dr">${discordRoleHtml(p.id)}</span><span class="mx"></span></div>`;
+  if (open) for (const p of players) h += `<div class="mrow nochar"><span class="cn"></span><span class="mn"></span><span class="dc">${esc(p.name)}</span><span class="lv"></span><span class="sp"></span><span class="at"></span><span class="pf"></span><span class="dr">${discordRoleHtml(p.id)}</span><span class="mx"></span></div>`;
   return h;
 }
 document.addEventListener("click", e => {
@@ -1942,6 +1996,7 @@ function renderMembers() {
   document.querySelector('[data-chipbar="membersOrder"]').innerHTML = chipsHtml(UI.membersOrder);
   // titres de colonne : critère de tri en tête marqué
   document.querySelectorAll("#page-members .mhead [data-msort]").forEach(h => h.classList.toggle("on", h.dataset.msort === UI.membersOrder[0]));
+  applyMCols();
   $("#mCount").textContent = L("{0} characters · {1} with Guild Tool data", list.length, list.filter(u => u.info).length);
   // pas de ligne d'en-tête par critère : l'ordre de la liste suffit ; officiers : croix pour retirer un perso de la base
   const off = isOfficerUser();
@@ -1956,6 +2011,7 @@ function renderMembers() {
     const cls = (u.class || "").toLowerCase();
     html += `<div class="mrow${expanded === u.name ? " open" : ""}" data-detail="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">
       <span class="cn">${cls ? `<img src="icons/class_${cls}.jpg" alt="">` : ""}<b>${nameHtml(u.display)}</b></span>
+      <span class="mn">${memberMainHtml(u)}</span>
       <span class="dc${u.discord ? "" : " mute"}">${esc(u.discord || (u.tag ? "@" + u.tag : ""))}</span>
       <span class="lv">${u.level || ""}</span>
       <span class="sp">${memberSpecsHtml(u)}</span>
@@ -2282,6 +2338,11 @@ document.addEventListener("click", async e => {
     if (!r || r.ok === false) { el.disabled = false; toast((r && r.error) || "Error", true); return; }
     toast(L("{0} restored.", el.dataset.mrestore.replace(/^~/, "").replace(/#.*$/, "")));
     reload(); return;
+  }
+  if ((el = t.closest("[data-mmain]"))) {
+    const u = memberUnits().find(x => x.name === el.dataset.mmain);
+    if (u) memberMainMenu(el, u);
+    return;
   }
   if ((el = t.closest("[data-mspick]"))) {
     const u = memberUnits().find(x => x.name === el.dataset.mspick);

@@ -706,11 +706,26 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .mhead > *, .mrow > * { justify-self: center; text-align: center; }
 /* perso : ancré à gauche (icônes de classe alignées puis pseudo) ; niveau : ancré à droite */
 .mhead > :nth-child(1), .mrow > .cn { justify-self: start; text-align: left; padding-left: 4px; }
-.mhead > :nth-child(3), .mrow > .lv { justify-self: end; text-align: right; padding-right: 6px; }
+.mhead > :nth-child(4), .mrow > .lv { justify-self: end; text-align: right; padding-right: 6px; }
 .mrow { cursor: pointer; }
 /* officiers : croix tout à droite pour retirer un perso de la base partagée */
 /* Professions : largeur fixe juste après Attendance (avant : tout le reste de la ligne, contenu centré trop loin) */
-.mhead, .mrow { grid-template-columns: 190px 150px 50px 70px 90px 220px 120px 1fr !important; }
+.mhead, .mrow { grid-template-columns: var(--mcols, 190px 64px 150px 50px 70px 90px 220px 120px 1fr) !important; }
+/* largeur des colonnes : trait à chaque séparation au survol de l'en-tête, à glisser (double-clic : d'origine) */
+.mhead { position: relative; }
+.mhead .mcolh { position: absolute; top: 0; bottom: 0; width: 9px; margin-left: -4.5px; cursor: col-resize; opacity: 0; transition: opacity .12s; z-index: 2; }
+.mhead .mcolh::after { content: ""; position: absolute; left: 4px; top: 3px; bottom: 3px; width: 1px; background: rgba(255,255,255,.35); }
+.mhead:hover .mcolh, .mhead .mcolh.on { opacity: 1; }
+.mhead .mcolh:hover::after, .mhead .mcolh.on::after { background: var(--hl); box-shadow: 0 0 5px rgba(var(--hl-rgb), .7); width: 2px; left: 3.5px; }
+body.mcoldrag, body.mcoldrag * { cursor: col-resize !important; user-select: none; }
+/* Main / Main² (un de chaque par joueur) ; modifiable : clic = choix, case vide en pointillés */
+.mrow .mn { display: flex; justify-content: center; min-width: 0; }
+.mrow .mnb { font-size: 10.5px; font-weight: 800; letter-spacing: .03em; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
+.mrow .mnb.m1 { color: #ffd27a; background: rgba(255,210,122,.14); box-shadow: inset 0 0 0 1px rgba(255,210,122,.45); }
+.mrow .mnb.m2 { color: #c9d1dc; background: rgba(201,209,220,.1); box-shadow: inset 0 0 0 1px rgba(201,209,220,.35); }
+.mrow .mnbox { padding: 0; border: 0; background: none; min-width: 34px; height: 18px; display: grid; place-items: center; border-radius: 3px; cursor: pointer; }
+.mrow .mnbox.add { border: 1px dashed rgba(255,255,255,.2); }
+.mrow .mnbox:hover { box-shadow: 0 0 0 1px var(--hl), 0 0 6px rgba(var(--hl-rgb), .45); }
 .mrow .at { font-weight: 700; } .mrow .at em { font-style: normal; font-weight: 500; color: var(--mute); }
 .mhead::after { content: ""; }
 .mrow .mx { justify-self: end; display: flex; align-items: center; gap: 8px; }
@@ -740,12 +755,17 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .mrow .dc.mute, .mute { color: var(--mute); }
 /* niveau : centré sous « Level », nombres alignés à droite entre eux */
 .mrow .lv { font-weight: 600; justify-self: center; width: 2.2em; text-align: right; }
-.mhead span:nth-child(3) { text-align: center; }
+.mhead span:nth-child(4) { text-align: center; }
 /* titres de colonne cliquables (critère de tri en tête) ; celui en tête en couleur Highlight */
 .mhead [data-msort] { cursor: pointer; user-select: none; }
 .mhead [data-msort]:hover { color: #fff; }
 .mhead [data-msort].on { color: var(--hl); }
 .mrow .sp { display: flex; gap: 4px; } .mrow .sp img { width: 18px; height: 18px; }
+/* Loots : icône de la spé Off Spec (Compare), perso montré pour son Off Spec */
+.lci .lcos { width: 13px; height: 13px; flex: none; border-radius: 2px; }
+.lchn .lcoff { font-style: normal; font-size: 9.5px; font-weight: 800; color: #b880ff; margin-left: 6px; text-transform: uppercase; letter-spacing: .05em; }
+.eflist .efh { display: block; padding: 4px 8px 2px; color: var(--mute); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.eflist.kinds button img { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
 /* spés de Members : principale, secondaire ; modifiables (propriétaire / officier) : clic = choix ; case vide = à remplir */
 .mrow .spbox { width: 18px; height: 18px; padding: 0; border: 0; background: none; display: grid; place-items: center; flex: none; border-radius: 3px; }
 .mrow button.spbox { cursor: pointer; }

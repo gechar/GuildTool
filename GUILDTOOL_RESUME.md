@@ -1567,6 +1567,22 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-03 : MAIN / MAIN², LARGEUR DES COLONNES DE MEMBERS, OFF SPEC AVEC SA SPÉ. Exe + Sync recompilés (pas de
+  fonction Edge).
+  - Members : colonne « Main » entre perso et Discord (`memberMainHtml` / `memberMainMenu`, `data-mmain`) : Main,
+    Main², rien ; même droits et même partage que les spés (`set_spec_pick(name, "mn", 1|2|None)`, clé `mn` de
+    `specPicks`) ; un seul Main et un seul Main² par joueur (`_char_player` : id Discord du propriétaire, sinon tag
+    du roster) : retiré de ses autres persos. Critère de tri « main » (puce + titre de colonne).
+  - Largeur des colonnes : `UI.mCols` (8 largeurs, `MCOLS` d'origine) -> `--mcols` sur `#page-members` ; traits
+    `.mcolh` (position absolue dans `.mhead`, hors grille) visibles au survol, glisser = largeur de la colonne de
+    gauche, double-clic = d'origine.
+  - Autofill : pool trié Main, puis Main², puis les autres (`mainRank`), puis état de l'inscription.
+  - Loots : réaction Off Spec avec sa spé (`r.spec`, déjà écrite par /tlc) : icône devant « Off Spec » (`specIcon`,
+    infobulle spé + rôle) ; changement de réaction -> Off Spec = choix de la spé (`lootKindOs`, `data-lootkspec`,
+    `loot_edit(..., kind, spec)`) ; ligne ajoutée à la main : liste de spé (`#lnSpec`, secondaire du perso d'abord).
+    Compare : rôle de la spé principale choisi = tout ; sinon perso montré pour son Off Spec (`u.offOnly`, « OFF
+    SPEC ») si un loot Off Spec ou sa spé secondaire de Members remplit un rôle choisi, avec ses seuls loots Off Spec
+    de ces rôles (icône de spé devant l'objet). `osRoleOf` : chasseurs = Melee, comme le reste de Compare.
 - 2026-11-03 : SPÉS CHOISIES DANS MEMBERS + SHOCKADIN + WEBHOOKS RETIRÉS. Exe + Sync recompilés (pas de fonction Edge).
   - Members, colonne Spec : case principale + case secondaire (`memberSpecsHtml`, `data-mspick` ; `data-mspec` = onglets
     de spé de talents du détail, ne pas confondre). Sans choix : principale = spé des compos (`charSpec`), secondaire =
