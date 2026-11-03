@@ -43,6 +43,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ptab.on { color: #fff; border-bottom-color: var(--accent); background: var(--sel); }
 .status { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; overflow: hidden; padding-left: 12px; }
 .pagetabs { flex: none; }
+/* place qui manque : l'état (Last Sync) rétrécit d'abord, le nom de la guilde seulement ensuite (pas tronqué trop tôt) */
+.status { flex-shrink: 1000; }
+.title { flex-shrink: 1; min-width: 1.5em; }
 .st-line { color: var(--mute); font-size: 11px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .st-line .ls { line-height: 1.25; text-align: left; }
 .st-line i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }

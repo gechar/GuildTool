@@ -1567,6 +1567,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-03 : nom de la guilde (en haut à gauche) plus tronqué trop tôt : quand la barre manque de place, l'état
+  (Last Sync) rétrécit d'abord (`.status { flex-shrink: 1000 }`), le nom ensuite. Entier jusqu'à 1200 px. Exe + Sync recompilés.
 - 2026-11-03 : ONGLETS ET SOUS-BARRE DE LOOTS. Exe + Sync recompilés (pas de fonction Edge).
   - Onglets : contenu dans `.ptl` (index.html), agrandi de 30 % au survol / choisi (transform, voisins immobiles,
     padding 20px) ; fine ligne entre deux onglets (`.ptab + .ptab::before`, 30 % du haut et du bas).
