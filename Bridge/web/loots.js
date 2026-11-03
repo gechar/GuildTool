@@ -224,8 +224,9 @@ function renderLoots() {
         ? `<span class="efcombo"><input class="ef" id="lootToIn" value="" placeholder="${esc(L("Type a name"))}" autocomplete="off"><span class="eflist" id="lootToList"></span></span>`
         : `<b style="color:${CLASS_COLOR[cls] || "#fff"}">${nameHtml(r.to || "?")}</b>`}</span>
       <span class="lkd"${off ? ` data-lootkind="${esc(r.k)}" data-help="Double-click to change the roll"` : ""}>${kEditing
-        ? `<span class="efcombo"><span class="eflist kinds">${lootKindOs
-          ? `<small class="efh">${L("Off Spec: which spec?")}</small>` + osSpecChoices(r.to).map(o => `<button data-lootkspec="${esc(o.s)}">${o.icon ? `<img src="${o.icon}" alt="">` : ""}${esc(L(o.s))} <small>(${esc(L(o.role || "?"))})</small></button>`).join("")
+        ? `<span class="efcombo"><span class="eflist kinds${lootKindOs ? " osspecs" : ""}">${lootKindOs
+          // Off Spec : seulement les icônes des spés de la classe (nom et rôle en infobulle)
+          ? osSpecChoices(r.to).map(o => `<button data-lootkspec="${esc(o.s)}" data-help="${esc(L(o.s) + " (" + L(o.role || "?") + ")")}">${o.icon ? `<img src="${o.icon}" alt="">` : `<span class="sptx">${esc(L(o.s).slice(0, 2))}</span>`}</button>`).join("")
           : Object.entries(LOOT_KIND).map(([k, n]) => `<button data-lootkpick="${k}" style="color:${LOOT_KIND_COL[k] || "#ccc"}">${esc(L(n))}</button>`).join("")}</span></span>`
         : lootKindHtml(r)}</span>
       <span class="ldice" data-help="${esc(L("Same roll: {0}", same))}">${DICE_SVG}</span>

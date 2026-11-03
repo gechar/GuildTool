@@ -1567,6 +1567,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-03 : Members, case vide de Main en pointillés seulement au survol de la ligne ; Loots, choix de la spé d'un
+  Off Spec = rangée d'icônes des spés de la classe (`.eflist.osspecs`, nom et rôle en infobulle). Exe + Sync recompilés.
 - 2026-11-03 : MAIN / MAIN², LARGEUR DES COLONNES DE MEMBERS, OFF SPEC AVEC SA SPÉ. Exe + Sync recompilés (pas de
   fonction Edge).
   - Members : colonne « Main » entre perso et Discord (`memberMainHtml` / `memberMainMenu`, `data-mmain`) : Main,

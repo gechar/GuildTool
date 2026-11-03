@@ -724,7 +724,8 @@ body.mcoldrag, body.mcoldrag * { cursor: col-resize !important; user-select: non
 .mrow .mnb.m1 { color: #ffd27a; background: rgba(255,210,122,.14); box-shadow: inset 0 0 0 1px rgba(255,210,122,.45); }
 .mrow .mnb.m2 { color: #c9d1dc; background: rgba(201,209,220,.1); box-shadow: inset 0 0 0 1px rgba(201,209,220,.35); }
 .mrow .mnbox { padding: 0; border: 0; background: none; min-width: 34px; height: 18px; display: grid; place-items: center; border-radius: 3px; cursor: pointer; }
-.mrow .mnbox.add { border: 1px dashed rgba(255,255,255,.2); }
+.mrow .mnbox.add { border: 1px dashed transparent; }
+.mrow:hover .mnbox.add { border-color: rgba(255,255,255,.2); }       /* case vide : seulement au survol de la ligne */
 .mrow .mnbox:hover { box-shadow: 0 0 0 1px var(--hl), 0 0 6px rgba(var(--hl-rgb), .45); }
 .mrow .at { font-weight: 700; } .mrow .at em { font-style: normal; font-weight: 500; color: var(--mute); }
 .mhead::after { content: ""; }
@@ -765,7 +766,11 @@ body.mcoldrag, body.mcoldrag * { cursor: col-resize !important; user-select: non
 .lci .lcos { width: 13px; height: 13px; flex: none; border-radius: 2px; }
 .lchn .lcoff { font-style: normal; font-size: 9.5px; font-weight: 800; color: #b880ff; margin-left: 6px; text-transform: uppercase; letter-spacing: .05em; }
 .eflist .efh { display: block; padding: 4px 8px 2px; color: var(--mute); font-size: 10px; font-weight: 700; text-transform: uppercase; }
-.eflist.kinds button img { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
+.eflist.kinds.osspecs { right: auto; display: flex; flex-direction: row; gap: 4px; padding: 4px; width: max-content; min-width: 0; }
+.eflist.kinds.osspecs button { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 3px; }
+.eflist.kinds.osspecs button img { width: 22px; height: 22px; display: block; }
+.eflist.kinds.osspecs button:hover { box-shadow: 0 0 0 1px var(--hl), 0 0 6px rgba(var(--hl-rgb), .45); }
+.eflist.kinds.osspecs .sptx { font-size: 10px; font-weight: 700; color: var(--mute); }
 /* spés de Members : principale, secondaire ; modifiables (propriétaire / officier) : clic = choix ; case vide = à remplir */
 .mrow .spbox { width: 18px; height: 18px; padding: 0; border: 0; background: none; display: grid; place-items: center; flex: none; border-radius: 3px; }
 .mrow button.spbox { cursor: pointer; }
