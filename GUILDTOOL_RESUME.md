@@ -1567,6 +1567,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-10 : ARBRES DE TALENTS mis à jour depuis Wowhead Forever (`python Bridge/talents_ref.py` -> `web/talentref.js`
+  + `TalentRef.lua`, même format). Mise à jour du jeu du 2026-11-07 : talents ajoutés / retirés / déplacés dans toutes
+  les classes (paladin et voleur surtout, démoniste presque rien). Vérifié sur les relevés : persos relevés après la
+  mise à jour 100 % à leur place (Badboi One 51/51, Owling 52/52 ; ancienne référence 20/51, 40/52) ; persos relevés
+  avant : talents de l'ancienne version, mal placés jusqu'à leur prochain relevé en jeu (connexion avec l'addon).
+  wsimsref.js (WoWSims) pas touché. Exe + Sync recompilés, addon repackagé (TalentRef.lua).
 - 2026-11-03 : traits entre les onglets dans l'écart de 1px (`.pagetabs` gap 1px, `left: -1px`, hauteur fixe
   14px du haut / du bas) : centrés entre deux surbrillances ; nom agrandi dans son propre calque (`will-change`).
   Logs : sélecteur de phase au milieu comme Compos / Loots (`layoutLootSub` aussi pour Logs, `body.pg-logs`) ; phase
