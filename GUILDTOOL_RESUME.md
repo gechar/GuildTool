@@ -1567,6 +1567,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-11 : INFOBULLES DES TALENTS à jour (mise à jour du jeu du 7 novembre : noms, icônes et effets changés).
+  - `talents_ref.py` écrit aussi `TALENT_TIPS` dans `web/talentref.js` : par n° de sort, [nom, icône, description de
+    chaque rang] tirés du calculateur Wowhead Forever (texte seul). `TalentRef.lua` inchangé (l'addon prend noms et
+    icônes dans le jeu).
+  - Appli : `talentTip` / `talName` / `talIcon` (app.js) passent avant le cache Wowhead (`ST.spells`, data.json, gardé
+    à vie et donc périmé pour les talents modifiés) ; `ensureSpells` ne demande plus les talents connus.
+    `spellTip` d'un talent : nom, rang, description du rang pris (sinon du 1er), puis « Next rank: » et la suivante.
+    Talents d'anciens relevés absents de la référence : toujours l'infobulle Wowhead.
+  - Bislist : `BIS_TALENT_FX` aux nouvelles valeurs (ex. Conviction 2 %/rang crit + crit des sorts, Sharpened Claws
+    3 %, Heart of the Wild 2 % d'intelligence, Suppression / Shadow Focus 1 %) ; talents disparus remplacés
+    (Lethal Attacks, Tidal Focus, Nature's Reach, Nature's Majesty, MAGE:Precision) ; ajoutés : Arcane Mind, Mental
+    Strength, Ancestral Knowledge, Living Spirit, SHAMAN:Toughness. Bonus limités à une école / une forme ignorés.
 - 2026-11-10 : ARBRES DE TALENTS mis à jour depuis Wowhead Forever (`python Bridge/talents_ref.py` -> `web/talentref.js`
   + `TalentRef.lua`, même format). Mise à jour du jeu du 2026-11-07 : talents ajoutés / retirés / déplacés dans toutes
   les classes (paladin et voleur surtout, démoniste presque rien). Vérifié sur les relevés : persos relevés après la

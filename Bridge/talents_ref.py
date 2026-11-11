@@ -2,7 +2,8 @@
 #   python talents_ref.py   ->   web/talentref.js (appli) et ../TalentRef.lua (addon)
 # Pour chaque classe : les 3 arbres dans l'ordre de la fenêtre de talents (nom, icône de spé) et, par n° de sort
 # de talent, sa place (arbre, rangée, colonne), son nombre de rangs et le talent prérequis (flèche). Sert à placer les talents relevés en
-# jeu (le jeu garde des nœuds fantômes hors de la grille) et à dessiner les flèches.
+# jeu (le jeu garde des nœuds fantômes hors de la grille) et à dessiner les flèches. Appli seulement (TALENT_TIPS) :
+# nom, icône et description de chaque rang de chaque talent, pour les infobulles.
 # Relancer après une mise à jour des talents de Forever chez Wowhead, puis recompiler / repackager.
 import json
 import os
@@ -61,7 +62,7 @@ def load():
 
 def build(data):
     names = {k: v["description"] for k, v in data["trees"].items()}
-    out = {}
+    out, tips = {}, {}
     for tid, talents in data["talents"].items():
         cls, idx, tname, icon = TREES[names[tid]]
         c = out.setdefault(cls, {"trees": [None, None, None], "s": {}})
@@ -73,17 +74,23 @@ def build(data):
                 rt = byId.get(str(r.get("id")))
                 if rt:
                     req = [rt["row"] + 1, rt["col"] + 1]
+            # nom, icône et description de chaque rang (texte seul : sans commentaires ni balises HTML)
+            descs = [" ".join(re.sub(r"<!--.*?-->|<[^>]+>", "", t["descriptions"][k]).split())
+                     for k in sorted(t.get("descriptions") or {}, key=int)]
             for s in sorted(set(t["ranks"])):
                 c["s"][str(s)] = [idx, t["row"] + 1, t["col"] + 1, len(t["ranks"])] + (req or [])
-    return out
+                tips[str(s)] = [t["name"], t["icon"], descs]
+    return out, tips
 
 
-def write_js(ref):
+def write_js(ref, tips):
     path = os.path.join(HERE, "web", "talentref.js")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write('"use strict";\n// Généré par Bridge/talents_ref.py (calculateur Wowhead Forever) : ne pas modifier à la main.\n')
         f.write("// TALENT_REF[classe] = { trees: [[nom, icône]] x3, s: { n° de sort: [arbre, rangée, colonne, rangs, rangée et colonne du prérequis] } }\n")
         f.write("const TALENT_REF = " + json.dumps(ref, separators=(",", ":"), sort_keys=True) + ";\n")
+        f.write("// TALENT_TIPS[n° de sort] = [nom, icône, [description de chaque rang]] : infobulles des talents, à jour avec les arbres\n")
+        f.write("const TALENT_TIPS = " + json.dumps(tips, separators=(",", ":"), sort_keys=True, ensure_ascii=False) + ";\n")
     return path
 
 
@@ -106,7 +113,7 @@ def write_lua(ref):
 
 
 if __name__ == "__main__":
-    ref = build(load())
-    print(write_js(ref))
+    ref, tips = build(load())
+    print(write_js(ref, tips))
     print(write_lua(ref))
     print({c: len(v["s"]) for c, v in ref.items()})
