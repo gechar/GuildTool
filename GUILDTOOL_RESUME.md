@@ -1567,6 +1567,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-15 : v2.34.0 PUBLIÉE (release GitHub v2.34.0 sur gechar/GuildTool-releases : GuildTool.exe, GuildToolSync.exe,
+  version.json (date 2026-11-15) + zip ; tag v2.34.0 ; version web publiée par deploy_web.py).
 - 2026-11-11 : INFOBULLES DES TALENTS à jour (mise à jour du jeu du 7 novembre : noms, icônes et effets changés).
   - `talents_ref.py` écrit aussi `TALENT_TIPS` dans `web/talentref.js` : par n° de sort, [nom, icône, description de
     chaque rang] tirés du calculateur Wowhead Forever (texte seul). `TalentRef.lua` inchangé (l'addon prend noms et
@@ -1763,7 +1765,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   --add-data "<Bridge>\web;web" --add-data "<Bridge>\syncui;syncui" --add-data "<Bridge>\sync.html;."
   --add-data "<Bridge>\cloud.json;." --add-data "<Bridge>\icon.ico;."
   --hidden-import pystray._win32 --exclude-module numpy --distpath <GuildTool>\Cloud\public
-  --workpath %TEMP%pbuild_sync --specpath %TEMP%pbuild_sync <Bridge>\sync.py` (pystray installé par pip).
+  --workpath %TEMP%
+pbuild_sync --specpath %TEMP%
+pbuild_sync <Bridge>\sync.py` (pystray installé par pip).
   Release : joindre `GuildToolSync.exe` à côté de `GuildTool.exe` (lien du site : releases/latest/download).
 
 ## Git / GitHub
