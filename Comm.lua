@@ -172,12 +172,19 @@ end
 -- Forever : les 3 arbres classiques sont côte à côte dans UN arbre de traits ; colonnes à ~600 d'écart,
 -- arbres à plus de 2200 : un écart > 1200 commence un nouvel arbre (méthode de GuildOS). Les 3 plus gros
 -- groupes sont les arbres, un nœud isolé rejoint le plus proche. Rang / colonne = position / pas de la grille.
-local function traitTabs()
+-- forConfig : config de talents d'une autre spé (inactive) au lieu de celle de la spé active
+local function traitTabs(forConfig)
     local CT, T = C_ClassTalents, C_Traits
     if not (CT and CT.GetActiveConfigID and T and T.GetConfigInfo and T.GetTreeNodes and T.GetNodeInfo) then return nil end
-    local configID = CT.GetActiveConfigID()
+    local configID = forConfig or CT.GetActiveConfigID()
     local config = configID and T.GetConfigInfo(configID)
     local treeID = config and config.treeIDs and config.treeIDs[1]
+    if not treeID and forConfig then
+        -- config inactive sans arbre annoncé : même arbre que la config active (une seule classe)
+        local act = CT.GetActiveConfigID()
+        local ac = act and T.GetConfigInfo(act)
+        treeID = ac and ac.treeIDs and ac.treeIDs[1]
+    end
     if not treeID then return nil end
     local nodes = {}
     for _, nodeID in ipairs(T.GetTreeNodes(treeID) or {}) do
@@ -280,8 +287,29 @@ local function traitTabs()
     return tabs, configID
 end
 
+-- empreinte des rangs (comparer deux relevés)
+local function ranksSig(tabs)
+    local t = {}
+    for _, tt in ipairs(tabs or {}) do for _, x in ipairs(tt.t or {}) do t[#t + 1] = tostring(x.s or x.n) .. ":" .. tostring(x.r or 0) end end
+    table.sort(t)
+    return table.concat(t, ",")
+end
+-- talents d'une spé inactive lus par l'identifiant de sa config ; nil si le jeu ne les donne pas (rien, aucun point,
+-- ou ceux de la spé active à la place)
+local function inactiveTabs(cfg, activeTabs, oldTabs)
+    local ok, tabs = pcall(traitTabs, cfg)
+    if not ok or type(tabs) ~= "table" or #tabs == 0 then return nil end
+    local sum = 0
+    for _, tt in ipairs(tabs) do sum = sum + (tt.p or 0) end
+    if sum == 0 then return nil end
+    local s = ranksSig(tabs)
+    if s == ranksSig(activeTabs) and s ~= ranksSig(oldTabs) then return nil end
+    return tabs
+end
+
 -- Talents de chaque spé (double spé) : { [groupe] = { active = bool, tabs = { { n, i, p, t = { { n, i, s, r, m, row, col } } } } } }
--- Forever : seule la spé active se lit ; l'autre est gardée telle qu'elle était à sa dernière activation.
+-- Forever : la spé active se lit directement ; l'autre par l'identifiant de sa config (gardé à son dernier passage, ou
+-- trouvé dans la fenêtre des talents du jeu), sinon telle qu'elle était à sa dernière activation.
 local function myTalents()
     local out = {}
     if not (GetNumTalentTabs and GetTalentInfo) then
@@ -300,6 +328,20 @@ local function myTalents()
         end
         for k, spec in pairs(old) do if type(spec) == "table" then out[k] = spec spec.active = false end end
         out[g] = { active = true, tabs = tabs, cfg = cfg }
+        -- spé inactive : relue par l'identifiant de sa config
+        for k, spec in pairs(out) do
+            if k ~= g and spec.cfg and spec.cfg ~= cfg then
+                local t2 = inactiveTabs(spec.cfg, tabs, spec.tabs)
+                if t2 then spec.tabs = t2 end
+            end
+        end
+        -- autre spé jamais relevée : identifiant de sa config trouvé dans la fenêtre des talents du jeu
+        local nGroups = GetNumSpecGroups and GetNumSpecGroups() or 1
+        local other = g == 1 and 2 or 1
+        if nGroups >= 2 and ns.talentUICfg and ns.talentUICfg ~= cfg and not (out[other] and out[other].cfg) then
+            local t2 = inactiveTabs(ns.talentUICfg, tabs, nil)
+            if t2 then out[other] = { active = false, tabs = t2, cfg = ns.talentUICfg } end
+        end
         return out
     end
     local groups = GetNumTalentGroups and GetNumTalentGroups() or 1
@@ -321,6 +363,87 @@ local function myTalents()
         out[g] = spec
     end
     return out
+end
+
+-- Fenêtre des talents du jeu : identifiants de config qu'elle connaît (autre spé affichée -> la sienne), relus toutes
+-- les 2 s tant qu'elle est ouverte ; un identifiant autre que celui de la spé active = config de l'autre spé
+local UI_ROOTS = { "PlayerSpellsFrame", "ClassTalentFrame", "PlayerTalentFrame", "TalentFrame" }
+local function findConfigs(t, depth, seen, out, path)
+    if depth > 3 or seen[t] then return end
+    seen[t] = true
+    for k, v in pairs(t) do
+        if type(k) == "string" then
+            if type(v) == "number" and strlower(k):find("configid") then out[#out + 1] = { path .. "." .. k, v }
+            elseif type(v) == "table" and not k:find("^_") then findConfigs(v, depth + 1, seen, out, path .. "." .. k) end
+        end
+    end
+end
+function ns:TalentUIConfigs()
+    local out = {}
+    for _, name in ipairs(UI_ROOTS) do
+        local f = _G[name]
+        if type(f) == "table" then
+            pcall(findConfigs, f, 0, {}, out, name)
+            for _, sub in ipairs({ f, f.TalentsFrame, f.TalentsTab }) do
+                if type(sub) == "table" and type(sub.GetConfigID) == "function" then
+                    local ok, v = pcall(sub.GetConfigID, sub)
+                    if ok and type(v) == "number" then out[#out + 1] = { name .. ":GetConfigID()", v } end
+                end
+            end
+        end
+    end
+    return out
+end
+local function scanTalentUI()
+    local act = C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
+    for _, x in ipairs(ns:TalentUIConfigs()) do
+        if x[2] > 0 and x[2] ~= act and x[2] ~= ns.talentUICfg then
+            ns.talentUICfg = x[2]
+            ns:SendMyInfo()
+            return
+        end
+    end
+end
+local hooked = {}
+local function hookTalentUI()
+    for _, name in ipairs(UI_ROOTS) do
+        local f = _G[name]
+        if type(f) == "table" and f.HookScript and not hooked[name] then
+            hooked[name] = true
+            f:HookScript("OnShow", function(frame)
+                local tick
+                tick = C_Timer.NewTicker(2, function()
+                    if not frame:IsShown() then tick:Cancel() return end
+                    pcall(scanTalentUI)
+                end, 90)
+                pcall(scanTalentUI)
+            end)
+        end
+    end
+end
+
+-- /gt talents : ce que l'addon sait et peut lire des deux spés (diagnostic)
+function ns:TalentDiag()
+    local function p(text) print("|cff6f7cffGuildTool|r " .. text) end
+    local CT = C_ClassTalents
+    local act = CT and CT.GetActiveConfigID and CT.GetActiveConfigID()
+    p(("spec group %s of %s, active config %s"):format(tostring(activeGroup()), tostring(GetNumSpecGroups and GetNumSpecGroups()), tostring(act)))
+    local function pts(tabs) local t = {} for _, tt in ipairs(tabs or {}) do t[#t + 1] = tt.p or 0 end return table.concat(t, "/") end
+    local me = playerName()
+    for k, s in pairs(me and ns.db.chars[me] and ns.db.chars[me].talents or {}) do
+        if type(s) == "table" then
+            local line = ("saved spec %s: %s%s, config %s"):format(tostring(k), pts(s.tabs), s.active and " (active)" or "", tostring(s.cfg))
+            if s.cfg and s.cfg ~= act then
+                local ok, t2 = pcall(traitTabs, s.cfg)
+                line = line .. " -> read now: " .. ((ok and type(t2) == "table") and pts(t2) or ("nothing (" .. tostring(t2) .. ")"))
+            end
+            p(line)
+        end
+    end
+    local found = self:TalentUIConfigs()
+    p(("talent window: %d config id(s) found%s"):format(#found, self.talentUICfg and (", other spec = " .. self.talentUICfg) or ""))
+    for i = 1, math.min(#found, 8) do p("  " .. found[i][1] .. " = " .. tostring(found[i][2])) end
+    for _, n in ipairs(UI_ROOTS) do if _G[n] then p("  frame " .. n .. (_G[n].IsShown and _G[n]:IsShown() and " (shown)" or "")) end end
 end
 
 -- Texte compact (pas de séparateurs dans les noms)
@@ -881,6 +1004,7 @@ end
 ---------------------------------------------------------------------------
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("CHAT_MSG_ADDON")
 f:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 f:RegisterEvent("SKILL_LINES_CHANGED")
@@ -891,7 +1015,12 @@ for _, ev in ipairs({ "EQUIPMENT_SETS_CHANGED", "CHARACTER_POINTS_CHANGED", "ACT
     pcall(f.RegisterEvent, f, ev) -- certains événements n'existent pas sur toutes les versions du jeu
 end
 f:SetScript("OnEvent", function(_, event, prefix, msg, _, sender)
-    if event == "PLAYER_LOGIN" then
+    if event == "ADDON_LOADED" then
+        -- fenêtre des talents du jeu chargée (à sa 1re ouverture) : surveillée
+        if type(prefix) == "string" and (prefix:find("Talent") or prefix:find("PlayerSpells")) then hookTalentUI() end
+        return
+    elseif event == "PLAYER_LOGIN" then
+        hookTalentUI()
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         -- infos du perso dès que le jeu les a chargées, puis envoi à la guilde
         C_Timer.After(5, function() if ns.db then ns:UpdateMyInfo() end end)

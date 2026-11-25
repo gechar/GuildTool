@@ -75,7 +75,7 @@ function render() {
   $("#getWhen").textContent = L("last: {0}", when(s.lastGet));
   $("#autostart").checked = s.autostart;
   $("#autostart").parentElement.hidden = !s.frozen;
-  $("#version").textContent = "Guild Tool Sync " + s.version;
+  $("#version").textContent = "Guild Tool " + s.version;
   $("#update").hidden = !s.update;
   if (s.update) $("#update").textContent = L("Update to {0}", s.update);
 }
@@ -99,6 +99,7 @@ act("#browse", () => api().pick_folder());
 act("#push", () => api().push());
 act("#get", () => api().get());
 act("#openWeb", () => api().open_web());
+act("#openApp", () => api().open_app());
 act("#update", () => api().update());
 act("#wMin", () => api().minimize());
 act("#wClose", () => api().hide());

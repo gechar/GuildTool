@@ -397,6 +397,8 @@ class Bridge:
     def __init__(self):
         self._lock = threading.RLock()
         self._closing = False      # appli en train de se fermer : Import.lua dit à l'addon qu'elle ne tourne plus
+        # exe unique (sync.py) : l'hôte (icône près de l'horloge) et la fenêtre de l'appli ; sinon fenêtre 0
+        self._host, self._window = None, None
         self._config = _load(CONFIG_PATH, DEFAULT_CONFIG)
         if not self._config["wowPath"]:
             self._config["wowPath"] = _guess_wow_path()
@@ -3388,7 +3390,7 @@ class Bridge:
         """Choix du dossier de la version du jeu (celui qui contient WTF et Interface, ex. _classic_beta_). Dossier
         parent choisi (World of Warcraft) : la version qui contient déjà Guild Tool, sinon la seule version trouvée."""
         mode = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
-        paths = webview.windows[0].create_file_dialog(mode, directory=self._config.get("wowPath") or "")
+        paths = self._win().create_file_dialog(mode, directory=self._config.get("wowPath") or "")
         if not paths:
             return {"ok": True, "path": None}
         p = paths[0] if isinstance(paths, (list, tuple)) else paths
@@ -3412,7 +3414,7 @@ class Bridge:
         from PIL import Image
         import io
         mode = webview.FileDialog.OPEN if hasattr(webview, "FileDialog") else webview.OPEN_DIALOG
-        paths = webview.windows[0].create_file_dialog(
+        paths = self._win().create_file_dialog(
             mode, file_types=("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp)",))
         if not paths:
             return None
@@ -3949,11 +3951,26 @@ class Bridge:
         return True
 
     # ------------------------------------------------------------ fenêtre sans cadre
+    def _win(self):
+        return self._window or webview.windows[0]
+
+    def reload_from_disk(self):
+        """Exe unique : fenêtre de l'appli remontrée après avoir été cachée (la synchro de fond a pu tout changer
+        entre-temps) : réglages, données, session Discord et SavedVariables relus."""
+        with self._lock:
+            self._config = _load(CONFIG_PATH, DEFAULT_CONFIG)
+            self._data = _load(DATA_PATH, DEFAULT_DATA)
+            self._cloud = cloud.Cloud(APP_DIR, BASE_DIR)
+            self._social_pairs = {}
+            self._sv_mtime = 0
+            self._closing = False
+            self._read_sv()
+
     def win_minimize(self):
-        webview.windows[0].minimize()
+        self._win().minimize()
 
     def win_toggle_max(self):
-        w = webview.windows[0]
+        w = self._win()
         if getattr(self, "_maximized", False):
             w.restore()
             self._maximized = False
@@ -3963,9 +3980,13 @@ class Bridge:
         return self._maximized
 
     def win_close(self):
-        # signal de départ (« X Online » des autres), puis fermeture
+        # signal de départ (« X Online » des autres), puis fermeture ; exe unique : la fenêtre est seulement cachée
+        # (l'appli continue près de l'horloge, la synchro de fond reprend)
         self._presence(out=True)
-        webview.windows[0].destroy()
+        if self._host:
+            self._host.hide_app()
+        else:
+            self._win().destroy()
 
     def app_closed(self):
         """Appli (ou GuildTool Sync) fermée : Import.lua dit à l'addon qu'elle ne tourne plus (« app.on » faux), relu
@@ -4106,11 +4127,12 @@ class Bridge:
         self._config[self.UPDATE_KEY] = {"version": up["version"], "t": time.time()}
         _save(CONFIG_PATH, self._config)
         self._presence(out=True)
-        threading.Timer(0.5, lambda: webview.windows[0].destroy()).start()
+        # exe unique : tout fermer (icône, fenêtres) pour que le script remplace l'exe
+        threading.Timer(0.5, self._host.quit if self._host else (lambda: self._win().destroy())).start()
         return {"ok": True}
 
     def win_resize(self, width, height):
-        webview.windows[0].resize(max(1200, int(width)), max(760, int(height)))
+        self._win().resize(max(1200, int(width)), max(760, int(height)))
 
     def save_config(self, cfg):
         with self._lock:

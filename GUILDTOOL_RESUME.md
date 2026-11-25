@@ -1575,6 +1575,29 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-25 : EXE UNIQUE + 2E SPÉ SANS CHANGER DE SPÉ + onglets de spé de Members (jeu).
+  - Exe unique (`sync.py` = point d'entrée de GuildTool.exe ; GuildToolSync.exe = copie) : l'appli et la synchro de
+    fond dans un seul processus, icône près de l'horloge. Fenêtre de l'appli créée à la 1re ouverture (thread de
+    `webview.start`), ensuite cachée / remontrée : fermer (× de l'appli `win_close`, Alt+F4 `on_app_closing`) = cachée
+    + page vide (son JavaScript s'arrête), `hide_app` ; remontrée (`show_app`) : `Bridge.reload_from_disk` puis
+    `load_url(real_url)`. Synchro de fond (ancien Sync) en pause tant que l'appli est montrée, et tant que l'appli
+    finit une synchro (`_lock` de son Bridge). Un seul serveur pywebview sur 42001 (port et stockage `webview` de
+    l'ancien exe : préférences d'affichage gardées ; la page de l'appli est `/web/index.html`, la fenêtre Settings
+    `/sync.html`). ATTENTION : attributs exposés au JavaScript -> privés (`Bridge._host`, `_window`) sinon pywebview
+    parcourt les fenêtres (erreurs en boucle). Une seule instance : verrou `Local\GuildToolHost` ; relancer l'exe =
+    événement `Local\GuildToolOpenApp` -> l'appli s'ouvre dans celui qui tourne ; `--startup` (Windows) : icône seule.
+    Verrous `Local\GuildToolApp` et `Local\GuildToolSync` gardés : un ancien GuildTool Sync reste en pause / s'arrête.
+    Lancement avec Windows (valeur `GuildToolSync` de Run) réécrit vers cet exe. Mise à jour : `EXE_NAME` =
+    GuildTool.exe ; `self_update` ferme tout (`host.quit`). Icône : clic gauche = l'appli (entrée invisible par
+    défaut), clic droit = Settings (ancienne fenêtre Sync), Ouvrir Guild Tool (web), Quitter. Fenêtre Settings :
+    titre « Guild Tool », boutons « Open App » (`Api.open_app`) et « Web App ».
+  - Addon, 2e spé : relue à chaque relevé par l'identifiant de sa config (`traitTabs(forConfig)`, `inactiveTabs` :
+    refusée si vide ou identique à la spé active) ; jamais vue : identifiant cherché dans la fenêtre des talents du jeu
+    (`PlayerSpellsFrame` / `ClassTalentFrame` / `PlayerTalentFrame` / `TalentFrame`, champs `*configID*` sur 3 niveaux,
+    `GetConfigID()`), relue toutes les 2 s tant qu'elle est ouverte (`hookTalentUI`, ADDON_LOADED « *Talent* » /
+    « PlayerSpells »). `/gt talents` : diagnostic (configs connues, lecture, identifiants trouvés dans la fenêtre).
+    Non vérifié en jeu : le jeu accepte-t-il de lire une config inactive ? (`/gt talents` le dit).
+  - Members (jeu), détail : « SPEC 2 » à 34 px de « SPEC 1 », icône de rôle dans le bouton (soulignée avec le nom).
 - 2026-11-25 : 2E SPÉ DE TALENTS jamais relevée en jeu (Comm.lua). Le jeu donne bien la spé active
   (`C_SpecializationInfo.GetActiveSpecGroup` 1 / 2, config de talents différente : 1086130 / 8250823 sur Badboi One),
   mais un changement de spé envoie une rafale d'événements : le 1er relevé (5 s après) tombait pendant le changement,
@@ -1840,15 +1863,19 @@ pbuild_sync <Bridge>\sync.py` (pystray installé par pip).
 ## Compiler (à chaque modification de l'exe, depuis le 2026-10-24)
 - `Bridge/dist` n'est plus utilisé. Avant de compiler : copier `Cloud\public\GuildTool.exe` dans
   `Cloud\public\versions\GuildTool_<version>_<date>_<heure>.exe` (ignoré par git).
-- Compiler directement dans `Cloud\public` (chemins ABSOLUS : PyInstaller résout `--add-data` depuis `--specpath`) :
+- EXE UNIQUE depuis le 2026-11-25 (point d'entrée `sync.py`, plus `app.py`). Arrêter GuildTool / GuildToolSync, puis
+  compiler directement dans `Cloud\public` (chemins ABSOLUS : PyInstaller résout `--add-data` depuis `--specpath`) :
   `python -m PyInstaller --noconfirm --onefile --windowed --name GuildTool --icon <Bridge>\icon.ico --add-data "<Bridge>\web;web"
-  --add-data "<Bridge>\cloud.json;." --exclude-module numpy --distpath <GuildTool>\Cloud\public --workpath %TEMP%\rpbuild
-  --specpath %TEMP%\rpbuild <Bridge>\app.py`.
+  --add-data "<Bridge>\syncui;syncui" --add-data "<Bridge>\sync.html;." --add-data "<Bridge>\cloud.json;."
+  --add-data "<Bridge>\icon.ico;." --hidden-import pystray._win32 --exclude-module numpy --distpath <GuildTool>\Cloud\public
+  --workpath %TEMP%\rpbuild_one --specpath %TEMP%\rpbuild_one <Bridge>\sync.py`, puis copier `GuildTool.exe` en
+  `GuildToolSync.exe` (anciennes installations : leur mise à jour télécharge ce nom) et relancer `GuildTool.exe --startup`.
 - Puis `python Bridge/package_addon.py` (zip) et `Cloud/public/version.json` (version + date) ; fonction Edge à
   redéployer seulement si `Cloud/supabase/functions/api/index.ts` a changé.
 - Version web : `python Bridge/build_web.py` (après le zip) puis publier `Cloud/web`.
-- GuildTool Sync : compiler aussi `GuildToolSync.exe` (commande dans « GuildTool Sync »), même version.
+- Release : GuildTool.exe, GuildToolSync.exe (copie), version.json, GuildTool.zip.
 
 ## Vérifier
 - Lua : `node upvalues.js fichier.lua` (luaparse) ; le jeu ne peut être testé que par l'utilisateur (nouveau fichier = redémarrer le jeu).
-- Python : `python -m py_compile`, lancer `python Bridge/app.py --debug`.
+- Python : `python -m py_compile`, lancer `python Bridge/sync.py --debug` (exe unique ; `app.py` seul : appli sans icône).
+- Addon hors du jeu : `tools/wowsim` (voir l'en-tête de `run.js`).

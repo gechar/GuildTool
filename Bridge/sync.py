@@ -1,4 +1,9 @@
-"""GuildTool Sync : petit compagnon (fenêtre + icône près de l'horloge) pour jouer avec la version web sans dossier du jeu.
+"""Guild Tool (exe unique depuis la 2.35.0) : l'appli + la synchro de fond, avec une icône près de l'horloge.
+
+Point d'entrée de GuildTool.exe (GuildToolSync.exe = copie, pour les anciennes installations). Fermer la fenêtre de
+l'appli la cache seulement (page vide : son JavaScript s'arrête) et la synchro de fond ci-dessous prend le relais ; clic
+gauche sur l'icône (ou relancer l'exe) : l'appli revient ; clic droit : Settings (fenêtre ci-dessous), Web, Quitter.
+Synchro de fond (ancien GuildTool Sync) :
 
 - fait tourner l'appli de l'exe (app.py) sans son interface : synchro de la guilde en direct, Import.lua et images écrits
   dans l'addon, inscriptions / droits demandés en jeu exécutés, addon mis à jour
@@ -8,8 +13,8 @@
   place d'un dossier du jeu (dossier dans C:\\Program Files compris)
 - fenêtre (syncui/, même style que l'exe) : compte Discord, guilde, dossier du jeu, Push Sync / Get Sync, lancement
   avec Windows ; la fermer la cache (l'icône reste près de l'horloge)
-- même dossier de données que l'exe (APPDATA\\GuildTool : réglages, session Discord) ; en pause tant que l'exe est ouvert
-  (il fait déjà tout ça), repris à sa fermeture ; se met à jour seul (GuildToolSync.exe des releases)
+- même dossier de données que l'appli (APPDATA\\GuildTool : réglages, session Discord) ; en pause tant que la fenêtre
+  de l'appli est montrée (elle fait déjà tout ça), reprise quand elle est cachée ; se met à jour seul (GuildTool.exe)
 """
 import ctypes
 import ctypes.wintypes as wt
@@ -29,7 +34,7 @@ import app
 import gamesync
 
 WEB_URL = "https://gechar.github.io/GuildTool-releases/app-6b0251dfd276/"
-EXE_NAME = "GuildToolSync.exe"
+EXE_NAME = "GuildTool.exe"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 STATE_PATH = os.path.join(app.APP_DIR, "sync.json")
 GET_GAP = 60                 # Get Sync automatique (SavedVariables enregistrées) : au plus une fois par minute
@@ -39,7 +44,7 @@ LIVE_GAP, FULL_GAP = 30, 60
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 FR = (k32.GetUserDefaultUILanguage() & 0x3FF) == 0x0C
 TEXT = {
-    "Open Guild Tool Sync": "Ouvrir Guild Tool Sync",
+    "Open App": "Open App",
     "Open Guild Tool (web)": "Ouvrir Guild Tool (web)",
     "Quit": "Quitter",
     "Paused: the Guild Tool app is open": "En pause : l'appli Guild Tool est ouverte",
@@ -52,10 +57,10 @@ TEXT = {
     "Waiting for Discord in your browser…": "En attente de Discord dans ton navigateur…",
     "Up to date": "À jour",
     "Error: {0}": "Erreur : {0}",
-    "Guild Tool Sync keeps running next to the clock.": "Guild Tool Sync continue de tourner près de l'horloge.",
+    "Guild Tool keeps running next to the clock.": "Guild Tool continue de tourner près de l'horloge.",
     "Addon updated to {0}: /reload in game.": "Addon mis à jour en {0} : /reload en jeu.",
-    "Guild Tool Sync {0} is available: open the window to update.":
-        "Guild Tool Sync {0} est disponible : ouvre la fenêtre pour mettre à jour.",
+    "Guild Tool {0} is available: open Settings to update.":
+        "Guild Tool {0} est disponible : ouvre Settings pour mettre à jour.",
 }
 TRAY = None
 
@@ -241,10 +246,15 @@ class Sync:
         self.want = set()            # boutons Push / Get demandés depuis la fenêtre
         self.next = {"get": 0, "live": 0, "full": 0, "push": 0, "update": 0, "wow": 0}
         self.wow = False             # jeu lancé (relu toutes les 10 s)
+        # fenêtre de l'appli : créée à la 1re ouverture, ensuite cachée / remontrée (même adresse : préférences gardées)
+        self.app_window, self.app_bridge, self.app_shown = None, None, False
+        self.app_lock = threading.Lock()
         image = Image.open(os.path.join(app.BASE_DIR, "icon.ico"))
         I = pystray.MenuItem
-        self.icon = pystray.Icon("GuildToolSync", image, "Guild Tool Sync", pystray.Menu(
-            I(T("Open Guild Tool Sync"), self.show, default=True),
+        # clic gauche : l'appli (entrée invisible) ; clic droit : Settings, version web, Quitter
+        self.icon = pystray.Icon("GuildToolSync", image, "Guild Tool", pystray.Menu(
+            I(T("Open App"), self.show_app, default=True, visible=False),
+            I("Settings", self.show),
             I(T("Open Guild Tool (web)"), lambda: webbrowser.open(WEB_URL)),
             pystray.Menu.SEPARATOR,
             I(T("Quit"), self.quit)))
@@ -255,7 +265,7 @@ class Sync:
 
     def status(self):
         """(texte, niveau) : niveau "" = tout va bien, "warn", "err"."""
-        if self.paused:
+        if self.paused or self.app_shown:
             return T("Paused: the Guild Tool app is open"), "warn"
         b = self.bridge
         if not b:
@@ -296,13 +306,13 @@ class Sync:
 
     def refresh(self):
         try:
-            self.icon.title = ("Guild Tool Sync · " + self.status()[0])[:127]
+            self.icon.title = ("Guild Tool · " + self.status()[0])[:127]
         except Exception:
             pass
 
     def notify(self, text):
         try:
-            self.icon.notify(text, "Guild Tool Sync")
+            self.icon.notify(text, "Guild Tool")
         except Exception:
             pass
 
@@ -312,22 +322,85 @@ class Sync:
             self.window.show()
             self.window.restore()
 
+    def tell_tray(self):
+        if not self.state.get("toldTray"):
+            self.state["toldTray"] = True
+            self.save()
+            self.notify(T("Guild Tool keeps running next to the clock."))
+
     def on_closing(self):
         if self.quitting or not self.window:
             return True
         self.window.hide()
-        if not self.state.get("toldTray"):
-            self.state["toldTray"] = True
-            self.save()
-            self.notify(T("Guild Tool Sync keeps running next to the clock."))
+        self.tell_tray()
+        return False
+
+    # ------------------------------------------------------------ fenêtre de l'appli
+    def show_app(self):
+        """Appli montrée : synchro de fond en pause (l'appli fait tout), données relues du disque."""
+        with self.app_lock:
+            if self.app_shown and self.app_window:
+                self.app_window.show()
+                self.app_window.restore()
+                return
+            self.app_shown = True
+            self.wake.set()
+            with self.lock:                               # passage du travail de fond fini
+                self.bridge, self.paused = None, True
+            self.refresh()
+            if not self.app_window:
+                b = self.app_bridge = app.Bridge()
+                b._host = self
+                b._safe_write()
+                # servie par le serveur de l'exe (port 42001 : celui de l'ancien exe, ses préférences d'affichage
+                # sont liées au port), page web/index.html
+                w = webview.create_window("Guild Tool", os.path.join(app.BASE_DIR, "web", "index.html"), js_api=b,
+                                          width=1250, height=800, min_size=(1200, 760), background_color="#1e1f24",
+                                          frameless=True, easy_drag=False)
+                b._window = self.app_window = w
+                w.events.closing += self.on_app_closing
+            else:
+                self.app_bridge.reload_from_disk()
+                self.app_bridge._safe_write()
+                self.app_window.load_url(self.app_window.real_url)
+                self.app_window.show()
+                self.app_window.restore()
+
+    def hide_app(self):
+        """Fenêtre de l'appli fermée : cachée, page vide (son JavaScript s'arrête), la synchro de fond reprend dès
+        que l'appli a fini ce qu'elle faisait."""
+        w = self.app_window
+        if not w or not self.app_shown:
+            return
+        w.hide()
+        try:
+            w.load_html("<html><body style='background:#1e1f24'></body></html>")
+        except Exception:
+            traceback.print_exc()
+        self.app_shown = False
+        self.tell_tray()
+        self.wake.set()
+
+    def on_app_closing(self):
+        if self.quitting:
+            return True
+        if self.app_bridge:
+            self.app_bridge._presence(out=True)
+        self.hide_app()
         return False
 
     def quit(self):
         self.quitting = True
-        # addon : plus d'appli qui tourne (Import.lua « app.on » faux)
-        if self.bridge:
+        # addon : plus d'appli qui tourne (Import.lua « app.on » faux) ; appli montrée : départ signalé (« X Online »)
+        if self.app_shown and self.app_bridge:
             try:
-                self.bridge.app_closed()
+                self.app_bridge._presence(out=True)
+            except Exception:
+                traceback.print_exc()
+        b = self.bridge or self.app_bridge
+        if b:
+            try:
+                b.app_closed()
             except Exception:
                 traceback.print_exc()
         self.stop.set()
@@ -336,8 +409,8 @@ class Sync:
             self.icon.stop()
         except Exception:
             pass
-        w, self.window = self.window, None
-        if w:
+        self.window = None
+        for w in list(webview.windows):
             try:
                 w.destroy()
             except Exception:
@@ -419,13 +492,20 @@ class Sync:
         self.wake.set()
 
     def step(self):
-        if app_open():
+        if self.app_shown:
             if self.bridge or not self.paused:
                 self.bridge, self.paused = None, True
                 self.refresh()
             return
+        # appli cachée mais encore en train de finir une synchro : on attend
+        ab = self.app_bridge
+        if ab:
+            if not ab._lock.acquire(blocking=False):
+                return
+            ab._lock.release()
         if not self.bridge:
             self.bridge, self.paused, self.error = SyncBridge(), False, ""
+            self.bridge._window = self.window
             self.next = {k: 0 for k in self.next}
             self.next["get"] = time.time() if time.time() - (self.state.get("lastGet") or 0) > 600 else time.time() + 3600
             try:
@@ -473,13 +553,15 @@ class Sync:
             self.update = b.check_update() if getattr(sys, "frozen", False) else None
             if self.update and self.told_update != self.update["version"]:
                 self.told_update = self.update["version"]
-                self.notify(T("Guild Tool Sync {0} is available: open the window to update.", self.update["version"]))
+                self.notify(T("Guild Tool {0} is available: open Settings to update.", self.update["version"]))
         self.refresh()
 
     def loop(self):
         if self.state.get("autostart") is None and getattr(sys, "frozen", False):
             self.state["autostart"] = autostart(True)
             self.save()
+        elif self.state.get("autostart") and getattr(sys, "frozen", False):
+            autostart(True)                  # lancement avec Windows : cet exe (ancien GuildToolSync.exe remplacé)
         Watcher(self.sv_dirs, self.on_sv_change, self.stop).start()
         while not self.stop.is_set():
             with self.lock:
@@ -551,6 +633,9 @@ class Api:
     def open_web(self):
         webbrowser.open(WEB_URL)
 
+    def open_app(self):
+        threading.Thread(target=self._s.show_app, daemon=True).start()
+
     def update(self):
         def go(b):
             b.check_update = lambda: self._s.update
@@ -567,24 +652,54 @@ class Api:
         self._s.on_closing()
 
 
+k32.CreateEventW.restype = wt.HANDLE
+k32.CreateEventW.argtypes = [ctypes.c_void_p, wt.BOOL, wt.BOOL, wt.LPCWSTR]
+k32.OpenEventW.restype = wt.HANDLE
+k32.OpenEventW.argtypes = [wt.DWORD, wt.BOOL, wt.LPCWSTR]
+k32.SetEvent.argtypes = [wt.HANDLE]
+k32.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
+
+
 def main():
     global TRAY
-    # une seule fois par session Windows : relancé alors qu'il tourne déjà -> rien (sa fenêtre reste où elle est)
-    k32.CreateMutexW(None, False, "Local\\GuildToolSync")
+    # une seule fois par session Windows : relancé alors qu'il tourne déjà -> l'appli s'ouvre dans celui qui tourne
+    # (lancement avec Windows : rien)
+    k32.CreateMutexW(None, False, "Local\\GuildToolHost")
     if ctypes.get_last_error() == 183:       # ERROR_ALREADY_EXISTS
+        if "--startup" not in sys.argv:
+            h = k32.OpenEventW(0x0002, False, "Local\\GuildToolOpenApp")        # EVENT_MODIFY_STATE
+            if h:
+                k32.SetEvent(h)
+                k32.CloseHandle(h)
         return
+    # anciennes versions : l'appli (GuildTool.exe) ouverte mettait GuildTool Sync en pause, et GuildTool Sync lancé
+    # avec Windows s'arrête s'il tourne déjà -> les deux verrous gardés tant que cet exe tourne
+    k32.CreateMutexW(None, False, "Local\\GuildToolApp")
+    k32.CreateMutexW(None, False, "Local\\GuildToolSync")
+    open_ev = k32.CreateEventW(None, False, False, "Local\\GuildToolOpenApp")
     TRAY = s = Sync()
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
-    s.window = webview.create_window("Guild Tool Sync", os.path.join(app.BASE_DIR, "sync.html"), js_api=Api(s),
+    s.window = webview.create_window("Guild Tool", os.path.join(app.BASE_DIR, "sync.html"), js_api=Api(s),
                                      width=460, height=640, resizable=False, frameless=True, easy_drag=False,
-                                     background_color="#1e1f24", hidden="--startup" in sys.argv)
+                                     background_color="#1e1f24", hidden=True)
     s.window.events.closing += s.on_closing
+
+    def wait_open():
+        while not s.stop.is_set():
+            if k32.WaitForSingleObject(open_ev, 1000) == 0:
+                s.show_app()
     threading.Thread(target=s.icon.run, kwargs={"setup": lambda icon: setattr(icon, "visible", True)}, daemon=True).start()
     threading.Thread(target=s.loop, daemon=True).start()
-    # port à lui (42001, celui de pywebview par défaut, est celui de l'appli : les deux sur le même port, l'appli
-    # recevait les pages de GuildTool Sync -> « 404 index.html »)
-    webview.start(debug="--debug" in sys.argv, private_mode=False, http_port=app.free_port(42011),
-                  storage_path=os.path.join(app.APP_DIR, "syncview"))
+    threading.Thread(target=wait_open, daemon=True).start()
+
+    def started():
+        # lancé à la main : l'appli ; avec Windows : seulement l'icône (synchro de fond)
+        if "--startup" not in sys.argv:
+            s.show_app()
+    # un seul serveur (Settings et appli) sur le port de l'ancien exe (42001) et son stockage : préférences
+    # d'affichage de l'appli gardées
+    webview.start(started, debug="--debug" in sys.argv, private_mode=False, http_port=app.free_port(42001),
+                  storage_path=os.path.join(app.APP_DIR, "webview"))
     s.quit()
 
 

@@ -61,4 +61,37 @@ check(pts(talents()[1]) == "31/5/15" and pts(talents()[2]) == "0/41/10", "change
 state.cfg = 1086130
 SIM.run(60)
 check(talents()[1].active and not talents()[2].active and pts(talents()[2]) == "0/41/10", "retour en spé 1 : les deux gardées")
+
+-- spé 2 modifiée sans y passer (fenêtre des talents) : relue par l'identifiant de sa config
+POINTS[8250823] = { 5, 36, 10 }
+SIM.fire("TRAIT_CONFIG_UPDATED")
+SIM.run(40)
+check(pts(talents()[2]) == "5/36/10" and not talents()[2].active, "spé inactive relue par sa config (" .. pts(talents()[2]) .. ")")
+-- le jeu donne les talents de la spé active pour l'autre config : ignorés
+local realGet = C_Traits.GetNodeInfo
+C_Traits.GetNodeInfo = function(cfg, id) return realGet(state.cfg, id) end
+POINTS[8250823] = { 1, 1, 1 }
+SIM.fire("TRAIT_CONFIG_UPDATED")
+SIM.run(40)
+check(pts(talents()[2]) == "5/36/10", "config inactive qui rend la spé active : ignorée")
+C_Traits.GetNodeInfo = realGet
+
+-- autre perso, jamais passé en spé 2 : identifiant trouvé dans la fenêtre des talents du jeu
+ns.db.chars["Badboi One"].talents = { [1] = ns.db.chars["Badboi One"].talents[1] }
+POINTS[5555] = { 0, 31, 20 }
+local tf = CreateFrame("Frame", "PlayerTalentFrame")
+tf.TalentsTab = { configID = 1086130, viewed = { configID = 5555 } }
+SIM.fire("ADDON_LOADED", "Blizzard_TalentUI")
+tf:GetScript("OnShow")(tf)
+SIM.run(40)
+check(talents()[2] and pts(talents()[2]) == "0/31/20" and talents()[2].cfg == 5555, "spé 2 trouvée par la fenêtre des talents (" .. pts(talents()[2]) .. ")")
+check(talents()[1].active, "spé 1 toujours active")
+-- diagnostic
+local lines = {}
+local p0 = print
+print = function(t) lines[#lines + 1] = t end
+ns:TalentDiag()
+print = p0
+check(#lines >= 4, "/gt talents : " .. #lines .. " lignes")
+for _, l in ipairs(lines) do say("   " .. l) end
 say(("spec2 : %d OK, %d échec(s)"):format(ok, fail))

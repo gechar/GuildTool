@@ -198,7 +198,7 @@ local function createDetail(parent)
         b.small = ns.Text(b, 7.5, 700, C.mute)
         b.role = b:CreateTexture(nil, "ARTWORK")
         b.role:SetSize(16, 16)
-        b.role:SetPoint("RIGHT", b.label, "LEFT", -5, 0)
+        b.role:SetPoint("LEFT", 0, 0)
         b.small:SetPoint("LEFT", b.label, "RIGHT", 4, -1)
         b.line = ns.Tex(b, C.hl, "ARTWORK")
         b.line:SetPoint("BOTTOMLEFT", 0, -2) b.line:SetPoint("BOTTOMRIGHT", 0, -2) b.line:SetHeight(2)
@@ -206,8 +206,8 @@ local function createDetail(parent)
         b:SetScript("OnClick", function(self) ns.memberSpec = self.key ns:RefreshMembers() end)
         d.tabs[i] = b
     end
-    d.tabs[1]:SetPoint("TOPLEFT", 534, -14)
-    d.tabs[2]:SetPoint("LEFT", d.tabs[1], "RIGHT", 18, 0)
+    d.tabs[1]:SetPoint("TOPLEFT", 513, -14)
+    d.tabs[2]:SetPoint("LEFT", d.tabs[1], "RIGHT", 34, 0)
     for _, b in ipairs(d.tabs) do b:SetHeight(20) end
     d.noSpec2 = ns.Text(d, 10, 500, C.mute)
     d.noSpec2:SetPoint("LEFT", d.tabs[2], "RIGHT", 12, 0)
@@ -857,7 +857,6 @@ local function fillDetail(d, u)
         b.label:SetText(strupper(ns.L("Spec {0}", i)))
         ns.SetFont(b.small, 7.5, 700)
         b.small:SetText(has and specs[i].active and ("(" .. strupper(ns.L("active")) .. ")") or (not has and ("(" .. strupper(ns.L("none")) .. ")")) or "")
-        b:SetWidth(b.label:GetStringWidth() + (b.small:GetText() ~= "" and b.small:GetStringWidth() + 4 or 0))
         local ro
         if has then
             local best, bi = 0, nil
@@ -866,6 +865,11 @@ local function fillDetail(d, u)
         end
         b.role:SetShown(ro ~= nil)
         if ro then b.role:SetTexture(ns.ROLE_ICON[ro]) end
+        -- icône de rôle, nom, (active) : le soulignement de la spé choisie va de l'icône à la fin du texte
+        local lx = ro and 21 or 0
+        b.label:ClearAllPoints()
+        b.label:SetPoint("LEFT", lx, 0)
+        b:SetWidth(lx + b.label:GetStringWidth() + (b.small:GetText() ~= "" and b.small:GetStringWidth() + 4 or 0))
         b:SetEnabled(has)
         local on = has and i == cur
         b.line:SetShown(on)
