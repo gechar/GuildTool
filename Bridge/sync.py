@@ -63,6 +63,18 @@ TEXT = {
         "Guild Tool {0} est disponible : ouvre Settings pour mettre à jour.",
 }
 TRAY = None
+LOG_PATH = os.path.join(app.APP_DIR, "host.log")
+
+
+def log(*a):
+    """Journal de l'exe (ouverture / fermeture de l'appli, erreurs) : APPDATA\\GuildTool\\host.log, 200 Ko au plus."""
+    try:
+        if os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > 200_000:
+            os.replace(LOG_PATH, LOG_PATH + ".old")
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(str(x) for x in a) + "\n")
+    except OSError:
+        pass
 
 
 def T(s, *a):
@@ -255,7 +267,7 @@ class Sync:
         self.icon = pystray.Icon("GuildToolSync", image, "Guild Tool", pystray.Menu(
             I(T("Open App"), self.show_app, default=True, visible=False),
             I("Settings", self.show),
-            I(T("Open Guild Tool (web)"), lambda: webbrowser.open(WEB_URL)),
+            I("Open App", self.show_app),
             pystray.Menu.SEPARATOR,
             I(T("Quit"), self.quit)))
 
@@ -265,9 +277,8 @@ class Sync:
 
     def status(self):
         """(texte, niveau) : niveau "" = tout va bien, "warn", "err"."""
-        if self.paused or self.app_shown:
-            return T("Paused: the Guild Tool app is open"), "warn"
-        b = self.bridge
+        # appli montrée : c'est elle qui travaille, son état est montré
+        b = self.active_bridge()
         if not b:
             return T("Starting…"), "warn"
         if self.busy:
@@ -285,8 +296,12 @@ class Sync:
         g = (cl.session.get("guild") or {}).get("name") or ""
         return (g + " · " if g else "") + T("Up to date"), ""
 
+    def active_bridge(self):
+        """Celui qui travaille : la synchro de fond, ou l'appli quand elle est montrée."""
+        return self.bridge or (self.app_bridge if self.app_shown else None)
+
     def ui_state(self):
-        b = self.bridge
+        b = self.active_bridge()
         cl = b._cloud if b else None
         text, level = self.status()
         wow = (b._config.get("wowPath") or "") if b else ""
@@ -337,7 +352,17 @@ class Sync:
 
     # ------------------------------------------------------------ fenêtre de l'appli
     def show_app(self):
-        """Appli montrée : synchro de fond en pause (l'appli fait tout), données relues du disque."""
+        """Appli montrée : synchro de fond en pause (l'appli fait tout), données relues du disque. Erreur : notée dans
+        host.log, synchro de fond reprise (jamais bloquée « appli ouverte » sans fenêtre)."""
+        try:
+            self._show_app()
+        except Exception:
+            log("show_app ERREUR", traceback.format_exc())
+            self.app_shown = False
+            self.wake.set()
+
+    def _show_app(self):
+        log("show_app", "shown" if self.app_shown else "", "window" if self.app_window else "nouvelle fenêtre")
         with self.app_lock:
             if self.app_shown and self.app_window:
                 self.app_window.show()
@@ -370,16 +395,26 @@ class Sync:
         """Fenêtre de l'appli fermée : cachée, page vide (son JavaScript s'arrête), la synchro de fond reprend dès
         que l'appli a fini ce qu'elle faisait."""
         w = self.app_window
+        log("hide_app", "shown" if self.app_shown else "déjà cachée")
         if not w or not self.app_shown:
             return
-        w.hide()
         try:
-            w.load_html("<html><body style='background:#1e1f24'></body></html>")
+            w.hide()
         except Exception:
-            traceback.print_exc()
+            log("hide ERREUR", traceback.format_exc())
         self.app_shown = False
         self.tell_tray()
         self.wake.set()
+
+        # page vide un peu plus tard : l'appel JavaScript qui a demandé la fermeture (× de l'appli) se termine d'abord
+        def blank():
+            if self.app_shown:
+                return
+            try:
+                w.load_html("<html><body style='background:#1e1f24'></body></html>")
+            except Exception:
+                log("load_html ERREUR", traceback.format_exc())
+        threading.Timer(0.5, blank).start()
 
     def on_app_closing(self):
         if self.quitting:
@@ -420,12 +455,13 @@ class Sync:
         """Action de la fenêtre (connexion, guilde, dossier) : faite entre deux passages du travail de fond."""
         def go():
             with self.lock:
-                if not self.bridge:
+                b = self.active_bridge()
+                if not b:
                     return
                 self.busy = label
                 self.refresh()
                 try:
-                    fn(self.bridge)
+                    fn(b)
                     self.error = ""
                 except Exception as e:
                     traceback.print_exc()
@@ -497,12 +533,17 @@ class Sync:
                 self.bridge, self.paused = None, True
                 self.refresh()
             return
-        # appli cachée mais encore en train de finir une synchro : on attend
+        # appli cachée mais encore en train de finir une synchro : on attend (2 min au plus)
         ab = self.app_bridge
-        if ab:
+        if ab and not self.bridge:
             if not ab._lock.acquire(blocking=False):
-                return
-            ab._lock.release()
+                self.app_wait = getattr(self, "app_wait", 0) or time.time()
+                if time.time() - self.app_wait < 120:
+                    return
+                log("synchro de l'appli encore en cours après 2 min : synchro de fond reprise quand même")
+            else:
+                ab._lock.release()
+            self.app_wait = 0
         if not self.bridge:
             self.bridge, self.paused, self.error = SyncBridge(), False, ""
             self.bridge._window = self.window
@@ -678,6 +719,7 @@ def main():
     k32.CreateMutexW(None, False, "Local\\GuildToolSync")
     open_ev = k32.CreateEventW(None, False, False, "Local\\GuildToolOpenApp")
     TRAY = s = Sync()
+    log("démarrage", app.APP_VERSION, " ".join(sys.argv[1:]))
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
     s.window = webview.create_window("Guild Tool", os.path.join(app.BASE_DIR, "sync.html"), js_api=Api(s),
                                      width=460, height=640, resizable=False, frameless=True, easy_drag=False,
@@ -687,6 +729,7 @@ def main():
     def wait_open():
         while not s.stop.is_set():
             if k32.WaitForSingleObject(open_ev, 1000) == 0:
+                log("exe relancé : ouverture de l'appli")
                 s.show_app()
     threading.Thread(target=s.icon.run, kwargs={"setup": lambda icon: setattr(icon, "visible", True)}, daemon=True).start()
     threading.Thread(target=s.loop, daemon=True).start()

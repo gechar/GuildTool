@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-25 : EXE UNIQUE, corrections : fenêtre Settings (appli ouverte) = état de l'appli (`active_bridge` : synchro
+  de fond, sinon le Bridge de l'appli montrée ; actions Login / guilde / dossier faites par lui) au lieu de « En pause /
+  Pas connecté » ; menu de l'icône : Settings, Open App, Quitter (clic gauche : l'appli) ; `show_app` protégé (erreur
+  -> journal, synchro de fond reprise, jamais bloqué « appli ouverte » sans fenêtre) ; `hide_app` : page vide 0,5 s
+  après (l'appel JavaScript du « × » se termine d'abord) ; attente de la synchro de l'appli : 2 min au plus. Journal
+  `APPDATA\GuildTool\host.log` (démarrage, ouverture / fermeture de l'appli, erreurs). Testé avec l'exe compilé :
+  lancement Windows sans fenêtre, relance = ouverture, fermeture = cachée, relance = rouverte.
 - 2026-11-25 : EXE UNIQUE + 2E SPÉ SANS CHANGER DE SPÉ + onglets de spé de Members (jeu).
   - Exe unique (`sync.py` = point d'entrée de GuildTool.exe ; GuildToolSync.exe = copie) : l'appli et la synchro de
     fond dans un seul processus, icône près de l'horloge. Fenêtre de l'appli créée à la 1re ouverture (thread de
