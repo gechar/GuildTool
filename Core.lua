@@ -76,8 +76,14 @@ function ns:InitDB()
     end
     if not tContains(db.ui.membersOrder, "spec") then tinsert(db.ui.membersOrder, 1, "spec") end
     if not tContains(db.ui.membersOrder, "attendance") then tinsert(db.ui.membersOrder, "attendance") end
+    -- Main / Main², rôle Discord, connecté en jeu
+    for _, k in ipairs({ "main", "drole", "logged" }) do
+        if not tContains(db.ui.membersOrder, k) then tinsert(db.ui.membersOrder, k) end
+    end
     self.db = db
     self:MergeImport()
+    -- annuaire Discord, spés choisies, pseudo du compte (Identity.lua)
+    self:MergeIdentity()
     -- phases éditées dans l'exe (sinon celles de Data.lua)
     if type(db.phases) == "table" and #db.phases > 0 then ns.PHASES = db.phases end
     if db.ui.phase > #ns.PHASES then db.ui.phase = #ns.PHASES end
@@ -240,12 +246,12 @@ function ns:ScanRoster()
     if not n or n == 0 then return end
     local roster = {}
     for i = 1, n do
-        local name, _, _, level, _, _, note, _, _, _, class = GetGuildRosterInfo(i)
+        local name, _, _, level, _, _, note, _, online, _, class = GetGuildRosterInfo(i)
         if name then
             name = name:match("^([^%-]+)") or name
-            -- note brute gardée pour le diagnostic (roster) ; tag de l'exe en priorité sur celui de la note
-            roster[name] = { c = class, l = level, tag = (self.db.charTags or {})[name] or ns.TagFromNote(note),
-                             note = note ~= "" and note or nil }
+            -- pseudo Discord : celui de l'appli (perso partagé), sinon celui annoncé en jeu (Identity.lua) ; la note
+            -- de guilde n'est plus lue (gardée pour le diagnostic) ; on = connecté en jeu
+            roster[name] = { c = class, l = level, tag = self:TagOf(name), note = note ~= "" and note or nil, on = online and true or nil }
         end
     end
     self.db.roster = roster
@@ -687,12 +693,14 @@ function ns:GetUnits()
                 if s.st ~= "absence" then
                     local tag = self:ResolveTag(s)
                     local char = self:SignupChar(s, tag)
+                    -- spé choisie dans Members (principale) avant celle de l'inscription
+                    local spec = self:PickedSpec(char) or s.s
                     -- inscription non liée : clé unique par classe (un joueur peut inscrire 2 persos sous le même nom)
                     local name = char or ("~" .. (s.n or "?") .. "#" .. (s.c or ""))
                     local u = byName[name]
                     if not u then
                         u = {
-                            name = name, display = char or s.n or "?", class = s.c, spec = s.s, role = s.r,
+                            name = name, display = char or s.n or "?", class = s.c, spec = spec, role = spec ~= s.s and ns.RoleOf(s.c, spec) or s.r,
                             tag = tag or (char and roster[char] and roster[char].tag), uid = s.uid, status = s.st,
                             signed = true, unlinked = not char, rhName = s.n, events = {},
                         }
@@ -707,7 +715,7 @@ function ns:GetUnits()
     local specs, importSpecs = db.specs, db.importSpecs or {}
     for name, r in pairs(roster) do
         if not byName[name] and (r.l or 0) >= self:MinLevel() and r.c then
-            local spec = specs[name] or importSpecs[name]
+            local spec = self:PickedSpec(name) or specs[name] or importSpecs[name]
             local u = { name = name, display = name, class = r.c, spec = spec, role = ns.RoleOf(r.c, spec), tag = r.tag }
             rest[#rest + 1] = u
             byName[name] = u
@@ -723,7 +731,7 @@ function ns:UnitFor(name)
     if u then return u end
     local r = self.db.roster[name]
     local display = name:gsub("^~", ""):gsub("#.*$", "")
-    local spec = self.db.specs[name] or (self.db.importSpecs or {})[name]
+    local spec = self:PickedSpec(name) or self.db.specs[name] or (self.db.importSpecs or {})[name]
     local class = r and r.c or name:match("#(%u+)$")
     local tag = r and r.tag
     -- inscription sans perso lié (« ~nom#CLASSE ») hors de la semaine affichée : spé / tag de son inscription
@@ -988,6 +996,8 @@ SlashCmdList.GUILDTOOL = function(msg)
         return
     end
     if msg == "map" then ns:ToggleMap() return end
+    -- pseudo Discord du compte (joueur sans l'appli)
+    if msg == "discord" then ns:AskDiscordTag() return end
     if msg == "scan" then ns:RequestRoster() print("|cff6f7cffGuildTool|r: guild roster refreshed.") return end
     if msg == "me" then
         -- relit tout de suite métiers, équipement, sets et talents du perso, les envoie à la guilde, et dit ce qui a été trouvé

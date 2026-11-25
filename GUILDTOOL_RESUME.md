@@ -23,12 +23,20 @@ Quatre onglets (en jeu et dans l'exe) : **Calendar**, **Raid Comps** (par semain
 - `P\t<nom>\t<métier>:<rang>:<max>...` métiers principaux (`GetProfessions`, sinon compétences « abandonnables »).
 - `G\t<nom>\t<slot>:<itemID>,...` équipement porté. `R` = « envoyez vos infos ». Envoi 15 s après la connexion,
   puis au changement d'équipement / de compétences (au plus toutes les 30 s).
+- Identity.lua (depuis le 2026-11-25) : `E\t<perso>\t<appli 1/0>\t<pseudo|->\t<autres persos du compte>` (avec chaque
+  envoi d'infos) ; `K\t<perso>\t<spé principale>\t<secondaire>\t<Main 0/1/2>\t<date>` (spés / Main choisies dans
+  Members ; officier ou même joueur) ; `r\t<perso>` (demande ciblée), `R\tnoexe` (tous les persos sans l'appli) ;
+  `Y\t<perso>\t<date>` = demande d'annuaire (joueur sans l'appli) -> un joueur avec l'appli répond (délai au hasard,
+  annulé si un autre répond) par un envoi découpé lent (1/s) clé `D` = {t, d annuaire, c pseudos des persos partagés,
+  o officiers, a admins, p spés choisies}, accepté seulement d'un expéditeur qui a annoncé l'appli (`E` à 1).
 
 ## Liaison inscription → joueur → perso (Core.lua `ResolveTag`/`FindChar` = app.py `_tag_for`/`_char_for`)
 1. lien manuel : clic droit sur un inscrit en jeu (`GuildToolDB.links`) ou dans l'exe (`data.json links`, prioritaire)
 2. pseudo Discord via token de bot (optionnel, Settings de l'exe)
 3. heuristique en forme compacte (minuscules, sans ponctuation ni espaces : « Badboi » = « badboi. ») :
    un mot du nom affiché = un tag, ou le nom / prénom d'un perso taggé (noms Forever en 2 mots : « Sundance Pal »)
+Pseudo d'un perso (depuis le 2026-11-25, plus de note de guilde) : celui de l'appli (perso partagé, `charTags`), sinon
+celui annoncé en jeu (`GuildToolDB.tags`, messages `E`), sinon mon pseudo pour mes persos (`ns:TagOf`).
 Puis perso = même tag + même classe + niveau ≥ Min lvl (`ui.minLevel`, 60 par défaut, réglable en jeu ; l'exe lit la valeur du jeu).
 Le scan force « Show offline » du roster de guilde. Inscription non liée : clé `~NomAffiché#CLASSE`.
 
@@ -1567,6 +1575,41 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-25 : ADDON SANS L'APPLI (joueurs qui n'utilisent pas d'exe) + Members / Loots de l'appli portés en jeu.
+  SERVEUR : redéployer la fonction Edge `api` (nouvelle route `relay`). Addon testé hors du jeu seulement (voir
+  `tools/wowsim`) : à vérifier en jeu.
+  - Appli qui tourne : Import.lua `app = {on, kind = exe|sync, t}`, écrit au lancement de l'exe (`main`) et de
+    GuildTool Sync (`SyncBridge.__init__`), `on` faux à leur fermeture (`Bridge.app_closed`, `Sync.quit`) ;
+    `ns:AppOn()` (2 jours sans nouvelle = éteinte). `HOST` = « exe » / « sync ».
+  - Import.lua aussi : `myTag` (pseudo du compte connecté), `discordDir` / `discordDirT` (annuaire du serveur Discord,
+    `_discord_dir` : pseudo -> {n nom sur le serveur, id, r / rc rôle montré dans Members et sa couleur, a admin,
+    o officier (membre Guild Tool officier, rôle officier choisi, rôle « Offic* » / « Admin »), own propriétaire}),
+    `specPicks` (spés / Main choisies), `charTags` = pseudos annoncés en jeu (`_game_tags`) + persos partagés.
+  - Identity.lua (nouveau, après Comm.lua) : joueur jamais identifié et sans l'appli -> fenêtre « Your Discord
+    account » 12 s après la connexion (Later = à la prochaine connexion ; `/gt discord` la rouvre) ; pseudo vérifié
+    (2-32 caractères [a-z0-9_.], jamais celui d'un officier / admin, absent de l'annuaire = 2e OK pour le garder) ;
+    gardé pour le compte (`GuildToolDB.discordTag`), posé sur mes persos (`tags`), annoncé (`E`). Un pseudo réservé
+    annoncé par un joueur sans l'appli est refusé à la réception. Annuaire / spés : `db.dir`, `db.specPicks`.
+  - Roster : plus de note de guilde (`ns.TagFromNote` n'est plus appelé) ; `on` = connecté en jeu.
+  - Members (jeu) : pastille verte (appli) / rouge (sans) devant les persos connectés ; sans l'appli : bouton de
+    synchro (`r`) ; en-tête : synchro de tous les connectés sans l'appli (`R noexe`), alignée ; colonnes Main
+    (Main / Main², un par joueur, menu), Specs (principale / secondaire, choix par icônes, Shockadin = Retribution,
+    case vide au survol de la ligne si modifiable : officier ou mes persos / mon pseudo), Role (rôle Discord en
+    couleur, couronne du propriétaire) ; tris Main, Role, Logged ; roster relu toutes les 30 s sur la page.
+    Spé choisie = spé des compos en jeu (`ns:PickedSpec` dans GetUnits / UnitFor) ; Autofill.lua : Main d'abord.
+  - Loots (jeu) : sous-onglets à gauche, cadre néon de la surbrillance (halo), texte de la même couleur, +30 % au
+    survol / choisi ; phase au milieu (`ns:LayoutLootSub`, poussée à droite si elle touche le dernier sous-onglet,
+    sans toucher le lockout / la recherche) ; lockout seulement sur Compare / History, à droite juste à gauche de la
+    recherche (même place pour les deux), filtre de semaine ignoré sur les autres vues (`ns:LootWeekTab`).
+  - Exe : spés choisies en jeu lues dans les SavedVariables (`_merge_game_picks` : partagées si officier / mes
+    persos, sinon `gamePicks` relayées) ; persos des joueurs sans l'appli reçus en jeu envoyés au serveur
+    (`_sync_relay` -> route `relay`, doc `rc_<perso>` {d, u, sp, c, l, t, by}, jamais un perso de la table chars),
+    reçus (`relayChars`) et montrés dans Members (`_all_chars`, `_char_owners` via l'annuaire, `_spec_picks`,
+    `_char_gone`). Textes de l'appli sans « note de guilde ».
+  - Bugs trouvés par le banc de test avant le jeu : couleurs lues trop tôt dans Identity.lua (chargé avant UI.lua) ;
+    barre de tri limitée à 6 séparateurs (Members en a 8 : plantage) -> un par critère.
+  - `tools/wowsim/` : banc de test (fengari = Lua en JS, API WoW simulée `wow.lua`, scénarios `test_*.lua`,
+    `luacheck.js`, `upvalues.js`) ; dépendances npm hors du dossier du jeu (voir l'en-tête de `run.js`).
 - 2026-11-15 : v2.34.0 PUBLIÉE (release GitHub v2.34.0 sur gechar/GuildTool-releases : GuildTool.exe, GuildToolSync.exe,
   version.json (date 2026-11-15) + zip ; tag v2.34.0 ; version web publiée par deploy_web.py).
 - 2026-11-11 : INFOBULLES DES TALENTS à jour (mise à jour du jeu du 7 novembre : noms, icônes et effets changés).

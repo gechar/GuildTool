@@ -3,6 +3,7 @@
 --   "P\t<nom>\t<métier>:<rang>:<max>\t<métier>:<rang>:<max>"   métiers principaux
 --   "G\t<nom>\t<slot>:<itemID>,<slot>:<itemID>,..."              équipement porté
 --   "R"                                                          demande : « envoyez-moi vos infos »
+--   (identité Discord, appli, spés choisies, demandes ciblées : voir Identity.lua)
 --   "X\t<nom>\t<clé>\t<n°>/<total>\t<morceau>"                    données longues découpées (messages limités à 255 octets) :
 --       clé "S"  = sets du gestionnaire d'équipement : <nom>|<icône>|<slot>:<itemID>,... (sets séparés par "\a")
 --       clé "T1" / "T2" = talents de la spé 1 / 2 : <actif 0/1>\b<onglet>~<icône>~<points>~<rang.max.ligne.col.icône.nom>;...\b...
@@ -469,6 +470,8 @@ function ns:SendMyInfo(force)
     C_ChatInfo.SendAddonMessage(PREFIX, "G\t" .. me .. "\t" .. table.concat(items, ","), "GUILD")
     sendLong(me, "S", encodeSets(info.sets))
     for g, spec in pairs(info.talents) do sendLong(me, "T" .. g, encodeSpec(spec)) end
+    -- appli qui tourne, pseudo Discord du compte et ses autres persos (Identity.lua)
+    if ns.SendIdentity then ns:SendIdentity() end
 end
 
 ---------------------------------------------------------------------------
@@ -666,6 +669,8 @@ local function onChunk(name, rest, sender)
     if not key then return end
     n, total = tonumber(n), tonumber(total)
     local id = name .. ":" .. key
+    -- annuaire Discord déjà envoyé par un autre joueur : ma réponse prévue est annulée (Identity.lua)
+    if key == "D" and n == 1 and ns.OnDirectoryChunk then ns:OnDirectoryChunk() end
     local p = pending[id]
     if not p or p.total ~= total or n == 1 then p = { total = total, parts = {} } pending[id] = p end
     p.parts[n] = chunk
@@ -682,10 +687,14 @@ local function onChunk(name, rest, sender)
         local talents = ns.db.chars[name] and ns.db.chars[name].talents or {}
         talents[tonumber(key:sub(2))] = decodeSpec(text)
         store(name, "talents", talents)
+    elseif key == "D" and ns.OnDirectory then
+        ns:OnDirectory(text, name, sender)
     end
 end
 
 local function onMessage(msg, sender)
+    -- identité Discord, appli, spés choisies, demandes d'infos (Identity.lua)
+    if ns.OnIdentityMessage and ns:OnIdentityMessage(msg, sender) then return end
     local kind, name, rest = msg:match("^(%a)\t([^\t]+)\t?(.*)$")
     if msg == "R" then
         if (sender or ""):match("^([^%-]+)") ~= UnitName("player") then ns:SendMyInfo(true) end

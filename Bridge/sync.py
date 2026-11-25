@@ -93,6 +93,7 @@ def find_wow():
 
 class SyncBridge(app.Bridge):
     UPDATE_KEY = "lastSyncUpdate"
+    HOST = "sync"
 
     def __init__(self):
         super().__init__()
@@ -106,6 +107,8 @@ class SyncBridge(app.Bridge):
                     app._save(app.CONFIG_PATH, self._config)
                     self._sv_mtime = 0
                     self._read_sv()
+        # addon : GuildTool Sync tourne (Import.lua « app »), sans attendre la première synchro
+        self._safe_write()
 
     def _presence(self, force=False, out=False):
         """Pas de « X Online » : le joueur n'a pas l'appli ouverte."""
@@ -321,6 +324,12 @@ class Sync:
 
     def quit(self):
         self.quitting = True
+        # addon : plus d'appli qui tourne (Import.lua « app.on » faux)
+        if self.bridge:
+            try:
+                self.bridge.app_closed()
+            except Exception:
+                traceback.print_exc()
         self.stop.set()
         self.wake.set()
         try:

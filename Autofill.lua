@@ -188,7 +188,9 @@ function ns.AutofillPlan(candidates, size, comps, buffsOnly)
     local hReq = HEALS[size]
     local roleCap = { Tank = TANKS, Healer = hReq, Dps = size - TANKS - hReq }
     local pool = copy(candidates)
-    stableSort(pool, function(u) return STATUS[u.status or ""] or 0 end)
+    -- persos « Main » d'abord, puis « Main² », puis les autres (Members) ; à rang égal, l'état de l'inscription
+    -- (= autofill.js)
+    stableSort(pool, function(u) return (ns.MainRank and ns:MainRank(u.name) or 2) * 100 + (STATUS[u.status or ""] or 0) end)
     local out, prefs, total = {}, {}, #pool
     for i, c in ipairs(comps) do out[i] = copy(c) total = total + #c end
     -- compos équilibrées : au moins 80 % de chacune remplissable

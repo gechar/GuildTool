@@ -224,10 +224,16 @@ local function inPhase(r, raids)
     end
     return false
 end
+-- vues qui ont un lockout (sélecteur dans la sous-barre) : Compare, History
+function ns:LootWeekTab()
+    local tab = self.lootTab or "all"
+    return tab == "role" or tab == "all"
+end
 function ns:LootFiltered()
     local out, raids = {}, phaseRaids()
+    local week = self:LootWeekTab() and self.lootWeek or nil
     for _, r in ipairs(self:LootRecords()) do
-        if (not self.lootWeek or self:WeekStart(r.t or 0) == self.lootWeek) and inPhase(r, raids) then out[#out + 1] = r end
+        if (not week or self:WeekStart(r.t or 0) == week) and inPhase(r, raids) then out[#out + 1] = r end
     end
     return out
 end
@@ -266,6 +272,19 @@ local function raidCounts()
         end
     end
     return n
+end
+
+-- sous-onglets (vues) : choisi = cadre de la couleur de surbrillance avec un halo fondu (comme les jours du
+-- calendrier de l'appli), texte de la même couleur ; choisi ou survolé : texte agrandi de 30 % (largeur du bouton fixe)
+local VIEW_FONT = 12.5
+local function setViewTab(b, on, hover)
+    local h = C.hl
+    b.fill:SetColorTexture(h[1], h[2], h[3], on and 0.08 or 0)
+    ns.SetBorderColor(b, h, on and 1 or 0)
+    for k, g in ipairs(b.glow) do g:SetColorTexture(h[1], h[2], h[3], on and ({ 0.12, 0.06, 0.03 })[k] or 0) end
+    ns.SetFont(b.label, (on or hover) and VIEW_FONT * 1.3 or VIEW_FONT, 600)
+    local c = on and h or (hover and C.white) or C.mute
+    b.label:SetTextColor(c[1], c[2], c[3])
 end
 
 -- bouton sélectionné : bordure Highlight, texte blanc
@@ -345,7 +364,8 @@ function ns:CreateLootsPage(page)
     local function allIdx() return #ns.PHASES + 1 end
     local w = CreateFrame("Frame", nil, self.sub)
     w:SetSize(200, ns.TABS_H)
-    w:SetPoint("LEFT", self.sub.next, "RIGHT", 14, 0)
+    -- au milieu de la barre (comme Raid Comps), placé par LayoutLootSub
+    w:SetPoint("CENTER", self.sub, "CENTER", 0, 0)
     w:EnableMouseWheel(true)
     w.label = ns.Text(w, 9.5, 700, C.mute)
     w.label:SetPoint("LEFT", 0, 0)
@@ -402,24 +422,33 @@ function ns:CreateLootsPage(page)
     end
     w:Hide()
     self.lootsWheel = w
-    -- vues affichées comme des onglets (même surbrillance que les onglets de page), entre le lockout et la phase
+    -- vues (sous-onglets) à gauche de la barre : Compare, Tables, History, Wishlist
     local tabs = CreateFrame("Frame", nil, self.sub)
     tabs:SetSize(4 * 80, ns.TABS_H)
-    tabs:SetPoint("LEFT", self.sub, "CENTER", -290 - 94, 0)
-    -- Compare, Tables, History, Wishlist
+    tabs:SetPoint("LEFT", self.sub, "LEFT", 12, 0)
     local prev
     for _, key in ipairs(TAB_ORDER) do
         local b = CreateFrame("Button", nil, tabs)
-        b:SetHeight(ns.TABS_H)
-        ns.Selection(b, nil, C.hl)
-        b.label = ns.Text(b, 12.5, 600)
+        b:SetHeight(26)
+        -- halo : rectangles de plus en plus grands et transparents derrière le cadre
+        b.glow = {}
+        for k, o in ipairs({ 2, 5, 9 }) do
+            local g = b:CreateTexture(nil, "BACKGROUND", nil, -k)
+            g:SetPoint("TOPLEFT", -o, o)
+            g:SetPoint("BOTTOMRIGHT", o, -o)
+            b.glow[k] = g
+        end
+        b.fill = ns.Tex(b, C.hl, "BACKGROUND", 0)
+        b.fill:SetAllPoints()
+        ns.Border(b, C.hl, 0)
+        b.label = ns.Text(b, VIEW_FONT, 600)
         b.label:SetPoint("CENTER")
         b.label:SetText(ns.L(TAB_LABEL[key]))
-        b:SetWidth(b.label:GetStringWidth() + 32)
-        if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("LEFT", 0, 0) end
+        b:SetWidth(b.label:GetStringWidth() + 36)
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 6, 0) else b:SetPoint("LEFT", 0, 0) end
         b:SetScript("OnClick", function() ns.lootTab = key ns:Refresh() end)
-        b:SetScript("OnEnter", function() b.label:SetTextColor(1, 1, 1) end)
-        b:SetScript("OnLeave", function() setTab(b, (ns.lootTab or "all") == key) end)
+        b:SetScript("OnEnter", function() setViewTab(b, (ns.lootTab or "all") == key, true) end)
+        b:SetScript("OnLeave", function() setViewTab(b, (ns.lootTab or "all") == key, false) end)
         tabs[key], prev = b, b
     end
     tabs:Hide()
@@ -1510,14 +1539,16 @@ function ns:RefreshLootsPage()
         b:SetShown(shown)
         if shown then
             b:ClearAllPoints()
-            if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("LEFT", 0, 0) end
+            if prev then b:SetPoint("LEFT", prev, "RIGHT", 6, 0) else b:SetPoint("LEFT", 0, 0) end
             prev = b
         end
-        -- nom réécrit (police pas toujours prête à l'ouverture), largeur ajustée au nom
-        ns.SetFont(b.label, 12.5, 600) b.label:SetText(ns.L(TAB_LABEL[key]))
-        b:SetWidth(b.label:GetStringWidth() + 32)
-        setTab(b, tab == key)
+        -- nom réécrit (police pas toujours prête à l'ouverture), largeur ajustée au nom (taille normale : le nom
+        -- agrandi tient dans la même largeur, les voisins ne bougent pas)
+        ns.SetFont(b.label, VIEW_FONT, 600) b.label:SetText(ns.L(TAB_LABEL[key]))
+        b:SetWidth(b.label:GetStringWidth() + 36)
+        setViewTab(b, tab == key, b:IsMouseOver())
     end
+    self:LayoutLootSub()
     self.lootsRoleBar:SetShown(tab == "role")
     self.lootsRoleArea:SetShown(tab == "role")
     sf:SetShown(tab ~= "role")

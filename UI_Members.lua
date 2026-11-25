@@ -64,9 +64,27 @@ local function talentSpecs(class, info)
         local best, bi = 0, nil
         for ti, tt in ipairs(s.tabs or {}) do if (tt.p or 0) > best then best, bi = tt.p, ti end end
         local spec = bi and names[bi]
+        -- Shockadin : Holy Shock et Consecrated Ground pris dans cette spé de talents
+        if spec and class == "PALADIN" then
+            local got = {}
+            for _, tt in ipairs(s.tabs or {}) do for _, t in ipairs(tt.t or {}) do if (t.r or 0) > 0 and t.n then got[t.n] = true end end end
+            if got["Holy Shock"] and got["Consecrated Ground"] then spec = "Shockadin" end
+        end
         if spec and not seen[spec] and #out < 2 then seen[spec] = true out[#out + 1] = spec end
     end
     return out
+end
+
+-- rôle Discord montré dans Members : propriétaire du serveur, puis Officier, Titulaire, La Relève
+local ROLE_RANK = { ["officier"] = 0, ["titulaire"] = 1, ["la releve"] = 2 }
+local function roleKey(s)
+    s = strlower(strtrim(s or ""))
+    return (s:gsub("\195[\168\169\170\171\136\137\138\139]", "e"))
+end
+local function roleRank(e)
+    if not e then return 9 end
+    if e.own then return -1 end
+    return ROLE_RANK[roleKey(e.r)] or 9
 end
 
 function ns:MembersUnits()
@@ -75,12 +93,22 @@ function ns:MembersUnits()
     for name, r in pairs(self.db.roster) do
         -- anciennes versions : infos rangées sous le prénom seul (« Sundance » pour « Sundance Pal »)
         local info = self.db.chars[name] or self.db.chars[name:match("^(%S+)") or name]
-        -- spé de référence (tri, loot...) : Event Class (exe), sinon spé connue ; spés affichées : celles des talents
-        local detected = talentSpecs(r.c, info)
-        local spec = main[name] or knownSpecs(name, fromSignups)[1] or detected[1]
+        -- spé de référence (tri, loot...) : choisie (Members), Event Class (exe), sinon spé connue ; spés montrées :
+        -- principale (choisie, sinon celle de référence / des talents), secondaire (choisie, sinon 2e des talents)
+        local detected, pick = talentSpecs(r.c, info), self:SpecPick(name)
+        local raw = pick.m or main[name] or knownSpecs(name, fromSignups)[1] or detected[1]
+        local off = pick.o
+        if not off then for _, s in ipairs(detected) do if s ~= raw and not off then off = s end end end
+        local spec = ns.BaseSpec(raw)
+        local tag = r.tag or self:TagOf(name)
+        local de = self:DirEntry(tag)
+        local specs = {}
+        if raw then specs[#specs + 1] = raw end
+        if off then specs[#specs + 1] = off end
         list[#list + 1] = {
-            name = name, display = name, class = r.c, level = r.l or 0, tag = r.tag, discord = r.tag and dn[r.tag],
-            specs = #detected > 0 and detected or { spec }, spec = spec, role = ns.RoleOf(r.c, spec), info = info,
+            name = name, display = name, class = r.c, level = r.l or 0, tag = tag, discord = (de and de.n) or (tag and dn[tag]),
+            specs = specs, ms = raw, os = off, picked = pick, detected = detected, spec = spec, role = ns.RoleOf(r.c, spec), info = info,
+            dir = de, drank = roleRank(de), online = r.on and true or false, exe = r.on and self:ExeLive(name) or false,
         }
     end
     return list
@@ -894,14 +922,16 @@ end
 ---------------------------------------------------------------------------
 -- colonnes { titre, x, largeur } : contenu centré sous l'en-tête
 local LIST_W = ns.W - 2 - 2 * PAD - 8
+-- perso : pastille connecté (verte : avec l'appli, rouge : sans) et bouton de synchro avant l'icône de classe
 local COL = {
-    { "Character", 0, 190 }, { "Discord", 198, 150 }, { "Level", 356, 50 }, { "Specs", 414, 70 },
+    { "Character", 0, 220 }, { "Main", 228, 60 }, { "Discord", 296, 150 }, { "Level", 454, 50 }, { "Specs", 512, 70 },
     -- Professions : largeur fixe juste après Attendance (centré sur tout le reste de la ligne, il était trop loin)
-    { "Attendance", 492, 90 }, { "Professions", 590, 220 },
+    { "Attendance", 590, 90 }, { "Professions", 688, 220 }, { "Role", 916, 130 },
 }
+local DOT_X, SYNC_X, ICON_X = 8, 20, 40
 local function colCenter(i) return COL[i][2] + COL[i][3] / 2 end
 -- titre de colonne -> critère de tri (clic = ce critère en tête) ; pas de tri par métiers
-local COL_SORT = { "alpha", "discord", "level", "spec", "attendance" }
+local COL_SORT = { "alpha", "main", "discord", "level", "spec", "attendance", false, "drole" }
 -- Members : Spec = classe puis spé dans l'ordre de la classe (Holy, Protection, Retribution à la suite) ;
 -- Attendance = raids faits, du plus au moins
 local function idx(t, v) for i, x in ipairs(t) do if x == v then return i end end return 99 end
@@ -913,44 +943,252 @@ end
 local MCMP = {
     spec = function(a, b) return specRank(a), specRank(b) end,
     attendance = function(a, b) return -(a.att or 0), -(b.att or 0) end,
+    -- Main, Main², puis les autres ; rôle Discord ; connectés en jeu d'abord
+    main = function(a, b) return ns:MainRank(a.name), ns:MainRank(b.name) end,
+    drole = function(a, b) return a.drank or 9, b.drank or 9 end,
+    logged = function(a, b) return a.online and 0 or 1, b.online and 0 or 1 end,
 }
+
+---------------------------------------------------------------------------
+-- Spés et Main modifiables (propriétaire du perso ou officier)
+---------------------------------------------------------------------------
+local SHOCK_ICON = "Interface\\Icons\\spell_holy_searinglight"
+local function specTex(u, s)
+    if not s then return nil end
+    if s == "Shockadin" then return SHOCK_ICON end
+    return ns:SpecIcon(u, s)
+end
+local function classSpecs(class)
+    local out = {}
+    for _, s in ipairs(ns.SPECS[class or ""] or {}) do out[#out + 1] = { s[1], s[2] } end
+    if class == "PALADIN" then out[#out + 1] = { "Shockadin", "Melee" } end
+    return out
+end
+
+-- choix d'une spé : icônes des spés de la classe (survol : nom), « From the talents » si une spé est choisie
+local picker
+function ns:SpecPicker(anchor, u, slot)
+    if not picker then
+        picker = CreateFrame("Frame", nil, UIParent)
+        picker:SetFrameStrata("FULLSCREEN_DIALOG")
+        picker:SetClampedToScreen(true)
+        ns.Fill(picker, { 0.09, 0.094, 0.11 })
+        ns.Border(picker, C.border)
+        picker.btns = {}
+        picker.title = ns.Text(picker, 9.5, 700, C.mute)
+        picker.title:SetPoint("TOPLEFT", 8, -6)
+        picker.clear = CreateFrame("Button", nil, picker)
+        picker.clear:SetHeight(18)
+        picker.clear.label = ns.Text(picker.clear, 10.5, 600, C.mute)
+        picker.clear.label:SetPoint("LEFT", 0, 0)
+        picker.clear:SetScript("OnEnter", function(b) b.label:SetTextColor(1, 1, 1) end)
+        picker.clear:SetScript("OnLeave", function(b) b.label:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) end)
+        local catcher = CreateFrame("Button", nil, UIParent)
+        catcher:SetAllPoints(UIParent)
+        catcher:SetFrameStrata("FULLSCREEN")
+        catcher:RegisterForClicks("AnyUp")
+        catcher:SetScript("OnClick", function() picker:Hide() end)
+        catcher:Hide()
+        picker:SetScript("OnHide", function() catcher:Hide() end)
+        picker.catcher = catcher
+    end
+    picker:SetScale((self.frame or anchor):GetEffectiveScale() / UIParent:GetEffectiveScale())
+    local list = classSpecs(u.class)
+    local cur, other = slot == "m" and u.ms or u.os, slot == "m" and u.os or u.ms
+    ns.SetFont(picker.title, 9.5, 700)
+    picker.title:SetText(strupper(ns.L(slot == "m" and "Main spec" or "Off spec")))
+    for i, s in ipairs(list) do
+        local b = picker.btns[i]
+        if not b then
+            b = CreateFrame("Button", nil, picker)
+            b:SetSize(30, 30)
+            ns.Fill(b, C.input)
+            ns.Border(b, C.border)
+            b.tex = b:CreateTexture(nil, "ARTWORK")
+            b.tex:SetPoint("TOPLEFT", 2, -2)
+            b.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+            b.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            b.txt = ns.Text(b, 9, 700, C.white)
+            b.txt:SetPoint("CENTER")
+            b:SetScript("OnEnter", function(f)
+                ns.SetBorderColor(f, C.hl)
+                ns.TipOwner(f) GameTooltip:SetText(ns.L(f.spec) .. "  (" .. ns.L(f.role) .. ")", 1, 1, 1) GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function(f) ns.SetBorderColor(f, f.on and C.hl or C.border) GameTooltip:Hide() end)
+            picker.btns[i] = b
+        end
+        b.spec, b.role, b.on = s[1], s[2], s[1] == cur
+        local tex = specTex(u, s[1])
+        b.tex:SetShown(tex ~= nil)
+        if tex then b.tex:SetTexture(tex) end
+        b.txt:SetText(tex and "" or s[1]:sub(1, 2))
+        -- spé déjà prise dans l'autre case : grisée
+        b.tex:SetDesaturated(slot == "o" and s[1] == other)
+        b:SetAlpha(slot == "o" and s[1] == other and 0.45 or 1)
+        ns.SetBorderColor(b, b.on and C.hl or C.border)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 8 + (i - 1) * 34, -22)
+        b:SetScript("OnClick", function() picker:Hide() ns:SetSpecPick(u.name, slot, s[1]) end)
+        b:Show()
+    end
+    for i = #list + 1, #picker.btns do picker.btns[i]:Hide() end
+    local w = math.max(16 + #list * 34 - 4, 150)
+    local h = 22 + 30 + 8
+    picker.clear:SetShown(u.picked[slot] ~= nil)
+    if u.picked[slot] then
+        ns.SetFont(picker.clear.label, 10.5, 600)
+        picker.clear.label:SetText(ns.L("From the talents"))
+        picker.clear:SetWidth(picker.clear.label:GetStringWidth() + 4)
+        picker.clear:ClearAllPoints()
+        picker.clear:SetPoint("TOPLEFT", 8, -h)
+        picker.clear:SetScript("OnClick", function() picker:Hide() ns:SetSpecPick(u.name, slot, nil) end)
+        h = h + 22
+    end
+    picker:SetSize(w, h)
+    picker:ClearAllPoints()
+    picker:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    picker.catcher:Show()
+    picker:Show()
+end
+
+local MAIN_LABEL = { [1] = "Main", [2] = "Main²" }
+local function mainMenu(anchor, u)
+    local v = ns:MainOf(u.name)
+    ns:OpenMenu(anchor, {
+        { text = ns.L("Main"), checked = v == 1, func = function() ns:SetSpecPick(u.name, "mn", 1) end },
+        { text = ns.L("Main²"), checked = v == 2, func = function() ns:SetSpecPick(u.name, "mn", 2) end },
+        { text = ns.L("None"), color = C.mute, checked = v == 0, func = function() ns:SetSpecPick(u.name, "mn", nil) end },
+    }, 120)
+end
+
+-- case vide (à remplir) : visible seulement au survol de la ligne
+local function rowHover(r)
+    local on = r:IsShown() and r:IsMouseOver()
+    if r.hoverOn == on then return end
+    r.hoverOn = on
+    ns.ShowSelection(r, on)
+    for _, b in ipairs(r.boxes) do
+        if b.empty then ns.SetBorderColor(b, C.white, on and b.editable and 0.28 or 0) b.bg:SetAlpha(on and b.editable and 0.05 or 0) end
+    end
+end
+local function hoverLater(r) C_Timer.After(0, function() rowHover(r) end) end
+
+local function box(r, w, h)
+    local b = CreateFrame("Button", nil, r)
+    b:SetSize(w, h)
+    b.bg = ns.Fill(b, C.white, 0)
+    ns.Border(b, C.white, 0)
+    b:SetScript("OnLeave", function(f)
+        GameTooltip:Hide()
+        if not f.empty and f.baseColor then ns.SetBorderColor(f, f.baseColor, f.baseAlpha) end
+        hoverLater(r)
+    end)
+    r.boxes[#r.boxes + 1] = b
+    return b
+end
+local function boxTip(r, b, text)
+    b:SetScript("OnEnter", function(f)
+        hoverLater(r)
+        if f.editable or f.tip then
+            if f.editable and not f.empty then ns.SetBorderColor(f, C.hl) end
+            ns.TipOwner(f) GameTooltip:SetText(f.tip or text, 1, 1, 1, 1, true) GameTooltip:Show()
+        end
+    end)
+end
 
 local function newRow(parent)
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW_H)
     r.bg = ns.Tex(r, C.white, "BACKGROUND", 0.025)
     r.bg:SetAllPoints()
+    r.boxes = {}
     -- survol : surbrillance ; clic : ouvre / ferme le détail
     ns.Selection(r, 0)
     r.open = ns.Tex(r, C.accent, "BACKGROUND", 0.12)
     r.open:SetDrawLayer("BACKGROUND", 2)
     r.open:SetAllPoints()
+    -- connecté en jeu : pastille verte (avec l'appli) / rouge (sans) ; sans l'appli : bouton de synchro
+    r.dot = CreateFrame("Frame", nil, r)
+    r.dot:SetSize(12, 12)
+    r.dot:SetPoint("CENTER", r, "LEFT", DOT_X + 4, 0)
+    r.dot.tex = r.dot:CreateTexture(nil, "ARTWORK")
+    r.dot.tex:SetSize(8, 8)
+    r.dot.tex:SetPoint("CENTER")
+    r.dot.tex:SetTexture("Interface\\AddOns\\GuildTool\\media\\disc")
+    r.dot:EnableMouse(true)
+    r.dot:SetScript("OnEnter", function(f)
+        hoverLater(r)
+        ns.TipOwner(f)
+        GameTooltip:SetText(ns.L(r.unit.exe and "Online · uses the Guild Tool app" or "Online · without the Guild Tool app (data shared by the addon)"), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    r.dot:SetScript("OnLeave", function() GameTooltip:Hide() hoverLater(r) end)
+    r.sync = CreateFrame("Button", nil, r)
+    r.sync:SetSize(16, 16)
+    r.sync:SetPoint("LEFT", SYNC_X, 0)
+    r.sync.tex = r.sync:CreateTexture(nil, "ARTWORK")
+    r.sync.tex:SetAllPoints()
+    r.sync.tex:SetTexture("Interface\\AddOns\\GuildTool\\media\\sync")
+    r.sync.tex:SetVertexColor(C.mute[1], C.mute[2], C.mute[3])
+    r.sync:SetScript("OnEnter", function(f)
+        hoverLater(r)
+        f.tex:SetVertexColor(1, 1, 1)
+        ns.TipOwner(f)
+        GameTooltip:SetText(ns.L("Ask this character for all their info (gear, talents, professions…) and share it"), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    r.sync:SetScript("OnLeave", function(f) f.tex:SetVertexColor(C.mute[1], C.mute[2], C.mute[3]) GameTooltip:Hide() hoverLater(r) end)
+    r.sync:SetScript("OnClick", function(f)
+        ns:RequestCharInfo(r.unit.name)
+        f:SetAlpha(0.35)
+        C_Timer.After(15, function() f:SetAlpha(1) end)
+    end)
     r.classIcon = r:CreateTexture(nil, "ARTWORK")
     r.classIcon:SetSize(18, 18)
-    r.classIcon:SetPoint("LEFT", COL[1][2] + 6, 0)
+    r.classIcon:SetPoint("LEFT", COL[1][2] + ICON_X, 0)
     r.classIcon:SetTexture(CLASS_ICONS)
     r.name = ns.Text(r, 12, 600)
     r.name:SetPoint("LEFT", r.classIcon, "RIGHT", 7, 0)
     r.discord = ns.Text(r, 11.5, 400)
-    r.discord:SetPoint("CENTER", r, "LEFT", colCenter(2), 0)
-    r.discord:SetWidth(COL[2][3])
+    r.discord:SetPoint("CENTER", r, "LEFT", colCenter(3), 0)
+    r.discord:SetWidth(COL[3][3])
     r.discord:SetJustifyH("CENTER")
     r.level = ns.Text(r, 11.5, 600)
     -- niveau : centré sous « Level », nombres alignés à droite entre eux
-    r.level:SetPoint("RIGHT", r, "LEFT", colCenter(3) + 9, 0)
+    r.level:SetPoint("RIGHT", r, "LEFT", colCenter(4) + 9, 0)
     r.level:SetJustifyH("RIGHT")
+    -- Main / Main² : clic = choix (propriétaire, officier)
+    r.main = box(r, 44, 18)
+    r.main:SetPoint("CENTER", r, "LEFT", colCenter(2), 0)
+    r.main.label = ns.Text(r.main, 10, 800)
+    r.main.label:SetPoint("CENTER")
+    boxTip(r, r.main, ns.L("Main character of the player (one Main and one Main² per player) · click to change"))
+    r.main:SetScript("OnClick", function(f) if f.editable then mainMenu(f, r.unit) end end)
+    -- spés principale / secondaire : clic = icônes des spés de la classe
     r.specs = {}
-    for i = 1, 2 do
-        local t = r:CreateTexture(nil, "ARTWORK")
-        t:SetSize(18, 18)
-        r.specs[i] = t
+    for i, slot in ipairs({ "m", "o" }) do
+        local b = box(r, 20, 20)
+        b.slot = slot
+        b.tex = b:CreateTexture(nil, "ARTWORK")
+        b.tex:SetPoint("TOPLEFT", 1, -1)
+        b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        b.txt = ns.Text(b, 8.5, 700, C.white)
+        b.txt:SetPoint("CENTER")
+        boxTip(r, b, "")
+        b:SetScript("OnClick", function(f) if f.editable then ns:SpecPicker(f, r.unit, f.slot) end end)
+        b:SetPoint("CENTER", r, "LEFT", colCenter(5) + (i == 1 and -12 or 12), 0)
+        r.specs[i] = b
     end
     r.att = ns.Text(r, 11.5, 700)
-    r.att:SetPoint("CENTER", r, "LEFT", colCenter(5), 0)
+    r.att:SetPoint("CENTER", r, "LEFT", colCenter(6), 0)
     r.profs = ns.Text(r, 11.5, 400)
-    r.profs:SetPoint("CENTER", r, "LEFT", colCenter(6), 0)
-    r:SetScript("OnEnter", function(self) ns.ShowSelection(self, true) end)
-    r:SetScript("OnLeave", function(self) ns.ShowSelection(self, false) end)
+    r.profs:SetPoint("CENTER", r, "LEFT", colCenter(7), 0)
+    -- rôle sur le serveur Discord (couronne : propriétaire)
+    r.drole = ns.Text(r, 11, 600)
+    r.drole:SetPoint("CENTER", r, "LEFT", colCenter(8), 0)
+    r:SetScript("OnEnter", function(self) rowHover(self) end)
+    r:SetScript("OnLeave", function(self) hoverLater(self) end)
     r:SetScript("OnClick", function(self)
         local name = self.unit.name
         ns.expanded = ns.expanded ~= name and name or nil
@@ -968,22 +1206,64 @@ local function fillRow(r, u, odd)
     if coords then r.classIcon:SetTexCoord(unpack(coords)) end
     local c = ns.ClassColor(u.class)
     r.name:SetTextColor(c[1], c[2], c[3])
-    ns.SetName(r.name, u.display, COL[2][2] - COL[1][2] - 40)
+    ns.SetName(r.name, u.display, COL[2][2] - ICON_X - 18 - 12)
+    -- connecté en jeu : pastille (verte avec l'appli, rouge sans) ; sans l'appli : demande de ses infos
+    r.dot:SetShown(u.online)
+    if u.online then
+        local dc = u.exe and C.ok or C.red
+        r.dot.tex:SetVertexColor(dc[1], dc[2], dc[3])
+    end
+    r.sync:SetShown(u.online and not u.exe and u.name ~= ns:MyName())
+    r.sync:SetAlpha(ns:RecentlyAsked(u.name) and 0.35 or 1)
     -- nom Discord plus discret
     r.discord:SetText(u.discord or (u.tag and ("@" .. u.tag)) or "")
     if u.discord then r.discord:SetTextColor(0.68, 0.7, 0.74) else r.discord:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) end
     r.level:SetText(u.level)
-    local shown = {}
-    for i, t in ipairs(r.specs) do
-        local icon = u.specs[i] and ns:SpecIcon(u, u.specs[i])
-        t:SetShown(icon ~= nil)
-        if icon then t:SetTexture(icon) shown[#shown + 1] = t end
+    -- Main / Main² (badge doré / argenté) ; case vide au survol si modifiable
+    local edit = ns:CanEditPicks(u.name)
+    local mv = ns:MainOf(u.name)
+    local mb = r.main
+    mb.editable, mb.empty = edit, mv == 0
+    mb:EnableMouse(edit)
+    ns.SetFont(mb.label, 10, 800)
+    mb.label:SetText(mv > 0 and ns.L(MAIN_LABEL[mv]) or "")
+    local mcol = mv == 1 and { 1, 0.82, 0.48 } or { 0.79, 0.82, 0.86 }
+    mb.label:SetTextColor(mcol[1], mcol[2], mcol[3])
+    if mv > 0 then
+        mb.baseColor, mb.baseAlpha = mcol, 0.45
+        ns.SetBorderColor(mb, mcol, 0.45) mb.bg:SetColorTexture(mcol[1], mcol[2], mcol[3], 0.14)
+    else
+        ns.SetBorderColor(mb, C.white, 0) mb.bg:SetColorTexture(1, 1, 1, 0)
     end
-    -- icônes de spé centrées dans leur colonne
-    for i, t in ipairs(shown) do
-        t:ClearAllPoints()
-        t:SetPoint("CENTER", r, "LEFT", colCenter(4) + (i - (#shown + 1) / 2) * 22, 0)
+    -- spés : principale, secondaire (case vide à remplir si modifiable)
+    local hasSpecs = #classSpecs(u.class) > 0
+    for i, b in ipairs(r.specs) do
+        local s = i == 1 and u.ms or u.os
+        local tex = specTex(u, s)
+        b.editable, b.empty = edit and hasSpecs, s == nil
+        b:EnableMouse(b.editable or s ~= nil)
+        b:SetShown(s ~= nil or b.editable)
+        b.tex:SetShown(tex ~= nil)
+        if tex then b.tex:SetTexture(tex) end
+        ns.SetFont(b.txt, 8.5, 700)
+        b.txt:SetText((s and not tex) and ns.L(s):sub(1, 2) or "")
+        local auto = s and not u.picked[b.slot] and ("  ·  " .. ns.L(tContains(u.detected, s) and "from the talents" or "automatic")) or ""
+        b.tip = ns.L(b.slot == "m" and "Main spec" or "Off spec") .. (s and (": " .. ns.L(s)) or "") .. auto .. (b.editable and ("  ·  " .. ns.L("click to change")) or "")
+        b.baseColor, b.baseAlpha = { 0, 0, 0 }, 0.6
+        if s then ns.SetBorderColor(b, { 0, 0, 0 }, 0.6) b.bg:SetColorTexture(0, 0, 0, 0.6) else ns.SetBorderColor(b, C.white, 0) b.bg:SetColorTexture(1, 1, 1, 0) end
     end
+    -- une seule spé et pas modifiable : centrée
+    local two = r.specs[2]:IsShown()
+    r.specs[1]:ClearAllPoints()
+    r.specs[1]:SetPoint("CENTER", r, "LEFT", colCenter(5) + (two and -12 or 0), 0)
+    -- rôle Discord (couleur du rôle, couronne du propriétaire)
+    local de = u.dir
+    ns.SetFont(r.drole, 11, 600)
+    r.drole:SetText(de and ((de.own and "|TInterface\\GroupFrame\\UI-Group-LeaderIcon:12:12:0:0|t " or "") .. (de.r or "")) or "")
+    local rc = de and de.rc and ns.Hex(de.rc) or C.mute
+    r.drole:SetTextColor(rc[1], rc[2], rc[3])
+    r.hoverOn = nil
+    rowHover(r)
     local _, an, at = ns:AttendanceOf(u)
     r.att:SetText(at > 0 and (an .. "  |cff9a9ea9(" .. at .. ")|r") or "|cff9a9ea9-|r")
     local profs = u.info and u.info.profs
@@ -1023,9 +1303,30 @@ function ns:CreateMembers(page)
     head:SetHeight(HEAD_H)
     ns.Fill(head, C.head, 0.8)
     self.memberColHeads = {}
+    local sa = CreateFrame("Button", nil, head)
+    sa:SetSize(16, 16)
+    sa:SetPoint("LEFT", SYNC_X, 0)
+    sa.tex = sa:CreateTexture(nil, "ARTWORK")
+    sa.tex:SetAllPoints()
+    sa.tex:SetTexture("Interface\\AddOns\\GuildTool\\media\\sync")
+    sa.tex:SetVertexColor(C.mute[1], C.mute[2], C.mute[3])
+    sa:SetFrameLevel(head:GetFrameLevel() + 3)
+    sa:SetScript("OnEnter", function(f)
+        f.tex:SetVertexColor(1, 1, 1)
+        ns.TipOwner(f)
+        GameTooltip:SetText(ns.L("Ask every online character without the Guild Tool app for all their info and share it"), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    sa:SetScript("OnLeave", function(f) f.tex:SetVertexColor(C.mute[1], C.mute[2], C.mute[3]) GameTooltip:Hide() end)
+    sa:SetScript("OnClick", function(f)
+        ns:RequestCharInfo(nil)
+        f:SetAlpha(0.35)
+        C_Timer.After(15, function() f:SetAlpha(1) end)
+    end)
+    self.membersSyncAll = sa
     for i, col in ipairs(COL) do
         local t = ns.Text(head, 10, 700, C.mute)
-        if i == 1 then t:SetPoint("LEFT", col[2] + 6, 0)                                  -- perso : à gauche
+        if i == 1 then t:SetPoint("LEFT", col[2] + ICON_X, 0)                             -- perso : à gauche (après la synchro)
         else t:SetPoint("CENTER", head, "LEFT", colCenter(i), 0) end                       -- les autres (niveau compris) : centrés
         t:SetText(strupper(ns.L(col[1])))
         -- clic sur le titre : ce critère passe en tête de la priorité de tri
@@ -1045,6 +1346,10 @@ function ns:CreateMembers(page)
             self.memberColHeads[#self.memberColHeads + 1] = { t = t, key = key }
         end
     end
+    -- connectés en jeu : roster relu toutes les 30 s tant que Members est affiché
+    C_Timer.NewTicker(30, function()
+        if ns.membersShown and ns.frame and ns.frame:IsShown() then ns:RequestRoster() end
+    end)
 
     -- fond de la liste : image de fond floutée + voile
     local listBg = CreateFrame("Frame", nil, page)

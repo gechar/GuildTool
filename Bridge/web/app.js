@@ -2076,9 +2076,9 @@ const hideTip = () => { $("#tip").hidden = true; };
 function unitTip(u) {
   let h = `<b style="color:${CLASS_COLOR[u.class] || "#fff"}">${esc(u.display)}</b>`;
   h += `<div class="p">${esc(((u.spec || "").replace(/\d+$/, "") + " " + L(CLASS_NAME[u.class] || "Unknown class")).trim())}</div>`;
-  h += u.tag ? `<div style="color:#8f99ff">@${esc(u.tag)}</div>` : `<div class="ko">${L("No Discord tag in guild note")}</div>`;
+  h += u.tag ? `<div style="color:#8f99ff">@${esc(u.tag)}</div>` : `<div class="ko">${L("No known Discord account")}</div>`;
   if (u.signed) h += `<div class="ok">Raid-Helper: ${L(STATUS_TEXT[u.status] || "Signed")} (${[...u.events].map(eventTitle).map(esc).join(", ")})</div>`;
-  if (u.unlinked && u.tag) h += `<div class="ko">${esc(L("No level {0}+ {1} with @{2} in the guild roster.", ST.minLevel, L(CLASS_NAME[u.class] || ""), u.tag))}</div><div class="p">${L("Lower Min lvl in game, or check the guild note ({0} roster).", ST.slash || "/gt")}</div>`;
+  if (u.unlinked && u.tag) h += `<div class="ko">${esc(L("No level {0}+ {1} with @{2} in the guild roster.", ST.minLevel, L(CLASS_NAME[u.class] || ""), u.tag))}</div><div class="p">${L("Lower Min lvl in game, or check the player gave their Discord account in game ({0} discord).", ST.slash || "/gt")}</div>`;
   else if (u.unlinked) h += `<div class="ko">${esc(L('Sign-up "{0}" not linked to a player. Right-click to link.', u.rhName))}</div>`;
   if (u.missing) h += `<div class="ko">${L("Not in the guild roster anymore")}</div>`;
   if (u.lock) h += `<div class="ko">${esc(L("Locked: already in {0} this lockout week.", compLabel(u.lock.comp)))}</div>`;
@@ -2564,7 +2564,7 @@ $("#postSend").addEventListener("click", async () => {
 let linkUid = null;
 function openLink(u) {
   linkUid = u.uid;
-  $("#linkInfo").textContent = L('Raid-Helper sign-up "{0}" ({1}). Type the Discord tag this player wrote in the guild notes.', u.rhName, L(CLASS_NAME[u.class] || "?"));
+  $("#linkInfo").textContent = L('Raid-Helper sign-up "{0}" ({1}). Type the unique Discord username of this player.', u.rhName, L(CLASS_NAME[u.class] || "?"));
   const tags = [...new Set(Object.values(ST.roster).map(r => r && r.tag).filter(Boolean))].sort();
   $("#tagList").innerHTML = tags.map(t => `<option value="${esc(t)}">`).join("");
   $("#linkTag").value = ST.links[u.uid] || u.tag || "";

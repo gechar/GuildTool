@@ -263,6 +263,31 @@ function ns:LootTypeFill()
     w.clear.label:SetText(L("Clear"))
 end
 -- barre : recherche visible sur les vues Player et Items, texte de la vue affichée
+-- Loots : phase au milieu de la sous-barre ; si elle touche le dernier sous-onglet, décalée à droite (léger écart)
+-- tant qu'elle ne touche pas le lockout (ou Type / la recherche)
+function ns:LayoutLootSub()
+    local w, sub, tabs = self.lootsWheel, self.sub, self.lootsTabs
+    if not (w and tabs and w:IsShown()) then return end
+    local left, sw, ww = sub:GetLeft(), sub:GetWidth(), w:GetWidth()
+    local x = (sw - ww) / 2
+    if left then
+        local last
+        for _, b in pairs({ tabs:GetChildren() }) do
+            if b:IsShown() and b:GetRight() and (not last or b:GetRight() > last:GetRight()) then last = b end
+        end
+        if last then x = math.max(x, last:GetRight() - left + 14) end
+        local right
+        for _, o in ipairs({ sub.prev, self.lootsTypeBtn, self.lootsQ }) do
+            if not right and o and o:IsShown() and o:GetLeft() then right = o end
+        end
+        if right then x = math.min(x, right:GetLeft() - left - 14 - ww) end
+    else
+        C_Timer.After(0, function() ns:LayoutLootSub() end)   -- barre pas encore placée
+    end
+    w:ClearAllPoints()
+    w:SetPoint("LEFT", sub, "LEFT", math.max(0, x), 0)
+end
+
 function ns:LootSearchUpdate()
     local e, b = self.lootsQ, self.lootsTypeBtn
     if not e then return end

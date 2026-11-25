@@ -3,6 +3,22 @@
 local _, ns = ...
 
 local FR = {
+    -- identité Discord (joueurs sans l'appli), Members : connectés, synchro, Main, spés, rôle Discord
+    ["Your Discord account"] = "Ton compte Discord", ["Later"] = "Plus tard", ["Discord: {0}"] = "Discord : {0}",
+    ["Guild Tool links your characters to your Discord account (raid sign-ups, comps, loot). Type your unique Discord username once (Discord > your profile, under your name). It is saved for this WoW account and shared with the guild."] = "Guild Tool relie tes persos à ton compte Discord (inscriptions aux raids, compos, loots). Tape une fois ton pseudo Discord unique (Discord > ton profil, sous ton nom). Il est gardé pour ce compte WoW et partagé avec la guilde.",
+    ["A Discord username has 2 to 32 characters: letters, numbers, _ and ."] = "Un pseudo Discord fait 2 à 32 caractères : lettres, chiffres, _ et .",
+    ["This Discord account is an officer / admin one: they sign in with the Guild Tool app."] = "Ce compte Discord est celui d'un officier / admin : ils se connectent avec l'appli Guild Tool.",
+    ["Not found on the guild's Discord server (your unique username, not your display name). OK again: keep it anyway."] = "Introuvable sur le serveur Discord de la guilde (ton pseudo unique, pas ton nom affiché). OK de nouveau : le garder quand même.",
+    ["Discord account saved: {0}"] = "Compte Discord enregistré : {0}",
+    ["Only the owner of this character or an officer can change it."] = "Seuls le propriétaire de ce perso ou un officier peuvent le changer.",
+    ["Nobody in the guild has a known Discord account yet."] = "Personne dans la guilde n'a encore de compte Discord connu.",
+    ["Main"] = "Main", ["Main²"] = "Main²", ["Logged"] = "Connectés", ["Main spec"] = "Spé principale", ["Off spec"] = "Spé secondaire",
+    ["From the talents"] = "Celle des talents", ["from the talents"] = "d'après les talents", ["automatic"] = "automatique", ["click to change"] = "clic pour changer",
+    ["Main character of the player (one Main and one Main² per player) · click to change"] = "Perso principal du joueur (un Main et un Main² par joueur) · clic pour changer",
+    ["Online · uses the Guild Tool app"] = "Connecté · utilise l'appli Guild Tool",
+    ["Online · without the Guild Tool app (data shared by the addon)"] = "Connecté · sans l'appli Guild Tool (données partagées par l'addon)",
+    ["Ask this character for all their info (gear, talents, professions…) and share it"] = "Demander à ce perso toutes ses infos (équipement, talents, métiers…) et les partager",
+    ["Ask every online character without the Guild Tool app for all their info and share it"] = "Demander à tous les persos connectés sans l'appli Guild Tool toutes leurs infos et les partager",
     -- fenêtre, pages
     ["Date"] = "Date", ["No loot attributed yet: use /tlc in game during the raid."] = "Aucun loot attribué : utilise /tlc en jeu pendant le raid.",
     ["Add item"] = "Ajouter", ["List/Tab opac/blur"] = "Liste/Onglets opac./flou", ["Members Background opac/blur"] = "Fond de Members opac./flou",

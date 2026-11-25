@@ -135,7 +135,7 @@
     <label class="sfield" id="localKeyRow" data-help="In Discord: /apikey (server admin). Only needed when the guild has no key saved on the server.">Raid-Helper API key (this PC only)<input id="cfgApiKey" data-cfg="apiKey" type="password" autocomplete="off"></label>
     <label class="sfield" id="serverIdRow" data-help="Discord developer mode, right-click the server, Copy Server ID. Not needed once you choose your guild server in the Discord menu.">Discord server ID<input id="cfgServerId" data-cfg="serverId" autocomplete="off"></label>
     <div class="sec">Discord and game</div>
-    <label class="sfield" data-help="Optional. Finds each sign-up's unique Discord username, so guild notes match automatically. No need to invite the bot.">Discord bot token<input id="cfgBotToken" data-cfg="botToken" type="password" autocomplete="off"></label>
+    <label class="sfield" data-help="Optional. Finds each sign-up's unique Discord username, so characters are linked automatically. No need to invite the bot.">Discord bot token<input id="cfgBotToken" data-cfg="botToken" type="password" autocomplete="off"></label>
     
     <label class="sfield" data-help="Minutes between automatic syncs, 0 = off.">Auto sync (minutes)<input id="cfgAuto" data-cfg="autoSyncMinutes" type="number" min="0" max="120"></label>
     </div>
@@ -174,7 +174,7 @@
     <h2>Link sign-up</h2>
     <p class="help" id="linkInfo"></p>
     <div class="form">
-      <label>Discord tag (as written in the guild notes)<input id="linkTag" list="tagList" autocomplete="off"></label>
+      <label>Discord username of the player<input id="linkTag" list="tagList" autocomplete="off"></label>
       <datalist id="tagList"></datalist>
     </div>
     <div class="actions"><button class="btn" id="linkClear">Remove link</button><button class="btn" data-close>Cancel</button><button class="btn pri" id="linkSave">Link</button></div>

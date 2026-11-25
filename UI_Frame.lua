@@ -62,7 +62,8 @@ function ns:JustDragged() return self.lastDrag and GetTime() - self.lastDrag < 0
 ---------------------------------------------------------------------------
 -- Barre de critères de tri : le critère glissé suit la souris, une ligne lumineuse montre où il ira
 ---------------------------------------------------------------------------
-local SORT_LABEL = { spec = "Spec", class = "Class", player = "Player", alpha = "A-Z", level = "Level", raids = "Raids", loots = "Loots", discord = "Discord", attendance = "Attendance" }
+local SORT_LABEL = { spec = "Spec", class = "Class", player = "Player", alpha = "A-Z", level = "Level", raids = "Raids", loots = "Loots", discord = "Discord", attendance = "Attendance",
+                     main = "Main", drole = "Role", logged = "Logged" }
 
 local function chipIndexAt(bar, order, dragKey)
     local x = GetCursorPosition() / bar:GetEffectiveScale()
@@ -98,7 +99,10 @@ function ns.ChipBar(parent, getOrder, onChange)
         b:Hide()
         bar.chips[key] = b
     end
-    for i = 1, 6 do
+    -- un séparateur entre chaque critère possible (Members en a 8 depuis Main, Role et Logged)
+    local nKeys = 0
+    for _ in pairs(SORT_LABEL) do nKeys = nKeys + 1 end
+    for i = 1, nKeys do
         local s = ns.Text(bar, 10, 600, C.mute)
         s:SetText(">")
         bar.seps[i] = s
@@ -673,9 +677,25 @@ function ns:RefreshTop()
         sub.title:SetText(L("Guild members"))
         sub.info:SetText(L("Professions and gear come from members who use Guild Tool · loot from RCLootCouncil"))
     end
-    if nav then
+    -- flèches et titre : à gauche (navigation), sauf Loots : lockout à droite, juste à gauche de la recherche (même
+    -- place pour Compare et History, les seules vues qui en ont un)
+    sub.prev:ClearAllPoints() sub.next:ClearAllPoints()
+    sub.title:SetShown(true) sub.titleBtn:Show()
+    if page == "loots" then
+        local week = self:LootWeekTab()
+        sub.prev:SetShown(week) sub.next:SetShown(week) sub.title:SetShown(week) sub.titleBtn:SetShown(week)
+        sub.next:SetPoint("RIGHT", sub, "RIGHT", -42 - 230 - 10, 0)
         sub.title:ClearAllPoints()
-        sub.title:SetPoint("LEFT", sub.prev, "RIGHT", 10, 0)
+        sub.title:SetPoint("RIGHT", sub.next, "LEFT", -10, 0)
+        sub.prev:SetPoint("RIGHT", sub.title, "LEFT", -10, 0)
+        if self.LayoutLootSub then self:LayoutLootSub() end
+    else
+        sub.prev:SetPoint("LEFT", 12, 0)
+        if nav then
+            sub.title:ClearAllPoints()
+            sub.title:SetPoint("LEFT", sub.prev, "RIGHT", 10, 0)
+        end
+        sub.next:SetPoint("LEFT", sub.title, "RIGHT", 10, 0)
     end
 end
 

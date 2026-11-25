@@ -77,7 +77,7 @@ function ns:LinkMenu(anchor, u)
         }
     end
     if #items == 0 then
-        UIErrorsFrame:AddMessage("Nobody in the guild has a Discord tag in their guild note yet.", 1, 0.42, 0.42)
+        UIErrorsFrame:AddMessage(ns.L("Nobody in the guild has a known Discord account yet."), 1, 0.42, 0.42)
         return
     end
     items[#items + 1] = { text = "Remove manual link", color = C.mute, func = function() ns:Link(u.uid, nil) end }

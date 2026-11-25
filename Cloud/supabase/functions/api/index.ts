@@ -15,6 +15,7 @@
 //             « late », « tentative », « absence » ; note envoyée comme « reason » (l'API n'a pas de champ note)
 //   delchar   retirer des persos de la base partagée : les siens (cachés), ou n'importe lequel (officier) ;
 //             liste « chardel » {nom: date} lue par tous (le perso disparaît chez chacun)
+//   relay     (membre) persos des joueurs sans l'appli, reçus en jeu par l'addon (doc « rc_<perso> »)
 //   ccomp     compo d'un event communautaire (doc « ccomp_<id> ») : écrite par le créateur de l'event ou un officier
 //   cassign   noms des assigns d'une compo communautaire (doc « assign_<id> »), mêmes droits
 //   presence  (membre) appli ouverte / fermée (doc « online_<id Discord> ») : compteur « X Online »
@@ -813,6 +814,30 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     for (const n of allowed) tomb[n] = t;
     await db.from("docs").upsert({ guild_id: guildId, id: "chardel", t, data: tomb });
     return { ok: true, deleted: allowed, t };
+  },
+
+  // persos des joueurs sans l'appli, reçus en jeu (messages de l'addon) par un membre qui a l'appli : doc
+  // « rc_<perso> » = {d: infos du perso, u: tag Discord annoncé en jeu, sp: spés choisies, t: date des infos,
+  // by: id Discord du relayeur} ; jamais pour un perso partagé par son joueur (table chars : lui seul l'écrit),
+  // jamais plus ancien que ce que le serveur a déjà
+  async relay(req, { guildId, chars }) {
+    const me = await caller(req);
+    await member(me.id, guildId);
+    const list = Object.entries(chars && typeof chars === "object" ? chars : {})
+      .filter(([n, v]) => n.length > 0 && n.length <= 60 && v && typeof v === "object").slice(0, 60);
+    if (!list.length) return { ok: true, saved: [] };
+    const { data: owned } = await db.from("chars").select("name").eq("guild_id", guildId).in("name", list.map(([n]) => n));
+    const skip = new Set((owned || []).map((r: { name: string }) => r.name));
+    const now = Math.floor(Date.now() / 1000), saved: string[] = [];
+    for (const [n, v] of list) {
+      if (skip.has(n) || JSON.stringify(v).length > 60000) continue;
+      const id = "rc_" + n;
+      const { data: cur } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", id).maybeSingle();
+      if (cur?.data && Number(cur.data.t || 0) >= Number((v as any).t || 0)) continue;
+      await db.from("docs").upsert({ guild_id: guildId, id, t: now, data: { ...(v as object), by: me.discordId } });
+      saved.push(n);
+    }
+    return { ok: true, saved };
   },
 
   async ccomp(req, { guildId, comp, del }) {

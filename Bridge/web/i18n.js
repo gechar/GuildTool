@@ -83,9 +83,9 @@ const FR = {
   "Shown for its Off Spec: only its Off Spec loots of the chosen roles": "Montré pour son Off Spec : seulement ses loots Off Spec des rôles choisis", "automatic": "automatique",
   "From the talents": "D'après les talents", "Shockadin": "Shockadin",
   "Only the owner of this character or an officer can change its specs.": "Seuls le propriétaire du perso et les officiers peuvent changer ses spés.",
-  "No Discord tag in guild note": "Pas de tag Discord dans la note de guilde",
+  "No known Discord account": "Aucun compte Discord connu",
   "No level {0}+ {1} with @{2} in the guild roster.": "Aucun {1} niveau {0}+ avec @{2} dans le roster de guilde.",
-  "Lower Min lvl in game, or check the guild note ({0} roster).": "Baisse le niveau min en jeu, ou vérifie la note de guilde ({0} roster).",
+  "Lower Min lvl in game, or check the player gave their Discord account in game ({0} discord).": "Baisse le niveau min en jeu, ou vérifie que le joueur a donné son compte Discord en jeu ({0} discord).",
   'Sign-up "{0}" not linked to a player. Right-click to link.': 'Inscription "{0}" non liée à un joueur. Clic droit pour lier.',
   "Not in the guild roster anymore": "N'est plus dans le roster de guilde",
   "Locked: already in {0} this lockout week.": "Verrouillé : déjà dans {0} ce lockout.",
@@ -135,9 +135,9 @@ const FR = {
   // Discord, liens
   "Post comp to Discord": "Poster la compo sur Discord", "Channel": "Salon", "Message": "Message", "Attach an image of the comp": "Joindre une image de la compo",
   "Post": "Poster", "Posting…": "Envoi…", "Posted to Discord.": "Posté sur Discord.", "No Discord channel read yet: Sync first.": "Aucun salon Discord relevé : fais d'abord un Sync.", "Log in with Discord and choose your guild server to post on Discord.": "Connecte-toi avec Discord et choisis le serveur de ta guilde pour poster sur Discord.", "Add a Discord channel (webhook) in Settings first.": "Ajoute d'abord un salon Discord (webhook) dans les Paramètres.",
-  "Link sign-up": "Lier l'inscription", "Discord tag (as written in the guild notes)": "Tag Discord (tel qu'écrit dans les notes de guilde)",
+  "Link sign-up": "Lier l'inscription", "Discord username of the player": "Pseudo Discord du joueur",
   "Remove link": "Retirer le lien", "Link": "Lier",
-  'Raid-Helper sign-up "{0}" ({1}). Type the Discord tag this player wrote in the guild notes.': 'Inscription Raid-Helper "{0}" ({1}). Tape le tag Discord que ce joueur a écrit dans les notes de guilde.',
+  'Raid-Helper sign-up "{0}" ({1}). Type the unique Discord username of this player.': 'Inscription Raid-Helper "{0}" ({1}). Tape le pseudo Discord unique de ce joueur.',
   "Synced {0} events. Type /reload in game to load them.": "{0} events synchronisés. Tape /reload en jeu pour les charger.",
   // paramètres
   "Appearance": "Apparence", "Translate the interface (exe and addon) into French.": "Traduit l'interface (exe et addon) en français.",
@@ -153,7 +153,7 @@ const FR = {
   "Raid-Helper API key": "Clé API Raid-Helper", "In Discord: /apikey (server admin).": "Dans Discord : /apikey (admin du serveur).",
   "Discord server ID": "ID du serveur Discord", "Discord developer mode, right-click the server, Copy Server ID.": "Mode développeur Discord, clic droit sur le serveur, Copier l'identifiant du serveur.",
   "Discord bot token": "Token du bot Discord",
-  "Optional. Finds each sign-up's unique Discord username, so guild notes match automatically. No need to invite the bot.": "Optionnel. Trouve le nom d'utilisateur Discord unique de chaque inscrit pour lier les notes de guilde automatiquement. Inutile d'inviter le bot.",
+  "Optional. Finds each sign-up's unique Discord username, so characters are linked automatically. No need to invite the bot.": "Optionnel. Trouve le pseudo Discord unique de chaque inscrit pour lier les persos automatiquement. Inutile d'inviter le bot.",
   "World of Warcraft folder": "Dossier World of Warcraft", "The folder that contains WTF and Interface.": "Le dossier qui contient WTF et Interface.",
   "The game version folder that contains WTF and Interface (for example _forever_), not just World of Warcraft.":
     "Le dossier de la version du jeu qui contient WTF et Interface (par exemple _forever_), pas seulement World of Warcraft.",
