@@ -265,11 +265,17 @@ class Sync:
         I = pystray.MenuItem
         # clic gauche : l'appli (entrée invisible) ; clic droit : Settings, version web, Quitter
         self.icon = pystray.Icon("GuildToolSync", image, "Guild Tool", pystray.Menu(
-            I(T("Open App"), self.show_app, default=True, visible=False),
-            I("Settings", self.show),
-            I("Open App", self.show_app),
+            I(T("Open App"), self.bg(self.show_app), default=True, visible=False),
+            I("Settings", self.bg(self.show)),
+            I("Open App", self.bg(self.show_app)),
             pystray.Menu.SEPARATOR,
             I(T("Quit"), self.quit)))
+
+    @staticmethod
+    def bg(fn):
+        """Action de l'icône faite dans son propre fil : le fil de l'icône ne doit jamais attendre une fenêtre (il
+        restait bloqué après un double clic -> clic droit et double clic sans effet)."""
+        return lambda: threading.Thread(target=fn, daemon=True).start()
 
     # ------------------------------------------------------------ état
     def save(self):
@@ -354,42 +360,50 @@ class Sync:
     def show_app(self):
         """Appli montrée : synchro de fond en pause (l'appli fait tout), données relues du disque. Erreur : notée dans
         host.log, synchro de fond reprise (jamais bloquée « appli ouverte » sans fenêtre)."""
+        # double clic = deux demandes : une ouverture déjà en cours suffit (sauf bloquée depuis plus de 10 s)
+        with self.app_lock:
+            since = getattr(self, "showing", 0)
+            if since and time.time() - since < 10:
+                return
+            if since:
+                log("ouverture précédente bloquée depuis", int(time.time() - since), "s : nouvel essai")
+            self.showing = time.time()
         try:
             self._show_app()
         except Exception:
             log("show_app ERREUR", traceback.format_exc())
             self.app_shown = False
             self.wake.set()
+        finally:
+            self.showing = 0
 
     def _show_app(self):
         log("show_app", "shown" if self.app_shown else "", "window" if self.app_window else "nouvelle fenêtre")
-        with self.app_lock:
-            if self.app_shown and self.app_window:
-                self.app_window.show()
-                self.app_window.restore()
-                return
-            self.app_shown = True
-            self.wake.set()
-            with self.lock:                               # passage du travail de fond fini
-                self.bridge, self.paused = None, True
-            self.refresh()
-            if not self.app_window:
-                b = self.app_bridge = app.Bridge()
-                b._host = self
-                b._safe_write()
-                # servie par le serveur de l'exe (port 42001 : celui de l'ancien exe, ses préférences d'affichage
-                # sont liées au port), page web/index.html
-                w = webview.create_window("Guild Tool", os.path.join(app.BASE_DIR, "web", "index.html"), js_api=b,
-                                          width=1250, height=800, min_size=(1200, 760), background_color="#1e1f24",
-                                          frameless=True, easy_drag=False)
-                b._window = self.app_window = w
-                w.events.closing += self.on_app_closing
-            else:
-                self.app_bridge.reload_from_disk()
-                self.app_bridge._safe_write()
-                self.app_window.load_url(self.app_window.real_url)
-                self.app_window.show()
-                self.app_window.restore()
+        if self.app_shown and self.app_window:
+            self.app_window.show()
+            self.app_window.restore()
+            return
+        self.app_shown = True
+        self.wake.set()
+        with self.lock:                               # passage du travail de fond fini
+            self.bridge, self.paused = None, True
+        self.refresh()
+        if not self.app_window:
+            b = self.app_bridge = app.Bridge()
+            b._host = self
+            b._safe_write()
+            # servie par le serveur de l'exe (port 42001 : celui de l'ancien exe, ses préférences d'affichage
+            # sont liées au port), page web/index.html
+            w = webview.create_window("Guild Tool", os.path.join(app.BASE_DIR, "web", "index.html"), js_api=b,
+                                      width=1250, height=800, min_size=(1200, 760), background_color="#1e1f24",
+                                      frameless=True, easy_drag=False)
+            b._window = self.app_window = w
+            w.events.closing += self.on_app_closing
+        else:
+            self.app_bridge.reload_from_disk()
+            self.app_bridge._safe_write()
+            self.app_window.show()
+            self.app_window.load_url(self.app_window.real_url)
 
     def hide_app(self):
         """Fenêtre de l'appli fermée : cachée, page vide (son JavaScript s'arrête), la synchro de fond reprend dès

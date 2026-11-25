@@ -572,6 +572,7 @@ class Bridge:
         self._merge_boss_ed([d.get("bossLootEdits") for _, d in dbs])
         self._merge_boss_loot([d.get("bossLoot") for _, d in dbs])
         self._merge_game_picks()
+        self._merge_recipe_cats()
         self._game_publish(dbs)
         self._merge_sv_comps()
         self._resolve_all()
@@ -1406,6 +1407,8 @@ class Bridge:
                 "svSpecs": self._sv.get("specs") or {},
                 "specs": self._data["specs"],
                 "specPicks": self._spec_picks(),
+                # onglet Craft : catégories du jeu des recettes (relevées par l'addon à l'ouverture d'un métier)
+                "recipeCats": self._data.get("recipeCats") or {},
                 "derivedSpecs": getattr(self, "_derived_specs", {}),
                 "lastSync": self._data["lastSync"],
                 "lastError": self._data["lastError"],
@@ -2451,6 +2454,24 @@ class Bridge:
         if changed:
             _save(DATA_PATH, self._data)
 
+    def _merge_recipe_cats(self):
+        """Catégories du jeu des recettes de chaque métier (addon : GuildToolDB.recipeCats, relevé à l'ouverture du
+        métier) : {métier: {t, r: {recette: [catégorie, sous-catégorie…]}, o: {catégorie: ordre}}}, le plus récent
+        gagne ; partagées avec la guilde (doc « rcats_<métier> », officiers)."""
+        sv = self._sv.get("recipeCats")
+        if not isinstance(sv, dict):
+            return
+        cur, changed = self._data.setdefault("recipeCats", {}), False
+        for prof, v in sv.items():
+            if not isinstance(v, dict) or int(v.get("t") or 0) <= int((cur.get(prof) or {}).get("t") or 0):
+                continue
+            r = v.get("r") if isinstance(v.get("r"), dict) else {}
+            cur[prof] = {"t": int(v["t"]), "r": {str(k): [str(x) for x in _as_list(p)] for k, p in r.items()},
+                         "o": {str(k): x for k, x in (v.get("o") or {}).items()} if isinstance(v.get("o"), dict) else {}}
+            changed = True
+        if changed:
+            _save(DATA_PATH, self._data)
+
     def _sync_relay(self, marks):
         """Persos des joueurs sans l'appli reçus en jeu (messages de l'addon, gardés dans mes SavedVariables) :
         envoyés au serveur (route « relay », doc « rc_<perso> ») pour que toute la guilde les voie ; seulement ceux
@@ -2535,6 +2556,9 @@ class Bridge:
         # spés d'un perso choisies dans Members (officier : un doc par perso ; propriétaire : avec son perso partagé)
         for name, sp in (self._data.get("specPicks") or {}).items():
             docs["spec_" + name] = (int(sp.get("t") or 0), {k: v for k, v in sp.items() if k != "t"})
+        # catégories du jeu des recettes (onglet Craft), un doc par métier
+        for prof, v in (self._data.get("recipeCats") or {}).items():
+            docs["rcats_" + prof] = (int(v.get("t") or 0), {k: x for k, x in v.items() if k != "t"})
         # report Warcraft Logs choisi par un officier pour un event (un doc par event)
         for eid, p in (self._data.get("wclPicks") or {}).items():
             docs["wcl_" + eid] = (int(p.get("t") or 0), {"code": p.get("code") or ""})
@@ -2710,6 +2734,8 @@ class Bridge:
                     self._data.setdefault("specPicks", {})[doc_id[5:]] = {**(value or {}), "t": t}
             elif doc_id.startswith("wcl_"):
                 self._data.setdefault("wclPicks", {})[doc_id[4:]] = {"code": (value or {}).get("code") or "", "t": t}
+            elif doc_id.startswith("rcats_"):
+                self._data.setdefault("recipeCats", {})[doc_id[6:]] = {**(value or {}), "t": t}
             elif doc_id.startswith("rc_"):
                 # perso d'un joueur sans l'appli, relayé par un membre qui l'a reçu en jeu (date de ses infos : « t »)
                 self._data.setdefault("relayChars", {})[doc_id[3:]] = {**(value or {}), "t": int((value or {}).get("t") or t)}

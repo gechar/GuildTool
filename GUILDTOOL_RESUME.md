@@ -1575,6 +1575,17 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-25 : ICÔNE morte après une réouverture par double clic (host.log : deux `show_app` de suite dans le fil de
+  l'icône, le 2e bloqué -> clic droit / double clic sans effet). Actions de l'icône dans leur propre fil
+  (`Sync.bg`), une seule ouverture à la fois (`showing`, nouvel essai si bloquée depuis plus de 10 s), fenêtre
+  montrée avant `load_url`. Testé : ouvrir, fermer, double clic, clic de plus, fermer, rouvrir, double clic.
+  CRAFT, Cooking : catégories du jeu (Camping, Everyday Meals, Stamina Food…). L'addon relève à l'ouverture d'un métier
+  la catégorie de TOUTES ses recettes (`C_TradeSkillUI.GetRecipeInfo().categoryID` -> `GetCategoryInfo`, chemin
+  jusqu'à la racine, `uiOrder`) dans `GuildToolDB.recipeCats[métier]` ; l'exe les lit (`_merge_recipe_cats`), les
+  partage (doc `rcats_<métier>`, officiers) et les envoie à l'interface (`ST.recipeCats`) ; craft.js `profCats` :
+  métiers de `GAME_CATS` (Cooking) regroupés par catégorie du jeu (niveau sous la racine commune), dans l'ordre de la
+  fenêtre du métier, recettes non classées dans leur catégorie ProfDB à la suite ; sans relevé : ProfDB. Il faut
+  ouvrir une fois la fenêtre Cooking en jeu (addon à jour). Test : `tools/wowsim/test_rcats.lua`.
 - 2026-11-25 : EXE UNIQUE, corrections : fenêtre Settings (appli ouverte) = état de l'appli (`active_bridge` : synchro
   de fond, sinon le Bridge de l'appli montrée ; actions Login / guilde / dossier faites par lui) au lieu de « En pause /
   Pas connecté » ; menu de l'icône : Settings, Open App, Quitter (clic gauche : l'appli) ; `show_app` protégé (erreur

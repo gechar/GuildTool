@@ -667,6 +667,30 @@ local function scanMainline()
         end
     end
     recipeNote(("%s: %d recipes learned of %d"):format(prof, #list, #(T.GetAllRecipeIDs() or {})))
+    -- catégories du jeu de TOUTES les recettes du métier (apprises ou non) : onglet Craft de l'appli (Cooking :
+    -- « Stamina Food », « Agility Food »…) ; GuildToolDB.recipeCats[métier] = { t, r = { [recette] = { catégorie,
+    -- sous-catégorie… } }, o = { [catégorie] = ordre dans la fenêtre } }
+    if T.GetCategoryInfo then
+        pcall(function()
+            local r, o, n = {}, {}, 0
+            for _, rid in ipairs(T.GetAllRecipeIDs() or {}) do
+                local ri = T.GetRecipeInfo(rid)
+                local id, path, guard = ri and ri.categoryID, {}, 0
+                while id and id ~= 0 and guard < 6 do
+                    local ci = T.GetCategoryInfo(id)
+                    if not (ci and ci.name) then break end
+                    table.insert(path, 1, ci.name)
+                    o[ci.name] = o[ci.name] or ci.uiOrder or ci.categoryID or id
+                    id, guard = ci.parentCategoryID, guard + 1
+                end
+                if #path > 0 then r[rid] = path n = n + 1 end
+            end
+            if n > 0 then
+                ns.db.recipeCats = ns.db.recipeCats or {}
+                ns.db.recipeCats[prof] = { t = time(), r = r, o = o }
+            end
+        end)
+    end
     return prof, list
 end
 
