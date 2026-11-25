@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-25 : 2E SPÉ DE TALENTS jamais relevée en jeu (Comm.lua). Le jeu donne bien la spé active
+  (`C_SpecializationInfo.GetActiveSpecGroup` 1 / 2, config de talents différente : 1086130 / 8250823 sur Badboi One),
+  mais un changement de spé envoie une rafale d'événements : le 1er relevé (5 s après) tombait pendant le changement,
+  les suivants étaient ABANDONNÉS par la limite de 30 s entre deux envois. Maintenant : relevé 3 s après le DERNIER
+  événement (`ns.infoTimer`), envoi trop rapproché reporté (`trailing`, relevé local tout de suite) ; chaque spé
+  garde l'identifiant de sa config (`talents[g].cfg`) : spé active encore sur la config de l'autre = changement pas
+  fini, rien d'écrasé, relevé refait 5 s plus tard. Test : `tools/wowsim/test_spec2.lua` (échoue avec l'ancien code).
 - 2026-11-25 : ADDON SANS L'APPLI (joueurs qui n'utilisent pas d'exe) + Members / Loots de l'appli portés en jeu.
   SERVEUR : redéployer la fonction Edge `api` (nouvelle route `relay`). Addon testé hors du jeu seulement (voir
   `tools/wowsim`) : à vérifier en jeu.

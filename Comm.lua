@@ -277,7 +277,7 @@ local function traitTabs()
         end
         tabs[k] = tt
     end
-    return tabs
+    return tabs, configID
 end
 
 -- Talents de chaque spé (double spé) : { [groupe] = { active = bool, tabs = { { n, i, p, t = { { n, i, s, r, m, row, col } } } } } }
@@ -285,13 +285,21 @@ end
 local function myTalents()
     local out = {}
     if not (GetNumTalentTabs and GetTalentInfo) then
-        local tabs = traitTabs()
+        local tabs, cfg = traitTabs()
         if not tabs then return nil end -- talents pas encore chargés : on garde l'ancien relevé
         local me = playerName()
         local old = me and ns.db.chars[me] and ns.db.chars[me].talents or {}
         local g = activeGroup()
+        -- changement de spé pas fini (le n° de spé a changé, pas encore les talents : même identifiant de talents
+        -- que l'autre spé) : relevé gardé tel quel, refait plus tard
+        for k, spec in pairs(old) do
+            if k ~= g and type(spec) == "table" and cfg and spec.cfg == cfg then
+                C_Timer.After(5, function() ns:SendMyInfo() end)
+                return nil
+            end
+        end
         for k, spec in pairs(old) do if type(spec) == "table" then out[k] = spec spec.active = false end end
-        out[g] = { active = true, tabs = tabs }
+        out[g] = { active = true, tabs = tabs, cfg = cfg }
         return out
     end
     local groups = GetNumTalentGroups and GetNumTalentGroups() or 1
@@ -455,9 +463,17 @@ function ns:UpdateMyInfo()
     return me, info
 end
 
-local lastSend = 0
+local lastSend, trailing = 0, nil
 function ns:SendMyInfo(force)
-    if not force and GetTime() - lastSend < 30 then return end
+    if not force and GetTime() - lastSend < 30 then
+        -- trop tôt pour renvoyer : relevé local tout de suite, envoi reporté à la fin des 30 s
+        ns:UpdateMyInfo()
+        if not trailing then
+            trailing = C_Timer.NewTimer(30 - (GetTime() - lastSend) + 0.5, function() trailing = nil ns:SendMyInfo() end)
+        end
+        return
+    end
+    if trailing then trailing:Cancel() trailing = nil end
     lastSend = GetTime()
     local me, info = ns:UpdateMyInfo()
     -- envoi à la guilde (les autres joueurs avec l'addon) ; perso caché dans l'exe : rien n'est envoyé
@@ -905,7 +921,9 @@ f:SetScript("OnEvent", function(_, event, prefix, msg, _, sender)
     elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
         if ns.db then ns:StoreRecipes(scanCraft()) end
     elseif ns.db then
-        -- équipement ou métiers modifiés : renvoi groupé (au plus toutes les 30 s)
-        C_Timer.After(5, function() ns:SendMyInfo() end)
+        -- équipement, métiers, talents ou spé modifiés : relevé 3 s après le DERNIER événement de la rafale (un
+        -- changement de spé en envoie plusieurs pendant qu'il se fait), renvoi au plus toutes les 30 s
+        if ns.infoTimer then ns.infoTimer:Cancel() end
+        ns.infoTimer = C_Timer.NewTimer(3, function() ns.infoTimer = nil ns:SendMyInfo() end)
     end
 end)
