@@ -16,7 +16,8 @@ local FR = {
     ["From the talents"] = "Celle des talents", ["from the talents"] = "d'après les talents", ["automatic"] = "automatique", ["click to change"] = "clic pour changer",
     ["Main character of the player (one Main and one Main² per player) · click to change"] = "Perso principal du joueur (un Main et un Main² par joueur) · clic pour changer",
     ["Online · uses the Guild Tool app"] = "Connecté · utilise l'appli Guild Tool",
-    ["Online · without the Guild Tool app (data shared by the addon)"] = "Connecté · sans l'appli Guild Tool (données partagées par l'addon)",
+    ["Online · uses the addon, without the Guild Tool app"] = "Connecté · utilise l'addon, sans l'appli Guild Tool",
+    ["Online · no Guild Tool addon seen"] = "Connecté · aucun addon Guild Tool vu",
     ["Ask this character for all their info (gear, talents, professions…) and share it"] = "Demander à ce perso toutes ses infos (équipement, talents, métiers…) et les partager",
     ["Ask every online character without the Guild Tool app for all their info and share it"] = "Demander à tous les persos connectés sans l'appli Guild Tool toutes leurs infos et les partager",
     -- fenêtre, pages

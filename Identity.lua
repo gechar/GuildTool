@@ -74,6 +74,12 @@ function ns:PickedSpec(name)
     return m and m.m and ns.BaseSpec(m.m) or nil
 end
 
+-- le perso utilise l'addon : un de ses messages reçu dans cette session (moi : toujours)
+function ns:AddonLive(name)
+    if name == self:MyName() then return true end
+    return (self.exeLive or {})[name] ~= nil or (self.addonLive or {})[name] == true
+end
+
 -- le perso utilise l'appli : annoncé dans cette session (moi : Import.lua)
 function ns:ExeLive(name)
     if name == self:MyName() then return self:AppOn() end

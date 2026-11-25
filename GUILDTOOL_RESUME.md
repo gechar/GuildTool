@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-25 : Members (jeu) : pastille orange = addon sans l'appli (`ns:AddonLive` : message `E`, ou `P` / `G` / `X`
+  reçu de ce perso dans la session -> `ns.addonLive`), verte = appli, rouge = pas d'addon vu ; bouton de synchro des
+  lignes retiré (seul celui de l'en-tête reste : tous les connectés sans l'appli). Fonction Edge `relay` vérifiée en
+  ligne (appel de test : ok).
 - 2026-11-25 : ICÔNE morte après une réouverture par double clic (host.log : deux `show_app` de suite dans le fil de
   l'icône, le 2e bloqué -> clic droit / double clic sans effet). Actions de l'icône dans leur propre fil
   (`Sync.bg`), une seule ouverture à la fois (`showing`, nouvel essai si bloquée depuis plus de 10 s), fenêtre

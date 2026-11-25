@@ -17,7 +17,7 @@ local steps = {
     { "Members refresh", function() ns:RefreshMembers() end },
     { "sélecteur de spé", function() local r = ns.memberRows[1] ns:SpecPicker(r.specs[1], r.unit, "m") end },
     { "menu Main", function() local r = ns.memberRows[1] r.main:GetScript("OnClick")(r.main) end },
-    { "survol de ligne", function() local r = ns.memberRows[1] r:GetScript("OnEnter")(r) r.dot:GetScript("OnEnter")(r.dot) r.sync:GetScript("OnClick")(r.sync) end },
+    { "survol de ligne", function() local r = ns.memberRows[1] r:GetScript("OnEnter")(r) r.dot:GetScript("OnEnter")(r.dot) end },
     { "synchro de tous", function() ns.membersSyncAll:GetScript("OnClick")(ns.membersSyncAll) end },
 }
 for _, tab in ipairs({ "role", "boss", "all", "wish" }) do

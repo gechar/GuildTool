@@ -109,6 +109,7 @@ function ns:MembersUnits()
             name = name, display = name, class = r.c, level = r.l or 0, tag = tag, discord = (de and de.n) or (tag and dn[tag]),
             specs = specs, ms = raw, os = off, picked = pick, detected = detected, spec = spec, role = ns.RoleOf(r.c, spec), info = info,
             dir = de, drank = roleRank(de), online = r.on and true or false, exe = r.on and self:ExeLive(name) or false,
+            addon = r.on and self:AddonLive(name) or false,
         }
     end
     return list
@@ -1111,7 +1112,8 @@ local function newRow(parent)
     r.open = ns.Tex(r, C.accent, "BACKGROUND", 0.12)
     r.open:SetDrawLayer("BACKGROUND", 2)
     r.open:SetAllPoints()
-    -- connecté en jeu : pastille verte (avec l'appli) / rouge (sans) ; sans l'appli : bouton de synchro
+    -- connecté en jeu : pastille verte (addon + appli), orange (addon sans l'appli), rouge (pas d'addon) ; demande des
+    -- infos de tous les persos connectés sans l'appli : bouton en haut du tableau seulement
     r.dot = CreateFrame("Frame", nil, r)
     r.dot:SetSize(12, 12)
     r.dot:SetPoint("CENTER", r, "LEFT", DOT_X + 4, 0)
@@ -1123,30 +1125,12 @@ local function newRow(parent)
     r.dot:SetScript("OnEnter", function(f)
         hoverLater(r)
         ns.TipOwner(f)
-        GameTooltip:SetText(ns.L(r.unit.exe and "Online · uses the Guild Tool app" or "Online · without the Guild Tool app (data shared by the addon)"), 1, 1, 1, 1, true)
+        local u = r.unit
+        GameTooltip:SetText(ns.L(u.exe and "Online · uses the Guild Tool app" or u.addon and "Online · uses the addon, without the Guild Tool app"
+            or "Online · no Guild Tool addon seen"), 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     r.dot:SetScript("OnLeave", function() GameTooltip:Hide() hoverLater(r) end)
-    r.sync = CreateFrame("Button", nil, r)
-    r.sync:SetSize(16, 16)
-    r.sync:SetPoint("LEFT", SYNC_X, 0)
-    r.sync.tex = r.sync:CreateTexture(nil, "ARTWORK")
-    r.sync.tex:SetAllPoints()
-    r.sync.tex:SetTexture("Interface\\AddOns\\GuildTool\\media\\sync")
-    r.sync.tex:SetVertexColor(C.mute[1], C.mute[2], C.mute[3])
-    r.sync:SetScript("OnEnter", function(f)
-        hoverLater(r)
-        f.tex:SetVertexColor(1, 1, 1)
-        ns.TipOwner(f)
-        GameTooltip:SetText(ns.L("Ask this character for all their info (gear, talents, professions…) and share it"), 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    r.sync:SetScript("OnLeave", function(f) f.tex:SetVertexColor(C.mute[1], C.mute[2], C.mute[3]) GameTooltip:Hide() hoverLater(r) end)
-    r.sync:SetScript("OnClick", function(f)
-        ns:RequestCharInfo(r.unit.name)
-        f:SetAlpha(0.35)
-        C_Timer.After(15, function() f:SetAlpha(1) end)
-    end)
     r.classIcon = r:CreateTexture(nil, "ARTWORK")
     r.classIcon:SetSize(18, 18)
     r.classIcon:SetPoint("LEFT", COL[1][2] + ICON_X, 0)
@@ -1211,14 +1195,12 @@ local function fillRow(r, u, odd)
     local c = ns.ClassColor(u.class)
     r.name:SetTextColor(c[1], c[2], c[3])
     ns.SetName(r.name, u.display, COL[2][2] - ICON_X - 18 - 12)
-    -- connecté en jeu : pastille (verte avec l'appli, rouge sans) ; sans l'appli : demande de ses infos
+    -- connecté en jeu : pastille verte (appli), orange (addon sans l'appli), rouge (pas d'addon vu)
     r.dot:SetShown(u.online)
     if u.online then
-        local dc = u.exe and C.ok or C.red
+        local dc = u.exe and C.ok or u.addon and { 1, 0.62, 0.2 } or C.red
         r.dot.tex:SetVertexColor(dc[1], dc[2], dc[3])
     end
-    r.sync:SetShown(u.online and not u.exe and u.name ~= ns:MyName())
-    r.sync:SetAlpha(ns:RecentlyAsked(u.name) and 0.35 or 1)
     -- nom Discord plus discret
     r.discord:SetText(u.discord or (u.tag and ("@" .. u.tag)) or "")
     if u.discord then r.discord:SetTextColor(0.68, 0.7, 0.74) else r.discord:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) end

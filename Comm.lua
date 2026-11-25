@@ -895,6 +895,11 @@ local function onMessage(msg, sender)
         end
         return
     end
+    -- expéditeur : utilise l'addon (pastille orange / verte de Members)
+    if kind == "P" or kind == "G" or kind == "X" then
+        ns.addonLive = ns.addonLive or {}
+        ns.addonLive[name] = true
+    end
     if kind == "P" then
         local profs = {}
         for part in rest:gmatch("[^\t]+") do

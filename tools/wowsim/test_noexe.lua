@@ -120,6 +120,15 @@ for _, u in ipairs(ns:MembersUnits()) do units[u.name] = u end
 local b, z, p = units["Badboi One"], units["Zéphirion Lionheart"], units["Pexing Test"]
 check(b.online and b.exe and b.discord == "Badboi" and b.dir.r == "Officier" and b.drank == 0, "Members : Badboi One (appli, Officier)")
 check(z.online and not z.exe, "Members : Zéphirion connecté sans l'appli")
+check(z.addon and not b.exe == false and b.addon, "Members : Zéphirion avec l'addon (orange), Badboi One avec l'addon")
+SIM.roster[#SIM.roster + 1] = { "Muet Sansaddon-Realm", "ROGUE", 60, true }
+ns:ScanRoster()
+local mu
+for _, u in ipairs(ns:MembersUnits()) do if u.name == "Muet Sansaddon" then mu = u end end
+check(mu and mu.online and not mu.addon and not mu.exe, "Members : connecté sans addon (rouge)")
+recv("P	Muet Sansaddon	Cooking:300:300", "Muet-Realm")
+for _, u in ipairs(ns:MembersUnits()) do if u.name == "Muet Sansaddon" then mu = u end end
+check(mu.addon and not mu.exe, "Members : addon vu par un message (orange)")
 check(p.ms == "Shockadin" and p.spec == "Retribution" and p.discord == "Pex" and p.drank == 1, "Members : mon perso (Shockadin, Pex, Titulaire)")
 check(units["Buiz Zar"].drank == 2 and not units["Buiz Zar"].online, "Members : rôle La Relève (accents), hors ligne")
 -- tri : connectés, Main
