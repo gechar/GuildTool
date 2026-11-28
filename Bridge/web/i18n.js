@@ -84,6 +84,7 @@ const FR = {
   "From the talents": "D'après les talents", "Shockadin": "Shockadin",
   "Only the owner of this character or an officer can change its specs.": "Seuls le propriétaire du perso et les officiers peuvent changer ses spés.",
   "No known Discord account": "Aucun compte Discord connu",
+  "Discord session expired: log in again.": "Session Discord expirée : reconnecte-toi.",
   "No level {0}+ {1} with @{2} in the guild roster.": "Aucun {1} niveau {0}+ avec @{2} dans le roster de guilde.",
   "Lower Min lvl in game, or check the player gave their Discord account in game ({0} discord).": "Baisse le niveau min en jeu, ou vérifie que le joueur a donné son compte Discord en jeu ({0} discord).",
   'Sign-up "{0}" not linked to a player. Right-click to link.': 'Inscription "{0}" non liée à un joueur. Clic droit pour lier.',

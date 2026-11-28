@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-11-28 : « Invalid Refresh Token: Already Used » (plus de synchro depuis le 26/11) : l'exe unique a deux Cloud dans le
+  même processus (appli + synchro de fond, chargés du même session.bin) ; le jeton de renouvellement Supabase est à usage
+  unique : l'un renouvelait, l'autre présentait l'ancien jeton -> refusé, et le serveur a annulé TOUTE la session.
+  `Cloud.access` : renouvellements un par un (`_REFRESH_LOCK`), jetons du fichier repris s'ils sont plus récents
+  (`_adopt_disk`) avant de renouveler et après un refus (un essai) ; jeton refusé pour de bon -> déconnecté
+  (« Discord session expired: log in again. ») au lieu d'une erreur à chaque synchro. Reconnexion Discord nécessaire
+  une fois (session du 26/11 annulée par le serveur).
 - 2026-11-25 : Members (jeu) : pastille orange = addon sans l'appli (`ns:AddonLive` : message `E`, ou `P` / `G` / `X`
   reçu de ce perso dans la session -> `ns.addonLive`), verte = appli, rouge = pas d'addon vu ; bouton de synchro des
   lignes retiré (seul celui de l'en-tête reste : tous les connectés sans l'appli). Fonction Edge `relay` vérifiée en
