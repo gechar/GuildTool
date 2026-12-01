@@ -333,12 +333,22 @@ local function newRow(parent)
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW_H)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r.hl = ns.Fill(r, C.white, 0)
-    r.bar = CreateFrame("Frame", nil, r)
-    r.bar:SetPoint("TOPLEFT", 0, -5)
-    r.bar:SetPoint("BOTTOMRIGHT", 0, 1)
-    r.bar.bg = ns.Fill(r.bar, C.head, 0.85)
-    ns.Border(r.bar, C.border)
+    r.hl = ns.Tex(r, C.white, "BACKGROUND", 1)
+    r.hl:SetAllPoints()
+    r.hl:SetAlpha(0)
+    -- barre du métier : textures de la ligne (sous son icône et son nom), fond + bordure 1 px
+    r.bar = { bg = r:CreateTexture(nil, "BACKGROUND", nil, 1) }
+    r.bar.bg:SetPoint("TOPLEFT", 0, -5)
+    r.bar.bg:SetPoint("BOTTOMRIGHT", 0, 1)
+    for i, pt in ipairs({ { "TOPLEFT", "TOPRIGHT", 0, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 1 }, { "TOPLEFT", "BOTTOMLEFT", 1, 0 }, { "TOPRIGHT", "BOTTOMRIGHT", 1, 0 } }) do
+        local t = ns.Tex(r, C.border, "BORDER")
+        t:SetPoint(pt[1], r.bar.bg, pt[1]) t:SetPoint(pt[2], r.bar.bg, pt[2])
+        if pt[3] > 0 then t:SetWidth(1) else t:SetHeight(1) end
+        r.bar[i] = t
+    end
+    function r.bar:SetShown(on) for _, t in pairs(self) do if type(t) == "table" and t.SetShown then t:SetShown(on) end end end
+    function r.bar:Hide() self:SetShown(false) end
+    function r.bar:Show() self:SetShown(true) end
     r.bar:Hide()
     r.box, r.gbox = catBox(r), catBox(r)
     r.line, r.gline = ns.Tex(r, GOLD, "ARTWORK", 0.3), ns.Tex(r, GOLD, "ARTWORK", 0.3)
@@ -361,7 +371,7 @@ local function newRow(parent)
         local l = self.l
         if not l then return end
         if l.kind == "row" or l.kind == "shut" then self.hl:SetAlpha(0.05) end
-        if l.kind == "prof" then self.bar.bg:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 0.9) end
+        if l.kind == "prof" then self.bar.bg:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 0.85 * (ns:Look().tabsAlpha or 1)) end
         local id = l.kind == "row" and l.r or (l.kind == "det" and l.mat and l.mat[1])
         if not id then return end
         ns.TipOwner(self)
@@ -373,7 +383,7 @@ local function newRow(parent)
     end)
     r:SetScript("OnLeave", function(self)
         self.hl:SetAlpha(0)
-        self.bar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], 0.85)
+        self.bar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], 0.85 * (ns:Look().tabsAlpha or 1))
         GameTooltip:Hide()
     end)
     return r
@@ -600,7 +610,7 @@ function ns:CraftDraw()
     local sf, lines = K.sf, K.lines
     if not (sf and lines) then return end
     local top, h, w = sf:GetVerticalScroll(), sf:GetHeight(), sf:GetWidth()
-    local axis = w - 150
+    local axis = w - 160
     local first = 1
     while first < #lines and lines[first].y + lines[first].h < top do first = first + 1 end
     local n = 0
@@ -612,8 +622,8 @@ function ns:CraftDraw()
         if not r then r = newRow(sf.child) K.rows[n] = r end
         r.l = l
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", sf.child, "TOPLEFT", 0, -l.y)
-        r:SetSize(w - 8, l.h)
+        r:SetPoint("TOPLEFT", sf.child, "TOPLEFT", 12, -l.y)
+        r:SetSize(w - 26, l.h)
         r:Show()
         self:CraftDrawRow(r, l, axis)
     end
@@ -657,26 +667,27 @@ function ns:CraftDrawRow(r, l, axis)
     if l.kind == "prof" then
         local open = not K.collapsed[l.key]
         r.bar:Show()
+        r.bar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], 0.85 * (self:Look().tabsAlpha or 1))
         r.tri:ClearAllPoints()
-        r.tri:SetPoint("LEFT", r.bar, "LEFT", 12, 0)
+        r.tri:SetPoint("LEFT", r.bar.bg, "LEFT", 12, 0)
         r.tri:SetRotation(open and 0 or (math.pi / 2))
         r.tri:Show()
         local ic = ns.PROF_ICON[l.p.n]
         r.icon:SetTexture(ic and ("Interface\\Icons\\" .. ic) or nil)
         r.icon:ClearAllPoints()
-        r.icon:SetPoint("LEFT", r.bar, "LEFT", 30, 0)
+        r.icon:SetPoint("LEFT", r.bar.bg, "LEFT", 30, 0)
         r.icon:SetShown(ic ~= nil)
         ns.SetFont(r.name, 13, 700)
         r.name:SetTextColor(1, 1, 1)
         r.name:SetText(l.p.n)
-        r.name:SetPoint("LEFT", r.bar, "LEFT", 56, 0)
+        r.name:SetPoint("LEFT", r.bar.bg, "LEFT", 56, 0)
         r.name:Show()
         -- nombre de crafts à droite de la barre (comme l'appli)
         ns.SetFont(r.cnt, 11, 600)
         r.cnt:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
         r.cnt:SetText(l.n)
         r.cnt:ClearAllPoints()
-        r.cnt:SetPoint("RIGHT", r.bar, "RIGHT", -12, 0)
+        r.cnt:SetPoint("RIGHT", r.bar.bg, "RIGHT", -12, 0)
         r.cnt:Show()
     elseif l.kind == "shut" then
         ns.SetFont(r.name, 11, 500)

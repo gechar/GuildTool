@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 (9) : addon, onglet Craft : la barre des métiers était un cadre AU-DESSUS de la ligne (fond 85 % sur
+  l'icône et le nom : effet de voile) -> textures de la ligne (BACKGROUND / BORDER, sous le contenu), opacité = 0,85 ×
+  tabsAlpha comme l'appli ; lignes dans la marge des barres de recherche (x = 12, place de la barre de défilement) ;
+  survol des lignes visible (texture blanche + SetAlpha). Pas dans la release 2.36.0.
 - 2026-12-01 (8) : RELEASE v2.36.0 publiée (exe, Sync, version.json, GuildTool.zip, GuildTool_Data.zip, GuildTool_LC.zip) :
   Bislist en jeu, onglet Craft dans l'addon, /tlc (mes objets toujours visibles). Icône d'onglet Craft (marteau + pioche
   croisés, silhouette blanche 64 px : web/icons/tab_craft.png, media/tab_craft.tga, dans MEDIA de package_addon.py et
