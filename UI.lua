@@ -290,7 +290,8 @@ function ns.ClassColor(class) return ns.Hex(ns.CLASS_COLOR[class or ""]) end
 -- f.onCap() : appelée quand la hauteur change (mise en page de la fenêtre)
 function ns.WheelScale(f, get, set)
     f.baseH = f.baseH or f:GetHeight()
-    local function maxScale() return UIParent:GetWidth() / math.max(1, f:GetWidth()) end
+    -- (plein écran : la fenêtre est refaite à la taille de l'écran à chaque échelle, pas de limite par sa largeur)
+    local function maxScale() return f.noCap and 2 or UIParent:GetWidth() / math.max(1, f:GetWidth()) end
     function f.capToScreen()
         if f.noCap then return end
         local h = math.min(f.baseH or f:GetHeight(), UIParent:GetHeight() / f:GetScale())

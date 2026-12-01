@@ -34,6 +34,23 @@ local steps = {
     { "réglages", function() LC:LootSettings() end },
     { "/tlc trade", function() SlashCmdList.GUILDTOOLLC("trade") end },
     { "plein écran", function() LC:LootFullscreen() end },
+    { "molette en plein écran", function()
+        LC.lc.win.wheelScale(-1)
+        assert(LC.lc.full, "reste plein écran")
+    end },
+    { "glisser en plein écran : quitte le plein écran", function()
+        local top = LC.lc.win.title:GetParent()
+        top:GetScript("OnDragStart")(top)
+        top:GetScript("OnDragStop")(top)
+        assert(not LC.lc.full, "plein écran quitté")
+        assert(LC.db.ui.lootPoint[1] == "TOPLEFT", "place enregistrée")
+    end },
+    { "fermée en plein écran", function()
+        LC:LootFullscreen()
+        LC.lc.win:Hide()
+        assert(not LC.lc.full, "plein écran quitté à la fermeture")
+        LC.lc.win:Show()
+    end },
     { "menu d'un joueur", function() LC:LootPlayersMenu(UIParent, "k", { "Badboi One" }, "Badboi One") end },
     { "relevé des sacs", function() LC:LootScan(true) end },
 }

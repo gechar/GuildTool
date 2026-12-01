@@ -1575,6 +1575,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 (3) : /tlc IMMOBILE (signalé en jeu). Cause probable : un double-clic sur la barre du titre (fréquent en
+  essayant de la déplacer) met /tlc en plein écran, où le glisser était ignoré ; Ctrl + molette la rapetissait sans
+  quitter le plein écran, d'où une petite fenêtre immobile (état gardé jusqu'au /reload, même fermée).
+  - LCAddon/Loot.lua : glisser la barre du titre en plein écran = taille d'avant, barre sous le curseur, puis
+    déplacement (`LootFullscreen(atCursor)`) ; le clic du glisser ne compte plus pour un double-clic ; fermée en
+    plein écran = taille d'avant ; Ctrl + molette en plein écran : reste plein écran (refaite à la taille de
+    l'écran) sans écraser la place enregistrée ; place enregistrée en TOPLEFT calculée (GetLeft / GetTop).
+  - UI.lua `WheelScale` : zoom max 2 en plein écran (`f.noCap`) au lieu de largeur de l'écran / largeur de la fenêtre.
+  - tools/wowsim : `GetCursorPosition`, `IsMouseButtonDown` ; test_lc : plein écran + molette, glisser, fermeture
+    (seul 16, avec Guild Tool 15).
 - 2026-12-01 (2) : /tlc DANS SON PROPRE ADDON GuildTool_LC + « + » des tables sous le dernier loot.
   - Tables (appli, site, jeu) : « + » sous le dernier objet du boss déplié, au niveau du début des noms (appli : ligne
     `.lbplus` avec la place de l'étoile et de l'icône, `.lbpad` ; jeu : `bossPlusBtns`, x0 + 26), la case d'ajout

@@ -116,6 +116,8 @@ C_ChatInfo = {
 function time(t) if t then return os.time(t) end return math.floor(SIM.now + SIM.clock) end
 function date(f, t) return os.date(f, t or time()) end
 function GetTime() return SIM.clock end
+function GetCursorPosition() return 640, 400 end
+function IsMouseButtonDown() return false end
 strlower, strupper, strsub, strfind, format = string.lower, string.upper, string.sub, string.find, string.format
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 tinsert, tremove = table.insert, table.remove

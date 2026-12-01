@@ -1083,18 +1083,30 @@ local function createWindow()
     f.topFill = ns.Fill(top, C.head, 0)   -- transparente : le fond de la fenêtre passe dessous
     top:EnableMouse(true)
     top:RegisterForDrag("LeftButton")
-    top:SetScript("OnDragStart", function() if not lc.full then f:StartMoving() end end)
+    -- glisser : déplace la fenêtre ; en plein écran, la fenêtre reprend sa taille d'avant sous le curseur, puis suit
+    top:SetScript("OnDragStart", function(self)
+        self.lastClick = 0   -- le clic du glisser ne compte pas pour un double-clic
+        if lc.full then ns:LootFullscreen(true) end
+        f:StartMoving()
+    end)
     -- double-clic : plein écran (même échelle : textes et icônes gardent leur taille) / taille d'avant
     top:SetScript("OnMouseDown", function(self, btn)
         if btn ~= "LeftButton" then return end
         local t = GetTime()
         if t - (self.lastClick or 0) < 0.35 then self.lastClick = 0 ns:LootFullscreen() else self.lastClick = t end
     end)
-    top:SetScript("OnDragStop", function()
+    top:SetScript("OnDragStop", function(self)
+        self.lastClick = 0
         f:StopMovingOrSizing()
-        local point, _, _, x, y = f:GetPoint()
-        ns.db.ui.lootPoint = { point, x, y }
+        -- ancrée en haut à gauche de l'écran (point enregistré relu tel quel à l'ouverture)
+        local s, ps = f:GetEffectiveScale(), UIParent:GetEffectiveScale()
+        local x, y = f:GetLeft(), (f:GetTop() * s - UIParent:GetTop() * ps) / s
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+        ns.db.ui.lootPoint = { "TOPLEFT", x, y }
     end)
+    -- fermée en plein écran : rouverte à sa taille d'avant
+    f:HookScript("OnHide", function() if lc.full then ns:LootFullscreen() end end)
     local tl = ns.Tex(top, C.border, "ARTWORK")
     tl:SetPoint("BOTTOMLEFT") tl:SetPoint("BOTTOMRIGHT") tl:SetHeight(1)
     f.title = ns.Text(top, 15, 700, C.white)
@@ -1252,7 +1264,17 @@ local function createWindow()
     -- échelle : Ctrl + molette sur le fond de la fenêtre (coin haut-droit fixe)
     ns.WheelScale(f, function() return ns.db.ui.lootScale or ns.db.ui.scale or 1 end, function(v, pt)
         ns.db.ui.lootScale = v
-        if pt then ns.db.ui.lootPoint = pt end
+        if lc.full then
+            -- plein écran : reste plein écran à la nouvelle échelle (sa place d'avant est gardée)
+            f:ClearAllPoints()
+            f:SetSize(UIParent:GetWidth() / v, UIParent:GetHeight() / v)
+            f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+            f.scroll.child:SetWidth(f:GetWidth() - 10)
+            f.cropBg()
+            ns:LootRefresh()
+        elseif pt then
+            ns.db.ui.lootPoint = pt
+        end
     end)
     f.onCap = function() f.cropBg() ns:LootPlaceStripes() ns:LootRefresh() end
     -- temps restants des objets (ligne bleue) : décompte chaque seconde
@@ -1362,8 +1384,9 @@ local function createWindow()
 end
 
 -- plein écran de /tlc : la fenêtre couvre l'écran à la même échelle (rien n'est agrandi) ; à nouveau = taille et
--- place d'avant ; pas de déplacement ni de changement de hauteur en plein écran
-function ns:LootFullscreen()
+-- place d'avant ; pas de changement de hauteur en plein écran. atCursor : quitté par un glisser de la barre du
+-- titre, la fenêtre reprend sa taille d'avant, barre du titre sous le curseur
+function ns:LootFullscreen(atCursor)
     local f = lc.win
     if not f then return end
     if lc.full then
@@ -1371,7 +1394,15 @@ function ns:LootFullscreen()
         lc.full = nil
         f:ClearAllPoints()
         f:SetSize(s.w, s.h)
-        f:SetPoint(s.p[1], UIParent, s.p[3], s.p[4], s.p[5])
+        if atCursor then
+            local k, ps = f:GetEffectiveScale(), UIParent:GetEffectiveScale()
+            local cx, cy = GetCursorPosition()
+            local x = cx / k - s.w / 2
+            local y = (cy + ns.TOP_H / 2 * k - UIParent:GetTop() * ps) / k
+            f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+        else
+            f:SetPoint(s.p[1], UIParent, s.p[3], s.p[4], s.p[5])
+        end
     else
         local p1, _, p3, x, y = f:GetPoint()
         lc.full = { w = f:GetWidth(), h = f:GetHeight(), p = { p1, nil, p3, x, y } }
