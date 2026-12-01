@@ -1575,6 +1575,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 (4) : appli : onglets de page décalés vers la gauche (style.css : `.ptab` padding 20 → 18 px, `.pagetabs`
+  margin-left 2 px au lieu de 10) : « Craft » ne recouvre plus l'état de la synchro (≈ 36 px gagnés).
 - 2026-12-01 (3) : /tlc IMMOBILE (signalé en jeu). Cause probable : un double-clic sur la barre du titre (fréquent en
   essayant de la déplacer) met /tlc en plein écran, où le glisser était ignoré ; Ctrl + molette la rapetissait sans
   quitter le plein écran, d'où une petite fenêtre immobile (état gardé jusqu'au /reload, même fermée).
