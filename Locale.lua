@@ -4,7 +4,7 @@ local _, ns = ...
 
 local FR = {
     -- identité Discord (joueurs sans l'appli), Members : connectés, synchro, Main, spés, rôle Discord
-    ["Your Discord account"] = "Ton compte Discord", ["Later"] = "Plus tard", ["Discord: {0}"] = "Discord : {0}",
+    ["Your Discord account"] = "Ton compte Discord", ["Never looted: remove it from this boss"] = "Jamais looté : le retirer de ce boss", ["Later"] = "Plus tard", ["Discord: {0}"] = "Discord : {0}",
     ["Guild Tool links your characters to your Discord account (raid sign-ups, comps, loot). Type your unique Discord username once (Discord > your profile, under your name). It is saved for this WoW account and shared with the guild."] = "Guild Tool relie tes persos à ton compte Discord (inscriptions aux raids, compos, loots). Tape une fois ton pseudo Discord unique (Discord > ton profil, sous ton nom). Il est gardé pour ce compte WoW et partagé avec la guilde.",
     ["A Discord username has 2 to 32 characters: letters, numbers, _ and ."] = "Un pseudo Discord fait 2 à 32 caractères : lettres, chiffres, _ et .",
     ["This Discord account is an officer / admin one: they sign in with the Guild Tool app."] = "Ce compte Discord est celui d'un officier / admin : ils se connectent avec l'appli Guild Tool.",

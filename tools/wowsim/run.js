@@ -30,6 +30,6 @@ lua.lua_setglobal(L, to_luastring("FILES"));
 run(`ns = {}
 for _, n in ipairs({ ${files.map(f => JSON.stringify(f)).join(", ")} }) do
   local f = assert(load(FILES[n], "@" .. n))
-  f("GuildTool", ns)
+  f(${JSON.stringify(process.env.ADDON_NAME || "GuildTool")}, ns)
 end`, "loader");
 run(fs.readFileSync(scenario, "utf8"), path.basename(scenario));

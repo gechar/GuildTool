@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Guild Tool Data
+## Notes: Light version of Guild Tool: shares your characters' professions, gear, talents and recipes with the guild and the Guild Tool app. No window. Does nothing if the full Guild Tool addon is loaded.
+## Author: Gabriel
+## Version: 1.0
+## SavedVariables: GuildToolDataDB
+
+Import.lua
+DataCore.lua
+Locale.lua
+Comm.lua
+Identity.lua

@@ -23,6 +23,44 @@ APP_VERSION = re.search(r'^APP_VERSION = "([^"]+)"', open(os.path.join(ADDON, "B
 EMPTY_IMPORT = "-- Written by Guild Tool (.exe) on each Sync. Do not edit.\nGuildToolImport = nil\n"
 
 
+DATA = "GuildTool_Data"
+DATA_SRC = os.path.join(ADDON, "DataAddon")          # ses fichiers propres (le reste vient de l'addon complet)
+DATA_SHARED = ("Locale.lua", "Comm.lua", "Identity.lua")
+DATA_EMPTY_IMPORT = "-- Written by Guild Tool (.exe) on each Sync. Do not edit.\nGuildToolDataImport = nil\n"
+
+
+def data_files():
+    """{nom: contenu} de l'addon léger : .toc (version de l'exe), DataCore.lua, fichiers partagés de l'addon complet."""
+    out = {}
+    for name in sorted(os.listdir(DATA_SRC)):
+        text = open(os.path.join(DATA_SRC, name), encoding="utf-8").read()
+        if name.endswith(".toc"):
+            text = re.sub(r"^## Version:.*$", "## Version: " + APP_VERSION, text, flags=re.M)
+        out[name] = text
+    for name in DATA_SHARED:
+        out[name] = open(os.path.join(ADDON, name), encoding="utf-8").read()
+    return out
+
+
+def build_data():
+    """AddOns/GuildTool_Data (développement : fichiers à jour, Import.lua gardé) et Cloud/public/GuildTool_Data.zip."""
+    files = data_files()
+    dev = os.path.join(os.path.dirname(ADDON), DATA)
+    os.makedirs(dev, exist_ok=True)
+    for name, text in files.items():
+        with open(os.path.join(dev, name), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+    if not os.path.exists(os.path.join(dev, "Import.lua")):
+        with open(os.path.join(dev, "Import.lua"), "w", encoding="utf-8") as f:
+            f.write(DATA_EMPTY_IMPORT)
+    out = os.path.join(os.path.dirname(OUT), DATA + ".zip")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name, text in files.items():
+            z.writestr(DATA + "/" + name, text)
+        z.writestr(DATA + "/Import.lua", DATA_EMPTY_IMPORT)
+    print("%s  (%.1f KB)" % (out, os.path.getsize(out) / 1024))
+
+
 def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -46,6 +84,7 @@ def main():
         for name in sorted(os.listdir(specs)) if os.path.isdir(specs) else []:
             z.write(os.path.join(specs, name), "GuildTool/media/specs/" + name)
     print("addon %s" % APP_VERSION)
+    build_data()
     print("%s  (%.1f MB)" % (OUT, os.path.getsize(OUT) / 1048576))
 
 

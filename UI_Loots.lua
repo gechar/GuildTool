@@ -934,11 +934,12 @@ local function newItemLine(parent)
     l.hl:SetAllPoints()
     l.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.18)
     l.hl:Hide()
-    l.del = ns.IconButton(l, "×", 22, ns.L("Remove this item from the table"))
-    l.del:SetPoint("RIGHT", -4, 0)
+    -- (officiers) × juste à droite du nom (objet jamais looté seulement : pas de receveurs à cet endroit)
+    l.del = ns.IconButton(l, "×", 22, ns.L("Never looted: remove it from this boss"))
+    l.del:SetPoint("LEFT", l.name, "RIGHT", 2, 0)
     l.del:SetScript("OnClick", function() ns:BossLootArm(l) end)
     l.confirm = ns.Button(l, ns.L("Confirm"), 70, 22)
-    l.confirm:SetPoint("RIGHT", -4, 0)
+    l.confirm:SetPoint("LEFT", l.name, "RIGHT", 2, 0)
     l.confirm:SetScript("OnClick", function(b)
         if not b.ready then return end
         ns:BossLootEdit(l.raid, l.boss, l.id, "del")
@@ -1036,7 +1037,7 @@ end
 -- double flèche à gauche du × (ou du bouton « Confirm », plus large, pendant la confirmation)
 function ns.BossMovePlace(l, armed)
     l.move:ClearAllPoints()
-    l.move:SetPoint("RIGHT", armed and l.confirm or l.del, "LEFT", -4, 0)
+    l.move:SetPoint("RIGHT", -4, 0)
 end
 -- modifications des tables de loot : celles de la guilde (exe) et les miennes pas encore envoyées, la plus récente gagne
 function ns:BossLootEdits()
@@ -1370,7 +1371,7 @@ function ns:RefreshLootsBoss(list)
                     if not ban and bo.img then b.icon:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. bo.img) end
                     b.label:ClearAllPoints()
                     b.label:SetPoint("TOPLEFT", (not ban and bo.img) and 25 or 6, -8)
-                    b.label:SetWidth(bw - ((not ban and bo.img) and 25 or 6) - (officer and 40 or 24))
+                    b.label:SetWidth(bw - ((not ban and bo.img) and 25 or 6) - 24)
                     ns.SetFont(b.label, 11.5, 700)
                     b.label:SetText(ns.L(bo.name))
                     local lc = (bopen or ban) and GOLDL or C.mute
@@ -1378,7 +1379,10 @@ function ns:RefreshLootsBoss(list)
                     b.label:SetTextColor(lc[1], lc[2], lc[3])
                     ns.SetFont(b.count, 10.5, 600)
                     b.count:SetText(#x.ids)
-                    b.plus:SetShown(officer)
+                    -- (officiers) « + » en bas à droite de l'image du boss déplié : case d'ajout d'un objet
+                    b.plus:ClearAllPoints()
+                    b.plus:SetPoint("BOTTOMRIGHT", -4, 4)
+                    b.plus:SetShown(officer and bopen and true or false)
                     -- transfert en cours : les boss sont des cibles (cadre Highlight)
                     b.edge = bopen and { 0.62, 0.52, 0.3 } or C.border
                     ns.SetBorderColor(b, (self.bossMove or b:IsMouseOver()) and C.hl or b.edge)
@@ -1430,7 +1434,7 @@ function ns:LootBossItems(ids, receivers, st, raidKey, bossName, x0)
         -- (officiers) transférer / supprimer ; ligne en surbrillance pendant son transfert
         local mv = self.bossMove
         l.move:SetShown(officer and raidKey ~= nil)
-        if not l.armT then l.del:SetShown(officer and raidKey ~= nil) l.confirm:Hide() ns.BossMovePlace(l, false) end
+        if not l.armT then l.del:SetShown(officer and raidKey ~= nil and #it.rs == 0) l.confirm:Hide() ns.BossMovePlace(l, false) end
         l.hl:SetShown(mv ~= nil and mv.raid == raidKey and mv.boss == bossName and mv.id == it.id)
         local on = self:WishHasMine(it.id)
         l.star.tex:SetTexture("Interface\\Common\\ReputationStar")

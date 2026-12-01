@@ -472,6 +472,9 @@ const BOSS_BTN_W = 127, BOSS_BTN_H = 29.4, RAID_BAR_H = 136, RAID_BAR_RATIO = 8;
 // boss replié : bouton 50 % plus large (format du recadrage de la bannière) ; déplié : 127 de large
 const BOSS_BTN_SHUT_W = BOSS_BTN_W * 1.5;
 let lootRaidBosses = {};
+// (officiers) boss dont la ligne d'ajout est ouverte (« + » en bas à droite de son image) : « raid|boss »
+let lootAddKey = null;
+const bossKeyParts = k => { const i = k.indexOf("|"); return [k.slice(0, i), k.slice(i + 1)]; };
 function renderLootBoss() {
   const box = $("#page-loots"), list = lootFiltered(), data = bossLootData(list), recv = {};
   UI.lootOpen = UI.lootOpen || {};
@@ -487,7 +490,7 @@ function renderLootBoss() {
   let html = "";
   lootRaidBosses = {};
   // objets d'un boss : les plus reçus d'abord ; à droite les receveurs (Discord + date au-dessus)
-  const itemsHtml = items => {
+  const itemsHtml = (items, bkey) => {
     const rows = items.map(id => ({ id, it: itemInfo(id), rs: recv[id] || [] }))
       .sort((a, b) => b.rs.length - a.rs.length || String(a.it.name || "").localeCompare(String(b.it.name || "")));
     // ordre de loot (persos qui l'ont reçu) caché aux membres si un officier l'a choisi
@@ -500,8 +503,13 @@ function renderLootBoss() {
         return `<span class="lrc"><small>${disc ? esc(disc) + " · " : ""}${p2(d.getDate())}/${p2(d.getMonth() + 1)}</small><b style="color:${CLASS_COLOR[lootClass(r.to)] || "#fff"}">${cnt}${nameHtml(r.to || "?")}</b></span>`;
       }).join("");
       h += `<div class="lbitem">${wishStar(x.id)}<span class="lcic"${x.it.icon ? ` style="background-image:url('${ICON_URL(x.it.icon)}')"` : ""} data-item="${x.id}"></span>`
-        + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[x.it.q] || "#fff"}">${esc(lootTrunc(x.it.name || "?", 25))}</span><span class="lrcs">${cells}</span></div>`;
+        + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[x.it.q] || "#fff"}">${esc(lootTrunc(x.it.name || "?", 25))}</span>`
+        // (officiers) jamais looté : retirable de la table du boss
+        + (canEdit() && !x.rs.length ? `<button class="lbdel" data-lbdel="${esc(bkey + "|" + x.id)}" data-help="${esc(L("Never looted: remove it from this boss"))}">×</button>` : "")
+        + `<span class="lrcs">${cells}</span></div>`;
     }
+    // ligne d'ajout (« + ») : n° de l'objet ou lien Wowhead, Entrée = ajouté (infobulle lue sur Wowhead Forever)
+    if (lootAddKey === bkey && canEdit()) h += `<div class="lbitem lbnew"><input class="lbidin" data-lbid="${esc(bkey)}" placeholder="${esc(L("Item ID or Wowhead link"))}" autocomplete="off" spellcheck="false"><small class="mute">${L("Enter")}</small><button class="lbdel" data-lbaddx="1" data-help="${esc(L("Cancel"))}">×</button></div>`;
     return h || `<div class="lbempty">${L("No loot seen on this boss yet.")}</div>`;
   };
   for (const raid of raids) {
@@ -527,8 +535,9 @@ function renderLootBoss() {
       const key = raid.key + "|" + b.name, bo = isOpen(key);
       const ban = b.banner && imgUrl(b.banner), ico = !ban && b.img && imgUrl(b.img);
       html += `<div class="lbblock${bo ? "" : " shut"}"><div class="lbgut"><button class="lbbtn${ban ? " ban" : ""}" data-lopen="${esc(key)}"${ban ? ` data-cimg="${esc(ban)}" data-crop="${cropAttr(b.bcrop)}"` : ""} data-help="${esc(L(b.name))} · ${items.length}"><span class="cimgbg"></span>`
-        + `${ico ? `<span class="lbimg" style="background-image:url('${ico}')"></span>` : ""}<b>${esc(L(b.name))}</b><small>${items.length}</small></button></div>`
-        + `<div class="lbrows">${bo ? itemsHtml(items) : `<div class="cfshut lbshut" data-lopen="${esc(key)}">${L("{0} items", items.length)}</div>`}</div></div>`;
+        + `${ico ? `<span class="lbimg" style="background-image:url('${ico}')"></span>` : ""}<b>${esc(L(b.name))}</b><small>${items.length}</small></button>`
+        + (bo && canEdit() ? `<button class="lbadd${lootAddKey === key ? " on" : ""}" data-lbadd="${esc(key)}" data-help="${esc(L("Add an item to this boss (its ID or Wowhead link)"))}">+</button>` : "") + `</div>`
+        + `<div class="lbrows">${bo ? itemsHtml(items, key) : `<div class="cfshut lbshut" data-lopen="${esc(key)}">${L("{0} items", items.length)}</div>`}</div></div>`;
     }
     html += `</div>`;
   }
@@ -544,6 +553,8 @@ function renderLootBoss() {
   });
   box.innerHTML = `<div class="lbosses">${html || `<div class="empty-list">${L(searching ? "No item found." : "No raid in this phase.")}</div>`}</div>`;
   box.querySelector(".lbosses").scrollTop = scroll;
+  const addIn = box.querySelector(".lbidin");
+  if (addIn) addIn.focus();
   placeCrops(box);
   animateRaidBars(box, oldH);
   animateBossBlocks(box, oldB);
@@ -673,6 +684,14 @@ document.addEventListener("click", e => {
     for (const k of keys) set[k] = !all;
     render(); return;
   }
+  if ((el = e.target.closest("[data-lbadd]"))) { lootAddKey = lootAddKey === el.dataset.lbadd ? null : el.dataset.lbadd; render(); return; }
+  if (e.target.closest("[data-lbaddx]")) { lootAddKey = null; render(); return; }
+  if ((el = e.target.closest("[data-lbdel]"))) {
+    const k = el.dataset.lbdel, i = k.lastIndexOf("|"), [raid, boss] = bossKeyParts(k.slice(0, i));
+    el.disabled = true;
+    api().boss_loot_edit(raid, boss, k.slice(i + 1), "del").then(r => { if (r && r.ok === false) toast(r.error, true); reload(); });
+    return;
+  }
   if ((el = e.target.closest("[data-lopen]"))) {
     // recherche en cours : barres dépliées par défaut, repliables
     const k = el.dataset.lopen;
@@ -697,6 +716,21 @@ function fillLootTo(inp) {
 }
 document.addEventListener("input", e => { if (e.target.id === "lootToIn") fillLootTo(e.target); });
 document.addEventListener("keydown", e => {
+  // Tables : ligne d'ajout d'un objet à un boss (Entrée = ajouté, Échap = fermée)
+  if (e.target.classList && e.target.classList.contains("lbidin")) {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lootAddKey = null; render(); }
+    else if (e.key === "Enter" && e.target.value.trim() && !e.target.disabled) {
+      const inp = e.target, [raid, boss] = bossKeyParts(inp.dataset.lbid);
+      inp.disabled = true;
+      api().boss_loot_edit(raid, boss, inp.value.trim(), "add").then(r => {
+        if (!r || r.ok === false) { toast((r && r.error) || "Error", true); inp.disabled = false; inp.select(); return; }
+        if (r.item) { ST.items = ST.items || {}; ST.items[String(r.id)] = r.item; }
+        lootAddKey = null;
+        reload();
+      });
+    }
+    return;
+  }
   if (e.target.id === "lootToIn") {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lootEdit = null; renderLoots(); }
     else if (e.key === "Enter") { const b = $("#lootToList button.kbsel") || $("#lootToList button"); if (b) b.click(); }

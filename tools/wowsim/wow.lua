@@ -157,3 +157,7 @@ GetInventoryItemID = function() return nil end
 C_Item = { GetItemInfo = function() return nil end }
 C_EquipmentSet = { GetEquipmentSetIDs = function() return {} end }
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a, GetRGB = function(s) return s.r, s.g, s.b end, GetRGBA = function(s) return s.r, s.g, s.b, s.a end } end
+SIM.loaded = {}
+C_AddOns = { IsAddOnLoaded = function(n) return SIM.loaded[n] and true or false end }
+function GetLocale() return "enUS" end
+STANDARD_TEXT_FONT = "Fonts/FRIZQT__.TTF"

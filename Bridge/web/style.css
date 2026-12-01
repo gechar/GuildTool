@@ -570,6 +570,16 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lbbtn b { flex: 1; min-width: 0; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px #000; }
 .lbbtn small { color: #d6d8de; font-weight: 600; font-size: 10.5px; text-shadow: 0 1px 2px #000; }
 .lbbtn .lbimg { width: 16px; height: 16px; }
+/* (officiers) « + » en bas à droite de l'image du boss déplié : ligne d'ajout d'un objet ; « × » : objet jamais looté
+   retiré de la table */
+.lbadd { position: absolute; left: 129px; bottom: 4px; z-index: 3; width: 18px; height: 18px; padding: 0; border-radius: 3px;
+  border: 1px solid rgba(255,255,255,.4); background: rgba(0,0,0,.6); color: #fff; font-weight: 800; font-size: 13px; line-height: 15px; cursor: pointer; }
+.lbadd:hover, .lbadd.on { border-color: var(--hl); color: var(--hl); box-shadow: 0 0 6px rgba(var(--hl-rgb), .55); }
+.lbdel { flex: none; width: 18px; height: 18px; padding: 0; border: 0; background: none; color: var(--mute); font-size: 15px; line-height: 16px; cursor: pointer; }
+.lbdel:hover { color: #ff6b6b; }
+.lbdel:disabled { opacity: .4; }
+.lbnew .lbidin { width: 240px; height: 24px; flex: none; }
+.lbnew .lbidin:disabled { opacity: .6; }
 .lbbtn:hover { border-color: var(--gold); }
 /* barre d'un raid au survol : même encadré doré que les boutons des boss */
 .lbosses .cfprof.lraidb:hover { border-color: var(--gold); }

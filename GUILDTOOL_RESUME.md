@@ -1575,6 +1575,30 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 : TABLES DE LOOT modifiables dans l'appli / le site + ADDON LÉGER GuildTool_Data.
+  - Loots > Tables (appli, site ; officiers) : « + » en bas à droite de l'image du boss déplié (`.lbadd`) -> ligne
+    d'ajout (`lootAddKey`, `.lbidin`) : n° de l'objet ou lien Wowhead, Entrée -> `Bridge.boss_loot_edit(raid, boss,
+    objet, "add")` (objet vérifié sur Wowhead Forever puis Classic, infobulle gardée ; inconnu = refusé) ; « × » à droite
+    du nom des objets JAMAIS lootés (`.lbdel`, op « del »). Même modification que celles du jeu (`bossLootEd`, date
+    toujours plus récente que la précédente du même objet), partagée par le doc `bossloot`.
+  - Addon (Tables, officiers) : « + » en bas à droite de l'image du boss déplié (avant : en haut, toujours) ; « × » juste
+    à droite du nom et seulement sur les objets jamais lootés ; transfert (flèches) tout à droite.
+  - Ajout automatique des loots (rappel, Loot.lua) : LOOT_OPENED dans une zone de raid (nom du raid dans la zone) sur
+    une cible morte non joueur dont le nom est un boss du raid (Settings > Phases & Raids), ou dans les 5 min après
+    ENCOUNTER_END réussi d'un boss connu -> objets verts et mieux dans `bossLoot[raid][boss]` ; objet échangeable
+    arrivé dans les sacs : boss de l'ouverture (2 h), sinon « Trash » s'il est épique ; lu par l'exe, partagé (doc
+    `bossloot`, officiers). Boss absent de la liste du raid : rien. Proposé (pas fait) : fenêtre en jeu pour un épique
+    sans boss connu / encore dans aucune table (boss du raid à cocher, plusieurs possibles, Trash, Ignorer).
+  - GuildTool_Data (nouveau, `DataAddon/` : `GuildTool_Data.toc`, `DataCore.lua` ; `Locale.lua`, `Comm.lua`,
+    `Identity.lua` copiés de l'addon complet par `package_addon.py`, qui écrit aussi `AddOns/GuildTool_Data` en
+    développement et `Cloud/public/GuildTool_Data.zip`) : sans fenêtre, relève et envoie les infos de ses persos (mêmes
+    messages que l'addon complet), pseudo Discord demandé (sans l'appli), répond aux demandes ; SavedVariables
+    `GuildToolDataDB` (mêmes clés que GuildToolDB) ; `/gtdata` (relevé + envoi), `/gtdata discord`, `/gtdata talents`.
+    Addon complet chargé : ne fait rien. Exe : lit aussi `GuildTool_Data.lua` (`_read_sv`), écrit
+    `GuildTool_Data/Import.lua` (`GuildToolDataImport` : appli, pseudo, annuaire, spés, cachés, officiers, langue),
+    le met à jour (`update_addon` -> `_install_addon`, zip `<nom>.zip` de la release ; addon léger seul : l'addon
+    complet n'est pas installé), Sync l'envoie pour le site (`gamesync.SV_FILES`). Release : joindre aussi
+    GuildTool_Data.zip. Test : `ADDON_NAME=GuildTool_Data node run.js test_data.lua ../GuildTool_Data/...`.
 - 2026-11-28 : « Invalid Refresh Token: Already Used » (plus de synchro depuis le 26/11) : l'exe unique a deux Cloud dans le
   même processus (appli + synchro de fond, chargés du même session.bin) ; le jeton de renouvellement Supabase est à usage
   unique : l'un renouvelait, l'autre présentait l'ancien jeton -> refusé, et le serveur a annulé TOUTE la session.
