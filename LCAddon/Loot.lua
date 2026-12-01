@@ -1711,8 +1711,11 @@ local function sortedItems()
                 if x.tradeEnd and (not e.tradeEnd or x.tradeEnd < e.tradeEnd) then e.tradeEnd = x.tradeEnd end
             end
         end
-        -- Loot Dealer ou maître du butin du jeu : leurs objets seulement (sauf déjà attribués)
-        if e.live and (X.isPublic(rep.owner) or #e.winners > 0) then out[#out + 1] = e end
+        -- Loot Dealer ou maître du butin du jeu : leurs objets seulement (sauf déjà attribués) ; mes propres objets
+        -- restent toujours dans ma liste (sinon un objet ajouté de mes sacs disparaissait)
+        local mineG = false
+        for _, x in ipairs(g) do if first(x.owner) == first(me()) then mineG = true break end end
+        if e.live and (X.isPublic(rep.owner) or #e.winners > 0 or mineG) then out[#out + 1] = e end
     end
     table.sort(out, function(a, b)
         -- objets de ma wishlist (perso joué) en haut de la liste
@@ -2929,7 +2932,8 @@ function ns:LootPushPopup(from)
     end
     -- apparence de la liste de Raid Comps : List/Tab Blurred et opacité
     local ap = ns.db.appearance or {}
-    p.blur:SetShown(ap.bg and (ap.listGlass or 0) > 0)
+    -- image écrite dans le dossier de Guild Tool : sans lui chargé, pas d'image (sinon texture manquante = vert)
+    p.blur:SetShown(ns.base ~= nil and ap.bg and (ap.listGlass or 0) > 0)
     p.blur:SetAlpha((ap.bgAlpha or 0.6) * (ap.listGlass or 0))
     p.fill:SetAlpha(math.max(0.35, ap.tabsAlpha or 1))
     ns.SetFont(p.title, 13, 700)

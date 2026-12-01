@@ -1590,6 +1590,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
     Pawn (bis_item_stats)}, items {objet: {n, q, ic}}} (objets de tous les sets) ; jeu : `db.bisList` (MergeImport).
   - Tests : tools/wowsim/test_bis.lua (données réelles : Retribution 14 objets, EP 1141.8 = même calcul que l'exe),
     test_ui.lua passe aussi par la vue bis.
+- 2026-12-01 (6) : /tlc : objet ajouté des sacs absent de la liste (signalé en jeu). Cause : avec un Loot Dealer choisi
+  (resté d'un ancien raid) ou un maître du butin du jeu, seuls leurs objets étaient affichés, y compris pour le porteur
+  des autres objets. `sortedItems` : mes propres objets restent toujours dans ma liste (test_lc : ajout des sacs avec /
+  sans Loot Dealer ; l'ancien code échoue avec Loot Dealer). Popup PUSH : fond flouté de Guild Tool seulement s'il est
+  chargé (`ns.base`), sinon texture manquante (vert). Joueur sans métiers (Zéphirion) : ses persos mis à la corbeille
+  le 28/11 ont été cachés automatiquement par son appli (rien n'est plus envoyé) : « œil » du menu utilisateur.
+  ATTENTION : correctifs pas dans la release 2.35.0 (même version : l'exe ne remet pas l'addon à jour) -> 2.35.1.
 - 2026-12-01 (5) : RELEASE v2.35.0 publiée (gechar/GuildTool-releases) : GuildTool.exe, GuildToolSync.exe (copie),
   version.json (2.35.0), GuildTool.zip, GuildTool_Data.zip, GuildTool_LC.zip.
 - 2026-12-01 (4) : appli : onglets de page décalés vers la gauche (style.css : `.ptab` padding 20 → 18 px, `.pagetabs`

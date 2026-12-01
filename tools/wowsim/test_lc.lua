@@ -58,6 +58,28 @@ for _, s in ipairs(steps) do
     local okk, err = pcall(s[2])
     check(okk, s[1] .. (okk and "" or (" : " .. tostring(err))))
 end
+-- ajout à la main d'un objet des sacs : dans d.items et affiché dans la liste, avec ou sans Loot Dealer (autre joueur)
+local LINK = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
+C_Container = { GetContainerNumSlots = function(b) return b == 0 and 1 or 0 end,
+                GetContainerItemLink = function(b, s) return b == 0 and s == 1 and LINK or nil end,
+                GetContainerItemInfo = function(b, s) if b == 0 and s == 1 then return { hyperlink = LINK, iconFileID = 1 } end end }
+local tip = _G.GuildToolLootTip
+if tip then tip.NumLines = function() return 0 end tip.SetBagItem = function() end end
+for _, dealer in ipairs({ false, true }) do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        d.items, d.removed, d.dealer = {}, {}, dealer and "Other Guy" or nil
+        LC:LootRefresh()
+        local key = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r@0:1"
+        LC.lc.pick = { [key] = { key = key, link = LINK, name = "Thunderfury", q = 4, icon = 1, bag = 0, slot = 1 } }
+        LC:LootAddPicked()
+        assert(d.items[key], "objet gardé dans la liste")
+        local shown = 0
+        for _, r in ipairs(LC.lc.win.rows or {}) do if r:IsShown() then shown = shown + 1 end end
+        assert(shown == 1, "lignes affichées : " .. shown)
+    end)
+    check(okk, "ajout des sacs" .. (dealer and " (Loot Dealer = autre joueur)" or "") .. (okk and "" or (" : " .. tostring(err))))
+end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
     local okk, err = pcall(function() NS.GuildTool:CreateMinimapButton() end)
