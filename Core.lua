@@ -1,5 +1,7 @@
 -- GuildTool : cœur (SavedVariables, roster de guilde, import du pont, semaines de lockout, compos)
 local ADDON, ns = ...
+-- addons Guild Tool séparés (GuildTool_LC : /tlc) : ils lisent les données et les fonctions de celui-ci
+_G.GuildToolNS = ns
 
 local WEEK, DAY = 7 * 24 * 3600, 24 * 3600
 ns.WEEK, ns.DAY = WEEK, DAY

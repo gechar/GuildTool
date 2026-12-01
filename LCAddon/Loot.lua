@@ -1,4 +1,4 @@
--- GuildTool : distribution du loot de raid (/tlc)
+-- GuildTool_LC : distribution du loot de raid (/tlc), addon à part (voir LCCore.lua : seul, ou avec Guild Tool)
 -- Liste des objets échangeables (texte bleu « You may trade this item… ») des sacs du maître du butin, envoyée au
 -- raid par le chat addon ; chaque joueur annonce son intention (Bis, Up+, Up, O-Spec, PvP, Mog) + note ; les
 -- officiers suggèrent un joueur (cadre de leur couleur), le maître du butin fait rouler / retire / attribue,
@@ -1496,7 +1496,8 @@ function ns:LootPlayersMenu(anchor, key, sel, player)
     items[#items + 1] = { text = L("Add rolls") .. n, icon = MEDIA .. "menu_dice", func = function() ns:LootAddRolls(key, sel) done() end }
     items[#items + 1] = { text = L("Remove") .. n, atlas = "lootroll-toast-icon-pass-up", icon = MEDIA .. "menu_noentry", func = function() ns:LootRemove(key, sel) done() end }
     -- loots de ces persos côte à côte : fenêtre principale, onglet Loots, vue Player
-    items[#items + 1] = { text = L("Compare looting") .. n, func = function() ns:LootCompare(sel) end }
+    -- onglet Loots de l'addon complet : seulement s'il est chargé
+    if ns.LootCompare then items[#items + 1] = { text = L("Compare looting") .. n, func = function() ns:LootCompare(sel) end } end
     ns:OpenMenu(anchor, items, 200)
 end
 
@@ -2879,7 +2880,8 @@ function ns:LootPushPopup(from)
         local ap = ns.db.appearance or {}
         p.blur = p:CreateTexture(nil, "BACKGROUND", nil, -7)
         p.blur:SetAllPoints()
-        p.blur:SetTexture(MEDIA .. "bg_window_blur")
+        -- fond de fenêtre flouté écrit par l'appli dans le dossier de Guild Tool (absent sans lui : rien)
+        p.blur:SetTexture("Interface\\AddOns\\GuildTool" .. "\\media\\bg_window_blur")
         p.fill = ns.Fill(p, C.side)
         ns.Border(p, C.hl)
         p.title = ns.Text(p, 13, 700, C.white)

@@ -20,6 +20,20 @@ local function first(n) return n and (n:match("^(%S+)") or n) or "" end
 local function ymd(t) return tonumber(date("%Y%m%d", t or 0)) end
 
 -- attributions affichées : base de la guilde + mes attributions arrivées depuis, modifications faites ici
+-- raid (phases) de la zone : nom ou abrégé contenu dans le nom de la zone (ou l'inverse) ; aussi dans GuildTool_LC
+function ns.LootZoneRaid(zone)
+    if not zone or zone == "" then return nil end
+    local z = strlower(zone)
+    for _, ph in ipairs(ns.PHASES) do
+        for _, r in ipairs(ph.raids or {}) do
+            for _, n in ipairs({ r.name or "", r.short or "" }) do
+                n = strlower(n)
+                if n ~= "" and (z:find(n, 1, true) or n:find(z, 1, true)) then return r end
+            end
+        end
+    end
+end
+
 function ns:LootRecords()
     local out, seen, edits = {}, {}, self.db.lootEdits or {}
     local function add(r)
@@ -1379,10 +1393,7 @@ function ns:RefreshLootsBoss(list)
                     b.label:SetTextColor(lc[1], lc[2], lc[3])
                     ns.SetFont(b.count, 10.5, 600)
                     b.count:SetText(#x.ids)
-                    -- (officiers) « + » en bas à droite de l'image du boss déplié : case d'ajout d'un objet
-                    b.plus:ClearAllPoints()
-                    b.plus:SetPoint("BOTTOMRIGHT", -4, 4)
-                    b.plus:SetShown(officer and bopen and true or false)
+                    b.plus:Hide()        -- « + » : sous le dernier objet du boss (LootBossItems)
                     -- transfert en cours : les boss sont des cibles (cadre Highlight)
                     b.edge = bopen and { 0.62, 0.52, 0.3 } or C.border
                     ns.SetBorderColor(b, (self.bossMove or b:IsMouseOver()) and C.hl or b.edge)
@@ -1406,20 +1417,8 @@ end
 function ns:LootBossItems(ids, receivers, st, raidKey, bossName, x0)
     local sf, items = self.lootsArea, {}
     x0 = x0 or 46
-    local officer = self:MayEdit()
-    -- case d'ajout (« + » du boss) en haut de sa liste
-    if officer and raidKey and self.bossAdd == raidKey .. "|" .. bossName then
-        local r = self:BossAddRow()
-        ns.SetFont(r.edit.ph, 11, 400)
-        r.edit.ph:SetText(ns.L("Shift + click an item (or its ID + Enter)"))
-        r.edit.ph:SetShown(r.edit:GetText() == "")
-        ns.SetFont(r.bags.label, 11, 600)
-        r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", x0 - 22, -st.y - 2)
-        r:SetPoint("RIGHT", sf.child, "RIGHT", -10, 0)
-        r:Show()
-        st.y = st.y + 30
-    end
+    local me = self:MyName()
+    local officer = self:IsOfficer(me) or self:IsAdmin(me) or self.db.isAdmin
     for _, id in ipairs(ids) do
         local name, icon, qc = itemLook({ id = id })
         items[#items + 1] = { id = id, name = name, icon = icon, qc = qc, rs = receivers[id] or {} }
@@ -1475,6 +1474,37 @@ function ns:LootBossItems(ids, receivers, st, raidKey, bossName, x0)
         st.y = st.y + ITEM_H
     end
     if #items == 0 then st.y = st.y + 4 end
+    -- (officiers / admins) sous le dernier objet, au niveau du nom des objets : « + », puis la case d'ajout à sa place
+    if officer and raidKey then
+        local nameX = x0 + 26
+        if self.bossAdd == raidKey .. "|" .. bossName then
+            local r = self:BossAddRow()
+            ns.SetFont(r.edit.ph, 11, 400)
+            r.edit.ph:SetText(ns.L("Shift + click an item (or its ID + Enter)"))
+            r.edit.ph:SetShown(r.edit:GetText() == "")
+            ns.SetFont(r.bags.label, 11, 600)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", nameX, -st.y - 2)
+            r:SetPoint("RIGHT", sf.child, "RIGHT", -10, 0)
+            r:Show()
+            st.y = st.y + 30
+        else
+            st.np = (st.np or 0) + 1
+            self.bossPlusBtns = self.bossPlusBtns or {}
+            local b = self.bossPlusBtns[st.np]
+            if not b then
+                b = ns.IconButton(sf.child, "+", 18, ns.L("Add items to this boss"))
+                ns.Border(b, { 1, 1, 1 }, 0.3)
+                b:SetScript("OnClick", function(f) ns:BossAddOpen(f.bossKey) end)
+                self.bossPlusBtns[st.np] = b
+            end
+            b.bossKey = { raidKey, bossName }
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", nameX, -st.y - 3)
+            b:Show()
+            st.y = st.y + 24
+        end
+    end
 end
 -- clic droit sur la barre d'un raid : tous ses boss dépliés (s'il en reste un replié), sinon tous repliés
 function ns:LootRaidToggleAll(rk)
@@ -1530,6 +1560,7 @@ function ns:RefreshLootsPage()
         b.label:SetShadowOffset(0, 0)
     end
     for _, b in ipairs(self.lootsBossBtns or {}) do b:Hide() end
+    for _, b in ipairs(self.bossPlusBtns or {}) do b:Hide() end
     for _, t in ipairs(self.lootsShuts or {}) do t:Hide() end
     for _, t in ipairs(self.lootsSeps or {}) do t:Hide() end
     if self.bossAddRowF then self.bossAddRowF:Hide() end

@@ -35,8 +35,10 @@ function ns:CreateMinimapButton()
     border:SetPoint("TOPLEFT")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     b:SetScript("OnClick", function()
-        if IsAltKeyDown() then ns:LootTradeWindow()
-        elseif IsShiftKeyDown() then ns:ToggleLoot()
+        -- /tlc : addon GuildTool_LC (s'il est installé)
+        local lc = _G.GuildToolLC
+        if IsAltKeyDown() and lc and lc.LootTradeWindow then lc:LootTradeWindow()
+        elseif IsShiftKeyDown() and lc and lc.ToggleLoot then lc:ToggleLoot()
         else ns:Toggle() end
     end)
     b:SetScript("OnEnter", function(self)

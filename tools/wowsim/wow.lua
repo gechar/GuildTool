@@ -161,3 +161,11 @@ SIM.loaded = {}
 C_AddOns = { IsAddOnLoaded = function(n) return SIM.loaded[n] and true or false end }
 function GetLocale() return "enUS" end
 STANDARD_TEXT_FONT = "Fonts/FRIZQT__.TTF"
+function IsInRaid() return false end
+function IsInGroup() return false end
+function GetNumGroupMembers() return 0 end
+NUM_BAG_SLOTS = 4
+C_Container = { GetContainerNumSlots = function() return 0 end, GetContainerItemLink = function() return nil end,
+                GetContainerItemInfo = function() return nil end }
+function GetInstanceInfo() return "Orgrimmar", "none" end
+function GetNumLootItems() return 0 end

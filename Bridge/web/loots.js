@@ -505,12 +505,19 @@ function renderLootBoss() {
       h += `<div class="lbitem">${wishStar(x.id)}<span class="lcic"${x.it.icon ? ` style="background-image:url('${ICON_URL(x.it.icon)}')"` : ""} data-item="${x.id}"></span>`
         + `<span class="lbname" data-item="${x.id}" style="color:${QUALITY_COLOR[x.it.q] || "#fff"}">${esc(lootTrunc(x.it.name || "?", 25))}</span>`
         // (officiers) jamais looté : retirable de la table du boss
-        + (canEdit() && !x.rs.length ? `<button class="lbdel" data-lbdel="${esc(bkey + "|" + x.id)}" data-help="${esc(L("Never looted: remove it from this boss"))}">×</button>` : "")
+        + (isOfficerUser() && !x.rs.length ? `<button class="lbdel" data-lbdel="${esc(bkey + "|" + x.id)}" data-help="${esc(L("Never looted: remove it from this boss"))}">×</button>` : "")
         + `<span class="lrcs">${cells}</span></div>`;
     }
-    // ligne d'ajout (« + ») : n° de l'objet ou lien Wowhead, Entrée = ajouté (infobulle lue sur Wowhead Forever)
-    if (lootAddKey === bkey && canEdit()) h += `<div class="lbitem lbnew"><input class="lbidin" data-lbid="${esc(bkey)}" placeholder="${esc(L("Item ID or Wowhead link"))}" autocomplete="off" spellcheck="false"><small class="mute">${L("Enter")}</small><button class="lbdel" data-lbaddx="1" data-help="${esc(L("Cancel"))}">×</button></div>`;
-    return h || `<div class="lbempty">${L("No loot seen on this boss yet.")}</div>`;
+    if (!h) h = `<div class="lbempty">${L("No loot seen on this boss yet.")}</div>`;
+    // (officiers / admins) sous le dernier loot, là où commencerait le nom d'un objet : « + », puis la ligne d'ajout
+    // (n° de l'objet ou lien Wowhead, Entrée = ajouté, infobulle lue sur Wowhead Forever)
+    if (isOfficerUser()) {
+      const pad = `<span class="wstar lbpad"></span><span class="lcic lbpad"></span>`;
+      h += lootAddKey === bkey
+        ? `<div class="lbitem lbnew">${pad}<input class="lbidin" data-lbid="${esc(bkey)}" placeholder="${esc(L("Item ID or Wowhead link"))}" autocomplete="off" spellcheck="false"><small class="mute">${L("Enter")}</small><button class="lbdel" data-lbaddx="1" data-help="${esc(L("Cancel"))}">×</button></div>`
+        : `<div class="lbitem lbplus">${pad}<button class="lbadd" data-lbadd="${esc(bkey)}" data-help="${esc(L("Add an item to this boss (its ID or Wowhead link)"))}">+</button></div>`;
+    }
+    return h;
   };
   for (const raid of raids) {
     const bosses = data[raid.key] || {};
@@ -536,7 +543,7 @@ function renderLootBoss() {
       const ban = b.banner && imgUrl(b.banner), ico = !ban && b.img && imgUrl(b.img);
       html += `<div class="lbblock${bo ? "" : " shut"}"><div class="lbgut"><button class="lbbtn${ban ? " ban" : ""}" data-lopen="${esc(key)}"${ban ? ` data-cimg="${esc(ban)}" data-crop="${cropAttr(b.bcrop)}"` : ""} data-help="${esc(L(b.name))} · ${items.length}"><span class="cimgbg"></span>`
         + `${ico ? `<span class="lbimg" style="background-image:url('${ico}')"></span>` : ""}<b>${esc(L(b.name))}</b><small>${items.length}</small></button>`
-        + (bo && canEdit() ? `<button class="lbadd${lootAddKey === key ? " on" : ""}" data-lbadd="${esc(key)}" data-help="${esc(L("Add an item to this boss (its ID or Wowhead link)"))}">+</button>` : "") + `</div>`
+        + `</div>`
         + `<div class="lbrows">${bo ? itemsHtml(items, key) : `<div class="cfshut lbshut" data-lopen="${esc(key)}">${L("{0} items", items.length)}</div>`}</div></div>`;
     }
     html += `</div>`;

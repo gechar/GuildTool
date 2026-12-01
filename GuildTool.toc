@@ -22,8 +22,6 @@ UI_Calendar.lua
 UI_Assigns.lua
 UI_Members.lua
 UI_Map.lua
-SoftRes.lua
-Loot.lua
 UI_Loots.lua
 UI_LootsTools.lua
 Grouping.lua

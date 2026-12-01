@@ -22,14 +22,22 @@ function run(src, name) {
 }
 run(fs.readFileSync(path.join(__dirname, "wow.lua"), "utf8"), "wow.lua");
 lua.lua_newtable(L);
-for (const f of files) {
+for (const f of files.filter(f => !f.startsWith("@"))) {
   lua.lua_pushstring(L, to_luastring(fs.readFileSync(path.join(ADDON, f), "utf8").replace(/^\uFEFF/, "")));
   lua.lua_setfield(L, -2, to_luastring(f));
 }
 lua.lua_setglobal(L, to_luastring("FILES"));
-run(`ns = {}
+// « @NomAddon » dans la liste : les fichiers suivants forment un autre addon (son propre espace de noms, NS[nom])
+run(`ns = {} NS = {}
+local cur, curName = ns, ${JSON.stringify(process.env.ADDON_NAME || "GuildTool")}
+NS[curName] = ns
 for _, n in ipairs({ ${files.map(f => JSON.stringify(f)).join(", ")} }) do
-  local f = assert(load(FILES[n], "@" .. n))
-  f(${JSON.stringify(process.env.ADDON_NAME || "GuildTool")}, ns)
+  if n:sub(1, 1) == "@" then
+    curName, cur = n:sub(2), {}
+    NS[curName] = cur
+  else
+    local f = assert(load(FILES[n], "@" .. n))
+    f(curName, cur)
+  end
 end`, "loader");
 run(fs.readFileSync(scenario, "utf8"), path.basename(scenario));

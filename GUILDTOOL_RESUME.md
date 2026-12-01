@@ -1575,6 +1575,26 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 (2) : /tlc DANS SON PROPRE ADDON GuildTool_LC + « + » des tables sous le dernier loot.
+  - Tables (appli, site, jeu) : « + » sous le dernier objet du boss déplié, au niveau du début des noms (appli : ligne
+    `.lbplus` avec la place de l'étoile et de l'icône, `.lbpad` ; jeu : `bossPlusBtns`, x0 + 26), la case d'ajout
+    prend sa place ; « + » et « × » seulement pour les officiers / admins (appli : `isOfficerUser()`, exe :
+    `boss_loot_edit` exige officier ou admin connecté ; jeu : `IsOfficer` / `IsAdmin` / `db.isAdmin`, plus `MayEdit`).
+  - GuildTool_LC (sources `LCAddon/` : `GuildTool_LC.toc` (OptionalDeps GuildTool), `LCCore.lua`, `Loot.lua` et
+    `SoftRes.lua` déplacés de l'addon complet ; `Data.lua`, `Locale.lua`, `UI.lua` copiés par `package_addon.py` avec
+    les chemins d'images vers `GuildTool_LC\media` (polices, tri, history, bg_tlc, menus, rôles copiés)) :
+    - avec Guild Tool chargé : `_G.GuildToolNS` (exporté par Core.lua) ; l'espace de noms de /tlc hérite du sien
+      (métatable : db = GuildToolDB, phases, wishlists, Bislist, compos…) et ses fonctions (MyName, IsOfficer,
+      WeekStart, CompUnit, SpecIcon, LootRecords, LootCompare, WishOf, Refresh…) sont appelées avec SON état ;
+    - seul : `GuildToolLCDB` (mêmes clés), `GuildToolLCImport` (Import.lua écrit par l'exe : officiers, attributions,
+      wishlists, EP, spés, compos, events, phases, apparence), roster lu ici, « Compare looting » absent.
+    - `_G.GuildToolLC` : bouton de la mini-carte de Guild Tool (Maj : /tlc, Alt : /tlc trade) s'il est installé ;
+      `ns.LootZoneRaid` recopié dans UI_Loots.lua (onglet Loots).
+    - Exe : lit `GuildTool_LC.lua` (GuildToolLCDB), écrit son Import.lua (`_write_lc_import`), l'installe / le met à
+      jour (`update_addon` : s'il est installé ou avec l'addon complet, /tlc en faisait partie), Sync l'envoie pour le
+      site. Release : joindre aussi GuildTool_LC.zip. Nouveau dossier d'addon : redémarrer le jeu (pas seulement /reload).
+  - Banc de test : plusieurs addons dans un même run (`@NomAddon` dans la liste des fichiers, `NS[nom]`) ;
+    `test_lc.lua` (seul / avec Guild Tool), `test_tables.lua`.
 - 2026-12-01 : TABLES DE LOOT modifiables dans l'appli / le site + ADDON LÉGER GuildTool_Data.
   - Loots > Tables (appli, site ; officiers) : « + » en bas à droite de l'image du boss déplié (`.lbadd`) -> ligne
     d'ajout (`lootAddKey`, `.lbidin`) : n° de l'objet ou lien Wowhead, Entrée -> `Bridge.boss_loot_edit(raid, boss,

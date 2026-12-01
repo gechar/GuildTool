@@ -5,6 +5,7 @@
 # fichier vide (le vrai contient les compos, events et liaisons de la guilde ; l'exe le réécrit au 1er Sync).
 import os
 import re
+import shutil
 import zipfile
 
 ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,6 +62,53 @@ def build_data():
     print("%s  (%.1f KB)" % (out, os.path.getsize(out) / 1024))
 
 
+LC = "GuildTool_LC"
+LC_SRC = os.path.join(ADDON, "LCAddon")              # /tlc : Loot.lua, SoftRes.lua, LCCore.lua, .toc
+LC_SHARED = ("Data.lua", "Locale.lua", "UI.lua")     # copiés de l'addon complet
+LC_MEDIA = ("Figtree-Regular.ttf", "Figtree-SemiBold.ttf", "Figtree-Bold.ttf", "tri.tga", "history.tga", "bg_tlc.tga",
+            "bg_tlc_blur.tga", "gear.tga", "palette.tga", "menu_coin.tga", "menu_dice.tga", "menu_disenchant.tga",
+            "menu_noentry.tga", "menu_trophy.tga", "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga")
+LC_EMPTY_IMPORT = "-- Written by Guild Tool (.exe) on each Sync. Do not edit.\nGuildToolLCImport = nil\n"
+
+
+def lc_files():
+    """{nom: contenu} de GuildTool_LC ; images cherchées dans son propre dossier media."""
+    out = {}
+    for name in sorted(os.listdir(LC_SRC)):
+        out[name] = open(os.path.join(LC_SRC, name), encoding="utf-8").read()
+    for name in LC_SHARED:
+        out[name] = open(os.path.join(ADDON, name), encoding="utf-8").read()
+    for name, text in out.items():
+        if name.endswith(".toc"):
+            text = re.sub(r"^## Version:.*$", "## Version: " + APP_VERSION, text, flags=re.M)
+        out[name] = text.replace("Interface\\\\AddOns\\\\GuildTool\\\\media\\\\", "Interface\\\\AddOns\\\\GuildTool_LC\\\\media\\\\")
+    return out
+
+
+def build_lc():
+    """AddOns/GuildTool_LC (développement : fichiers à jour, Import.lua gardé) et Cloud/public/GuildTool_LC.zip."""
+    files = lc_files()
+    dev = os.path.join(os.path.dirname(ADDON), LC)
+    os.makedirs(os.path.join(dev, "media"), exist_ok=True)
+    for name, text in files.items():
+        with open(os.path.join(dev, name), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+    media = os.path.join(ADDON, "media")
+    for name in LC_MEDIA:
+        shutil.copyfile(os.path.join(media, name), os.path.join(dev, "media", name))
+    if not os.path.exists(os.path.join(dev, "Import.lua")):
+        with open(os.path.join(dev, "Import.lua"), "w", encoding="utf-8") as f:
+            f.write(LC_EMPTY_IMPORT)
+    out = os.path.join(os.path.dirname(OUT), LC + ".zip")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name, text in files.items():
+            z.writestr(LC + "/" + name, text)
+        z.writestr(LC + "/Import.lua", LC_EMPTY_IMPORT)
+        for name in LC_MEDIA:
+            z.write(os.path.join(media, name), LC + "/media/" + name)
+    print("%s  (%.1f KB)" % (out, os.path.getsize(out) / 1024))
+
+
 def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -85,6 +133,7 @@ def main():
             z.write(os.path.join(specs, name), "GuildTool/media/specs/" + name)
     print("addon %s" % APP_VERSION)
     build_data()
+    build_lc()
     print("%s  (%.1f MB)" % (OUT, os.path.getsize(OUT) / 1048576))
 
 
