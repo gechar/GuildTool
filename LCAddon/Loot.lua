@@ -11,6 +11,8 @@ local L = function(...) return ns.L(...) end
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local PREFIX = "GuildToolLC"
+-- préfixe enregistré dès le chargement (messages du groupe reçus même avant l'entrée dans le monde)
+if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
 local KINDS = { { "bis", "Bis" }, { "upp", "Up+" }, { "up", "Up" }, { "os", "Off Spec" }, { "pvp", "PvP" }, { "mog", "Mog" } }
 -- couleur de chaque réponse : en-tête et bande de sa colonne
 local KIND_COLOR = { bis = { 1, 0.62, 0.2 }, upp = { 0.3, 0.85, 0.45 }, up = { 0.35, 0.65, 1 }, os = { 0.72, 0.5, 1 },
@@ -179,6 +181,13 @@ end
 ---------------------------------------------------------------------------
 local function channel() return IsInRaid() and "RAID" or IsInGroup() and "PARTY" or nil end
 local msgId = 0
+local function post(part, ch, target, tries)
+    local r = C_ChatInfo.SendAddonMessage(PREFIX, part, ch, target)
+    -- ancien client : rien / true ; client récent : Enum.SendAddonMessageResult (0 = envoyé)
+    if r == nil or r == true or r == 0 then lc.sent = (lc.sent or 0) + 1 return end
+    lc.sendErr, lc.sendErrLast = (lc.sendErr or 0) + 1, tostring(r)
+    if (tries or 0) < 6 then C_Timer.After(1.5, function() post(part, ch, target, (tries or 0) + 1) end) end
+end
 local function send(kind, data, target)
     local ch = target and "WHISPER" or channel()
     if not ch then return end
@@ -187,7 +196,7 @@ local function send(kind, data, target)
     local total = math.max(1, math.ceil(#text / 220))
     for i = 1, total do
         local part = ("%d\t%d/%d\t%s"):format(msgId, i, total, text:sub((i - 1) * 220 + 1, i * 220))
-        C_Timer.After(0.15 * (i - 1), function() C_ChatInfo.SendAddonMessage(PREFIX, part, ch, target) end)
+        C_Timer.After(0.25 * (i - 1), function() post(part, ch, target) end)
     end
 end
 local onData
@@ -204,7 +213,13 @@ local function onChunk(msg, sender)
     pendingParts[k] = nil
     local data = ns.Deserialize(table.concat(p.parts))
     -- le nom annoncé doit être celui de l'expéditeur réel
-    if type(data) == "table" and data.k and data.n and first(data.n) == short(sender) then onData(data.k, data.n, data.d or {}, sender) end
+    lc.heard = lc.heard or {}
+    if type(data) == "table" and data.k and data.n and first(data.n) == short(sender) then
+        lc.heard[short(sender)] = { t = time(), k = data.k }
+        onData(data.k, data.n, data.d or {}, sender)
+    else
+        lc.rejected = ("%s (%s)"):format(tostring(sender), type(data) == "table" and tostring(data.n) or "unreadable")
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -382,14 +397,34 @@ end
 local X = {}
 -- maître du butin du jeu (mode « Master Loot »), sinon nil
 function X.gameML()
-    local method, partyID, raidID = (GetLootMethod or function() end)()
-    if method ~= "master" then return nil end
+    if not IsInGroup() then return nil end
+    local fn = GetLootMethod or (C_PartyInfo and C_PartyInfo.GetLootMethod)
+    if not fn then return nil end
+    local ok, method, partyID, raidID = pcall(fn)
+    if not ok then return nil end
+    local ml = Enum and Enum.LootMethod and (Enum.LootMethod.Masterlooter or Enum.LootMethod.MasterLooter)
+    if not (method == "master" or (type(method) == "number" and ml and method == ml)) then return nil end
     if raidID then return (UnitName("raid" .. raidID)) end
     if partyID then return (UnitName(partyID == 0 and "player" or ("party" .. partyID))) end
 end
+-- joueur présent dans mon groupe (par son prénom)
+function X.inGroup(name)
+    local f = first(name)
+    if f == first(UnitName("player")) then return true end
+    for i = 1, GetNumGroupMembers() do
+        local n = UnitName(IsInRaid() and ("raid" .. i) or ("party" .. i))
+        if n and first(n) == f then return true end
+    end
+    return false
+end
 -- Loot Dealer (choisi par les officiers) : tenu pour maître du butin. Avec lui ou le maître du butin du jeu, seuls
 -- leurs objets sont dans la liste de tous ; ceux des autres joueurs ne vont que dans la liste du Loot Dealer
-function X.dealer() local d = ns.db.loot return d and d.dealer or nil end
+function X.dealer()
+    local d = ns.db.loot
+    local n = d and d.dealer
+    if n and IsInGroup() and X.inGroup(n) then return n end
+    return nil
+end
 function X.isPublic(owner)
     local dl, ml = X.dealer(), X.gameML()
     if not dl and not ml then return true end
@@ -3024,6 +3059,7 @@ function ns:ToggleLoot()
     f:Show()
     lastSig = nil
     self:LootScan(true)
+    if channel() and time() - (lc.upT or 0) > 15 then lc.upT = time() send("UP", {}) end
     self:LootRefresh()
     C_Timer.After(0.05, function() ns:LootRefresh() end)   -- polices pas toujours prêtes au premier affichage
 end
@@ -3031,9 +3067,32 @@ end
 ---------------------------------------------------------------------------
 -- Événements
 ---------------------------------------------------------------------------
+-- /tlc status : ce que /tlc sait du partage (canal, Loot Dealer, maître du butin, listes reçues, envois refusés)
+function ns:LootStatus()
+    local function say(t) print("|cff6f7cffGuildTool LC|r " .. t) end
+    local d = db()
+    local reg = C_ChatInfo.IsAddonMessagePrefixRegistered and C_ChatInfo.IsAddonMessagePrefixRegistered(PREFIX)
+    say(("me: %s · channel: %s · prefix %s"):format(tostring(me()), tostring(channel() or "none (not in a group)"), reg and "registered" or "NOT registered"))
+    local dl = d.dealer
+    say(("Loot Dealer: %s · game master looter: %s"):format(dl and (dl .. (X.dealer() and "" or " (not in your group: ignored)")) or "none", tostring(X.gameML() or "none")))
+    local by = {}
+    for _, it in pairs(d.items) do
+        if not it.traded and not it.hidden then by[it.owner or "?"] = (by[it.owner or "?"] or 0) + 1 end
+    end
+    for o, n in pairs(by) do say(("  %s: %d item(s)%s"):format(o, n, X.isPublic(o) and "" or " (hidden: not the Loot Dealer / master looter)")) end
+    if not next(by) then say("  no item in the list") end
+    for n, h in pairs(lc.heard or {}) do say(("  heard from %s: %s, %ds ago"):format(n, h.k, time() - h.t)) end
+    if not next(lc.heard or {}) then say("  nothing received from the group since the last /reload") end
+    say(("sent: %d · refused by the game: %d%s"):format(lc.sent or 0, lc.sendErr or 0, lc.sendErrLast and (" (last: " .. lc.sendErrLast .. ")") or ""))
+    if lc.rejected then say("last message refused (name / sender mismatch): " .. lc.rejected) end
+end
+
 SLASH_GUILDTOOLLC1 = "/tlc"
 SlashCmdList.GUILDTOOLLC = function(msg)
-    if strlower(strtrim(msg or "")) == "trade" then ns:LootTradeWindow() else ns:ToggleLoot() end
+    msg = strlower(strtrim(msg or ""))
+    if msg == "trade" then ns:LootTradeWindow()
+    elseif msg == "status" then ns:LootStatus()
+    else ns:ToggleLoot() end
 end
 
 local ev = CreateFrame("Frame")

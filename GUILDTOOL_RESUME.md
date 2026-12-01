@@ -1575,6 +1575,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 (10) : /tlc : LISTE NON PARTAGÉE (signalé : mes objets absents chez les autres, ML / RL ou non). Cause
+  trouvée (simulateur) : Loot Dealer gardé dans les SavedVariables de chacun (`loot.dealer`, sans fin) -> chez eux,
+  seuls les objets de ce Loot Dealer (absent) s'affichaient ; maître du butin jamais détecté (GetLootMethod absent du
+  client : C_PartyInfo.GetLootMethod, nombre). Correctifs LCAddon/Loot.lua : `X.dealer()` seulement s'il est dans mon
+  groupe (`X.inGroup`) ; `X.gameML()` ancien / nouveau client ; préfixe enregistré au chargement ; envois vérifiés
+  (résultat de SendAddonMessage, 6 nouveaux essais à 1,5 s si refusé, 0,25 s entre morceaux) ; fenêtre ouverte = « UP »
+  (les autres renvoient leur liste, au plus toutes les 15 s) ; `/tlc status` (canal, préfixe, Loot Dealer, maître du
+  butin, objets par porteur et cachés, messages reçus par joueur, envois refusés, dernier message rejeté).
+  test_lc : liste d'un autre joueur reçue + Loot Dealer absent / présent (l'ancien code échoue).
 - 2026-12-01 (9) : addon, onglet Craft : la barre des métiers était un cadre AU-DESSUS de la ligne (fond 85 % sur
   l'icône et le nom : effet de voile) -> textures de la ligne (BACKGROUND / BORDER, sous le contenu), opacité = 0,85 ×
   tabsAlpha comme l'appli ; lignes dans la marge des barres de recherche (x = 12, place de la barre de défilement) ;

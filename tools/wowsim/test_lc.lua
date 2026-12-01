@@ -80,6 +80,33 @@ for _, dealer in ipairs({ false, true }) do
     end)
     check(okk, "ajout des sacs" .. (dealer and " (Loot Dealer = autre joueur)" or "") .. (okk and "" or (" : " .. tostring(err))))
 end
+-- partage : liste d'un autre joueur du raid reçue et affichée, même avec un Loot Dealer d'un ancien raid (absent)
+do
+    local okk, err = pcall(function()
+        IsInRaid, IsInGroup = function() return true end, function() return true end
+        GetNumGroupMembers = function() return 2 end
+        local names = { "Badboi", "Other Guy" }
+        UnitName = function(u) if u == "player" then return "Badboi" end local i = tonumber((u or ""):match("%d+")) return names[i] end
+        local d = LC.db.loot
+        d.items, d.removed, d.dealer, d.dealerT = {}, {}, "Old Dealer", 1
+        local text = LC.Serialize({ k = "L", n = "Other Guy", d = { items = { ["k-other"] = { link = LINK, id = 19019, t = time() } } } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "7\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        assert(d.items["k-other"] and d.items["k-other"].owner == "Other Guy", "liste reçue")
+        LC:LootRefresh()
+        local shown = 0
+        for _, r in ipairs(LC.lc.win.rows or {}) do if r:IsShown() then shown = shown + 1 end end
+        assert(shown == 1, "objet de l'autre joueur affiché : " .. shown)
+        -- Loot Dealer présent dans le groupe : seuls ses objets (règle gardée)
+        d.dealer = "Badboi"
+        LC:LootRefresh()
+        shown = 0
+        for _, r in ipairs(LC.lc.win.rows or {}) do if r:IsShown() then shown = shown + 1 end end
+        assert(shown == 0, "Loot Dealer du groupe : objet d'un autre caché (" .. shown .. ")")
+        d.dealer = nil
+        LC:LootStatus()
+    end)
+    check(okk, "partage avec le groupe" .. (okk and "" or (" : " .. tostring(err))))
+end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
     local okk, err = pcall(function() NS.GuildTool:CreateMinimapButton() end)
