@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 (8) : RELEASE v2.36.0 publiée (exe, Sync, version.json, GuildTool.zip, GuildTool_Data.zip, GuildTool_LC.zip) :
+  Bislist en jeu, onglet Craft dans l'addon, /tlc (mes objets toujours visibles). Icône d'onglet Craft (marteau + pioche
+  croisés, silhouette blanche 64 px : web/icons/tab_craft.png, media/tab_craft.tga, dans MEDIA de package_addon.py et
+  le .gitignore). Addon, onglet Craft : métier dans une barre pleine (fond head 85 %, bordure, nombre à droite, survol)
+  comme `.cfprof` de l'appli ; catégories repliées en gris (`SetShut`) comme `.cfblock.shut`.
 - 2026-12-01 (7) : ONGLET CRAFT DANS L'ADDON (comme l'appli, web/craft.js).
   - CraftData.lua (ns.CRAFTS) écrit par Bridge/craft_lua.py depuis web/crafts.json (ProfDB), refait par package_addon.py.
     Recette = { niveau, nom, qualité (-1 = sort), n° de sort, n° d'objet (0), { objet, nombre, … } }.

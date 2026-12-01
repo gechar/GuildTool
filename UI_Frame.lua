@@ -239,7 +239,7 @@ end
 local TAB_ICON = "Interface\\AddOns\\GuildTool\\media\\"
 local PAGES = { { "calendar", "Calendar", TAB_ICON .. "tab_calendar" }, { "comps", "Compos", TAB_ICON .. "tab_comps" },
                 { "assigns", "Assigns", TAB_ICON .. "assign_icon" }, { "members", "Members", TAB_ICON .. "tab_members" },
-                { "loots", "Loots", TAB_ICON .. "helmet" }, { "craft", "Craft" } }
+                { "loots", "Loots", TAB_ICON .. "helmet" }, { "craft", "Craft", TAB_ICON .. "tab_craft" } }
 
 -- Sélecteur de phase : jusqu'à 5 numéros, celui du milieu est la phase choisie ;
 -- perspective : les voisins rétrécissent et s'estompent ; molette = phase précédente / suivante

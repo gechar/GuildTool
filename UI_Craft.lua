@@ -19,7 +19,7 @@ end
 local CR = { name = "", prof = "", cat = "", tip = "", player = "" }   -- barres de recherche
 local K = {}          -- état : replis, recettes ouvertes, lignes, infobulles lues
 ns.craftK = K       -- (tests : tools/wowsim/test_craft.lua)
-local ROW_H, PROF_H, DET_H, BOX_W = 24, 30, 20, 112
+local ROW_H, PROF_H, DET_H, BOX_W = 24, 36, 20, 112
 local GOLD = { 0.96, 0.80, 0.52 }
 local PROF_EN = { Alchimie = "Alchemy", Forge = "Blacksmithing", Enchantement = "Enchanting", ["Ingénierie"] = "Engineering",
     ["Travail du cuir"] = "Leatherworking", Couture = "Tailoring", Cuisine = "Cooking", Secourisme = "First Aid", Minage = "Mining",
@@ -303,7 +303,7 @@ local function catBox(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(BOX_W, 18)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    ns.Fill(b, { 0.25, 0.2, 0.12 }, 0.55)
+    b.bg = ns.Fill(b, { 0.25, 0.2, 0.12 }, 0.55)
     ns.Border(b, GOLD, 0.35)
     b.label = ns.Text(b, 10.5, 700, GOLD)
     b.label:SetPoint("LEFT", 6, 0)
@@ -317,7 +317,14 @@ local function catBox(parent)
         if self.info.grp then GameTooltip:AddLine(L("Right-click: expand / collapse all its sub-categories"), 0.8, 0.8, 0.8, true) end
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function(self) ns.SetBorderColor(self, GOLD, 0.35) GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function(self) ns.SetBorderColor(self, self.shut and C.border or GOLD, self.shut and 1 or 0.35) GameTooltip:Hide() end)
+    function b:SetShut(shut)
+        self.shut = shut
+        local c = shut and C.mute or GOLD
+        self.label:SetTextColor(c[1], c[2], c[3])
+        ns.SetBorderColor(self, shut and C.border or GOLD, shut and 1 or 0.35)
+        self.bg:SetColorTexture(shut and C.input[1] or 0.25, shut and C.input[2] or 0.2, shut and C.input[3] or 0.12, shut and 0.6 or 0.55)
+    end
     -- trait vertical le long des lignes d'une catégorie ouverte
     return b
 end
@@ -327,6 +334,12 @@ local function newRow(parent)
     r:SetHeight(ROW_H)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r.hl = ns.Fill(r, C.white, 0)
+    r.bar = CreateFrame("Frame", nil, r)
+    r.bar:SetPoint("TOPLEFT", 0, -5)
+    r.bar:SetPoint("BOTTOMRIGHT", 0, 1)
+    r.bar.bg = ns.Fill(r.bar, C.head, 0.85)
+    ns.Border(r.bar, C.border)
+    r.bar:Hide()
     r.box, r.gbox = catBox(r), catBox(r)
     r.line, r.gline = ns.Tex(r, GOLD, "ARTWORK", 0.3), ns.Tex(r, GOLD, "ARTWORK", 0.3)
     r.line:SetWidth(1) r.gline:SetWidth(1)
@@ -347,7 +360,8 @@ local function newRow(parent)
     r:SetScript("OnEnter", function(self)
         local l = self.l
         if not l then return end
-        if l.kind == "row" or l.kind == "prof" or l.kind == "shut" then self.hl:SetAlpha(0.05) end
+        if l.kind == "row" or l.kind == "shut" then self.hl:SetAlpha(0.05) end
+        if l.kind == "prof" then self.bar.bg:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 0.9) end
         local id = l.kind == "row" and l.r or (l.kind == "det" and l.mat and l.mat[1])
         if not id then return end
         ns.TipOwner(self)
@@ -357,7 +371,11 @@ local function newRow(parent)
         GameTooltip:AddLine(L("Click: reagents and who knows it · Shift + click: link in chat"), 0.6, 0.62, 0.66, true)
         GameTooltip:Show()
     end)
-    r:SetScript("OnLeave", function(self) self.hl:SetAlpha(0) GameTooltip:Hide() end)
+    r:SetScript("OnLeave", function(self)
+        self.hl:SetAlpha(0)
+        self.bar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], 0.85)
+        GameTooltip:Hide()
+    end)
     return r
 end
 
@@ -603,11 +621,12 @@ function ns:CraftDraw()
 end
 
 function ns:CraftDrawRow(r, l, axis)
-    for _, x in ipairs({ r.box, r.gbox, r.line, r.gline, r.tri, r.icon, r.name, r.cnt, r.lvl, r.mIcon, r.mText, r.who, r.dc }) do x:Hide() end
+    for _, x in ipairs({ r.bar, r.box, r.gbox, r.line, r.gline, r.tri, r.icon, r.name, r.cnt, r.lvl, r.mIcon, r.mText, r.who, r.dc }) do x:Hide() end
     r.name:ClearAllPoints()
     -- bouton / trait de groupe (colonne 1) et de catégorie (colonne de sa profondeur)
     local function gutter(box, line, info, cont, x)
         if info then
+            box:SetShut(false)
             box.info = info
             box.label:SetText(info.name)
             box:ClearAllPoints()
@@ -624,6 +643,7 @@ function ns:CraftDrawRow(r, l, axis)
         gutter(r.gbox, r.gline, l.gbox, l.gcont, 34)
         local x = 34 + (l.depth or 0) * (BOX_W + 8)
         if l.kind == "shut" then
+            r.box:SetShut(true)
             r.box.info = { key = l.key, name = l.name, n = l.n, grp = l.grp }
             r.box.label:SetText(l.name)
             r.box:ClearAllPoints()
@@ -636,20 +656,28 @@ function ns:CraftDrawRow(r, l, axis)
     local x0 = (l.x0 or 34) + BOX_W + 10
     if l.kind == "prof" then
         local open = not K.collapsed[l.key]
+        r.bar:Show()
         r.tri:ClearAllPoints()
-        r.tri:SetPoint("LEFT", 12, 0)
+        r.tri:SetPoint("LEFT", r.bar, "LEFT", 12, 0)
         r.tri:SetRotation(open and 0 or (math.pi / 2))
         r.tri:Show()
         local ic = ns.PROF_ICON[l.p.n]
         r.icon:SetTexture(ic and ("Interface\\Icons\\" .. ic) or nil)
         r.icon:ClearAllPoints()
-        r.icon:SetPoint("LEFT", 30, 0)
+        r.icon:SetPoint("LEFT", r.bar, "LEFT", 30, 0)
         r.icon:SetShown(ic ~= nil)
-        ns.SetFont(r.name, 14, 700)
+        ns.SetFont(r.name, 13, 700)
         r.name:SetTextColor(1, 1, 1)
-        r.name:SetText(l.p.n .. "  |cff9a9ea9" .. l.n .. "|r")
-        r.name:SetPoint("LEFT", 54, 0)
+        r.name:SetText(l.p.n)
+        r.name:SetPoint("LEFT", r.bar, "LEFT", 56, 0)
         r.name:Show()
+        -- nombre de crafts à droite de la barre (comme l'appli)
+        ns.SetFont(r.cnt, 11, 600)
+        r.cnt:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
+        r.cnt:SetText(l.n)
+        r.cnt:ClearAllPoints()
+        r.cnt:SetPoint("RIGHT", r.bar, "RIGHT", -12, 0)
+        r.cnt:Show()
     elseif l.kind == "shut" then
         ns.SetFont(r.name, 11, 500)
         r.name:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
@@ -672,6 +700,8 @@ function ns:CraftDrawRow(r, l, axis)
         r.name:SetJustifyH("LEFT")
         r.name:Show()
         local kn = #knowersOf(rec)
+        ns.SetFont(r.cnt, 11, 700)
+        r.cnt:SetTextColor(1, 1, 1)
         r.cnt:SetText(kn > 0 and kn or "")
         r.cnt:ClearAllPoints()
         r.cnt:SetPoint("RIGHT", r, "LEFT", axis, 0)
