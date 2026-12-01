@@ -1575,6 +1575,17 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 (7) : ONGLET CRAFT DANS L'ADDON (comme l'appli, web/craft.js).
+  - CraftData.lua (ns.CRAFTS) écrit par Bridge/craft_lua.py depuis web/crafts.json (ProfDB), refait par package_addon.py.
+    Recette = { niveau, nom, qualité (-1 = sort), n° de sort, n° d'objet (0), { objet, nombre, … } }.
+  - app.py `_write_import` : `craftKnow` (`_craft_know` : {n° de sort : [persos qui la connaissent]}, comme knowersOf)
+    et `recipeCats` ; Core.lua les garde (recipeCats : la plus récente par métier).
+  - UI_Craft.lua (page « craft » de UI_Frame, sans icône d'onglet) : barres Player / Search craft / Profession / Craft
+    type / Tooltip contains (largeurs de l'appli, propositions dans le menu de l'addon, infobulles lues dans une
+    infobulle cachée, 20 par image), métiers repliés au départ, catégories en boutons dans la marge + trait, groupes
+    (clic droit : sous-catégories), Cooking en catégories du jeu, clic = composants + persos + pseudo Discord, Maj + clic
+    = lien dans le chat. Liste virtuelle (seules les lignes visibles ont un cadre).
+  - tools/wowsim/test_craft.lua (21 OK). À vérifier en jeu (polices, infobulles, place des colonnes).
 - 2026-12-01 (6) : v2.36.0 (exe compilé + zips + version.json, PAS ENCORE PUBLIÉE ; nouveau fichier UI_LootsBis.lua :
   REDÉMARRER le jeu). LOOTS > BISLIST EN JEU (lecture seule) + sous-onglets dans l'ordre de l'appli.
   - Sous-onglets de Loots en jeu : Tables > Wishlist > Bislist > Compare > History (= `LOOT_VIEWS` de l'appli ;

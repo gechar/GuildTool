@@ -110,6 +110,9 @@ def build_lc():
 
 
 def main():
+    # liste des crafts de l'onglet Craft (CraftData.lua) refaite depuis web/crafts.json
+    import craft_lua
+    craft_lua.build()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name in sorted(os.listdir(ADDON)):

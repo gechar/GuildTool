@@ -6,6 +6,7 @@
 ## SavedVariables: GuildToolDB
 
 Data.lua
+CraftData.lua
 TalentRef.lua
 Locale.lua
 Import.lua
@@ -25,6 +26,7 @@ UI_Map.lua
 UI_Loots.lua
 UI_LootsTools.lua
 UI_LootsBis.lua
+UI_Craft.lua
 Grouping.lua
 BisTip.lua
 Minimap.lua

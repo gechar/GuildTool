@@ -153,6 +153,15 @@ function ns:MergeImport()
     end
     -- spé principale de chaque perso (Event Class Raid-Helper, sinon talents) : icône dans les listes de /tlc
     db.mainSpecs = type(imp.mainSpecs) == "table" and imp.mainSpecs or {}
+    -- onglet Craft : qui connaît chaque recette (n° de sort) ; catégories du jeu des métiers (la plus récente gagne)
+    db.craftKnow = type(imp.craftKnow) == "table" and imp.craftKnow or db.craftKnow or {}
+    if type(imp.recipeCats) == "table" then
+        db.recipeCats = db.recipeCats or {}
+        for prof, rc in pairs(imp.recipeCats) do
+            local cur = db.recipeCats[prof]
+            if type(rc) == "table" and (not cur or (rc.t or 0) > (cur.t or 0)) then db.recipeCats[prof] = rc end
+        end
+    end
     -- wishlists connues (les miennes + celles partagées par la guilde) et date des miennes côté exe
     db.wishlistsImp = type(imp.wishlists) == "table" and imp.wishlists or {}
     db.wishlistT = type(imp.wishlistT) == "table" and imp.wishlistT or {}

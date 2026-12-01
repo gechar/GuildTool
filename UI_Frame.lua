@@ -239,7 +239,7 @@ end
 local TAB_ICON = "Interface\\AddOns\\GuildTool\\media\\"
 local PAGES = { { "calendar", "Calendar", TAB_ICON .. "tab_calendar" }, { "comps", "Compos", TAB_ICON .. "tab_comps" },
                 { "assigns", "Assigns", TAB_ICON .. "assign_icon" }, { "members", "Members", TAB_ICON .. "tab_members" },
-                { "loots", "Loots", TAB_ICON .. "helmet" } }
+                { "loots", "Loots", TAB_ICON .. "helmet" }, { "craft", "Craft" } }
 
 -- Sélecteur de phase : jusqu'à 5 numéros, celui du milieu est la phase choisie ;
 -- perspective : les voisins rétrécissent et s'estompent ; molette = phase précédente / suivante
@@ -486,7 +486,7 @@ function ns:CreateFrame()
         local page = ns.db.ui.page
         if page == "assigns" then ns:ShowAssignCompMenu()
         elseif page == "loots" then ns:ShowLootWeekMenu()
-        elseif page ~= "members" then ns:ShowMonthPicker() end
+        elseif page ~= "members" and page ~= "craft" then ns:ShowMonthPicker() end
     end
     sub.titleBtn:SetScript("OnClick", function()
         if pickerShown() then
@@ -501,7 +501,7 @@ function ns:CreateFrame()
     end)
     sub.titleBtn:EnableMouseWheel(true)
     sub.titleBtn:SetScript("OnMouseWheel", function(_, d)
-        if ns.db.ui.page == "members" then return end
+        if ns.db.ui.page == "members" or ns.db.ui.page == "craft" then return end
         -- jamais avant la semaine actuelle (lockouts de Raid Comps, compos d'Assigns)
         if d > 0 then
             local thisWeek = ns:WeekStart(time())
@@ -540,6 +540,7 @@ function ns:CreateFrame()
     self:CreateMembers(self.pages.members)
     self:CreateAssigns(self.pages.assigns)
     self:CreateLootsPage(self.pages.loots)
+    self:CreateCraftPage(self.pages.craft)
     self:CreateMonthPicker(sub.titleBtn)
     self:CreateLockoutList(sub.titleBtn)
 end
@@ -639,7 +640,7 @@ function ns:RefreshTop()
         self.syncDot:SetColorTexture(0.9, 0.7, 0.2)
     end
     local sub, page = self.sub, self.db.ui.page
-    local nav = page ~= "members"
+    local nav = page ~= "members" and page ~= "craft"
     if self.lootsTabs then
         for _, x in ipairs({ self.lootsWheel, self.lootsTabs }) do x:SetShown(page == "loots") end
         self:LootSearchUpdate()
@@ -671,6 +672,11 @@ function ns:RefreshTop()
         -- lockout des loots (« All » = tous)
         sub.title:SetText(self.lootWeek and self:WeekLabel(self.lootWeek) or L("All lockouts"))
         sub.info:SetText("")
+    elseif page == "craft" then
+        sub.title:ClearAllPoints()
+        sub.title:SetPoint("LEFT", 14, 0)
+        sub.title:SetText(L("Guild crafts"))
+        sub.info:SetText(L("Recipes from ProfDB · who knows them: members who use Guild Tool (open each profession once in game)"))
     else
         sub.title:ClearAllPoints()
         sub.title:SetPoint("LEFT", 14, 0)
@@ -714,6 +720,8 @@ function ns:Refresh()
         self:RefreshAssigns()
     elseif page == "loots" then
         self:RefreshLootsPage()
+    elseif page == "craft" then
+        self:RefreshCraftPage()
     else
         self:RefreshMembers()
     end

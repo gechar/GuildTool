@@ -1419,6 +1419,8 @@ class Bridge:
                    "charImages": self._char_images(game=True),
                    # spé principale de chaque perso (inscription à l'Event Class Raid-Helper, sinon talents)
                    "mainSpecs": self._main_specs(),
+                   # onglet Craft du jeu : qui connaît chaque recette (n° de sort de la liste), catégories du jeu
+                   "craftKnow": self._craft_know(), "recipeCats": self._data.get("recipeCats") or {},
                    # réglages par défaut publiés par la guilde (bouton « Default settings » de /two et /tlc)
                    "guildAppearance": {k: v for k, v in (self._data.get("guildAppearance") or {}).items() if k not in ("t", "bg")} or None,
                    "guildLootAp": {k: v for k, v in (self._data.get("guildLootAp") or {}).items() if k != "t"} or None}
@@ -1542,6 +1544,43 @@ class Bridge:
     def _title(self):
         g = self._cloud.session.get("guild") if self._cloud.logged else None
         return (g or {}).get("title") or (g or {}).get("name") or "Guild Tool"
+
+    _CRAFTS = None
+
+    def _craft_know(self):
+        """Onglet Craft du jeu : {n° de sort d'une recette de web/crafts.json : [persos qui la connaissent]}, relevés des
+        persos (jeu + partagés) comparés par n° de sort, objet fabriqué ou nom, comme knowersOf (web/craft.js)."""
+        try:
+            if Bridge._CRAFTS is None:
+                with open(os.path.join(BASE_DIR, "web", "crafts.json"), encoding="utf-8") as f:
+                    Bridge._CRAFTS = json.load(f)
+            crafts = Bridge._CRAFTS
+        except Exception:
+            return {}
+        gone, idx = self._char_gone(), {}
+        for n, info in self._all_chars().items():
+            if n in gone or str(n).startswith("~") or not isinstance(info, dict):
+                continue
+            recs = info.get("recipes") or {}
+            for lst in (recs.values() if isinstance(recs, dict) else []):
+                for x in (lst.values() if isinstance(lst, dict) else lst if isinstance(lst, list) else []):
+                    if not isinstance(x, dict):
+                        continue
+                    for k in ("s%s" % x["s"] if x.get("s") else None, "i%s" % x["id"] if x.get("id") else None,
+                              "n" + str(x["n"]).lower() if x.get("n") else None):
+                        if k:
+                            idx.setdefault(k, set()).add(n)
+        out = {}
+        for p in crafts.get("profs") or []:
+            for c in p.get("cats") or []:
+                for r in c.get("r") or []:
+                    who = set()
+                    for k in ("s%s" % r[3], "i%s" % r[4] if r[4] else None, "n" + str(r[1]).lower()):
+                        if k:
+                            who |= idx.get(k, set())
+                    if who:
+                        out[str(r[3])] = sorted(who)
+        return out
 
     def _all_chars(self):
         """Infos des persos (équipement, sets, talents, métiers) : celles reçues en jeu, complétées par celles partagées
