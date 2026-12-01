@@ -520,6 +520,84 @@ local function emptySpec(cls)
     return { active = true, empty = true, tabs = tabs }
 end
 
+-- Dessine les 3 arbres d'une classe dans t (t.trees, t.cells ; Members et Loots > Bislist) : tabs = onglets relevés
+-- ({ {n, t = { {s, r, m, n, i, row, col} }} }), haut des arbres à top (-16 par défaut)
+-- -> largeur, hauteur des arbres, nombre de cases
+function ns.DrawTalentTrees(t, cls, tabs, top)
+    local n = 0
+    local TREE_W = 4 * CELL + 3 * GAP + 16
+    local a = ns.db.appearance or {}
+    -- teinte des arbres : couleur de la classe ; prêtre : blanc cassé, moins lumineux
+    local tc = cls == "PRIEST" and { 0.73, 0.71, 0.65 } or ns.ClassColor(cls)
+    -- places de la référence Wowhead ; talents fantômes (hors grille) ignorés (rangée > 9 ; Forever : 7 rangées)
+    local placed = placeTalents(cls, tabs or {}, 9)
+    local rows = 7
+    for _, tt in ipairs(placed) do for _, c in ipairs(tt.cells) do rows = math.max(rows, c.row) end end
+    local treeH = 28 + rows * (CELL + GAP) + 6
+    for ti, tt in ipairs(placed) do
+        local f = treeFrame(t, ti)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", (ti - 1) * (TREE_W + 8), top or -16)
+        f:SetSize(TREE_W, treeH)
+        -- dégradé de la couleur de la classe (comme l'appli), réglé par « Talent background »
+        local tb = a.talentBg or 0.35
+        f.tint:SetColorTexture(1, 1, 1, 1)
+        f.tint:SetGradient("VERTICAL", CreateColor(tc[1], tc[2], tc[3], tb * 0.18), CreateColor(tc[1], tc[2], tc[3], tb * 0.7))
+        for _, tx in ipairs(f.bg) do tx:Hide() end
+        ns.SetFont(f.title, 11.5, 700)
+        f.title:SetText((tt.n or "?") .. "  |cffffd27a" .. (tt.p or 0) .. "|r")
+        -- icône de la spé devant son nom
+        f.icon:SetShown(tt.icon ~= nil)
+        if tt.icon then f.icon:SetTexture("Interface\\Icons\\" .. tt.icon) end
+        f.title:ClearAllPoints()
+        if tt.icon then f.title:SetPoint("LEFT", f.icon, "RIGHT", 6, 0) else f.title:SetPoint("TOPLEFT", 8, -7) end
+        f:Show()
+        drawArrows(f, tt.cells)
+        for _, pc in ipairs(tt.cells) do
+            local tal = pc.tal
+            n = n + 1
+            local c = talentCell(t, n)
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + (pc.col - 1) * (CELL + GAP), -26 - (pc.row - 1) * (CELL + GAP))
+            c.tex:SetTexture(tal.i or 134400)
+            c.tex:SetDesaturated((tal.r or 0) == 0)
+            c.tex:SetAlpha((tal.r or 0) == 0 and 0.45 or 1)
+            ns.SetFont(c.rank, 8.5, 700)
+            if (tal.r or 0) > 0 then local fp, fs = c.rank:GetFont() c.rank:SetFont(fp, fs, "OUTLINE") end
+            c.rank:SetText((tal.r or 0) .. "/" .. (tal.m or 0))
+            local bc = (tal.r or 0) == 0 and { 0.25, 0.26, 0.3 } or (tal.r == tal.m and { 1, 0.82, 0.25 } or { 0.37, 0.83, 0.55 })
+            c.qbg:SetColorTexture(bc[1], bc[2], bc[3], 1)
+            c.tname, c.r, c.m = tal.n, tal.r, tal.m
+        end
+    end
+    for i = #placed + 1, #t.trees do t.trees[i]:Hide() end
+    for i = n + 1, #t.cells do t.cells[i]:Hide() end
+    local nt = #placed
+    return nt * TREE_W + math.max(0, nt - 1) * 8, treeH, n
+end
+
+-- Onglets de talents d'une classe à partir de { [n° de sort] = rang } (Bislist) : arbres de TalentRef, noms et
+-- icônes lus dans le jeu
+function ns.TalentTabsFrom(cls, ranks)
+    local ref = ns.TALENT_REF and ns.TALENT_REF[cls]
+    if not ref then return nil end
+    local tabs = {}
+    for i, tr in ipairs(ref.trees) do tabs[i] = { n = tr[1], t = {} } end
+    for s, pos in pairs(ref.s) do
+        local name, icon
+        if C_Spell and C_Spell.GetSpellInfo then
+            local info = C_Spell.GetSpellInfo(s)
+            if info then name, icon = info.name, info.iconID end
+        elseif GetSpellInfo then
+            local nm, _, ic = GetSpellInfo(s)
+            name, icon = nm, ic
+        end
+        local list = tabs[pos[1]].t
+        list[#list + 1] = { s = s, r = tonumber((ranks or {})[s] or (ranks or {})[tostring(s)]) or 0, m = pos[4] or 1, n = name or "?", i = icon, row = pos[2], col = pos[3] }
+    end
+    return tabs
+end
+
 local function fillTalents(d, u, sel)
     d.tpanel:SetSize(math.max(300, d.tpanel:GetWidth()), 80)
     local t = d.talents
@@ -528,60 +606,13 @@ local function fillTalents(d, u, sel)
     -- talents pas encore relevés (perso vu par les autres, joueur sans Guild Tool) : arbres vides de sa classe
     if not spec and sel == 1 and not next(specs) then spec = emptySpec(u.class) end
     local n = 0
-    local TREE_W = 4 * CELL + 3 * GAP + 16
-    local a = ns.db.appearance or {}
-    -- teinte des arbres : couleur de la classe ; prêtre : blanc cassé, moins lumineux
-    local tc = u.class == "PRIEST" and { 0.73, 0.71, 0.65 } or ns.ClassColor(u.class)
     if spec then
-        local pts = {}
-        for _, tt in ipairs(spec.tabs or {}) do pts[#pts + 1] = tt.p or 0 end
         -- au-dessus : les points par arbre (le n° de spé est déjà sur l'onglet) ; arbres vides : pas encore relevés
         t.head:SetText(spec.empty and ns.L("Talents not read yet: this player has not logged in with Guild Tool.") or "")
-        -- places de la référence Wowhead ; talents fantômes (hors grille) ignorés (rangée > 9 ; Forever : 7 rangées)
-        local placed = placeTalents(u.class, spec.tabs or {}, 9)
-        local rows = 7
-        for _, tt in ipairs(placed) do for _, c in ipairs(tt.cells) do rows = math.max(rows, c.row) end end
-        local treeH = 28 + rows * (CELL + GAP) + 6
-        for ti, tt in ipairs(placed) do
-            local f = treeFrame(t, ti)
-            f:ClearAllPoints()
-            f:SetPoint("TOPLEFT", (ti - 1) * (TREE_W + 8), -16)
-            f:SetSize(TREE_W, treeH)
-            -- dégradé de la couleur de la classe (comme l'appli), réglé par « Talent background »
-            local tb = a.talentBg or 0.35
-            f.tint:SetColorTexture(1, 1, 1, 1)
-            f.tint:SetGradient("VERTICAL", CreateColor(tc[1], tc[2], tc[3], tb * 0.18), CreateColor(tc[1], tc[2], tc[3], tb * 0.7))
-            for _, tx in ipairs(f.bg) do tx:Hide() end
-            ns.SetFont(f.title, 11.5, 700)
-            f.title:SetText((tt.n or "?") .. "  |cffffd27a" .. (tt.p or 0) .. "|r")
-            -- icône de la spé devant son nom
-            f.icon:SetShown(tt.icon ~= nil)
-            if tt.icon then f.icon:SetTexture("Interface\\Icons\\" .. tt.icon) end
-            f.title:ClearAllPoints()
-            if tt.icon then f.title:SetPoint("LEFT", f.icon, "RIGHT", 6, 0) else f.title:SetPoint("TOPLEFT", 8, -7) end
-            f:Show()
-            drawArrows(f, tt.cells)
-            for _, pc in ipairs(tt.cells) do
-                local tal = pc.tal
-                n = n + 1
-                local c = talentCell(t, n)
-                c:ClearAllPoints()
-                c:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + (pc.col - 1) * (CELL + GAP), -26 - (pc.row - 1) * (CELL + GAP))
-                c.tex:SetTexture(tal.i or 134400)
-                c.tex:SetDesaturated((tal.r or 0) == 0)
-                c.tex:SetAlpha((tal.r or 0) == 0 and 0.45 or 1)
-                ns.SetFont(c.rank, 8.5, 700)
-                if (tal.r or 0) > 0 then local fp, fs = c.rank:GetFont() c.rank:SetFont(fp, fs, "OUTLINE") end
-                c.rank:SetText((tal.r or 0) .. "/" .. (tal.m or 0))
-                local bc = (tal.r or 0) == 0 and { 0.25, 0.26, 0.3 } or (tal.r == tal.m and { 1, 0.82, 0.25 } or { 0.37, 0.83, 0.55 })
-                c.qbg:SetColorTexture(bc[1], bc[2], bc[3], 1)
-                c.tname, c.r, c.m = tal.n, tal.r, tal.m
-            end
-        end
-        for i = #placed + 1, #t.trees do t.trees[i]:Hide() end
+        local w, treeH
+        w, treeH, n = ns.DrawTalentTrees(t, u.class, spec.tabs or {})
         -- cadre englobant : juste autour des onglets et des arbres
-        local nt = #placed
-        d.tpanel:SetSize(20 + nt * TREE_W + math.max(0, nt - 1) * 8, 30 + 16 + treeH + 12)
+        d.tpanel:SetSize(20 + w, 30 + 16 + treeH + 12)
         d.att:SetHeight(d.tpanel:GetHeight())
     else
         t.head:SetText("")

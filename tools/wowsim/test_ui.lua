@@ -20,7 +20,7 @@ local steps = {
     { "survol de ligne", function() local r = ns.memberRows[1] r:GetScript("OnEnter")(r) r.dot:GetScript("OnEnter")(r.dot) end },
     { "synchro de tous", function() ns.membersSyncAll:GetScript("OnClick")(ns.membersSyncAll) end },
 }
-for _, tab in ipairs({ "role", "boss", "all", "wish" }) do
+for _, tab in ipairs({ "boss", "wish", "bis", "role", "all" }) do
     steps[#steps + 1] = { "Loots " .. tab, function() ns.lootTab = tab ns:ShowPage("loots") ns:Refresh() end }
 end
 steps[#steps + 1] = { "retour Raid Comps", function() ns:ShowPage("comps") end }

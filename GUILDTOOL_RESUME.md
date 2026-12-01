@@ -1575,6 +1575,21 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-01 (6) : v2.36.0 (exe compilé + zips + version.json, PAS ENCORE PUBLIÉE ; nouveau fichier UI_LootsBis.lua :
+  REDÉMARRER le jeu). LOOTS > BISLIST EN JEU (lecture seule) + sous-onglets dans l'ordre de l'appli.
+  - Sous-onglets de Loots en jeu : Tables > Wishlist > Bislist > Compare > History (= `LOOT_VIEWS` de l'appli ;
+    `TAB_ORDER` / `TAB_LABEL` d'UI_Loots.lua). Pas de recherche sur Bislist (`LootSearchUpdate`).
+  - UI_LootsBis.lua (`ns:CreateLootsBis`, `ns:RefreshLootsBis`, `ns:LootsBisCur`, `ns:LootsBisSetMenu`) : spés en haut
+    (par classe, + Shockadin ; `ui.bisSpec`), poids EP non nuls à gauche, au milieu le set (menu « Set », `ui.bisSet`)
+    avec l'EP de chaque objet + récap des stats (port de `bisRecap` / `bisBuffs` / `BIS_TALENT_FX`) + EP total, talents
+    du set à droite. Phase = sélecteur de Loots (« All » = phase de la guilde), repli sur la phase précédente qui a des
+    sets (= `bisPhaseSets`). Modification seulement dans l'appli (note sous l'équipement).
+  - Talents : dessin des arbres sorti de `fillTalents` (UI_Members.lua) en `ns.DrawTalentTrees(t, cls, tabs, top)`
+    (-> largeur, hauteur, cases) + `ns.TalentTabsFrom(cls, {sort: rang})` ; Members l'utilise aussi.
+  - Exe : `_bis_game()` -> Import.lua `bisList` = {specs {"CLASSE:Spé": {ep, talents, sets, ph}}, stats {objet: stats
+    Pawn (bis_item_stats)}, items {objet: {n, q, ic}}} (objets de tous les sets) ; jeu : `db.bisList` (MergeImport).
+  - Tests : tools/wowsim/test_bis.lua (données réelles : Retribution 14 objets, EP 1141.8 = même calcul que l'exe),
+    test_ui.lua passe aussi par la vue bis.
 - 2026-12-01 (5) : RELEASE v2.35.0 publiée (gechar/GuildTool-releases) : GuildTool.exe, GuildToolSync.exe (copie),
   version.json (2.35.0), GuildTool.zip, GuildTool_Data.zip, GuildTool_LC.zip.
 - 2026-12-01 (4) : appli : onglets de page décalés vers la gauche (style.css : `.ptab` padding 20 → 18 px, `.pagetabs`

@@ -28,7 +28,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.35.0"
+APP_VERSION = "2.36.0"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/%s.zip"
 DATA_ADDON = "GuildTool_Data"      # addon léger (sans fenêtre) : relève et partage seulement les infos des persos
@@ -902,6 +902,42 @@ class Bridge:
                 out.setdefault(i, {}).setdefault(cls, []).append({k: v for k, v in (("s", spec), ("e", round(e, 1) if e else None), ("b", best)) if v})
         return out
 
+    def _bis_game(self):
+        """Loots > Bislist en jeu (lecture seule) : {"specs": {"CLASSE:Spé": {ep, talents, ph, sets}}, "stats": {objet:
+        {stat Pawn: valeur}}, "items": {objet: {n, q, ic}}} ; objets de tous les sets (toutes phases)."""
+        bis = self._data.get("bis") or {}
+        specs, ids = {}, set()
+        for key, d in bis.items():
+            if not isinstance(d, dict):
+                continue
+            def clean_sets(lst):
+                out = []
+                for st in lst or []:
+                    if not isinstance(st, dict):
+                        continue
+                    g = {str(k): int(v) for k, v in (st.get("g") or {}).items() if str(v).isdigit()}
+                    ids.update(str(v) for v in g.values())
+                    o = {"n": st.get("n") or "", "g": g}
+                    if st.get("c"):
+                        o["c"] = True
+                    if st.get("own"):
+                        o["own"], o["talents"] = True, {str(k): int(v) for k, v in (st.get("talents") or {}).items()}
+                    out.append(o)
+                return out
+            specs[key] = {"ep": d.get("ep") or {}, "talents": {str(k): int(v) for k, v in (d.get("talents") or {}).items()},
+                          "sets": clean_sets(d.get("sets")),
+                          "ph": {str(p): clean_sets(lst) for p, lst in (d.get("ph") or {}).items() if lst}}
+        cache = self._data.get("items") or {}
+        stats, items = {}, {}
+        for i in ids:
+            c = cache.get(i) or {}
+            st = bis_item_stats(c.get("tt"))
+            if st:
+                stats[i] = st
+            if c.get("n"):
+                items[i] = {"n": c.get("n"), "q": int(c.get("q") or 1), "ic": c.get("icon") or ""}
+        return {"specs": specs, "stats": stats, "items": items} if specs else {}
+
     def wishlist_set(self, char, items):
         """Remplace la wishlist d'un de mes persos (appli) ; partagée au prochain envoi des persos, exportée au jeu."""
         with self._lock:
@@ -1375,6 +1411,8 @@ class Bridge:
                    "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(),
                    # Bislist : EP des objets de raid pour chaque spé, meilleur set qui les contient (infobulle)
                    "bisTip": self._bis_tip(),
+                   # Loots > Bislist en jeu : sets, poids, talents, stats des objets des sets
+                   "bisList": self._bis_game(),
                    # poids EP de chaque spé (Bislist) : différence d'EP des réactions de /tlc
                    "bisEP": {k: d["ep"] for k, d in (self._data.get("bis") or {}).items() if isinstance(d, dict) and d.get("ep")},
                    # images de fond des persos (détail de Members) : textures media/chars

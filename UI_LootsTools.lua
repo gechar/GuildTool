@@ -293,7 +293,8 @@ function ns:LootSearchUpdate()
     if not e then return end
     local tab = self.lootTab or "all"
     -- Wishlist : recherche d'un joueur (nom Discord) pour les officiers seulement
-    local show = self.db.ui.page == "loots" and (tab ~= "wish" or self:MayEdit())
+    -- Bislist : pas de recherche (comme l'appli)
+    local show = self.db.ui.page == "loots" and tab ~= "bis" and (tab ~= "wish" or self:MayEdit())
     local typ = show and (tab == "boss" or tab == "all")
     e:SetShown(show)
     b:SetShown(typ)

@@ -161,6 +161,8 @@ function ns:MergeImport()
     db.guildFlags = type(imp.guildFlags) == "table" and imp.guildFlags or {}
     -- Bislist : EP des objets de raid par spé, meilleur set (infobulle, BisTip.lua)
     db.bisTip = type(imp.bisTip) == "table" and imp.bisTip or {}
+    -- Loots > Bislist (lecture seule) : {specs, stats, items} (exe _bis_game)
+    db.bisList = type(imp.bisList) == "table" and imp.bisList or {}
     db.bisEP = type(imp.bisEP) == "table" and imp.bisEP or {}
     -- images de fond des persos (choisies dans l'appli par leur joueur) : textures media/chars
     db.charImages = type(imp.charImages) == "table" and imp.charImages or {}

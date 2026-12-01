@@ -7,8 +7,9 @@ local C = ns.C
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local ROW_H, PAD = 34, 10
-local TAB_LABEL = { all = "History", role = "Compare", boss = "Tables", wish = "Wishlist" }
-local TAB_ORDER = { "role", "boss", "all", "wish" }
+local TAB_LABEL = { all = "History", role = "Compare", boss = "Tables", wish = "Wishlist", bis = "Bislist" }
+-- même ordre que l'appli (LOOT_VIEWS) : Tables > Wishlist > Bislist > Compare > History
+local TAB_ORDER = { "boss", "wish", "bis", "role", "all" }
 -- réglage de la guilde (officiers, exe) : vue cachée aux membres
 local TAB_FLAG = { role = "lootHideCompare", all = "lootHideHistory" }
 function ns:LootFlag(k)
@@ -436,9 +437,9 @@ function ns:CreateLootsPage(page)
     end
     w:Hide()
     self.lootsWheel = w
-    -- vues (sous-onglets) à gauche de la barre : Compare, Tables, History, Wishlist
+    -- vues (sous-onglets) à gauche de la barre : Tables, Wishlist, Bislist, Compare, History (comme l'appli)
     local tabs = CreateFrame("Frame", nil, self.sub)
-    tabs:SetSize(4 * 80, ns.TABS_H)
+    tabs:SetSize(5 * 80, ns.TABS_H)
     tabs:SetPoint("LEFT", self.sub, "LEFT", 12, 0)
     local prev
     for _, key in ipairs(TAB_ORDER) do
@@ -540,6 +541,8 @@ function ns:CreateLootsPage(page)
     self.lootsMeasure:Hide()
     -- recherche à droite de la phase (vues Player et Items)
     self:CreateLootSearch()
+    -- vue Bislist (UI_LootsBis.lua)
+    self:CreateLootsBis(page)
 end
 
 -- colonne d'un perso (vue Role) : nom Discord, icône de spé + nom, compteurs, puis ses loots (plus récent en haut)
@@ -1586,7 +1589,8 @@ function ns:RefreshLootsPage()
     self:LayoutLootSub()
     self.lootsRoleBar:SetShown(tab == "role")
     self.lootsRoleArea:SetShown(tab == "role")
-    sf:SetShown(tab ~= "role")
+    sf:SetShown(tab ~= "role" and tab ~= "bis")
+    self.lootsBis:SetShown(tab == "bis")
     sf.child:SetWidth(sf:GetWidth())
     if tab ~= "all" then
         for _, r in ipairs(self.lootsRows) do r:Hide() end
@@ -1605,6 +1609,7 @@ function ns:RefreshLootsPage()
     end
     self.lootsEmpty:ClearAllPoints()
     self.lootsEmpty:SetPoint("TOPLEFT", PAD + 6, -PAD - 8)
+    if tab == "bis" then self.lootsEmpty:SetText("") return self:RefreshLootsBis() end
     if tab == "role" then return self:RefreshLootsRoles(list) end
     if tab == "boss" then return self:RefreshLootsBoss(list) end
     if tab == "wish" then

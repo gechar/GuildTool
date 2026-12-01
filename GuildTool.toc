@@ -24,6 +24,7 @@ UI_Members.lua
 UI_Map.lua
 UI_Loots.lua
 UI_LootsTools.lua
+UI_LootsBis.lua
 Grouping.lua
 BisTip.lua
 Minimap.lua
