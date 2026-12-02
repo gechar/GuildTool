@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (10) : RELEASE v2.36.3 publiée (GuildTool.exe, GuildToolSync.exe, GuildTool_ADDON.zip, version.json) :
+  recettes partagées par le chat de guilde, /gt data debug, Import.lua d'un autre PC ignoré + pseudos d'officier /
+  admin protégés, /gt toujours disponible, texte d'aide de la barre d'indicateur retiré.
 - 2026-12-02 (9) : MACKI ANNONÇAIT LE PSEUDO DE BADBOI (« E	Macki Ashenborn	1	badboi. ») : son Import.lua venait du
   PC de Badboi (dossier d'addon copié : app.on récent + myTag) -> AppOn vrai, MyTag = badboi., recopié dans son
   discordTag (MergeIdentity), et les autres l'acceptaient (flag « 1 » passait outre ProtectedTag). Correctifs :
