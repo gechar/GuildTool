@@ -11,6 +11,20 @@ local _, ns = ...
 
 local PREFIX = "GuildTool"
 ns.COMM_PREFIX = PREFIX
+-- Journal des messages de l'addon (fenêtre /gt data debug) : envois, réceptions, données reconstituées
+local DBG = { log = {}, from = {}, sent = 0, recv = 0 }
+ns.dataDebug = DBG
+local function dbgLog(dir, who, text)
+    local l = DBG.log
+    l[#l + 1] = { t = time(), d = dir, w = who or "", x = text or "" }
+    if #l > 400 then table.remove(l, 1) end
+    if ns.DataDebugRefresh then ns:DataDebugRefresh() end
+end
+-- ce qu'un joueur m'a envoyé (une fois reconstitué) : [nom][donnée] = heure
+local function dbgFrom(name, what)
+    DBG.from[name] = DBG.from[name] or {}
+    DBG.from[name][what] = time()
+end
 local SLOTS = { 1, 2, 3, 15, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
 ns.GEAR_SLOTS = SLOTS
 -- disposition de la fenêtre de personnage : colonne gauche, colonne droite, armes
@@ -886,6 +900,8 @@ local function onChunk(name, rest, sender)
     for k = 1, total do if not p.parts[k] then return end end
     pending[id] = nil
     local text = table.concat(p.parts)
+    dbgLog("<", name, ("complete %s: %d characters in %d part(s)"):format(key, #text, total))
+    dbgFrom(name, key)
     if key:match("^[WA]:") then
         applyShare(key, text, name, sender)
     elseif key == "S" then
@@ -905,6 +921,7 @@ local function onChunk(name, rest, sender)
         c.recipes[key:sub(3)] = decodeRecipes(text)
         c.recipesT = time()
         ns.db.chars[name] = c
+        dbgLog("<", name, ("stored %d recipe(s) of %s"):format(#c.recipes[key:sub(3)], key:sub(3)))
     end
 end
 
@@ -960,6 +977,7 @@ local function onMessage(msg, sender)
             if n then profs[#profs + 1] = { n = n, r = tonumber(r), m = tonumber(m) } end
         end
         store(name, "profs", profs)
+        dbgFrom(name, "P")
     elseif kind == "G" then
         local gear = {}
         for slot, id in rest:gmatch("(%d+):(%d+)") do
@@ -967,6 +985,7 @@ local function onMessage(msg, sender)
             ns:ItemInfo(tonumber(id))
         end
         store(name, "gear", gear)
+        dbgFrom(name, "G")
     elseif kind == "X" then
         onChunk(name, rest, sender)
     end
@@ -1112,7 +1131,11 @@ f:SetScript("OnEvent", function(_, event, prefix, msg, _, sender)
             if IsInGuild() then C_ChatInfo.SendAddonMessage(PREFIX, "R", "GUILD") end
         end)
     elseif event == "CHAT_MSG_ADDON" then
-        if prefix == PREFIX and ns.db then onMessage(msg, sender) end
+        if prefix == PREFIX and ns.db then
+            DBG.recv = DBG.recv + 1
+            dbgLog("<", ((sender or ""):gsub("%-.*$", "")), msg)
+            onMessage(msg, sender)
+        end
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE"
         or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
         if not ns.db then return end
@@ -1138,3 +1161,129 @@ f:SetScript("OnEvent", function(_, event, prefix, msg, _, sender)
         ns.infoTimer = C_Timer.NewTimer(3, function() ns.infoTimer = nil ns:SendMyInfo() end)
     end
 end)
+
+
+---------------------------------------------------------------------------
+-- Fenêtre de diagnostic des données envoyées / reçues (/gt data debug, /gtdata debug)
+---------------------------------------------------------------------------
+-- tous les envois du préfixe (Comm.lua, Identity.lua…) : hook sécurisé (ne change rien à l'envoi)
+if C_ChatInfo and C_ChatInfo.SendAddonMessage and hooksecurefunc then
+    hooksecurefunc(C_ChatInfo, "SendAddonMessage", function(prefix, msg, chan, target)
+        if prefix ~= PREFIX or not ns.db then return end
+        DBG.sent = DBG.sent + 1
+        dbgLog(">", (chan or "") .. (target and (" " .. target) or ""), msg)
+    end)
+end
+
+-- une ligne lisible d'un message (texte brut raccourci, « | » doublé : pas de liens interprétés)
+local function msgLine(x)
+    local kind, name, rest = x:match("^(%a)\t([^\t]+)\t?(.*)$")
+    local out
+    if x == "R" or x:match("^R\t") then out = "R  sync request (everyone resends their info)"
+    elseif kind == "X" then
+        local key, n, total, chunk = rest:match("^([^\t]+)\t(%d+)/(%d+)\t(.*)$")
+        out = ("X  %s  %s  part %s/%s (%d chars)"):format(name, key or "?", n or "?", total or "?", #(chunk or ""))
+    elseif kind == "P" then out = ("P  %s  professions: %s"):format(name, (rest:gsub("\t", ", ")))
+    elseif kind == "G" then
+        local k = 0
+        for _ in rest:gmatch("(%d+):(%d+)") do k = k + 1 end
+        out = ("G  %s  gear: %d item(s)"):format(name, k)
+    else out = x:sub(1, 160) end
+    return (out:gsub("|", "||"))
+end
+
+function ns:DataDebugText()
+    local L, me = {}, self:MyName() or "?"
+    local function add(t) L[#L + 1] = t end
+    local c = (self.db.chars or {})[me] or {}
+    local function n(t) local k = 0 for _ in pairs(t or {}) do k = k + 1 end return k end
+    local rec = 0
+    for _, list in pairs(c.recipes or {}) do rec = rec + n(list) end
+    add(("Me: %s · guild: %s · %s · hidden in the app: %s"):format(me, IsInGuild() and (GetGuildInfo("player") or "?") or "none",
+        self.light and "Guild Tool Data addon" or "full Guild Tool addon", self:IsHidden(me) and "YES (nothing is sent)" or "no"))
+    add(("My data: %d profession(s), %d item(s) worn, %d set(s), %d talent spec(s), %d recipe(s) in %d profession(s) · Discord: %s"):format(
+        n(c.profs), n(c.gear), n(c.sets), n(c.talents), rec, n(c.recipes), tostring(self.MyTag and self:MyTag() or "?")))
+    add(("Messages: %d sent, %d received this session · waiting to be sent: %d part(s)"):format(DBG.sent, DBG.recv, #outQ))
+    add("")
+    add("Received this session (complete data):")
+    local names = {}
+    for nm in pairs(DBG.from) do names[#names + 1] = nm end
+    table.sort(names)
+    for _, nm in ipairs(names) do
+        local parts = {}
+        for what, t in pairs(DBG.from[nm]) do parts[#parts + 1] = ("%s %s"):format(what, date("%H:%M:%S", t)) end
+        table.sort(parts)
+        add("  " .. nm .. ": " .. table.concat(parts, " · "))
+    end
+    if #names == 0 then add("  nothing yet") end
+    add("")
+    add("Log (newest first; > sent, < received):")
+    for i = #DBG.log, 1, -1 do
+        local e = DBG.log[i]
+        add(("%s %s %s  %s"):format(date("%H:%M:%S", e.t), e.d, e.w, msgLine(e.x)))
+    end
+    return table.concat(L, "\n")
+end
+
+function ns:DataDebugRefresh()
+    local w = self.dataDebugWin
+    if not (w and w:IsShown()) or w.pending then return end
+    w.pending = true
+    C_Timer.After(0.4, function()
+        w.pending = nil
+        if w:IsShown() then w.edit:SetText(ns:DataDebugText()) end
+    end)
+end
+
+function ns:DataDebug()
+    if not self.db then return end
+    local w = self.dataDebugWin
+    if not w then
+        local C = self.C or {}
+        w = CreateFrame("Frame", "GuildToolDataDebug", UIParent)
+        w:SetSize(820, 520)
+        w:SetPoint("CENTER")
+        w:SetFrameStrata("DIALOG")
+        w:SetClampedToScreen(true)
+        w:EnableMouse(true)
+        w:SetMovable(true)
+        w:RegisterForDrag("LeftButton")
+        w:SetScript("OnDragStart", w.StartMoving)
+        w:SetScript("OnDragStop", w.StopMovingOrSizing)
+        tinsert(UISpecialFrames, "GuildToolDataDebug")
+        ns.Fill(w, C.bg or { 0.12, 0.12, 0.14 }, 0.97)
+        ns.Border(w, C.border or { 0.22, 0.23, 0.26 })
+        local title = ns.Text(w, 13, 700, C.white or { 1, 1, 1 })
+        title:SetPoint("TOPLEFT", 12, -10)
+        title:SetText("Guild Tool · data sent / received")
+        local close = ns.Button(w, "x", 26, 22)
+        close:SetPoint("TOPRIGHT", -8, -6)
+        close:SetScript("OnClick", function() w:Hide() end)
+        local function btn(text, x, fn)
+            local b = ns.Button(w, text, 130, 22)
+            b:SetPoint("TOPLEFT", x, -32)
+            b:SetScript("OnClick", fn)
+            return b
+        end
+        btn("Send my info", 12, function() ns:SendMyInfo(true) end)
+        btn("Ask everyone (sync)", 148, function() if IsInGuild() then C_ChatInfo.SendAddonMessage(PREFIX, "R", "GUILD") end end)
+        btn("Clear the log", 284, function() wipe(DBG.log) wipe(DBG.from) ns:DataDebugRefresh() end)
+        btn("Select all (Ctrl+C)", 420, function() w.edit:SetFocus() w.edit:HighlightText() end)
+        local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate")
+        sf:SetPoint("TOPLEFT", 12, -62)
+        sf:SetPoint("BOTTOMRIGHT", -30, 12)
+        local e = CreateFrame("EditBox", nil, sf)
+        e:SetMultiLine(true)
+        e:SetAutoFocus(false)
+        e:SetFontObject(ChatFontNormal)
+        e:SetWidth(770)
+        e:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+        sf:SetScrollChild(e)
+        w.edit = e
+        w:SetScript("OnShow", function() ns:DataDebugRefresh() end)
+        self.dataDebugWin = w
+    end
+    if w:IsShown() then w:Hide() return end
+    w:Show()
+    w.edit:SetText(self:DataDebugText())
+end

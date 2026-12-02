@@ -1013,6 +1013,8 @@ SlashCmdList.GUILDTOOL = function(msg)
     if msg == "discord" then ns:AskDiscordTag() return end
     -- double spé : ce que l'addon sait et peut lire des deux spés
     if msg == "talents" then ns:TalentDiag() return end
+    -- fenêtre des données envoyées / reçues (messages de l'addon)
+    if msg == "data debug" then ns:DataDebug() return end
     if msg == "scan" then ns:RequestRoster() print("|cff6f7cffGuildTool|r: guild roster refreshed.") return end
     if msg == "me" then
         -- relit tout de suite métiers, équipement, sets et talents du perso, les envoie à la guilde, et dit ce qui a été trouvé

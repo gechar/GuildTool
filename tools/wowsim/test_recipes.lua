@@ -51,4 +51,10 @@ SIM.run(80)
 local forced = 0
 for _, m in ipairs(SIM.out) do if m:find("\tC:", 1, true) then forced = forced + 1 end end
 check(forced >= 5, "synchro demandée : recettes renvoyées (" .. forced .. ")")
+-- fenêtre /gt data debug : envois et réceptions listés
+local okd, errd = pcall(function() A:DataDebug() end)
+check(okd, "fenêtre debug : " .. tostring(errd))
+local txt = A:DataDebugText()
+check(txt:find("C:Leatherworking", 1, true) and txt:find("stored 121 recipe", 1, true) and txt:find("Other Guy", 1, true), "journal : envois / réceptions")
+check(txt:find("Received this session", 1, true) ~= nil, "résumé des réceptions")
 say(("recettes (%s) : %d OK, %d échec(s)"):format(name, ok, fail))

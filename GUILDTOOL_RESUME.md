@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (6) : FENÊTRE DE DIAGNOSTIC DES DONNÉES : `/gt data debug` (addon complet) et `/gtdata debug` (addon Data).
+  Comm.lua : journal `DBG` (400 lignes) : envois (hooksecurefunc sur C_ChatInfo.SendAddonMessage, préfixe
+  « GuildTool » : Comm et Identity), réceptions (CHAT_MSG_ADDON), données reconstituées (« complete <clé> »,
+  « stored N recipe(s) »), résumé par joueur de ce qui a été reçu dans la session ; en tête : mon perso, mes données
+  (métiers, équipement, sets, talents, recettes, Discord), caché dans l'appli ou non, messages envoyés / reçus, file
+  d'envoi. Boutons : Send my info, Ask everyone (sync), Clear the log, Select all (copier). test_recipes : 10 OK.
 - 2026-12-02 (5) : RECETTES PARTAGÉES PAR LE CHAT DE GUILDE (signalé : l'addon Data n'envoie pas les métiers). Les métiers
   (nom, rang : message « P ») passaient déjà ; les recettes jamais (seul l'exe du joueur les envoyait au serveur) ->
   onglet Craft vide pour les joueurs sans l'appli. Comm.lua (addon complet ET GuildTool_Data) : `sendLong(me,

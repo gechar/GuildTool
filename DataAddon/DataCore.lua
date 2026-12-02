@@ -196,6 +196,7 @@ SlashCmdList.GUILDTOOLDATA = function(msg)
     if not ns.db then print("|cff6f7cffGuild Tool Data|r: the full Guild Tool addon is loaded, it does everything.") return end
     if msg == "discord" then ns:AskDiscordTag() return end
     if msg == "talents" then ns:TalentDiag() return end
+    if msg == "debug" or msg == "data debug" then ns:DataDebug() return end
     -- par défaut : relevé et envoi tout de suite, et ce qui a été trouvé
     ns.commErrors = nil
     ns:SendMyInfo(true)
