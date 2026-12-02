@@ -998,6 +998,8 @@ do
     local custom = type(GuildToolImport) == "table" and GuildToolImport.slash
     SLASH_GUILDTOOL1 = (type(custom) == "string" and custom:match("^/%a%w+$")) and strlower(custom) or "/gt"
     SLASH_GUILDTOOL2 = "/guildtool"
+    -- « /gt » marche aussi quand l'admin en a choisi une autre (« /two »…)
+    if SLASH_GUILDTOOL1 ~= "/gt" then SLASH_GUILDTOOL3 = "/gt" end
 end
 SlashCmdList.GUILDTOOL = function(msg)
     msg = strtrim(msg or "")

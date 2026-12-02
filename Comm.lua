@@ -1342,6 +1342,7 @@ function ns:DataDebug()
         sf:SetScrollChild(e)
         w.edit = e
         w:SetScript("OnShow", function() ns:DataDebugRefresh() end)
+        w:Hide()      -- un cadre est visible dès sa création : caché, sinon le 1er appel le refermait aussitôt
         self.dataDebugWin = w
     end
     if w:IsShown() then w:Hide() return end

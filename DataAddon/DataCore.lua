@@ -193,7 +193,13 @@ end)
 SLASH_GUILDTOOLDATA1 = "/gtdata"
 SlashCmdList.GUILDTOOLDATA = function(msg)
     msg = strtrim(msg or "")
-    if not ns.db then print("|cff6f7cffGuild Tool Data|r: the full Guild Tool addon is loaded, it does everything.") return end
+    if not ns.db then
+        -- addon complet chargé : c'est lui qui envoie et reçoit ; sa fenêtre de diagnostic s'ouvre d'ici aussi
+        local G = _G.GuildToolNS
+        if (msg == "debug" or msg == "data debug") and G and G.DataDebug then G:DataDebug() return end
+        print("|cff6f7cffGuild Tool Data|r: the full Guild Tool addon is loaded, it does everything (its window: " .. tostring(SLASH_GUILDTOOL1 or "/gt") .. ", data debug: " .. tostring(SLASH_GUILDTOOL1 or "/gt") .. " data debug).")
+        return
+    end
     if msg == "discord" then ns:AskDiscordTag() return end
     if msg == "talents" then ns:TalentDiag() return end
     if msg == "debug" or msg == "data debug" then ns:DataDebug() return end

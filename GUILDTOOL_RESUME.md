@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (8) : /gt data debug n'ouvrait rien : (1) la fenêtre, visible dès sa création, était refermée aussitôt par
+  le « déjà ouverte -> fermer » du 1er appel (`w:Hide()` à la création) ; (2) chez TWO la commande de l'addon complet
+  est « /two » (Import.slash) : « /gt » n'existait pas et « /gtdata » (addon Data, inactif avec l'addon complet)
+  répondait seulement « the full addon is loaded ». Core.lua : « /gt » toujours ajouté (SLASH_GUILDTOOL3) quand une
+  autre commande est choisie ; DataCore : « /gtdata debug » ouvre la fenêtre de l'addon complet (`_G.GuildToolNS`).
+  tools/wowsim/test_slash.lua (5 OK).
 - 2026-12-02 (7) : 2.36.3 (local, PAS PUBLIÉE ; version.json reste 2.36.2). Fenêtre /gt data debug : vue « données »
   par défaut (`DBG.data` : une ligne par donnée complète, < reçue / > envoyée : métiers et rangs, équipement, sets,
   talents par spé, recettes par métier ou « none read yet », identité Discord, choix de spé, demandes de synchro) ;
