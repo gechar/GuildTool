@@ -504,13 +504,54 @@ local function decodeSpec(text)
     return spec
 end
 
--- Envoi découpé : morceaux de 200 caractères espacés (limite de débit des messages d'addon)
+-- Envoi découpé : morceaux de 200 caractères dans une file, un toutes les 0,3 s (limite de débit des messages d'addon,
+-- même quand plusieurs envois se suivent : sets, talents, recettes…)
+local outQ, outBusy = {}, false
+local function pump()
+    local m = table.remove(outQ, 1)
+    if not m then outBusy = false return end
+    C_ChatInfo.SendAddonMessage(PREFIX, m, "GUILD")
+    C_Timer.After(0.3, pump)
+end
 local function sendLong(me, key, text)
     local total = math.max(1, math.ceil(#text / 200))
     for n = 1, total do
-        C_Timer.After(0.4 * n, function()
-            C_ChatInfo.SendAddonMessage(PREFIX, ("X\t%s\t%s\t%d/%d\t%s"):format(me, key, n, total, text:sub((n - 1) * 200 + 1, n * 200)), "GUILD")
-        end)
+        outQ[#outQ + 1] = ("X\t%s\t%s\t%d/%d\t%s"):format(me, key, n, total, text:sub((n - 1) * 200 + 1, n * 200))
+    end
+    if not outBusy then outBusy = true C_Timer.After(0.3, pump) end
+end
+
+-- Recettes d'un métier en texte : « s<n° de recette> » ou « n<nom> » (ancienne fenêtre Craft), séparées par « ; »
+local function encodeRecipes(list)
+    local out = {}
+    for _, x in ipairs(list or {}) do
+        if type(x) == "table" then
+            if x.s then out[#out + 1] = "s" .. x.s .. (x.id and (":" .. x.id) or "")
+            elseif x.n then out[#out + 1] = "n" .. tostring(x.n):gsub(";", ",") end
+        end
+    end
+    return table.concat(out, ";")
+end
+local function decodeRecipes(text)
+    local list = {}
+    for part in (text or ""):gmatch("[^;]+") do
+        local s, id = part:match("^s(%d+):?(%d*)$")
+        if s then list[#list + 1] = { s = tonumber(s), id = tonumber(id) }
+        elseif part:sub(1, 1) == "n" then list[#list + 1] = { n = part:sub(2) } end
+    end
+    return list
+end
+-- recettes d'un métier envoyées à la guilde si elles ont changé depuis le dernier envoi (ou force)
+local recipeSent = {}
+local function sendRecipes(me, force)
+    if not me or not IsInGuild() or ns:IsHidden(me) then return end
+    local c = ns.db.chars[me]
+    for prof, list in pairs(c and c.recipes or {}) do
+        local text = encodeRecipes(list)
+        if text ~= "" and (force or recipeSent[prof] ~= text) then
+            recipeSent[prof] = text
+            sendLong(me, "C:" .. prof, text)
+        end
     end
 end
 
@@ -609,6 +650,8 @@ function ns:SendMyInfo(force)
     C_ChatInfo.SendAddonMessage(PREFIX, "G\t" .. me .. "\t" .. table.concat(items, ","), "GUILD")
     sendLong(me, "S", encodeSets(info.sets))
     for g, spec in pairs(info.talents) do sendLong(me, "T" .. g, encodeSpec(spec)) end
+    -- recettes des métiers (relevées à l'ouverture de leur fenêtre) : sur demande, ou si elles ont changé
+    sendRecipes(me, force)
     -- appli qui tourne, pseudo Discord du compte et ses autres persos (Identity.lua)
     if ns.SendIdentity then ns:SendIdentity() end
 end
@@ -714,6 +757,9 @@ function ns:StoreRecipes(prof, list)
     c.recipes[prof] = list
     c.recipesT = time()
     ns.db.chars[me] = c
+    -- partagées avec la guilde (une fois la fenêtre du métier lue, si elles ont changé)
+    if ns.recipeTimer then ns.recipeTimer:Cancel() end
+    ns.recipeTimer = C_Timer.NewTimer(2, function() ns.recipeTimer = nil sendRecipes(me) end)
 end
 
 ---------------------------------------------------------------------------
@@ -852,6 +898,13 @@ local function onChunk(name, rest, sender)
         store(name, "talents", talents)
     elseif key == "D" and ns.OnDirectory then
         ns:OnDirectory(text, name, sender)
+    elseif key:match("^C:") then
+        -- recettes d'un métier (joueurs sans l'appli : l'exe d'un autre les relaie au serveur avec le reste du perso)
+        local c = ns.db.chars[name] or {}
+        c.recipes = type(c.recipes) == "table" and c.recipes or {}
+        c.recipes[key:sub(3)] = decodeRecipes(text)
+        c.recipesT = time()
+        ns.db.chars[name] = c
     end
 end
 

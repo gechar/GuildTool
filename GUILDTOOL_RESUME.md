@@ -1575,6 +1575,14 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (5) : RECETTES PARTAGÉES PAR LE CHAT DE GUILDE (signalé : l'addon Data n'envoie pas les métiers). Les métiers
+  (nom, rang : message « P ») passaient déjà ; les recettes jamais (seul l'exe du joueur les envoyait au serveur) ->
+  onglet Craft vide pour les joueurs sans l'appli. Comm.lua (addon complet ET GuildTool_Data) : `sendLong(me,
+  "C:<métier>", "s<recette>[:<objet>];…;n<nom>")` (`encodeRecipes` / `decodeRecipes`) à l'ouverture d'une fenêtre de
+  métier (2 s après `StoreRecipes`, si changé) et dans `SendMyInfo` (forcé sur demande « R » = icône sync de Members) ;
+  réception -> chars[nom].recipes[métier] + recipesT ; l'exe d'un autre les relaie (relayChars : fiche entière).
+  `sendLong` : file d'envoi, un morceau toutes les 0,3 s (les envois successifs ne se chevauchent plus).
+  tools/wowsim/test_recipes.lua (7 OK, addon complet et Data).
 - 2026-12-02 (4) : v2.36.2 : RELEASE PUBLIQUE = GuildTool.exe, GuildToolSync.exe, GuildTool_ADDON.zip, version.json SEULEMENT.
   - L'exe installe / met à jour les addons depuis GuildTool_ADDON.zip (`ADDON_ZIP`, téléchargé une fois pour les 3,
     dossier de chaque addon extrait) de la release vAPP_VERSION. Les zips séparés ne sont plus publiés (toujours

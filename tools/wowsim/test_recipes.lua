@@ -1,0 +1,54 @@
+-- Recettes des métiers partagées par le chat de guilde (joueurs sans l'appli) : relevé -> envoi « C:<métier> » en
+-- morceaux (file de 0,3 s) -> réception rangée dans la fiche du perso (relayée ensuite au serveur par un exe)
+local ok, fail = 0, 0
+local say = SIM.print
+local function check(cond, label) if cond then ok = ok + 1 else fail = fail + 1 say("ÉCHEC : " .. label) end end
+
+GuildToolImport = nil
+GuildToolDataImport = nil
+SIM.me, SIM.class = "Badboi", "PALADIN"
+SIM.roster = { { "Badboi One-Realm", "PALADIN", 60, true }, { "Other Guy-Realm", "MAGE", 60, true } }
+IsInGuild = function() return true end
+local name = NS.GuildTool_Data and "GuildTool_Data" or "GuildTool"
+local A = NS[name] or ns
+SIM.fire("ADDON_LOADED", name)
+SIM.fire("PLAYER_LOGIN")
+SIM.fire("GUILD_ROSTER_UPDATE")
+SIM.run(20)
+local me = A:MyName()
+check(me ~= nil, "nom du perso : " .. tostring(me))
+-- relevé d'un métier (ouverture de sa fenêtre) : envoyé en morceaux
+local list = {}
+for i = 1, 120 do list[i] = { s = 2000 + i, id = 5000 + i, n = "Recipe " .. i } end
+list[#list + 1] = { n = "Enchant Bracer; Minor" }
+SIM.out = {}
+A:StoreRecipes("Leatherworking", list)
+SIM.run(80)
+local chunks = {}
+for _, m in ipairs(SIM.out) do if m:find("\tC:Leatherworking\t", 1, true) then chunks[#chunks + 1] = m end end
+check(#chunks >= 5, "recettes envoyées en morceaux : " .. #chunks)
+-- un 2e relevé identique : rien n'est renvoyé
+SIM.out = {}
+A:StoreRecipes("Leatherworking", list)
+SIM.run(40)
+local again = 0
+for _, m in ipairs(SIM.out) do if m:find("\tC:", 1, true) then again = again + 1 end end
+check(again == 0, "relevé inchangé : pas de nouvel envoi (" .. again .. ")")
+-- réception (comme venant d'un autre joueur) : fiche du perso
+for _, m in ipairs(chunks) do
+    local other = m:gsub("^X\t[^\t]+\t", "X\tOther Guy\t")
+    SIM.fire("CHAT_MSG_ADDON", "GuildTool", other, "GUILD", "Other Guy-Realm")
+end
+local c = A.db.chars["Other Guy"]
+local got = c and c.recipes and c.recipes.Leatherworking
+check(got and #got == 121, "recettes reçues : " .. tostring(got and #got))
+check(got and got[1].s == 2001 and got[1].id == 5001, "n° de recette et objet")
+check(got and got[121].n == "Enchant Bracer, Minor", "recette par nom (ancienne fenêtre)")
+-- demande de synchro (icône Members) : tout renvoyé
+SIM.out = {}
+SIM.fire("CHAT_MSG_ADDON", "GuildTool", "R", "GUILD", "Other Guy-Realm")
+SIM.run(80)
+local forced = 0
+for _, m in ipairs(SIM.out) do if m:find("\tC:", 1, true) then forced = forced + 1 end end
+check(forced >= 5, "synchro demandée : recettes renvoyées (" .. forced .. ")")
+say(("recettes (%s) : %d OK, %d échec(s)"):format(name, ok, fail))
