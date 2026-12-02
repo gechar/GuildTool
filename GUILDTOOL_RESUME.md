@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (3) : release : GuildTool_ADDON.zip (les 3 addons dans un seul zip, installation à la main ; package_addon.py
+  `build_all`), ajouté à la v2.36.1. Les 3 zips séparés RESTENT à chaque release (mise à jour des addons par l'exe,
+  `ADDON_ZIP_URL` par nom d'addon).
 - 2026-12-02 (2) : RELEASE v2.36.1 publiée (exe, Sync, version.json, GuildTool.zip, GuildTool_Data.zip, GuildTool_LC.zip) :
   partage de /tlc (Loot Dealer absent ignoré, maître du butin, envois vérifiés, /tlc status), barre des métiers de
   l'onglet Craft en jeu, barre du haut de l'appli (onglets, état de la synchro, « Two »).

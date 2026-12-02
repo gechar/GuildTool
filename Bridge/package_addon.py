@@ -138,6 +138,19 @@ def main():
     build_data()
     build_lc()
     print("%s  (%.1f MB)" % (OUT, os.path.getsize(OUT) / 1048576))
+    build_all()
+
+
+def build_all():
+    """Cloud/public/GuildTool_ADDON.zip : les 3 addons (GuildTool, GuildTool_Data, GuildTool_LC) dans un seul zip, pour
+    l'installation à la main. Les 3 zips séparés restent publiés : l'exe met chaque addon à jour depuis le sien."""
+    out = os.path.join(os.path.dirname(OUT), "GuildTool_ADDON.zip")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name in ("GuildTool.zip", DATA + ".zip", LC + ".zip"):
+            with zipfile.ZipFile(os.path.join(os.path.dirname(OUT), name)) as src:
+                for info in src.infolist():
+                    z.writestr(info, src.read(info.filename))
+    print("%s  (%.1f MB)" % (out, os.path.getsize(out) / 1048576))
 
 
 if __name__ == "__main__":
