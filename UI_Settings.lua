@@ -20,12 +20,32 @@ function ns:CreateWindowBackground(f)
     self.blurTextures = {}
 end
 
--- Morceau flouté de l'image de fond sous une zone (texture créée au besoin sur la zone)
+-- Morceau flouté de l'image de fond sous une zone (texture créée au besoin sur la zone). Comme le flou de l'appli
+-- (qui REMPLACE l'image nette sous la zone) : un fond plein à la couleur de la fenêtre masque l'image nette déjà
+-- dessinée, puis l'image floutée par-dessus. Sans ce fond, l'image était dessinée deux fois (nette + floutée) : zone
+-- plus claire que le reste (« voile blanc »). Intensité du flou f (alpha posé = image × f) : le fond ne masque l'image
+-- nette que dans la même proportion (f = 0 : image nette seule ; f = 1 : image floutée seule).
 function ns:BlurBehind(region, sublevel)
     local t = region.blurTex
     if not t then
-        t = region:CreateTexture(nil, "BACKGROUND", nil, sublevel or -8)
+        local s = sublevel or -8
+        local base = region:CreateTexture(nil, "BACKGROUND", nil, s)
+        base:SetAllPoints()
+        base:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], 1)
+        t = region:CreateTexture(nil, "BACKGROUND", nil, math.min(7, s + 1))
         t:SetAllPoints()
+        t.base = base
+        -- alpha de l'image floutée -> part de l'image nette masquée (alpha / opacité de l'image de fond)
+        local setAlpha = t.SetAlpha
+        function t:SetAlpha(v)
+            setAlpha(self, v)
+            local bga = ns:Look().bgAlpha or 0.6
+            self.base:SetAlpha(bga > 0 and math.max(0, math.min(1, (v or 0) / bga)) or 0)
+        end
+        local show, hide = t.Show, t.Hide
+        function t:Show() show(self) self.base:Show() end
+        function t:Hide() hide(self) self.base:Hide() end
+        function t:SetShown(on) if on then self:Show() else self:Hide() end end
         region.blurTex = t
         self.blurTextures[#self.blurTextures + 1] = t
     end

@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (14) : « VOILE BLANC » dans l'addon (Craft, Compos, Calendar plus clairs que l'appli ; Loots fidèle). Cause :
+  `BlurBehind` ajoutait l'image floutée PAR-DESSUS l'image nette déjà dessinée sur toute la fenêtre (même opacité) ->
+  image dessinée 2 fois sous les cases du calendrier, la tuile New comp, la barre du haut, la liste de droite,
+  Members ; Craft : voile C.bg 55 % sur toute la page (ajouté par moi). Correctif UI_Settings.lua : fond plein C.bg
+  (sublevel s) sous l'image floutée (s + 1) ; son alpha = alpha de l'image floutée / bgAlpha (intensité du flou : 0 =
+  image nette seule, 1 = floutée seule, comme le backdrop-filter de l'appli) ; Show / Hide / SetShown suivent.
+  Tuile New comp : voile à -6. Craft : plus de voile de page. tools/wowsim/test_blur.lua (5 OK). Pas publié.
 - 2026-12-02 (13) : 2.36.5 (compilée, PAS PUBLIÉE ; version.json local en 2.36.5). « L'appli ne prend pas les données des
   joueurs Data » : rejoué sur les vraies données -> l'appli les a (craftKnow : Zéphirion Lionheart 199 recettes, Macki
   Ashenborn 26), mais : (1) la recherche Player de Craft ne cherchait que par pseudo Discord ; (2) Macki n'a plus de

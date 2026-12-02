@@ -435,10 +435,7 @@ end
 function ns:CreateCraftPage(page)
     K.collapsed, K.open, K.tips, K.rows = {}, {}, {}, {}
     if ns.CRAFTS then for _, p in ipairs(ns.CRAFTS.profs) do K.collapsed["p:" .. p.n] = true end end
-    -- voile derrière la liste (lisibilité sur l'image de fond)
-    local veil = page:CreateTexture(nil, "BACKGROUND", nil, 2)
-    veil:SetAllPoints()
-    veil:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], 0.55)
+    -- (pas de voile sur la page : comme l'appli, l'image de fond reste telle quelle sous la liste)
     K.bars = {
         search(page, "Player", "player"), search(page, "Search craft", "name"), search(page, "Profession", "prof"),
         search(page, "Craft type", "cat"), search(page, "Tooltip contains", "tip"),
