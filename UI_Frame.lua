@@ -366,7 +366,10 @@ function ns:CreateFrame()
     local title = ns.Text(top, 15, 700, C.white)
     title:SetPoint("LEFT", 14, 0)
     -- nom de la guilde choisie dans l'exe (renommable par un officier)
-    title:SetText(self.db.guildTitle or "Guild Tool")
+    -- écrit tout en majuscules (« TWO ») : « Two » (comme l'appli)
+    local gt = self.db.guildTitle or "Guild Tool"
+    if gt:find("%u") and gt == gt:upper() then gt = gt:sub(1, 1) .. gt:sub(2):lower() end
+    title:SetText(gt)
     if title:GetStringWidth() > 180 then title:SetWidth(180) end
 
 

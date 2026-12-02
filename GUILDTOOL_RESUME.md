@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 : barre du haut de l'appli : onglets à 6 px du nom de la guilde, marge des onglets clamp(9px, 1.15vw, 18px)
+  (se resserrent avec la fenêtre), état de la synchro jamais rétréci (flex-shrink 0, 18 px d'écart) ; texte et pastille
+  de l'état sans pointer-events (le clic va à la zone pywebview-drag-region : déplacement), infobulle d'erreur sur la
+  zone `.status`. Nom de la guilde tout en majuscules affiché « Two » (`niceTitle`, et UI_Frame.lua dans l'addon).
 - 2026-12-01 (10) : /tlc : LISTE NON PARTAGÉE (signalé : mes objets absents chez les autres, ML / RL ou non). Cause
   trouvée (simulateur) : Loot Dealer gardé dans les SavedVariables de chacun (`loot.dealer`, sans fin) -> chez eux,
   seuls les objets de ce Loot Dealer (absent) s'affichaient ; maître du butin jamais détecté (GetLootMethod absent du

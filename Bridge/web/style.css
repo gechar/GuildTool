@@ -36,18 +36,21 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ptab:hover { color: var(--text); }
 /* onglets : fine ligne entre deux noms (sans toucher le haut ni la sous-barre) ; choisi ou survolé : nom et icône
    agrandis de 30 % (sans bouger les voisins) */
-.ptab { position: relative; padding: 0 18px; }       /* place pour le nom agrandi (18 : le dernier onglet laisse la place à l'état de la synchro) */
+/* place pour le nom agrandi : 18 px sur une fenêtre large, moins quand elle se resserre (l'état de la synchro garde sa place) */
+.ptab { position: relative; padding: 0 clamp(9px, 1.15vw, 18px); }
 /* trait dans l'écart de 1px entre deux onglets (centré entre les deux surbrillances), hauteur fixe ; le nom agrandi
    a son propre calque (le trait ne bouge jamais avec lui) */
-.pagetabs { gap: 1px; margin-left: 2px; }
+.pagetabs { gap: 1px; margin-left: 6px; }
 .ptab + .ptab::before { content: ""; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 1px; background: rgba(255,255,255,.14); pointer-events: none; transform: none; }
 .ptab .ptl { display: inline-flex; align-items: center; transition: transform .12s; will-change: transform; transform-origin: 50% 50%; }
 .ptab:hover .ptl, .ptab.on .ptl { transform: scale(1.3); }
 .ptab.on { color: #fff; border-bottom-color: var(--accent); background: var(--sel); }
-.status { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; overflow: hidden; padding-left: 12px; }
+.status { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; overflow: hidden; padding-left: 18px; }
+/* texte et pastille : le clic passe à la zone (déplacement de la fenêtre), l'infobulle est sur la zone elle-même */
+.status * { pointer-events: none; }
 .pagetabs { flex: none; }
-/* place qui manque : l'état (Last Sync) rétrécit d'abord, le nom de la guilde seulement ensuite (pas tronqué trop tôt) */
-.status { flex-shrink: 1000; }
+/* place qui manque : les onglets se resserrent (clamp ci-dessus), l'état de la synchro garde toute sa place */
+.status { flex-shrink: 0; }
 .title { flex-shrink: 1; min-width: 1.5em; }
 .st-line { color: var(--mute); font-size: 11px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .st-line .ls { line-height: 1.25; text-align: left; }

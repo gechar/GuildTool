@@ -32,6 +32,11 @@ let addState = null;    // tuile « + » : { raid } une fois le raid choisi
 let expanded = null;    // Members : perso dont le volet est ouvert
 const UI = loadUI();
 
+// nom de la guilde en tête de fenêtre : écrit tout en majuscules (« TWO ») -> « Two »
+function niceTitle(t) {
+  t = String(t || "");
+  return /[A-Z]/.test(t) && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t;
+}
 function loadUI() {
   const d = { page: "comps", phase: PHASES.length - 1, tab: "signed", order: null, membersOrder: ["spec", "discord", "alpha", "level", "attendance"], week: null, selected: null, month: null,
               aComp: null, aTab: 0, aPhase: 0, setWin: null };
@@ -703,16 +708,16 @@ function renderTop() {
   $("#phaseWheel").classList.toggle("ro", UI.page === "comps" && !ST.isAdmin);
   document.querySelectorAll(".ptab").forEach(b => b.classList.toggle("on", b.dataset.page === UI.page));
   // nom de la guilde (serveur Discord choisi, renommable par un officier)
-  $("#appTitle").textContent = ST.title || "Guild Tool";
+  $("#appTitle").textContent = niceTitle(ST.title || "Guild Tool");
   document.body.classList.toggle("readonly", ST.canEdit === false);
   // dernière synchro qui a vraiment changé quelque chose
-  const s = $("#syncStatus"), p2 = n => String(n).padStart(2, "0");
-  if (ST.lastError) { s.className = "st-line err"; s.innerHTML = `<i></i>${esc(ST.lastError.slice(0, 70))}`; s.title = ST.lastError; }
+  const s = $("#syncStatus"), p2 = n => String(n).padStart(2, "0"), sz = s.parentElement;
+  if (ST.lastError) { s.className = "st-line err"; s.innerHTML = `<i></i>${esc(ST.lastError.slice(0, 70))}`; sz.title = ST.lastError; }
   else if (ST.lastChange) {
     const d = new Date(ST.lastChange * 1000);
-    s.className = "st-line"; s.title = "";
+    s.className = "st-line"; sz.title = "";
     s.innerHTML = `<i></i><span class="ls">${esc(L("Last Sync"))}<br>${p2(d.getDate())}/${p2(d.getMonth() + 1)} - ${p2(d.getHours())}:${p2(d.getMinutes())}</span>`;
-  } else { s.className = "st-line warn"; s.innerHTML = `<i></i>${L("Not synced yet")}`; }
+  } else { s.className = "st-line warn"; s.innerHTML = `<i></i>${L("Not synced yet")}`; sz.title = ""; }
   // sous-barre
   const nav = UI.page !== "members" && UI.page !== "craft" && UI.page !== "logs";
   ["#navPrev", "#navNext", "#navToday"].forEach(id => { $(id).hidden = !nav; });
