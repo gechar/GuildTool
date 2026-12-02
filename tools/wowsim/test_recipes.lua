@@ -55,6 +55,14 @@ check(forced >= 5, "synchro demandée : recettes renvoyées (" .. forced .. ")")
 local okd, errd = pcall(function() A:DataDebug() end)
 check(okd, "fenêtre debug : " .. tostring(errd))
 local txt = A:DataDebugText()
-check(txt:find("C:Leatherworking", 1, true) and txt:find("stored 121 recipe", 1, true) and txt:find("Other Guy", 1, true), "journal : envois / réceptions")
+A.dataDebug.view = "raw"
+local raw = A:DataDebugText()
+A.dataDebug.view = nil
+check(raw:find("C:Leatherworking", 1, true) and raw:find("stored 121 recipe", 1, true) and raw:find("Other Guy", 1, true), "journal : envois / réceptions")
 check(txt:find("Received this session", 1, true) ~= nil, "résumé des réceptions")
+check(txt:find("< Other Guy  recipes Leatherworking: 121", 1, true) ~= nil, "vue données : recettes reçues ligne par ligne")
+check(txt:find("> " .. me .. "  recipes Leatherworking: 121", 1, true) ~= nil, "vue données : recettes envoyées")
+check(txt:find("sync request", 1, true) ~= nil, "vue données : demande de synchro")
+A.dataDebug.view = "raw"
+check(A:DataDebugText():find("All messages", 1, true) ~= nil, "vue tous les messages")
 say(("recettes (%s) : %d OK, %d échec(s)"):format(name, ok, fail))

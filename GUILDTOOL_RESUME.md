@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (7) : 2.36.3 (local, PAS PUBLIÉE ; version.json reste 2.36.2). Fenêtre /gt data debug : vue « données »
+  par défaut (`DBG.data` : une ligne par donnée complète, < reçue / > envoyée : métiers et rangs, équipement, sets,
+  talents par spé, recettes par métier ou « none read yet », identité Discord, choix de spé, demandes de synchro) ;
+  bouton « View: data / all messages » (messages bruts). Texte d'aide à droite de la barre d'indicateur retiré
+  (appli : `.subinfo` vide mais garde sa place pour l'engrenage ; addon : `sub.info:Hide()`).
+  RECETTES TOUJOURS ABSENTES chez le joueur Data : l'envoi des recettes n'existe que depuis 2.36.2-local (jamais
+  publié) -> il faut la release 2.36.3. test_recipes : 14 OK (complet et Data).
 - 2026-12-02 (6) : FENÊTRE DE DIAGNOSTIC DES DONNÉES : `/gt data debug` (addon complet) et `/gtdata debug` (addon Data).
   Comm.lua : journal `DBG` (400 lignes) : envois (hooksecurefunc sur C_ChatInfo.SendAddonMessage, préfixe
   « GuildTool » : Comm et Identity), réceptions (CHAT_MSG_ADDON), données reconstituées (« complete <clé> »,

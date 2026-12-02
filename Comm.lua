@@ -25,6 +25,24 @@ local function dbgFrom(name, what)
     DBG.from[name] = DBG.from[name] or {}
     DBG.from[name][what] = time()
 end
+-- vue « données » : une ligne par donnée complète reçue (<) ou envoyée (>), en clair
+DBG.data = {}
+local function dbgData(dir, who, text)
+    local l = DBG.data
+    l[#l + 1] = { t = time(), d = dir, w = who or "", x = text or "" }
+    if #l > 400 then table.remove(l, 1) end
+    if ns.DataDebugRefresh then ns:DataDebugRefresh() end
+end
+local function profsText(profs)
+    local out = {}
+    for _, p in ipairs(profs or {}) do out[#out + 1] = ("%s %d/%d"):format(p.n or "?", p.r or 0, p.m or 0) end
+    return #out > 0 and table.concat(out, ", ") or "none"
+end
+local function specText(spec)
+    local out = {}
+    for _, t in ipairs(spec and spec.tabs or {}) do out[#out + 1] = tostring(t.p or 0) end
+    return (#out > 0 and table.concat(out, "/") or "?") .. (spec and spec.active and " (active)" or "")
+end
 local SLOTS = { 1, 2, 3, 15, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
 ns.GEAR_SLOTS = SLOTS
 -- disposition de la fenêtre de personnage : colonne gauche, colonne droite, armes
@@ -565,6 +583,9 @@ local function sendRecipes(me, force)
         if text ~= "" and (force or recipeSent[prof] ~= text) then
             recipeSent[prof] = text
             sendLong(me, "C:" .. prof, text)
+            dbgData(">", me, ("recipes %s: %d"):format(prof, #list))
+        elseif text == "" then
+            dbgData(">", me, ("recipes %s: none read (open its window in game)"):format(prof))
         end
     end
 end
@@ -664,6 +685,16 @@ function ns:SendMyInfo(force)
     C_ChatInfo.SendAddonMessage(PREFIX, "G\t" .. me .. "\t" .. table.concat(items, ","), "GUILD")
     sendLong(me, "S", encodeSets(info.sets))
     for g, spec in pairs(info.talents) do sendLong(me, "T" .. g, encodeSpec(spec)) end
+    local nGear, nSets = 0, 0
+    for _ in pairs(info.gear) do nGear = nGear + 1 end
+    for _ in pairs(info.sets or {}) do nSets = nSets + 1 end
+    dbgData(">", me, "professions: " .. profsText(info.profs))
+    dbgData(">", me, ("gear: %d item(s) · equipment sets: %d"):format(nGear, nSets))
+    for g, spec in pairs(info.talents) do dbgData(">", me, ("talents spec %d: %s"):format(g, specText(spec))) end
+    local c0 = ns.db.chars[me]
+    if not (c0 and c0.recipes and next(c0.recipes)) then
+        dbgData(">", me, "recipes: none read yet (open each profession window once in game)")
+    end
     -- recettes des métiers (relevées à l'ouverture de leur fenêtre) : sur demande, ou si elles ont changé
     sendRecipes(me, force)
     -- appli qui tourne, pseudo Discord du compte et ses autres persos (Identity.lua)
@@ -908,10 +939,12 @@ local function onChunk(name, rest, sender)
         local sets = decodeSets(text)
         for _, s in ipairs(sets) do for _, id2 in pairs(s.g) do ns:ItemInfo(id2) end end
         store(name, "sets", sets)
+        dbgData("<", name, ("equipment sets: %d"):format(#sets))
     elseif key:match("^T%d$") then
         local talents = ns.db.chars[name] and ns.db.chars[name].talents or {}
         talents[tonumber(key:sub(2))] = decodeSpec(text)
         store(name, "talents", talents)
+        dbgData("<", name, ("talents spec %s: %s"):format(key:sub(2), specText(talents[tonumber(key:sub(2))])))
     elseif key == "D" and ns.OnDirectory then
         ns:OnDirectory(text, name, sender)
     elseif key:match("^C:") then
@@ -922,14 +955,22 @@ local function onChunk(name, rest, sender)
         c.recipesT = time()
         ns.db.chars[name] = c
         dbgLog("<", name, ("stored %d recipe(s) of %s"):format(#c.recipes[key:sub(3)], key:sub(3)))
+        dbgData("<", name, ("recipes %s: %d"):format(key:sub(3), #c.recipes[key:sub(3)]))
     end
 end
 
 local function onMessage(msg, sender)
     -- identité Discord, appli, spés choisies, demandes d'infos (Identity.lua)
-    if ns.OnIdentityMessage and ns:OnIdentityMessage(msg, sender) then return end
+    if ns.OnIdentityMessage and ns:OnIdentityMessage(msg, sender) then
+        local k, who = msg:match("^(%a)\t([^\t]+)")
+        local label = ({ E = "Discord account and characters", K = "main / off spec choice", R = "sync request (players without the app)",
+                         r = "sync request for one character", Y = "Discord directory request" })[k or ""]
+        if label then dbgData("<", ((sender or ""):gsub("%-.*$", "")), label .. (k == "r" and (": " .. tostring(who)) or "")) end
+        return
+    end
     local kind, name, rest = msg:match("^(%a)\t([^\t]+)\t?(.*)$")
     if msg == "R" then
+        dbgData("<", ((sender or ""):gsub("%-.*$", "")), "sync request (everyone resends their info)")
         if (sender or ""):match("^([^%-]+)") ~= UnitName("player") then ns:SendMyInfo(true) end
         return
     end
@@ -978,6 +1019,7 @@ local function onMessage(msg, sender)
         end
         store(name, "profs", profs)
         dbgFrom(name, "P")
+        dbgData("<", name, "professions: " .. profsText(profs))
     elseif kind == "G" then
         local gear = {}
         for slot, id in rest:gmatch("(%d+):(%d+)") do
@@ -986,6 +1028,9 @@ local function onMessage(msg, sender)
         end
         store(name, "gear", gear)
         dbgFrom(name, "G")
+        local ng = 0
+        for _ in pairs(gear) do ng = ng + 1 end
+        dbgData("<", name, ("gear: %d item(s)"):format(ng))
     elseif kind == "X" then
         onChunk(name, rest, sender)
     end
@@ -1217,10 +1262,19 @@ function ns:DataDebugText()
     end
     if #names == 0 then add("  nothing yet") end
     add("")
-    add("Log (newest first; > sent, < received):")
-    for i = #DBG.log, 1, -1 do
-        local e = DBG.log[i]
-        add(("%s %s %s  %s"):format(date("%H:%M:%S", e.t), e.d, e.w, msgLine(e.x)))
+    if DBG.view == "raw" then
+        add("All messages (newest first; > sent, < received):")
+        for i = #DBG.log, 1, -1 do
+            local e = DBG.log[i]
+            add(("%s %s %s  %s"):format(date("%H:%M:%S", e.t), e.d, e.w, msgLine(e.x)))
+        end
+    else
+        add("Data, one line each (newest first; > sent by me, < received):")
+        for i = #DBG.data, 1, -1 do
+            local e = DBG.data[i]
+            add(("%s %s %s  %s"):format(date("%H:%M:%S", e.t), e.d, e.w, (e.x:gsub("|", "||"))))
+        end
+        if #DBG.data == 0 then add("  nothing yet: « Ask everyone (sync) » asks every player to resend their info") end
     end
     return table.concat(L, "\n")
 end
@@ -1267,8 +1321,15 @@ function ns:DataDebug()
         end
         btn("Send my info", 12, function() ns:SendMyInfo(true) end)
         btn("Ask everyone (sync)", 148, function() if IsInGuild() then C_ChatInfo.SendAddonMessage(PREFIX, "R", "GUILD") end end)
-        btn("Clear the log", 284, function() wipe(DBG.log) wipe(DBG.from) ns:DataDebugRefresh() end)
+        btn("Clear the log", 284, function() wipe(DBG.log) wipe(DBG.from) wipe(DBG.data) ns:DataDebugRefresh() end)
         btn("Select all (Ctrl+C)", 420, function() w.edit:SetFocus() w.edit:HighlightText() end)
+        -- vue : données ligne par ligne (par défaut) / tous les messages bruts
+        local v = btn("View: data", 556, function(b)
+            DBG.view = DBG.view == "raw" and "data" or "raw"
+            b.label:SetText(DBG.view == "raw" and "View: all messages" or "View: data")
+            w.edit:SetText(ns:DataDebugText())
+        end)
+        v:SetWidth(150)
         local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate")
         sf:SetPoint("TOPLEFT", 12, -62)
         sf:SetPoint("BOTTOMRIGHT", -30, 12)

@@ -474,6 +474,7 @@ function ns:CreateFrame()
     sub.editComp:SetScript("OnClick", function() ns:EditAssignComp() end)
     sub.info = ns.Text(sub, 11, 400, C.mute)
     sub.info:SetPoint("RIGHT", -14, 0)
+    sub.info:Hide()          -- texte d'aide à droite de la barre d'indicateur retiré (comme l'appli)
     -- clic sur le titre (mois / lockout / compo) : ouvre ou ferme son sélecteur (refermé aussi quand la souris
     -- s'en éloigne) ; molette sur le titre : élément précédent / suivant
     sub.titleBtn = CreateFrame("Button", nil, sub)

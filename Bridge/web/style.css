@@ -72,6 +72,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .nav svg { width: 14px; height: 14px; fill: currentColor; }
 .subtitle { font-weight: 700; font-size: 15px; color: #fff; min-width: 130px; text-align: center; }
 .subinfo { margin-left: auto; color: var(--mute); font-size: 11px; }
+/* texte d'aide à droite de la barre d'indicateur retiré (garde sa place vide : pousse l'engrenage à droite) */
+.subinfo { width: 0; overflow: hidden; visibility: hidden; padding: 0; }
 .pages { flex: 1; min-height: 0; position: relative; }
 .page { position: absolute; inset: 0; display: none; }
 .page.on { display: block; }
