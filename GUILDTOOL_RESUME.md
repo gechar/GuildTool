@@ -1575,6 +1575,20 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (12) : RELEASE v2.36.4 publiée. ENVOIS À LA MANIÈRE DE ChatThrottleLib + RECETTES À LA DEMANDE.
+  - Comm.lua : file d'envoi unique pour tout le préfixe « GuildTool » : 3 priorités (ALERT : identité, demandes ;
+    NORMAL : infos du perso, partages W:/A:, annuaire ; BULK : recettes), seau de messages (8 d'avance, 0,95 / s),
+    résultat de SendAddonMessage vérifié (refus : renvoi 2 s plus tard, 6 essais), clé déjà en file remplacée.
+    `ns:CommSend(msg, prio)` / `ns:CommSendLong(me, key, text, prio, done)` : Identity.lua (E, K, r, R, Y, annuaire)
+    et UI_Frame.lua (Q) passent par elle (UI_Map garde son canal raid / groupe).
+  - Recettes : envoyées SEULEMENT quand la liste d'un métier change (dernier envoi gardé par perso :
+    db.recipeSent[perso][métier]) ; plus dans SendMyInfo (bouton sync de Members = métiers / équipement / sets /
+    talents seulement).
+  - « Sync full professions » (fenêtre /gt data debug) : joueurs connectés qui utilisent l'addon sans l'appli
+    (addonLive et pas exeLive), UN À LA FOIS : « j	<perso> » -> le perso répond s'il a l'addon Data sans l'appli
+    (toutes ses recettes en BULK puis « J	<perso>	<n métiers> »), sinon « J …	0 » ; suivant à la réponse ou au
+    bout de 120 s.
+  - Tests : test_recipes 20 OK (complet / Data), tests adaptés à la file (SIM.run avant de compter les envois).
 - 2026-12-02 (11) : 2.36.4 (compilée, PAS PUBLIÉE). Recettes de Zéphirion jamais reconstituées : debug « all messages » =
   morceaux manquants (C:Alchemy 1,3,4,6 sur 6…) et ~1 reçu par seconde après une rafale -> le jeu JETTE les messages
   d'addon au-delà de sa limite (quelques-uns d'un coup puis ~1/s) ; la file envoyait à 0,3 s. Comm.lua `pump` : un

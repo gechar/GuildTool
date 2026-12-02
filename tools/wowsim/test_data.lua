@@ -5,6 +5,7 @@ local ok, fail = 0, 0
 local say = SIM.print
 local function check(cond, label) if cond then ok = ok + 1 else fail = fail + 1 say("ÉCHEC : " .. label) end end
 local function sent(prefix)
+    SIM.run(30)      -- messages envoyés par la file d'envoi (Comm.lua)
     local n = 0
     for _, m in ipairs(SIM.out) do if m:sub(1, #prefix) == prefix then n = n + 1 end end
     return n
@@ -26,6 +27,7 @@ check(sent("E\tPexing Test\t0\t-") >= 1, "identité envoyée (sans appli, sans p
 check(_G.GuildToolDiscordTag and _G.GuildToolDiscordTag.shown, "fenêtre du pseudo Discord")
 ns:SetDiscordTag("pexing")
 check(ns.db.discordTag == "pexing" and ns.db.tags["Pexing Test"].u == "pexing", "pseudo gardé")
+SIM.run(30)
 SIM.out = {}
 recv("r\tPexing Test", "Badboi-Realm")
 check(sent("P\tPexing Test") == 1 and sent("E\tPexing Test\t0\tpexing") == 1, "demande ciblée : infos renvoyées")
@@ -46,6 +48,7 @@ SIM.fire("ADDON_LOADED", "GuildTool")
 SIM.out = {}
 recv("r\tPexing Test", "Badboi-Realm")
 SIM.run(5)
+SIM.run(30)
 for _, m in ipairs(SIM.out) do say("  envoyé : " .. m:sub(1, 60)) end
 check(ns.db == nil and #SIM.out == 0, "addon complet chargé : plus rien")
 say(("data : %d OK, %d échec(s)"):format(ok, fail))

@@ -7,6 +7,7 @@ local _print = SIM.print
 print = function(...) end
 local function say(...) _print(...) end
 local function sent(prefix)
+    SIM.run(30)      -- messages envoyés par la file d'envoi (Comm.lua)
     local n = 0
     for _, m in ipairs(SIM.out) do if m:sub(1, #prefix) == prefix then n = n + 1 end end
     return n
@@ -110,7 +111,8 @@ check(#SIM.out == 0, "demande pour un autre perso : rien")
 recv("R\tnoexe", "Badboi-Realm")
 check(sent("P\tPexing Test") == 1, "R noexe : infos envoyées (sans l'appli)")
 ns:RequestCharInfo("Zéphirion Lionheart")
-check(sent("r\tZéphirion Lionheart") == 1 and ns:RecentlyAsked("Zéphirion Lionheart"), "demande ciblée envoyée")
+local recent = ns:RecentlyAsked("Zéphirion Lionheart")
+check(sent("r\tZéphirion Lionheart") == 1 and recent, "demande ciblée envoyée")
 ns:RequestCharInfo(nil)
 check(sent("R\tnoexe") == 1, "demande à tous envoyée")
 

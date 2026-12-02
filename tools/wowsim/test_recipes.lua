@@ -34,6 +34,7 @@ SIM.run(40)
 local again = 0
 for _, m in ipairs(SIM.out) do if m:find("\tC:", 1, true) then again = again + 1 end end
 check(again == 0, "relevé inchangé : pas de nouvel envoi (" .. again .. ")")
+check(A.db.recipeSent and A.db.recipeSent[me] and A.db.recipeSent[me].Leatherworking ~= nil, "dernier envoi gardé (SavedVariables)")
 -- réception (comme venant d'un autre joueur) : fiche du perso
 for _, m in ipairs(chunks) do
     local other = m:gsub("^X\t[^\t]+\t", "X\tOther Guy\t")
@@ -44,13 +45,43 @@ local got = c and c.recipes and c.recipes.Leatherworking
 check(got and #got == 121, "recettes reçues : " .. tostring(got and #got))
 check(got and got[1].s == 2001 and got[1].id == 5001, "n° de recette et objet")
 check(got and got[121].n == "Enchant Bracer, Minor", "recette par nom (ancienne fenêtre)")
--- demande de synchro (icône Members) : tout renvoyé
+-- demande de synchro (icône Members) : les recettes ne sont PAS renvoyées
 SIM.out = {}
 SIM.fire("CHAT_MSG_ADDON", "GuildTool", "R", "GUILD", "Other Guy-Realm")
 SIM.run(80)
 local forced = 0
 for _, m in ipairs(SIM.out) do if m:find("\tC:", 1, true) then forced = forced + 1 end end
-check(forced >= 5, "synchro demandée : recettes renvoyées (" .. forced .. ")")
+check(forced == 0, "synchro (Members) : pas de recettes (" .. forced .. ")")
+-- « Sync full professions » : demande « j » pour mon perso -> addon Data sans appli : toutes les recettes puis « J »
+SIM.out = {}
+SIM.fire("CHAT_MSG_ADDON", "GuildTool", "j\t" .. me, "GUILD", "Other Guy-Realm")
+SIM.run(80)
+local full, done = 0, nil
+for _, m in ipairs(SIM.out) do
+    if m:find("\tC:", 1, true) then full = full + 1 end
+    if m:sub(1, 2) == "J\t" then done = m end
+end
+if A.light then
+    check(full >= 5 and done == "J\t" .. me .. "\t1", "full professions (addon Data) : recettes puis fin : " .. full .. " " .. tostring(done))
+else
+    check(full == 0 and done == "J\t" .. me .. "\t0", "full professions (addon complet) : pas concerné : " .. tostring(done))
+end
+-- côté demandeur : un seul joueur à la fois, suivant à sa réponse
+A.addonLive = { ["Other Guy"] = true, ["Third One"] = true }
+A.exeLive = {}
+A.db.roster["Other Guy"] = { c = "MAGE", l = 60, on = true }
+A.db.roster["Third One"] = { c = "MAGE", l = 60, on = true }
+SIM.out = {}
+A:SyncFullProfessions()
+SIM.run(5)
+local asks = {}
+for _, m in ipairs(SIM.out) do if m:sub(1, 2) == "j\t" then asks[#asks + 1] = m end end
+check(#asks == 1 and asks[1] == "j\tOther Guy", "1re demande seulement : " .. table.concat(asks, ","))
+SIM.fire("CHAT_MSG_ADDON", "GuildTool", "J\tOther Guy\t2", "GUILD", "Other Guy-Realm")
+SIM.run(5)
+asks = {}
+for _, m in ipairs(SIM.out) do if m:sub(1, 2) == "j\t" then asks[#asks + 1] = m end end
+check(#asks == 2 and asks[2] == "j\tThird One", "2e demande après la réponse : " .. table.concat(asks, ","))
 -- limite de débit : le jeu refuse un message sur trois -> morceaux renvoyés, donnée reçue entière
 do
     local send0, k = C_ChatInfo.SendAddonMessage, 0

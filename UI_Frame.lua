@@ -309,7 +309,7 @@ function ns:SetPhase(i, fromGuild)
     self.db.ui.phase, self.db.guildPhase, self.db.guildPhaseT = i, i, time()
     self.addState = nil
     if not fromGuild and IsInGuild() then
-        C_ChatInfo.SendAddonMessage(ns.COMM_PREFIX, ("Q\t%s\t%d"):format(self:MyName() or UnitName("player"), i), "GUILD")
+        ns:CommSend(("Q\t%s\t%d"):format(self:MyName() or UnitName("player"), i))
     end
     self:Refresh()
 end

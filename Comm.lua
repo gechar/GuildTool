@@ -538,37 +538,63 @@ end
 
 -- Envoi découpé : morceaux de 200 caractères dans une file, un toutes les 0,3 s (limite de débit des messages d'addon,
 -- même quand plusieurs envois se suivent : sets, talents, recettes…)
--- Limite du jeu : quelques messages d'un coup, puis environ un par seconde ; au-delà, il les jette sans rien dire
--- (morceaux perdus = donnée jamais reconstituée chez les autres). Un morceau par seconde, résultat de chaque envoi
--- vérifié (refusé : le même renvoyé 2 s plus tard, 6 essais), et une donnée renvoyée remplace ses morceaux en attente.
-local SEND_GAP = 1.05
-local outQ, outBusy = {}, false
-local function pump()
-    local m = outQ[1]
-    if not m then outBusy = false return end
+-- File d'envoi de TOUS les messages du préfixe (à la manière de ChatThrottleLib) : le jeu laisse passer quelques
+-- messages d'un coup puis environ un par seconde, et jette le reste sans rien dire (morceaux perdus = donnée jamais
+-- reconstituée chez les autres). Seau de messages (BUCKET_MAX d'avance, BUCKET_REGEN par seconde) ; 3 priorités :
+-- ALERT (petits messages : identité, demandes), NORMAL (infos du perso), BULK (recettes) ; résultat de chaque envoi
+-- vérifié (refusé : renvoyé 2 s plus tard, 6 essais) ; une donnée renvoyée remplace ses morceaux encore en attente.
+local PRIO = { ALERT = 1, NORMAL = 2, BULK = 3 }
+local BUCKET_MAX, BUCKET_REGEN = 8, 0.95
+local bucket, bucketT = BUCKET_MAX, 0
+local queues, outBusy = { {}, {}, {} }, false
+local function queued() return #queues[1] + #queues[2] + #queues[3] end
+local pump
+pump = function()
+    local now = GetTime()
+    bucket = math.min(BUCKET_MAX, bucket + math.max(0, now - bucketT) * BUCKET_REGEN)
+    bucketT = now
+    local q
+    for p = 1, 3 do if queues[p][1] then q = queues[p] break end end
+    if not q then outBusy = false return end
+    if bucket < 1 then C_Timer.After((1 - bucket) / BUCKET_REGEN + 0.05, pump) return end
+    local m = q[1]
     local r = C_ChatInfo.SendAddonMessage(PREFIX, m.msg, "GUILD")
     -- ancien client : true / false ; client récent : Enum.SendAddonMessageResult (0 = envoyé)
     if r == nil or r == true or r == 0 then
-        table.remove(outQ, 1)
-        C_Timer.After(SEND_GAP, pump)
+        bucket = bucket - 1
+        table.remove(q, 1)
+        if m.done then m.done() end
+        C_Timer.After(0.05, pump)
     else
         DBG.refused = (DBG.refused or 0) + 1
+        bucket = 0
         m.tries = (m.tries or 0) + 1
-        if m.tries >= 6 then table.remove(outQ, 1) end
+        if m.tries >= 6 then table.remove(q, 1) if m.done then m.done() end end
         C_Timer.After(2, pump)
     end
 end
-local function sendLong(me, key, text)
+local function enqueue(prio, msg, key, done)
+    local q = queues[PRIO[prio or "NORMAL"] or 2]
+    q[#q + 1] = { msg = msg, key = key, done = done }
+    if not outBusy then outBusy = true C_Timer.After(0.05, pump) end
+end
+-- un message court par la file (Identity.lua, Members, carte…) ; prio : "ALERT" (défaut), "NORMAL", "BULK"
+function ns:CommSend(msg, prio) enqueue(prio or "ALERT", msg) end
+-- done : appelée quand le dernier morceau est parti
+local function sendLong(me, key, text, prio, done)
     -- morceaux pas encore partis d'un envoi plus ancien de la même donnée : remplacés par celui-ci
-    for i = #outQ, 1, -1 do
-        if outQ[i].key == key and not (i == 1 and outBusy and outQ[i].tries) then table.remove(outQ, i) end
+    for p = 1, 3 do
+        local q = queues[p]
+        for i = #q, 1, -1 do
+            if q[i].key == key and not (i == 1 and q[i].tries) then table.remove(q, i) end
+        end
     end
     local total = math.max(1, math.ceil(#text / 200))
     for n = 1, total do
-        outQ[#outQ + 1] = { key = key, msg = ("X\t%s\t%s\t%d/%d\t%s"):format(me, key, n, total, text:sub((n - 1) * 200 + 1, n * 200)) }
+        enqueue(prio, ("X\t%s\t%s\t%d/%d\t%s"):format(me, key, n, total, text:sub((n - 1) * 200 + 1, n * 200)), key, n == total and done or nil)
     end
-    if not outBusy then outBusy = true C_Timer.After(0.3, pump) end
 end
+function ns:CommSendLong(me, key, text, prio, done) sendLong(me, key, text, prio, done) end
 
 -- Recettes d'un métier en texte : « s<n° de recette> » ou « n<nom> » (ancienne fenêtre Craft), séparées par « ; »
 local function encodeRecipes(list)
@@ -590,20 +616,26 @@ local function decodeRecipes(text)
     end
     return list
 end
--- recettes d'un métier envoyées à la guilde si elles ont changé depuis le dernier envoi (ou force)
-local recipeSent = {}
-local function sendRecipes(me, force)
-    if not me or not IsInGuild() or ns:IsHidden(me) then return end
+-- Recettes d'un métier envoyées à la guilde SEULEMENT quand elles changent (recette apprise) : dernier envoi gardé
+-- par perso dans les SavedVariables (recipeSent), donc rien à la connexion ni à l'ouverture d'un métier inchangé.
+-- force (« Sync full professions ») : toutes. done : appelée quand le dernier morceau est parti (n = métiers envoyés).
+local function sendRecipes(me, force, done)
+    if not me or not IsInGuild() or ns:IsHidden(me) then if done then done(0) end return end
     local c = ns.db.chars[me]
+    ns.db.recipeSent = ns.db.recipeSent or {}
+    local sent = ns.db.recipeSent[me] or {}
+    ns.db.recipeSent[me] = sent
+    local todo = {}
     for prof, list in pairs(c and c.recipes or {}) do
         local text = encodeRecipes(list)
-        if text ~= "" and (force or recipeSent[prof] ~= text) then
-            recipeSent[prof] = text
-            sendLong(me, "C:" .. prof, text)
-            dbgData(">", me, ("recipes %s: %d"):format(prof, #list))
-        elseif text == "" then
-            dbgData(">", me, ("recipes %s: none read (open its window in game)"):format(prof))
-        end
+        if text ~= "" and (force or sent[prof] ~= text) then todo[#todo + 1] = { prof, text, #list } end
+    end
+    table.sort(todo, function(a, b) return a[1] < b[1] end)
+    if #todo == 0 then if done then done(0) end return end
+    for i, x in ipairs(todo) do
+        sent[x[1]] = x[2]
+        sendLong(me, "C:" .. x[1], x[2], "BULK", i == #todo and done and function() done(#todo) end or nil)
+        dbgData(">", me, ("recipes %s: %d%s"):format(x[1], x[3], force and " (full professions sync)" or " (changed)"))
     end
 end
 
@@ -696,10 +728,10 @@ function ns:SendMyInfo(force)
     if not me or not IsInGuild() or ns:IsHidden(me) then return end
     local parts = { "P", me }
     for _, p in ipairs(info.profs) do parts[#parts + 1] = ("%s:%d:%d"):format(p.n, p.r or 0, p.m or 0) end
-    C_ChatInfo.SendAddonMessage(PREFIX, table.concat(parts, "\t"), "GUILD")
+    enqueue("NORMAL", table.concat(parts, "\t"))
     local items = {}
     for slot, id in pairs(info.gear) do items[#items + 1] = slot .. ":" .. id end
-    C_ChatInfo.SendAddonMessage(PREFIX, "G\t" .. me .. "\t" .. table.concat(items, ","), "GUILD")
+    enqueue("NORMAL", "G\t" .. me .. "\t" .. table.concat(items, ","), "G")
     sendLong(me, "S", encodeSets(info.sets))
     for g, spec in pairs(info.talents) do sendLong(me, "T" .. g, encodeSpec(spec)) end
     local nGear, nSets = 0, 0
@@ -708,12 +740,7 @@ function ns:SendMyInfo(force)
     dbgData(">", me, "professions: " .. profsText(info.profs))
     dbgData(">", me, ("gear: %d item(s) · equipment sets: %d"):format(nGear, nSets))
     for g, spec in pairs(info.talents) do dbgData(">", me, ("talents spec %d: %s"):format(g, specText(spec))) end
-    local c0 = ns.db.chars[me]
-    if not (c0 and c0.recipes and next(c0.recipes)) then
-        dbgData(">", me, "recipes: none read yet (open each profession window once in game)")
-    end
-    -- recettes des métiers (relevées à l'ouverture de leur fenêtre) : sur demande, ou si elles ont changé
-    sendRecipes(me, force)
+    -- recettes : pas ici (envoyées quand elles changent, ou par « Sync full professions » de /gt data debug)
     -- appli qui tourne, pseudo Discord du compte et ses autres persos (Identity.lua)
     if ns.SendIdentity then ns:SendIdentity() end
 end
@@ -897,7 +924,7 @@ function ns:QueueShare(kind, key)
         for k in pairs(shareQueue) do
             local kind2, key2 = k:match("^(%a):(.+)$")
             local data = kind2 == "W" and ns.db.weeks[key2] or kind2 == "A" and ns.db.assigns[key2] or nil
-            if data and me then sendLong(me, k, serialize(data)) end
+            if data and me then sendLong(me, k, serialize(data), "NORMAL") end
         end
         wipe(shareQueue)
     end)
@@ -986,6 +1013,25 @@ local function onMessage(msg, sender)
         return
     end
     local kind, name, rest = msg:match("^(%a)\t([^\t]+)\t?(.*)$")
+    -- « Sync full professions » : demande à un perso toutes ses recettes (seul un joueur avec l'addon Data et sans
+    -- l'appli répond) ; « J » : il a fini (nombre de métiers envoyés, 0 = rien / pas concerné)
+    local jk, jname, jrest = msg:match("^([jJ])\t([^\t]+)\t?(.*)$")
+    if jk == "j" then
+        local from = (sender or ""):gsub("%-.*$", "")
+        dbgData("<", from, "full professions request for " .. jname)
+        if jname == playerName() then
+            if ns.light and not (ns.AppOn and ns:AppOn()) then
+                sendRecipes(jname, true, function(n) enqueue("ALERT", ("J\t%s\t%d"):format(jname, n)) end)
+            else
+                enqueue("ALERT", ("J\t%s\t0"):format(jname))
+            end
+        end
+        return
+    elseif jk == "J" then
+        dbgData("<", jname, ("full professions sync done: %s profession(s) sent"):format(jrest ~= "" and jrest or "0"))
+        if ns.OnFullProfsDone then ns:OnFullProfsDone(jname) end
+        return
+    end
     if msg == "R" then
         dbgData("<", ((sender or ""):gsub("%-.*$", "")), "sync request (everyone resends their info)")
         if (sender or ""):match("^([^%-]+)") ~= UnitName("player") then ns:SendMyInfo(true) end
@@ -1190,7 +1236,7 @@ f:SetScript("OnEvent", function(_, event, prefix, msg, _, sender)
         C_Timer.After(15, function()
             if not ns.db then return end
             ns:SendMyInfo(true)
-            if IsInGuild() then C_ChatInfo.SendAddonMessage(PREFIX, "R", "GUILD") end
+            if IsInGuild() then enqueue("ALERT", "R") end
         end)
     elseif event == "CHAT_MSG_ADDON" then
         if prefix == PREFIX and ns.db then
@@ -1266,7 +1312,7 @@ function ns:DataDebugText()
     add(("My data: %d profession(s), %d item(s) worn, %d set(s), %d talent spec(s), %d recipe(s) in %d profession(s) · Discord: %s"):format(
         n(c.profs), n(c.gear), n(c.sets), n(c.talents), rec, n(c.recipes), tostring(self.MyTag and self:MyTag() or "?")))
     add(("Messages: %d sent, %d received this session · waiting to be sent: %d part(s) (about 1 per second) · refused by the game (sent again): %d"):format(
-        DBG.sent, DBG.recv, #outQ, DBG.refused or 0))
+        DBG.sent, DBG.recv, queued(), DBG.refused or 0))
     add("")
     add("Received this session (complete data):")
     local names = {}
@@ -1338,7 +1384,8 @@ function ns:DataDebug()
             return b
         end
         btn("Send my info", 12, function() ns:SendMyInfo(true) end)
-        btn("Ask everyone (sync)", 148, function() if IsInGuild() then C_ChatInfo.SendAddonMessage(PREFIX, "R", "GUILD") end end)
+        btn("Ask everyone (sync)", 148, function() if IsInGuild() then enqueue("ALERT", "R") end end)
+        btn("Sync full professions", 692, function() ns:SyncFullProfessions() end)
         btn("Clear the log", 284, function() wipe(DBG.log) wipe(DBG.from) wipe(DBG.data) ns:DataDebugRefresh() end)
         btn("Select all (Ctrl+C)", 420, function() w.edit:SetFocus() w.edit:HighlightText() end)
         -- vue : données ligne par ligne (par défaut) / tous les messages bruts
@@ -1366,4 +1413,46 @@ function ns:DataDebug()
     if w:IsShown() then w:Hide() return end
     w:Show()
     w.edit:SetText(self:DataDebugText())
+end
+
+
+---------------------------------------------------------------------------
+-- « Sync full professions » (fenêtre /gt data debug) : un joueur à la fois parmi ceux qui utilisent l'addon sans
+-- l'appli (connectés) ; suivant quand il répond « fini » (J) ou au bout de FULL_WAIT secondes
+---------------------------------------------------------------------------
+local FULL_WAIT = 120
+local full = { list = {}, cur = nil, timer = nil }
+local function fullNext()
+    if full.timer then full.timer:Cancel() full.timer = nil end
+    full.cur = table.remove(full.list, 1)
+    if not full.cur then
+        dbgData(">", playerName() or "", "full professions sync: finished")
+        return
+    end
+    dbgData(">", playerName() or "", ("full professions sync: asking %s (%d more after)"):format(full.cur, #full.list))
+    enqueue("ALERT", "j\t" .. full.cur)
+    full.timer = C_Timer.NewTimer(FULL_WAIT, function()
+        dbgData("<", full.cur or "", "full professions sync: no answer, next")
+        full.timer = nil
+        fullNext()
+    end)
+end
+function ns:OnFullProfsDone(name)
+    if full.cur and name == full.cur then fullNext() end
+end
+function ns:SyncFullProfessions()
+    if not IsInGuild() then return end
+    local me, list = playerName(), {}
+    for name, r in pairs(self.db.roster or {}) do
+        local live = (self.addonLive or {})[name]
+        if name ~= me and r.on and live and not (self.exeLive or {})[name] then list[#list + 1] = name end
+    end
+    table.sort(list)
+    full.list = list
+    if #list == 0 then
+        dbgData(">", me or "", "full professions sync: nobody online uses the addon without the app (« Ask everyone (sync) » first)")
+        return
+    end
+    if full.cur then return end   -- déjà en cours : la nouvelle liste sera suivie
+    fullNext()
 end

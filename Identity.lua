@@ -168,7 +168,7 @@ end
 
 local function sendPick(name, p)
     if not IsInGuild() then return end
-    C_ChatInfo.SendAddonMessage(PREFIX, ("K\t%s\t%s\t%s\t%d\t%d"):format(name, p.m or "-", p.o or "-", tonumber(p.mn) or 0, p.t or time()), "GUILD")
+    ns:CommSend(("K\t%s\t%s\t%s\t%d\t%d"):format(name, p.m or "-", p.o or "-", tonumber(p.mn) or 0, p.t or time()))
 end
 
 -- Main / Main² : un seul de chaque par joueur (même pseudo, ou mes persos) -> retiré des autres persos
@@ -218,7 +218,7 @@ function ns:SendIdentity()
         if name ~= me and not self:IsHidden(name) and #others < 8 then others[#others + 1] = name end
     end
     local msg = ("E\t%s\t%d\t%s\t%s"):format(me, self:AppOn() and 1 or 0, self:MyTag() or "-", table.concat(others, ","))
-    C_ChatInfo.SendAddonMessage(PREFIX, msg:sub(1, 250), "GUILD")
+    ns:CommSend(msg:sub(1, 250))
 end
 
 -- Members : infos d'un perso connecté sans l'appli (nil = tous ceux-là)
@@ -226,7 +226,7 @@ local asked = {}
 function ns:RequestCharInfo(name)
     if not IsInGuild() then return end
     asked[name or "*"] = GetTime()
-    C_ChatInfo.SendAddonMessage(PREFIX, name and ("r\t" .. name) or "R\tnoexe", "GUILD")
+    ns:CommSend(name and ("r\t" .. name) or "R\tnoexe")
 end
 function ns:RecentlyAsked(name) return asked[name or "*"] and GetTime() - asked[name or "*"] < 15 end
 
@@ -234,18 +234,11 @@ function ns:RecentlyAsked(name) return asked[name or "*"] and GetTime() - asked[
 function ns:AskDirectory()
     if self:AppOn() or not IsInGuild() then return end
     if next(self.db.dir or {}) and time() - (self.db.dirGot or 0) < 86400 then return end
-    C_ChatInfo.SendAddonMessage(PREFIX, ("Y\t%s\t%d"):format(self:MyName() or "?", self.db.dirT or 0), "GUILD")
+    ns:CommSend(("Y\t%s\t%d"):format(self:MyName() or "?", self.db.dirT or 0))
 end
 
--- envoi découpé lent (1 morceau par seconde : limite de débit des messages d'addon)
-local function sendSlow(me, key, text)
-    local total = math.max(1, math.ceil(#text / 200))
-    for n = 1, total do
-        C_Timer.After(1.05 * n, function()
-            C_ChatInfo.SendAddonMessage(PREFIX, ("X\t%s\t%s\t%d/%d\t%s"):format(me, key, n, total, text:sub((n - 1) * 200 + 1, n * 200)), "GUILD")
-        end)
-    end
-end
+-- envoi découpé par la file d'envoi de Comm.lua (limite de débit des messages d'addon)
+local function sendSlow(me, key, text) ns:CommSendLong(me, key, text, "NORMAL") end
 
 local dirReply   -- réponse prévue (annulée si un autre joueur répond avant)
 local function sendDirectory()

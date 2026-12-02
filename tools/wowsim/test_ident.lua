@@ -31,6 +31,7 @@ if copy then
     check(ns.db.tags["Macki Ashenborn"] == nil, "pseudo retiré de son perso")
     SIM.out = {}
     ns:SendIdentity()
+    SIM.run(10)
     local e
     for _, m in ipairs(SIM.out) do if m:sub(1, 2) == "E\t" then e = m end end
     check(e and e:find("^E\tMacki Ashenborn\t0\t%-") ~= nil, "annonce : sans appli, sans pseudo : " .. tostring(e))
