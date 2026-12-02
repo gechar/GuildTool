@@ -51,6 +51,30 @@ SIM.run(80)
 local forced = 0
 for _, m in ipairs(SIM.out) do if m:find("\tC:", 1, true) then forced = forced + 1 end end
 check(forced >= 5, "synchro demandée : recettes renvoyées (" .. forced .. ")")
+-- limite de débit : le jeu refuse un message sur trois -> morceaux renvoyés, donnée reçue entière
+do
+    local send0, k = C_ChatInfo.SendAddonMessage, 0
+    C_ChatInfo.SendAddonMessage = function(prefix, msg, chan)
+        k = k + 1
+        if k % 3 == 0 then return 3 end
+        return send0(prefix, msg, chan)
+    end
+    local big = {}
+    for i = 1, 200 do big[i] = { s = 30000 + i, id = 40000 + i } end
+    SIM.out = {}
+    A:StoreRecipes("Alchemy", big)
+    SIM.run(200)
+    C_ChatInfo.SendAddonMessage = send0
+    A.db.chars["Other Guy"].recipes.Alchemy = nil
+    for _, m in ipairs(SIM.out) do
+        if m:find("	C:Alchemy	", 1, true) then
+            SIM.fire("CHAT_MSG_ADDON", "GuildTool", (m:gsub("^X	[^	]+	", "X	Other Guy	")), "GUILD", "Other Guy-Realm")
+        end
+    end
+    local al = A.db.chars["Other Guy"].recipes.Alchemy
+    check(al and #al == 200, "refusés puis renvoyés : 200 recettes reçues (" .. tostring(al and #al) .. ")")
+    check((A.dataDebug.refused or 0) > 0, "refus comptés : " .. tostring(A.dataDebug.refused))
+end
 -- fenêtre /gt data debug : envois et réceptions listés
 local okd, errd = pcall(function() A:DataDebug() end)
 check(okd, "fenêtre debug : " .. tostring(errd))

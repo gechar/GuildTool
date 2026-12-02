@@ -538,17 +538,34 @@ end
 
 -- Envoi découpé : morceaux de 200 caractères dans une file, un toutes les 0,3 s (limite de débit des messages d'addon,
 -- même quand plusieurs envois se suivent : sets, talents, recettes…)
+-- Limite du jeu : quelques messages d'un coup, puis environ un par seconde ; au-delà, il les jette sans rien dire
+-- (morceaux perdus = donnée jamais reconstituée chez les autres). Un morceau par seconde, résultat de chaque envoi
+-- vérifié (refusé : le même renvoyé 2 s plus tard, 6 essais), et une donnée renvoyée remplace ses morceaux en attente.
+local SEND_GAP = 1.05
 local outQ, outBusy = {}, false
 local function pump()
-    local m = table.remove(outQ, 1)
+    local m = outQ[1]
     if not m then outBusy = false return end
-    C_ChatInfo.SendAddonMessage(PREFIX, m, "GUILD")
-    C_Timer.After(0.3, pump)
+    local r = C_ChatInfo.SendAddonMessage(PREFIX, m.msg, "GUILD")
+    -- ancien client : true / false ; client récent : Enum.SendAddonMessageResult (0 = envoyé)
+    if r == nil or r == true or r == 0 then
+        table.remove(outQ, 1)
+        C_Timer.After(SEND_GAP, pump)
+    else
+        DBG.refused = (DBG.refused or 0) + 1
+        m.tries = (m.tries or 0) + 1
+        if m.tries >= 6 then table.remove(outQ, 1) end
+        C_Timer.After(2, pump)
+    end
 end
 local function sendLong(me, key, text)
+    -- morceaux pas encore partis d'un envoi plus ancien de la même donnée : remplacés par celui-ci
+    for i = #outQ, 1, -1 do
+        if outQ[i].key == key and not (i == 1 and outBusy and outQ[i].tries) then table.remove(outQ, i) end
+    end
     local total = math.max(1, math.ceil(#text / 200))
     for n = 1, total do
-        outQ[#outQ + 1] = ("X\t%s\t%s\t%d/%d\t%s"):format(me, key, n, total, text:sub((n - 1) * 200 + 1, n * 200))
+        outQ[#outQ + 1] = { key = key, msg = ("X\t%s\t%s\t%d/%d\t%s"):format(me, key, n, total, text:sub((n - 1) * 200 + 1, n * 200)) }
     end
     if not outBusy then outBusy = true C_Timer.After(0.3, pump) end
 end
@@ -1248,7 +1265,8 @@ function ns:DataDebugText()
         self.light and "Guild Tool Data addon" or "full Guild Tool addon", self:IsHidden(me) and "YES (nothing is sent)" or "no"))
     add(("My data: %d profession(s), %d item(s) worn, %d set(s), %d talent spec(s), %d recipe(s) in %d profession(s) · Discord: %s"):format(
         n(c.profs), n(c.gear), n(c.sets), n(c.talents), rec, n(c.recipes), tostring(self.MyTag and self:MyTag() or "?")))
-    add(("Messages: %d sent, %d received this session · waiting to be sent: %d part(s)"):format(DBG.sent, DBG.recv, #outQ))
+    add(("Messages: %d sent, %d received this session · waiting to be sent: %d part(s) (about 1 per second) · refused by the game (sent again): %d"):format(
+        DBG.sent, DBG.recv, #outQ, DBG.refused or 0))
     add("")
     add("Received this session (complete data):")
     local names = {}

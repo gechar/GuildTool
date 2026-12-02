@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (11) : 2.36.4 (compilée, PAS PUBLIÉE). Recettes de Zéphirion jamais reconstituées : debug « all messages » =
+  morceaux manquants (C:Alchemy 1,3,4,6 sur 6…) et ~1 reçu par seconde après une rafale -> le jeu JETTE les messages
+  d'addon au-delà de sa limite (quelques-uns d'un coup puis ~1/s) ; la file envoyait à 0,3 s. Comm.lua `pump` : un
+  morceau toutes les 1,05 s, résultat de SendAddonMessage vérifié (refusé : même morceau renvoyé 2 s plus tard, 6
+  essais, `DBG.refused`), `sendLong` remplace les morceaux en attente d'une même clé (S, T1, T2… envoyés 2 fois au
+  login + « R »). test_recipes : 1 message sur 3 refusé -> 200 recettes reçues entières (16 OK).
 - 2026-12-02 (10) : RELEASE v2.36.3 publiée (GuildTool.exe, GuildToolSync.exe, GuildTool_ADDON.zip, version.json) :
   recettes partagées par le chat de guilde, /gt data debug, Import.lua d'un autre PC ignoré + pseudos d'officier /
   admin protégés, /gt toujours disponible, texte d'aide de la barre d'indicateur retiré.
