@@ -25,10 +25,22 @@ local function lower(s) return s and strlower(s) or nil end
 ---------------------------------------------------------------------------
 -- Appli qui tourne, pseudo du compte
 ---------------------------------------------------------------------------
--- l'appli (ou GuildTool Sync) tournait à la connexion / au dernier /reload (2 jours sans nouvelle : plus sûr)
+-- Import.lua écrit par l'appli de CE PC : ses persos (imp.mine) contiennent le perso joué ou un autre de mes persos.
+-- Copié d'un autre PC (dossier d'addon partagé) : rien de ce qu'il dit de l'appli ni du pseudo n'est pris.
+function ns:ImportMine()
+    local imp = type(GuildToolImport) == "table" and GuildToolImport or nil
+    if not imp then return false end
+    if type(imp.mine) ~= "table" then return true end          -- appli d'avant la 2.36.3 : pas de liste
+    local me = self:MyName()
+    if me and imp.mine[me] then return true end
+    for n in pairs(self.db and self.db.myChars or {}) do if imp.mine[n] then return true end end
+    return false
+end
+
+-- l'appli (ou GuildTool Sync) tournait à la connexion / au dernier /reload (2 jours sans nouvelle : plus sûr), sur ce PC
 function ns:AppOn()
     local a = type(GuildToolImport) == "table" and GuildToolImport.app
-    return type(a) == "table" and a.on and (time() - (tonumber(a.t) or 0)) < 2 * 86400 and true or false
+    return type(a) == "table" and a.on and (time() - (tonumber(a.t) or 0)) < 2 * 86400 and self:ImportMine() and true or false
 end
 
 -- pseudo Discord du compte : celui de l'appli connectée, sinon celui donné en jeu
@@ -102,7 +114,20 @@ function ns:MergeIdentity()
         if type(p) == "table" and (not cur or (p.t or 0) > (cur.t or 0)) then db.specPicks[name] = CopyTable(p) end
     end
     if self:AppOn() and type(imp.myTag) == "string" and imp.myTag ~= "" then
-        db.discordTag, db.discordTagT = lower(imp.myTag), db.discordTagT or time()
+        db.discordTag, db.discordTagT, db.discordTagApp = lower(imp.myTag), db.discordTagT or time(), true
+    elseif not self:ImportMine() and db.discordTag and (db.discordTagApp or db.discordTag == lower(imp.myTag)) then
+        -- pseudo repris d'un Import.lua d'un autre PC : effacé (la fenêtre du pseudo le redemandera)
+        db.discordTag, db.discordTagT, db.discordTagApp = nil, nil, nil
+        for name in pairs(db.myChars or {}) do db.tags[name] = nil end
+    end
+    -- pseudo d'officier / admin pris en jeu par un autre perso que les siens (partagés par l'appli) : retiré
+    for name, e in pairs(db.tags) do
+        if type(e) == "table" and e.u and self:ProtectedTag(e.u) and (db.charTags or {})[name] ~= e.u
+           and not (db.myChars[name] and self:AppOn()) then
+            db.tags[name] = nil
+            local r = (db.roster or {})[name]
+            if r and r.tag == e.u then r.tag = nil end
+        end
     end
 end
 
@@ -264,8 +289,8 @@ local function onIdentity(name, rest, sender)
     ns.exeLive[name] = flag == "1"
     local changed = false
     tag = lower(tag)
-    -- pseudo réservé (officier / admin) : seulement annoncé par un joueur qui a l'appli
-    if tag and tag ~= "-" and tag:match("^[%w_%.]+$") and (flag == "1" or not ns:ProtectedTag(tag)) then
+    -- pseudo réservé (officier / admin) : jamais pris d'un message du jeu (le perso vient de l'appli : charTags)
+    if tag and tag ~= "-" and tag:match("^[%w_%.]+$") and not ns:ProtectedTag(tag) then
         if setTag(name, tag) then changed = true end
         for other in (others or ""):gmatch("[^,]+") do
             if ns.db.roster[other] and setTag(other, tag) then changed = true end

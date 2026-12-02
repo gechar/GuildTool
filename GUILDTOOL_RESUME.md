@@ -1575,6 +1575,17 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (9) : MACKI ANNONÇAIT LE PSEUDO DE BADBOI (« E	Macki Ashenborn	1	badboi. ») : son Import.lua venait du
+  PC de Badboi (dossier d'addon copié : app.on récent + myTag) -> AppOn vrai, MyTag = badboi., recopié dans son
+  discordTag (MergeIdentity), et les autres l'acceptaient (flag « 1 » passait outre ProtectedTag). Correctifs :
+  - app.py : Import (complet et Data) `mine` = persos de CE PC (`_my_chars`).
+  - Identity.lua : `ns:ImportMine()` (perso joué ou un de mes persos dans imp.mine ; pas de liste = ancienne appli :
+    cru) ; AppOn exige ImportMine ; MergeIdentity : pseudo de l'Import pris seulement si AppOn (`discordTagApp`),
+    sinon pseudo venu d'un Import étranger effacé (+ tags de mes persos) ; tags d'officier / admin pris en jeu pour
+    un perso qui n'est pas le leur (charTags) retirés au chargement ; onIdentity : pseudo réservé JAMAIS pris d'un
+    message du jeu (même flag 1).
+  - tools/wowsim/test_ident.lua (MODE=copy 6 OK, MODE=own 4 OK).
+  Craft de Macki absent : il n'a pas l'envoi des recettes (2.36.3 pas publiée) ; ses messages n'ont pas de « C: ».
 - 2026-12-02 (8) : /gt data debug n'ouvrait rien : (1) la fenêtre, visible dès sa création, était refermée aussitôt par
   le « déjà ouverte -> fermer » du 1er appel (`w:Hide()` à la création) ; (2) chez TWO la commande de l'addon complet
   est « /two » (Import.slash) : « /gt » n'existait pas et « /gtdata » (addon Data, inactif avec l'addon complet)
