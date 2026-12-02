@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (4) : v2.36.2 : RELEASE PUBLIQUE = GuildTool.exe, GuildToolSync.exe, GuildTool_ADDON.zip, version.json SEULEMENT.
+  - L'exe installe / met à jour les addons depuis GuildTool_ADDON.zip (`ADDON_ZIP`, téléchargé une fois pour les 3,
+    dossier de chaque addon extrait) de la release vAPP_VERSION. Les zips séparés ne sont plus publiés (toujours
+    fabriqués par package_addon.py : build_web.py utilise GuildTool.zip).
+  - version.json DOIT rester sur chaque release : tous les exe y lisent la dernière version (releases/latest).
+  - Anciennes releases (≤ 2.36.1) gardent leurs zips séparés : un exe y prend les addons de SA version.
+  - Auteur des 3 addons : « Badboi » (.toc).
 - 2026-12-02 (3) : release : GuildTool_ADDON.zip (les 3 addons dans un seul zip, installation à la main ; package_addon.py
   `build_all`), ajouté à la v2.36.1. Les 3 zips séparés RESTENT à chaque release (mise à jour des addons par l'exe,
   `ADDON_ZIP_URL` par nom d'addon).

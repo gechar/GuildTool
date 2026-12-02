@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Guild Tool LC
 ## Notes: Two Loot Council (/tlc): raid loot list, reactions, rolls, attribution, trade. Works alone; uses the Guild Tool addon's data (wishlists, Bislist, specs, comps) when it is loaded.
-## Author: Gabriel
+## Author: Badboi
 ## Version: 1.0
 ## OptionalDeps: GuildTool
 ## SavedVariables: GuildToolLCDB

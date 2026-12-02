@@ -28,9 +28,10 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.36.1"
+APP_VERSION = "2.36.2"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/%s.zip"
+ADDON_ZIP = "GuildTool_ADDON"      # les 3 addons dans un seul zip de la release (depuis la 2.36.2)
 DATA_ADDON = "GuildTool_Data"      # addon léger (sans fenêtre) : relève et partage seulement les infos des persos
 LC_ADDON = "GuildTool_LC"          # /tlc (loot council) : addon à part, utilisable sans l'addon complet
 
@@ -4174,8 +4175,8 @@ class Bridge:
             return None
 
     def update_addon(self):
-        """Addon au numéro de l'exe : si celui installé est plus ancien (ou absent), installe GuildTool.zip de la
-        release GitHub vAPP_VERSION (même version que l'exe). Import.lua et les images écrites par l'exe ne sont pas
+        """Addons au numéro de l'exe : ceux installés plus anciens (ou absents) sont pris dans GuildTool_ADDON.zip (les 3
+        addons dans un seul zip, depuis la 2.36.2) de la release GitHub vAPP_VERSION (même version que l'exe). Import.lua et les images écrites par l'exe ne sont pas
         touchés (le zip ne les remplace pas), le .toc est écrit en dernier (= version marquée seulement si tout est
         copié). Dossier de développement (.git) ou exe non compilé : rien."""
         if not getattr(sys, "frozen", False):
@@ -4190,25 +4191,28 @@ class Bridge:
         # faisait partie jusqu'à la 2.35.0) ; l'addon complet seulement s'il est installé ou si rien ne l'est
         data, lc = os.path.join(addons, DATA_ADDON), os.path.join(addons, LC_ADDON)
         full = os.path.isdir(folder) or not (os.path.isdir(data) or os.path.isdir(lc))
-        r = {"ok": True}
+        r, blob = {"ok": True}, {}
         for name, path, want in ((DATA_ADDON, data, os.path.isdir(data)), (LC_ADDON, lc, os.path.isdir(lc) or full),
                                  ("GuildTool", folder, full)):
             if want:
-                r = self._install_addon(name, path)
+                r = self._install_addon(name, path, blob)
                 if not r.get("ok"):
                     return r
         return r
 
-    def _install_addon(self, name, folder):
-        """Addon <name> au numéro de l'exe (zip <name>.zip de la release), s'il est plus ancien ou absent."""
+    def _install_addon(self, name, folder, blob=None):
+        """Addon <name> au numéro de l'exe (son dossier dans GuildTool_ADDON.zip de la release), s'il est plus ancien
+        ou absent. blob : zip déjà téléchargé pour un autre addon (une seule fois par mise à jour)."""
         cur = self._addon_version(folder)
         if cur and _version_tuple(cur) >= _version_tuple(APP_VERSION):
             return {"ok": True, "current": cur}
         try:
-            req = urllib.request.Request(ADDON_ZIP_URL % (APP_VERSION, name), headers={"User-Agent": "GuildTool/" + APP_VERSION})
-            with urllib.request.urlopen(req, timeout=120) as r:
-                data = r.read()
-            z = zipfile.ZipFile(io.BytesIO(data))
+            blob = {} if blob is None else blob
+            if "zip" not in blob:
+                req = urllib.request.Request(ADDON_ZIP_URL % (APP_VERSION, ADDON_ZIP), headers={"User-Agent": "GuildTool/" + APP_VERSION})
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    blob["zip"] = r.read()
+            z = zipfile.ZipFile(io.BytesIO(blob["zip"]))
             root = os.path.realpath(folder)
             files, toc = [], None
             for info in z.infolist():

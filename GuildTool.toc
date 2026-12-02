@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Guild Tool
 ## Notes: Raid comps from Raid-Helper sign-ups, members, loot. Works alone (Discord account asked once) or with the Guild Tool app.
-## Author: Gabriel
+## Author: Badboi
 ## Version: 1.0
 ## SavedVariables: GuildToolDB
 
