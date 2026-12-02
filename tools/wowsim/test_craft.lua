@@ -72,6 +72,9 @@ local o, e = pcall(function()
 end)
 check(o, "joueur connu : " .. tostring(e))
 check(K.count == 1, "joueur badboi : 1 recette connue (" .. tostring(K.count) .. ")")
+-- par nom de perso (sans pseudo Discord) : « Badboi » trouve « Badboi One »
+bars.player:SetText("badboi on") ns:CraftSearch(bars.player)
+check(K.count == 1, "joueur par nom de perso : " .. tostring(K.count))
 bars.player:SetText("") ns:CraftSearch(bars.player)
 check(K.count > 2000, "toutes les recettes : " .. tostring(K.count))
 -- Cooking : catégorie du jeu « Meat » en tête

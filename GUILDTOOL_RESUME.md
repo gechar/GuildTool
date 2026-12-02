@@ -1575,6 +1575,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-02 (13) : 2.36.5 (compilée, PAS PUBLIÉE ; version.json local en 2.36.5). « L'appli ne prend pas les données des
+  joueurs Data » : rejoué sur les vraies données -> l'appli les a (craftKnow : Zéphirion Lionheart 199 recettes, Macki
+  Ashenborn 26), mais : (1) la recherche Player de Craft ne cherchait que par pseudo Discord ; (2) Macki n'a plus de
+  pseudo (ancien pseudo copié effacé par la 2.36.3 ; à lui de le donner : /gtdata discord) ; (3) Zéphirion Lionheart
+  est un perso « possédé » (cloudChars, il a l'appli) -> jamais relayé par les autres (serveur et exe) : c'est son
+  appli qui l'envoie, or ses persos y sont cachés depuis la corbeille du 28/11 (œil du menu utilisateur). Correctifs :
+  Player cherche aussi par nom de perso (+ tous les persos du même pseudo), appli (craft.js) et addon (UI_Craft.lua) ;
+  app.py `host_log` : relais écrit dans host.log (« relay: saved … · refused by the server: … », erreurs).
+  test_craft 22 OK.
 - 2026-12-02 (12) : RELEASE v2.36.4 publiée. ENVOIS À LA MANIÈRE DE ChatThrottleLib + RECETTES À LA DEMANDE.
   - Comm.lua : file d'envoi unique pour tout le préfixe « GuildTool » : 3 priorités (ALERT : identité, demandes ;
     NORMAL : infos du perso, partages W:/A:, annuaire ; BULK : recettes), seau de messages (8 d'avance, 0,95 / s),

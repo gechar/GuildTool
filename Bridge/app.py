@@ -28,7 +28,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.36.4"
+APP_VERSION = "2.36.5"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/%s.zip"
 ADDON_ZIP = "GuildTool_ADDON"      # les 3 addons dans un seul zip de la release (depuis la 2.36.2)
@@ -36,6 +36,20 @@ DATA_ADDON = "GuildTool_Data"      # addon léger (sans fenêtre) : relève et p
 LC_ADDON = "GuildTool_LC"          # /tlc (loot council) : addon à part, utilisable sans l'addon complet
 
 APP_DIR = os.environ.get("GUILDTOOL_HOME") or os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "GuildTool")
+
+
+def host_log(*a):
+    """Journal de l'exe (APPDATA\\GuildTool\\host.log, comme sync.log) : relais des persos des joueurs sans l'appli…"""
+    try:
+        path = os.path.join(APP_DIR, "host.log")
+        if os.path.exists(path) and os.path.getsize(path) > 200_000:
+            os.replace(path, path + ".old")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(str(x) for x in a) + "\n")
+    except OSError:
+        pass
+
+
 # Ancien nom du projet (Raid Planner) : dossier de l'exe et SavedVariables repris au premier lancement
 OLD_APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "RaidPlanner" + "Bridge")
 OLD_ADDON, OLD_DB = "RaidPlanner", "RaidPlanner" + "DB"
@@ -2652,11 +2666,15 @@ class Bridge:
             try:
                 r = cl.api("relay", guildId=cl.guild_id, chars=batch)
             except cloud.CloudError as e:          # fonction serveur pas encore redéployée (« Unknown route »)
-                print("relay: %s" % e)
+                host_log("relay: error", e)
                 return sent
             for n in batch:
                 sigs[n] = out[n][1]
-            sent += len(r.get("saved") or [])
+            saved = r.get("saved") or []
+            sent += len(saved)
+            # ce qui est parti au serveur, et ce qu'il a refusé (perso partagé par son joueur, plus ancien, trop gros)
+            host_log("relay: saved %s%s" % (", ".join(saved) or "none",
+                     "" if len(saved) == len(batch) else " · refused by the server: " + ", ".join(n for n in batch if n not in saved)))
         return sent
 
     def _auto_tags(self):

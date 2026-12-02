@@ -61,7 +61,13 @@ function craftPlayerScope() {
   const q = CF.player.toLowerCase();
   const units = memberUnits().filter(u => !String(u.name).startsWith("~"));
   const exact = units.filter(u => String(u.discord || "").toLowerCase() === q);
-  const chars = exact.length ? exact : units.filter(u => String(u.discord || "").toLowerCase().includes(q));
+  let chars = exact.length ? exact : units.filter(u => String(u.discord || "").toLowerCase().includes(q));
+  // aussi par nom de perso (joueur sans pseudo Discord connu) : ce perso, et tous ceux de son joueur s'il en a un
+  if (!exact.length) {
+    const byName = units.filter(u => String(u.name).toLowerCase().includes(q));
+    const tags = new Set(byName.map(u => u.discord).filter(Boolean));
+    chars = [...new Set([...chars, ...byName, ...units.filter(u => u.discord && tags.has(u.discord))])];
+  }
   const scope = { names: new Set(chars.map(u => u.name)), profs: new Set(), withRecipes: new Set() };
   for (const u of chars) {
     for (const p of asList(u.info && u.info.profs)) scope.profs.add(String(PROF_EN[p.n] || p.n).toLowerCase());

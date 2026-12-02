@@ -134,6 +134,21 @@ local function playerScope()
             elseif tag:find(q, 1, true) or d:find(q, 1, true) then part[#part + 1] = n end
         end
     end
+    -- aussi par nom de perso (joueur sans pseudo Discord connu) : ce perso, et tous ceux de son joueur s'il en a un
+    if #exact == 0 then
+        local tags = {}
+        for n in pairs(all) do
+            if n:lower():find(q, 1, true) then
+                part[#part + 1] = n
+                local t = ns:TagOf(n)
+                if t then tags[t] = true end
+            end
+        end
+        for n in pairs(all) do
+            local t = ns:TagOf(n)
+            if t and tags[t] then part[#part + 1] = n end
+        end
+    end
     local s = { names = {}, profs = {}, withRecipes = {} }
     for _, n in ipairs(#exact > 0 and exact or part) do
         s.names[n] = true
