@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-03 (6) : boss de test d'Hyjal (« … (test) ») retirés : TEST_BOSS_LOOT supprimé ; `_test_boss` ignore ces boss dans
+  _merge_boss_loot / _merge_boss_ed et `_purge_test_bosses` (appelé par _boss_loot_view) les retire des loots vus et
+  des modifications (bossLootEd, partagées avec la guilde : la table nettoyée repart avec une date plus récente) ;
+  bossLootEd envoyé à l'appli / au jeu sans eux. Calendar, mode absence : nom de chaque jour dans un cadre (teinte
+  lockB × Frames, bordure et survol des cases, halo Highlight dans l'appli), flèche vers le bas dessous ; en-tête plus
+  haut pendant ce mode (appli 44 px ; addon : cadres sur PAD + HEAD_H, noms reparentés dans leur cadre).
 - 2026-12-03 (5) : CALENDAR, ABSENCE PAR JOUR DE LA SEMAINE (appli et addon). Mode absence : clic sur l'en-tête d'une
   colonne = ce jour de la semaine absent par défaut : tous ses jours d'aujourd'hui à la fin du calendrier ajoutés (même
   ceux retirés avant = « refresh ») ; à nouveau = retirés. Un jour se retire seul sans toucher la colonne. En-tête

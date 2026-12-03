@@ -1686,8 +1686,14 @@ table.logs td.lgdate { display: grid; grid-template-columns: 1fr auto 1fr; gap: 
 .day.dark { background-color: rgba(var(--lock-a-rgb, 14,15,18), var(--tabs-alpha, 1)); }
 /* en-têtes des colonnes : jour absent par défaut (même rouge que les cases absentes) ; cliquables en mode absence */
 .cal-head .wdabs, .cal-head .wdpick.on { color: #e98a8a; }
-.cal-head .wdpick { cursor: pointer; }
-.cal-head .wdpick:hover { color: #fff; }
+/* mode absence : chaque nom de jour dans un cadre (comme les cases, même survol), flèche vers le bas dessous */
+#cal.selecting .cal-head { height: 44px; align-items: stretch; padding-bottom: 4px; box-sizing: border-box; }
+.cal-head .wdpick { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 3px 6px; margin: 0 -1px 0 0; border: 1px solid rgba(56,58,67,.6);
+  background-color: rgba(var(--lock-b-rgb, 52,54,62), var(--tabs-alpha, 1)); backdrop-filter: blur(calc(14px * var(--list-glass, .65))); }
+.cal-head .wdpick::after { content: ""; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid currentColor; }
+.cal-head .wdpick:hover { z-index: 5; color: #fff; background-image: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,.08));
+  box-shadow: 0 0 5px 0 rgba(var(--hl-rgb, 111,124,255), .35), 0 0 24px 5px rgba(var(--hl-rgb, 111,124,255), .2), 0 0 56px 14px rgba(var(--hl-rgb, 111,124,255), .1); }
 .cal-head .wdpick.on:hover { color: #ffb0b0; }
 .day.light { background-color: rgba(var(--lock-b-rgb, 52,54,62), var(--tabs-alpha, 1)); }
 /* Assigns : groupes de raid du récap */

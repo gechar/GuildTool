@@ -241,14 +241,27 @@ function ns:CreateCalendar(page)
     cal.headBtns = {}
     for i = 1, 7 do
         local b = CreateFrame("Button", nil, page)
+        b:SetFrameLevel(page:GetFrameLevel() + 3)
+        -- cadre comme les cases du calendrier : teinte des lockouts, bordure, survol éclairci + bordure Highlight
+        b.shade = b:CreateTexture(nil, "BACKGROUND")
+        b.shade:SetAllPoints()
+        b.edges = ns.Border(b, C.border, 0.6)
+        b.hl = ns.Tex(b, C.white, "BACKGROUND", 0.06)
+        b.hl:SetDrawLayer("BACKGROUND", 2)
+        b.hl:SetAllPoints()
+        b.hl:Hide()
+        b.arrow = ns.Triangle(b, "down", 9)
+        b.arrow:SetPoint("BOTTOM", 0, 5)
         b:SetScript("OnClick", function() ns:ToggleAbsenceWeekday(i - 1) end)
         b:SetScript("OnEnter", function(self)
             if not ns.absMode then return end
+            self.hl:Show()
+            ns.SetBorderColor(self, C.hl)
             ns.TipOwner(self)
             GameTooltip:SetText(ns.L("Absent every {0} (from today): click again to cancel. A day can still be unselected alone.", ns.DayName(i)), 1, 1, 1, 1, true)
             GameTooltip:Show()
         end)
-        b:SetScript("OnLeave", GameTooltip_Hide)
+        b:SetScript("OnLeave", function(self) self.hl:Hide() ns.SetBorderColor(self, C.border, 0.6) GameTooltip:Hide() end)
         cal.headBtns[i] = b
     end
     local sf = ns.ScrollArea(page)
@@ -338,16 +351,26 @@ function ns:RefreshCalendar()
     for d = 1, 7 do
         local h = cal.heads[d]
         h:ClearAllPoints()
-        h:SetPoint("BOTTOMLEFT", page, "TOPLEFT", PAD + (d - 1) * cw + 6, -PAD - HEAD_H + 6)
+        local hb = cal.headBtns[d]
+        if self.absMode then
+            -- mode absence : nom dans son cadre (haut de la place de l'en-tête), flèche dessous
+            hb:ClearAllPoints()
+            hb:SetPoint("TOPLEFT", page, "TOPLEFT", PAD + (d - 1) * cw, -1)
+            hb:SetSize(cw + 1, PAD + HEAD_H - 3)
+            h:SetParent(hb)          -- au-dessus du cadre
+            h:SetPoint("TOP", hb, "TOP", 0, -5)
+            local r, g, b = lockColor(self.db.appearance.lockB)
+            hb.shade:SetColorTexture(r, g, b, (self:FrameLook()))
+        else
+            h:SetParent(page)
+            h:SetPoint("BOTTOMLEFT", page, "TOPLEFT", PAD + (d - 1) * cw + 6, -PAD - HEAD_H + 6)
+        end
         h:SetText(strupper(ns.DayName(d)))
         -- jour absent par défaut : même rouge que les cases absentes
         local wdOn = (self.absMode and self.absWdSel or self.db.absWeekdays or {})[d - 1]
         if wdOn then h:SetTextColor(0.91, 0.54, 0.54) else h:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) end
-        local hb = cal.headBtns[d]
-        hb:ClearAllPoints()
-        hb:SetPoint("BOTTOMLEFT", page, "TOPLEFT", PAD + (d - 1) * cw, -PAD - HEAD_H)
-        hb:SetSize(cw, HEAD_H)
         hb:SetShown(self.absMode and true or false)
+        h:SetDrawLayer("OVERLAY")
     end
     -- du lundi de la semaine du 1er octobre 2026 au dernier jour du 12e mois après le mois actuel
     local first = time({ year = math.floor(CAL_MIN / 100), month = CAL_MIN % 100, day = 1, hour = 12 })

@@ -125,15 +125,10 @@ def _load(path, default):
     return out
 
 
-# Boss et loots FACTICES de Mount Hyjal (tests de l'onglet Loots > Tables et de la wishlist) : ajoutés à la vue des tables
-# (appli et Import.lua), jamais enregistrés ni envoyés à la guilde. À retirer quand les vraies tables seront remplies.
-TEST_BOSS_LOOT = {"hyjal": {
-    "Rage Winterchill (test)": [16800, 18203, 17063, 16808],
-    "Anetheron (test)": [16834, 16866, 16921, 18821],
-    "Kaz'rogal (test)": [17076, 18814, 17103, 19137],
-    "Azgalor (test)": [18815, 17102, 16901, 16915],
-    "Archimonde (test)": [19019, 17082, 17104, 18816],
-}}
+# anciens boss FACTICES de Mount Hyjal (« … (test) », tests de Loots > Tables) : retirés ; ceux recopiés dans les tables
+# de la guilde (loots vus, modifications) sont ignorés à la lecture et purgés
+def _test_boss(name):
+    return str(name or "").endswith(" (test)")
 # rolls possibles d'un objet de wishlist (= LOOT_KIND de loots.js, sans DE / Vendor)
 WISH_KINDS = ("bis", "upp", "up", "os", "pvp", "mog")
 
@@ -724,14 +719,25 @@ class Bridge:
         return sorted(out, key=lambda r: -int(r.get("t") or 0))
 
     def _boss_loot_view(self):
-        """Tables de loot montrées (appli, jeu) : celles de la guilde + les boss / loots factices de test (TEST_BOSS_LOOT)."""
-        view = {r: {b: dict(its) for b, its in bs.items()} for r, bs in (self._data.get("bossLoot") or {}).items()}
-        for raid, bosses in TEST_BOSS_LOOT.items():
-            for boss, ids in bosses.items():
-                cur = view.setdefault(raid, {}).setdefault(boss, {})
-                for i in ids:
-                    cur.setdefault(str(i), 0)
-        return view
+        """Tables de loot montrées (appli, jeu) : celles de la guilde (sans les anciens boss de test)."""
+        self._purge_test_bosses()
+        return {r: {b: dict(its) for b, its in bs.items() if not _test_boss(b)}
+                for r, bs in (self._data.get("bossLoot") or {}).items()}
+
+    def _purge_test_bosses(self):
+        """Anciens boss de test (« … (test) ») retirés des loots vus et des modifications ; la table nettoyée repart à la
+        guilde (date plus récente)."""
+        store, ed, gone = self._data.get("bossLoot") or {}, self._data.get("bossLootEd") or {}, False
+        for raid in list(store):
+            for boss in [b for b in store[raid] if _test_boss(b)]:
+                del store[raid][boss]
+                gone = True
+        for key in [k for k in ed if _test_boss(str(k).split("|")[1] if str(k).count("|") == 2 else "")]:
+            del ed[key]
+            gone = True
+        if gone:
+            self._data["bossLootT"] = remote.now()
+            _save(DATA_PATH, self._data)
 
     # ------------------------------------------------------------ wishlist (par perso, partagée avec le perso)
     @staticmethod
@@ -976,7 +982,7 @@ class Bridge:
                 if not isinstance(bosses, dict):
                     continue
                 for boss, items in bosses.items():
-                    if not isinstance(items, dict):
+                    if not isinstance(items, dict) or _test_boss(boss):
                         continue
                     cur = store.setdefault(str(raid), {}).setdefault(str(boss)[:60], {})
                     for iid, when in items.items():
@@ -999,6 +1005,8 @@ class Bridge:
             for key, e in (src or {}).items() if isinstance(src, dict) else []:
                 parts = str(key).split("|")
                 if len(parts) != 3 or not parts[2].isdigit() or not isinstance(e, dict) or e.get("op") not in ("add", "del"):
+                    continue
+                if _test_boss(parts[1]):
                     continue
                 if int(e.get("t") or 0) > int((ed.get(key) or {}).get("t") or 0):
                     ed[key] = {"op": e["op"], "t": int(e.get("t") or 0)}
@@ -1425,7 +1433,7 @@ class Bridge:
                    "lootCounts": self._loot_counts(), "lootT": remote.now(),
                    # onglet Loots du jeu : attributions de la base (sans infobulles)
                    "lootDB": self._loot_list(), "bossLoot": self._boss_loot_view(), "wishlists": self._wishlists_view(),
-                   "bossLootEd": self._data.get("bossLootEd") or {},
+                   "bossLootEd": {k: e for k, e in (self._data.get("bossLootEd") or {}).items() if "(test)|" not in k},
                    # date de mes wishlists (le jeu garde ses propres modifications si elles sont plus récentes)
                    "wishlistT": {n: int(w.get("t") or 0) for n, w in self._wishlist().items()},
                    # vues de Loots cachées aux membres, archives de wishlist retirées par un officier
@@ -1510,7 +1518,7 @@ class Bridge:
                 "ccomps": self._data.get("ccomps") or {}, "charGone": self._char_gone(), "charTrash": self._char_trash(),
                 "guildAbs": self._data.get("guildAbs") or {}, "charOwners": self._char_owners(),
                 "mainSpecs": self._main_specs(), "online": self._online(), "lootDB": self._loot_list(),
-                "bossLoot": self._boss_loot_view(), "bossLootEd": self._data.get("bossLootEd") or {},
+                "bossLoot": self._boss_loot_view(), "bossLootEd": {k: e for k, e in (self._data.get("bossLootEd") or {}).items() if "(test)|" not in k},
                 "wishlists": self._wishlists_view(), "charImages": self._char_images(),
                 "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(), "bis": self._data.get("bis") or {},
                 # utilisateurs de Guild Tool de la guilde (Bislist : « Allow Edit », choisis par les officiers)
