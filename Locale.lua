@@ -23,6 +23,11 @@ local FR = {
     -- fenêtre, pages
     ["Header opac/blur"] = "Barre du haut opac./flou",
     ["Frames opac/blur"] = "Cadres opac./flou",
+    ["Line colors"] = "Couleurs des lignes",
+    ["Header bar color"] = "Couleur de la barre d'en-tête",
+    ["Alternate colors of the character lines (by default the lockout colors of the calendar). Their opacity: Frames opac."] = "Couleurs alternées des lignes des persos (par défaut celles des lockouts du calendrier). Leur opacité : Cadres opac.",
+    ["Color of the header bar of the list (Character, Main, Discord…). Its opacity: Frames opac."] = "Couleur de la barre d'en-tête de la liste (Character, Main, Discord…). Son opacité : Cadres opac.",
+    ["Opacity and blur of the background of the details of a character (its opened line)."] = "Opacité et flou du fond du détail d'un perso (sa ligne ouverte).",
     ["Background opac/blur"] = "Fond opac./flou",
     ["Opacity and blur of the window background image in this tab only."] = "Opacité et flou de l'image de fond de la fenêtre, dans cet onglet seulement.",
     ["Opacity and blur of the window background image (and of the raid image when the Assigns thematic background is on)."] = "Opacité et flou de l'image de fond de la fenêtre (et de l'image du raid quand le fond thématique d'Assigns est actif).",

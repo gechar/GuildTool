@@ -3429,7 +3429,7 @@ class Bridge:
             for k, lo, hi in BUFF_PX:
                 if sv.get(k) is not None:
                     a[k] = max(lo, min(hi, int(sv[k])))
-            for k in ("lockA", "lockB", "base", "lang", "hl", "hl2"):
+            for k in ("lockA", "lockB", "base", "lang", "hl", "hl2", "memRowA", "memRowB", "memHead"):
                 if isinstance(sv.get(k), str):
                     a[k] = sv[k]
             if sv.get("hlGrad") is not None:
@@ -3466,7 +3466,7 @@ class Bridge:
             for k, lo, hi in BUFF_PX:
                 if k in values:
                     a[k] = max(lo, min(hi, int(values[k])))
-            for k in ("lockA", "lockB", "base", "hl", "hl2"):
+            for k in ("lockA", "lockB", "base", "hl", "hl2", "memRowA", "memRowB", "memHead"):
                 if isinstance(values.get(k), str) and re.match(r"^#[0-9a-fA-F]{6}$", values[k]):
                     a[k] = values[k].lower()
             if values.get("lang") in ("en", "fr"):

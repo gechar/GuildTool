@@ -1575,6 +1575,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-03 (3) : MEMBERS (appli et addon) : lignes en alternance de 2 couleurs (memRowA / memRowB, par défaut lockA /
+  lockB du calendrier) × 0,6 × Frames opac ; barre d'en-tête : couleur memHead (défaut : couleur des barres) × 0,8 ×
+  Frames ; sélecteurs dans la fenêtre de Members (« Line colors », « Header bar color »). « Members Background
+  opac/blur » = fond du DÉTAIL d'un perso (ligne ouverte) seulement (appli : #page-members .mdetail ; addon :
+  ns:MemberDetailBg, recalé au défilement), plus sur la liste. Exe : couleurs memRowA / memRowB / memHead enregistrées
+  (listes de save_appearance et de la fusion du jeu). Addon : ns:AppearanceColor (couleur affichée par défaut).
+  Settings de l'appli : onglets Social > Appearance > Phases & Raids > Admin ; Phases & Raids et Admin grisés (non
+  cliquables) pour qui n'est ni officier ni admin (setTabAllowed / gateSetTabs). « Publish as guild appearance »
+  publiait déjà les réglages par onglet (« tabs ») : publish_appearance copie toute l'apparence.
 - 2026-12-03 (2) : Header et Frames « liés » dans la fenêtre d'un onglet (appli). Cause : app.py `_clean_tabs` ne gardait
   que bgAlpha / tabsAlpha / listGlass (TAB_KEYS) -> hdrAlpha / hdrGlass / bgBlur effacés à l'enregistrement, Header
   retombait sur Frames (repli) ; listes des clés générales sans hdrAlpha / hdrGlass / bgBlur ; onglet logs absent de

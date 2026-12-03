@@ -127,7 +127,7 @@ function ns:MergeImport()
             db.appearance.listGlass = a.listGlass or db.appearance.listGlass
             db.appearance.lang = a.lang or db.appearance.lang
             db.appearance.hlGrad = a.hlGrad and true or false
-            for _, k in ipairs({ "assignAlpha", "tabsAlpha", "bgBlur", "hdrAlpha", "hdrGlass", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff",
+            for _, k in ipairs({ "assignAlpha", "tabsAlpha", "bgBlur", "hdrAlpha", "hdrGlass", "memRowA", "memRowB", "memHead", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff",
                                  "charImgBlur", "lootAlpha", "lootBlur", "buffBorder", "buffInt", "buffIconInt", "buffSizeR", "buffSizeG" }) do
                 if a[k] ~= nil then db.appearance[k] = a[k] end
             end

@@ -775,9 +775,9 @@ body.mcoldrag, body.mcoldrag * { cursor: col-resize !important; user-select: non
 .mrow:hover { background: var(--sel) !important; }
 .mrow.open { background: rgba(var(--hl-rgb),.12) !important; }
 .mhead { height: 24px; background: rgba(var(--head-rgb),.8); color: var(--mute); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
-.mlist { flex: 1; overflow-y: auto; min-height: 0; backdrop-filter: blur(calc(var(--mem-blur, .6) * 15px)); background: rgba(var(--bg-rgb), var(--mem-alpha, .55)); }
+.mlist { flex: 1; overflow-y: auto; min-height: 0; }
 .mrow { height: 28px; }
-.mrow:nth-child(even of .mrow) { background: rgba(255,255,255,.025); }
+
 .mrow .cn { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mrow .cn img { width: 18px; height: 18px; border-radius: 50%; }
 .mrow .cn b { color: var(--c); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1690,5 +1690,11 @@ table.logs td.lgdate { display: grid; grid-template-columns: 1fr auto 1fr; gap: 
 /* Logs : cadre de la liste */
 .logswrap { background: rgba(var(--panel-rgb), calc(.6 * var(--tabs-alpha, 1))); backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
 /* Members : lignes des persos et barre d'en-tête */
-#page-members .mrow { background-color: rgba(var(--panel-rgb), calc(.5 * var(--tabs-alpha, 0))); backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
-#page-members .mhead { background-color: rgba(var(--head-rgb), calc(.8 * var(--tabs-alpha, 1))); backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
+/* lignes en alternance : couleurs des lockouts du calendrier par défaut (réglables dans Members), opacité = Frames */
+#page-members .mrow { background-color: rgba(var(--mrow-a-rgb, 14,15,18), calc(.6 * var(--tabs-alpha, 1))); backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
+#page-members .mrow:nth-child(even of .mrow) { background-color: rgba(var(--mrow-b-rgb, 52,54,62), calc(.6 * var(--tabs-alpha, 1))); }
+#page-members .mhead { background-color: rgba(var(--mhead-rgb, var(--head-rgb)), calc(.8 * var(--tabs-alpha, 1))); backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
+/* cadre développé d'un perso : « Members Background opac/blur » */
+#page-members .mdetail { background: rgba(var(--panel-rgb), var(--mem-alpha, .55)); backdrop-filter: blur(calc(var(--mem-blur, .6) * 15px)); }
+/* Settings : onglets réservés aux officiers / admins, grisés */
+#setTabs button:disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }

@@ -668,6 +668,10 @@ function applyAppearance() {
   const rgb = h => /^#[0-9a-f]{6}$/i.test(h || "") ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(",") : null;
   root.setProperty("--lock-a-rgb", rgb(a.lockA) || "14,15,18");
   root.setProperty("--lock-b-rgb", rgb(a.lockB) || "52,54,62");
+  // Members : lignes (couleurs des lockouts par défaut) et barre d'en-tête (couleur des barres par défaut)
+  root.setProperty("--mrow-a-rgb", rgb(a.memRowA) || rgb(a.lockA) || "14,15,18");
+  root.setProperty("--mrow-b-rgb", rgb(a.memRowB) || rgb(a.lockB) || "52,54,62");
+  if (rgb(a.memHead)) root.setProperty("--mhead-rgb", rgb(a.memHead)); else root.removeProperty("--mhead-rgb");
   // Loots : fond des lignes et cadres ; Members : flou de l'image de fond des persos
   root.setProperty("--loot-alpha", a.lootAlpha ?? 0.85);
   root.setProperty("--loot-blur", a.lootBlur ?? 0);

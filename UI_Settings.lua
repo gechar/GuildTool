@@ -786,9 +786,18 @@ end
 
 function ns:SaveSettingsRect() end -- la position est déjà dans db.ui.setWin
 
+-- couleur affichée d'un réglage (Members : lignes = couleurs des lockouts, en-tête = couleur des barres, par défaut)
+local COLOR_DEF = { memRowA = "lockA", memRowB = "lockB" }
+function ns:AppearanceColor(key)
+    local a = self.db.appearance
+    local v = a[key]
+    if not v and COLOR_DEF[key] then v = a[COLOR_DEF[key]] end
+    if not v and key == "memHead" then v = ("#%02x%02x%02x"):format(math.floor(C.head[1] * 255 + 0.5), math.floor(C.head[2] * 255 + 0.5), math.floor(C.head[3] * 255 + 0.5)) end
+    return v or (key == "memRowB" and "#34363e" or "#0e0f12")
+end
 function ns:UpdateSwatches(win)
     for _, sw in ipairs((win or self.settingsPage).swatches) do
-        local c = ns.Hex((self.db.appearance[sw.key] or "#000000"):gsub("#", ""))
+        local c = ns.Hex((self:AppearanceColor(sw.key)):gsub("#", ""))
         sw.tex:SetColorTexture(c[1], c[2], c[3])
     end
 end
@@ -908,7 +917,15 @@ local function tlBuild(w, page)
             function() return ns.db.appearance.assignNoBg and true or false end,
             function() ns:SetAppearanceUndo("assignNoBg", not ns.db.appearance.assignNoBg, "Assign's Thematic Background") ns:AppearanceChanged() end)
     elseif page == "members" then
-        local mb = row("Members Background opac/blur", "Members: opacity and blur of the background of the character list.")
+        local lr = row("Line colors", "Alternate colors of the character lines (by default the lockout colors of the calendar). Their opacity: Frames opac.")
+        local lb = swatch(lr, "memRowB") lb:SetPoint("RIGHT", -4, 0)
+        local la = swatch(lr, "memRowA") la:SetPoint("RIGHT", lb, "LEFT", -4, 0)
+        local hr2 = row("Header bar color", "Color of the header bar of the list (Character, Main, Discord…). Its opacity: Frames opac.")
+        local hb = swatch(hr2, "memHead") hb:SetPoint("RIGHT", -4, 0)
+        w.swatches[#w.swatches + 1] = la
+        w.swatches[#w.swatches + 1] = lb
+        w.swatches[#w.swatches + 1] = hb
+        local mb = row("Members Background opac/blur", "Opacity and blur of the background of the details of a character (its opened line).")
         miniSlider(mb, "membersBlur", 0.6, "Members Background opac/blur", nil, TWO_W)
         miniSlider(mb, "membersAlpha", 0.55, "Members Background opac/blur", TWO_X, TWO_W)
         local dr = row("Char details opac/blur", "Members, character details: opacity and blur of the frames of the talents and of the attendance.")
@@ -1020,8 +1037,9 @@ end
 
 -- Sélecteur de couleur du jeu (API moderne SetupColorPickerAndShow, sinon l'ancienne)
 function ns:PickColor(key)
-    local c = ns.Hex((self.db.appearance[key] or "#000000"):gsub("#", ""))
-    local label = key == "base" and "Base color" or (key == "hl" or key == "hl2") and "Highlight" or "Lockout colors"
+    local c = ns.Hex((self:AppearanceColor(key)):gsub("#", ""))
+    local label = key == "base" and "Base color" or (key == "hl" or key == "hl2") and "Highlight"
+        or (key == "memRowA" or key == "memRowB") and "Line colors" or key == "memHead" and "Header bar color" or "Lockout colors"
     local function apply(r, g, b)
         self:SetAppearanceUndo(key, ("#%02x%02x%02x"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)), label)
         -- surbrillance : appliquée tout de suite

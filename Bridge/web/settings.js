@@ -103,6 +103,8 @@ function fillSettings() {
   if (!$("#fadeEd").hidden) renderFadeEd();
   updateUndo();
   if (!$("#tabLookWin").hidden) renderTabLook();
+  gateSetTabs();
+  if (!setTabAllowed(UI.setTab)) showSetTab("social");
 }
 
 // ---------- onglets : Appearance, Phases & Raids, Social (social.js), Admin
@@ -111,7 +113,21 @@ function phaseEdHome() {
   const page = document.querySelector('[data-stabpage="phases"]'), ed = $("#phaseEd");
   if (ed && page && ed.parentElement !== page) page.appendChild(ed);
 }
+// Phases & Raids et Admin : officiers / admins seulement (sinon grisés, non cliquables)
+function setTabAllowed(tab) {
+  if (tab !== "phases" && tab !== "admin") return true;
+  return !!(ST && (ST.isAdmin || (ST.cloud && ST.cloud.member && ST.cloud.member.officer)));
+}
+function gateSetTabs() {
+  document.querySelectorAll("#setTabs [data-stab]").forEach(b => {
+    const ok = setTabAllowed(b.dataset.stab);
+    b.disabled = !ok;
+    if (ok) b.removeAttribute("data-help"); else b.dataset.help = L("Officers and admins only.");
+  });
+}
 function showSetTab(tab) {
+  gateSetTabs();
+  if (!setTabAllowed(tab)) tab = "social";
   UI.setTab = tab;
   if (tab === "phases") { phaseEdHome(); renderPhaseEditor(); }
   if (tab === "social") renderSocial();
@@ -561,7 +577,11 @@ function tabLookHtml(page) {
   if (page === "assigns") h += sw("Assign's Thematic Background", "assignNoBg", !!a.assignNoBg, "In the Assigns tab, the window background becomes the image of the raid instead of the general background.")
     + `<div class="srow" ${help("Place the raid image behind the whole window (blue frame) and the zone that fades out.")}><span class="sl">${L("Assign background")}</span><button class="btn small" data-tlplace="1">${L("Placement")}</button></div>`;
   if (page === "members") {
-    h += sl("Members Background opac/blur", ["membersAlpha", "membersBlur"], "Members: opacity and blur of the background of the character list.")
+    const colRow = (label, keys, h2) => `<div class="srow" ${help(h2)}><span class="sl">${L(label)}</span>${keys.map(([k, d]) =>
+      `<input type="color" data-tlcol="${k}" value="${esc(a[k] || d)}">`).join("")}</div>`;
+    h += colRow("Line colors", [["memRowA", a.lockA || "#0e0f12"], ["memRowB", a.lockB || "#34363e"]], "Alternate colors of the character lines (by default the lockout colors of the calendar). Their opacity: Frames opac.")
+      + colRow("Header bar color", [["memHead", "#232429"]], "Color of the header bar of the list (Character, Main, Discord…). Its opacity: Frames opac.")
+      + sl("Members Background opac/blur", ["membersAlpha", "membersBlur"], "Opacity and blur of the background of the details of a character (its opened line).")
       + sl("Char details opac/blur", ["detAlpha", "detBlur"], "Members, character details: opacity and blur of the frames of the talents and of the attendance.")
       + sl("Talent background", ["talentBg"], "Opacity of the talent tree backgrounds (Members, character details).")
       + sw("Members custom background", "charImgOn", !a.charImgOff, "Show the background pictures chosen by the players for their characters (Members, character details).");
@@ -639,7 +659,7 @@ $("#tlBody").addEventListener("change", e => {
   const k = c.dataset.tlcol, start = c._start ?? ST.appearance[k];
   c._start = undefined;
   ST.appearance[k] = start;
-  setAppearance({ [k]: c.value }, "Lockout colors");
+  setAppearance({ [k]: c.value }, { memRowA: "Line colors", memRowB: "Line colors", memHead: "Header bar color" }[k] || "Lockout colors");
 });
 // champs en pixels (Raid Comps) : Entrée / sortie du champ = enregistré, borné
 $("#tlBody").addEventListener("change", e => {

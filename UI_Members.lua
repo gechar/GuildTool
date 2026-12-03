@@ -1132,6 +1132,26 @@ local function boxTip(r, b, text)
     end)
 end
 
+-- couleurs de Members (Settings de l'onglet), par défaut celles des lockouts / des barres
+local function memberColor(key) return ns.Hex((ns:AppearanceColor(key)):gsub("#", "")) end
+
+-- fond du détail d'un perso (ligne ouverte) : « Members Background opac/blur »
+function ns:MemberDetailBg()
+    local d = self.memberDetail
+    if not (d and d:IsShown()) then return end
+    local ap = self:Look()
+    d.bg:SetColorTexture(C.panel[1], C.panel[2], C.panel[3], ap.membersAlpha or 0.55)
+    local mb = ap.bg and (ap.membersBlur or 0.6) or 0
+    if mb > 0 and d:GetLeft() then
+        self:BlurBehind(d)
+        d.blurTex.glass, d.blurTex.off = mb, nil
+        if d.blurTex:IsShown() then d.blurTex:SetAlpha((ap.bgAlpha or 0.6) * mb) end
+    elseif d.blurTex then
+        d.blurTex.off = true
+        d.blurTex:Hide()
+    end
+end
+
 local function newRow(parent)
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW_H)
@@ -1221,7 +1241,7 @@ end
 
 local function fillRow(r, u, odd)
     r.unit = u
-    r.bg:SetShown(odd)
+    r.bg:Hide()          -- alternance : couleurs des lignes (Frames de Members)
     r.open:SetShown(ns.expanded == u.name)
     local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[u.class or ""]
     r.classIcon:SetShown(coords ~= nil)
@@ -1388,7 +1408,10 @@ function ns:CreateMembers(page)
     -- image floutée des lignes recalée au défilement (seulement si les cadres sont floutés)
     sf:HookScript("OnVerticalScroll", function()
         if select(2, ns:FrameLook()) <= 0 then return end
-        for _, r in ipairs(ns.memberRows or {}) do if r:IsShown() then ns:DressFrame(r, r.fr, C.panel, 0.5) end end
+        for _, r in ipairs(ns.memberRows or {}) do
+            if r:IsShown() then ns:DressFrame(r, r.fr, memberColor(r.even and "memRowB" or "memRowA"), 0.6) end
+        end
+        ns:MemberDetailBg()
     end)
     self.memberRows, self.memberHeads = {}, {}
     self.memberDetail = createDetail(sf.child)
@@ -1420,11 +1443,9 @@ function ns:RefreshMembers()
     self.attIdx = nil
     -- fond de la liste : opacité et flou (Settings > Members Background opac/blur)
     local ap = self:Look()
-    self.membersVeil:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], ap.membersAlpha or 0.55)
-    if self.memberHeadBar then self:DressFrame(self.memberHeadBar, self.memberHeadBar.bg, C.head, 0.8) end
-    self:BlurBehind(self.membersBg)
-    local bt = self.membersBg.blurTex
-    if bt and bt:IsShown() then bt:SetAlpha((ap.bgAlpha or 0.6) * (ap.membersBlur or 0.6) / 0.6) end
+    self.membersVeil:SetColorTexture(0, 0, 0, 0)
+    if self.membersBg.blurTex then self.membersBg.blurTex.off = true self.membersBg.blurTex:Hide() end
+    if self.memberHeadBar then self:DressFrame(self.memberHeadBar, self.memberHeadBar.bg, memberColor("memHead"), 0.8) end
     local order = self.db.ui.membersOrder
     local list = self:MembersUnits()
     for _, u in ipairs(list) do u.att = select(2, self:AttendanceOf(u)) or 0 end
@@ -1446,7 +1467,8 @@ function ns:RefreshMembers()
         r:SetPoint("TOPRIGHT", 0, -y)
         fillRow(r, u, i % 2 == 0)
         r:Show()
-        self:DressFrame(r, r.fr, C.panel, 0.5)
+        r.even = i % 2 == 0
+        self:DressFrame(r, r.fr, memberColor(r.even and "memRowB" or "memRowA"), 0.6)
         y = y + ROW_H
         if self.expanded == u.name then
             detail:ClearAllPoints()
@@ -1454,6 +1476,7 @@ function ns:RefreshMembers()
             detail:SetPoint("TOPRIGHT", 0, -y)
             fillDetail(detail, u)
             detail:Show()
+            self:MemberDetailBg()
             shownDetail = true
             y = y + DETAIL_H + 4
         end
