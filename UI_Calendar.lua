@@ -362,7 +362,7 @@ function ns:FillCalendarRows()
                 -- teinte du lockout (mercredi -> mardi) : sombre / clair en alternance
                 cell.lock = self:WeekOf(ts)
                 local r, g, b = lockColor(cell.lock % 2 == 1 and self.db.appearance.lockA or self.db.appearance.lockB)
-                cell.shade:SetColorTexture(r, g, b, 0.6)
+                cell.shade:SetColorTexture(r, g, b, 0.6 * (self:FrameLook()))   -- Frames opac de l'onglet
                 cell:ClearAllPoints()
                 cell:SetPoint("TOPLEFT", (d - 1) * cw, 0)
                 cell:SetSize(cw, rh)
@@ -452,7 +452,7 @@ function ns:FillCalendarRows()
                 for k = math.min(#evs, max) + 1, #cell.lines do cell.lines[k]:Hide() end
                 cell.more:SetText(#evs > max and ("+" .. (#evs - max) .. " more") or "")
                 cell:Show()
-                self:BlurBehind(cell) -- image de fond floutée sous la case
+                self:DressFrame(cell) -- image de fond floutée sous la case (Frames blur de l'onglet)
             end
             row:Show()
         else

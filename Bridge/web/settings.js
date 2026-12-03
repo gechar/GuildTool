@@ -430,19 +430,27 @@ function setAppearance(values, label, noUndo) {
 
 // ---------- sliders compacts : « 30% » devant un petit curseur ; clic sur le nombre = saisie (Entrée valide, Échap annule)
 const SLIDER = { detAlpha: ["Char details opac/blur", 0.22], detBlur: ["Char details opac/blur", 0], membersAlpha: ["Members Background opac/blur", 0.55],
-                 membersBlur: ["Members Background opac/blur", 0.6], compAlpha: ["Comp images", 0.3], listGlass: ["List/Tab Blurred", 0], bgAlpha: ["Background opacity", 0.6],
+                 membersBlur: ["Members Background opac/blur", 0.6], compAlpha: ["Comp images", 0.3], listGlass: ["List/Tab Blurred", 0], bgAlpha: ["Background opac/blur", 0.6],
                  assignAlpha: ["Assigns image", 0.5], tabsAlpha: ["List/Tab opacity", 1], talentBg: ["Talent background", 0.35],
                  charImgA: ["Custom Background opac/blur", 0.5], charImgBlur: ["Custom Background opac/blur", 0],
-                 lootAlpha: ["List opac/blur", 0.85], lootBlur: ["List opac/blur", 0],
+                 lootAlpha: ["Frames opac/blur", 0.85], lootBlur: ["Frames opac/blur", 0],
+                 hdrAlpha: ["Header opac/blur", 1], hdrGlass: ["Header opac/blur", 0], bgBlur: ["Background opac/blur", 0],
                  buffInt: ["Buff frame color", 1], buffIconInt: ["Buff icons color", 1] };
 // réglages en pixels (champ numérique) : clé -> [libellé, défaut, min, max]
 const PXSET = { buffSizeR: ["Raid buff icons size", 16, 10, 32], buffSizeG: ["Group buff icons size", 13, 8, 28], buffBorder: ["Buff frame thickness", 1, 1, 4] };
 // réglage d'un onglet : clé « t.<onglet>.<clé> » (appearance.tabs[onglet][clé]) ; sans valeur propre, le réglage général
+const HEAD_FALLBACK = { hdrAlpha: "tabsAlpha", hdrGlass: "listGlass" };
 const tabKey = k => { const m = /^t\.([a-z]+)\.(\w+)$/.exec(k || ""); return m ? { page: m[1], key: m[2] } : null; };
 const sliderMeta = k => SLIDER[(tabKey(k) || {}).key || k];
 function aGet(k) {
   const t = tabKey(k), a = ST.appearance || {};
-  if (t) { const v = ((a.tabs || {})[t.page] || {})[t.key]; return v ?? aGet(t.key); }
+  if (t) {
+    const v = ((a.tabs || {})[t.page] || {})[t.key];
+    if (v != null) return v;
+    // Header sans valeur propre : ancien réglage de l'onglet (« List/Tab », qui réglait la barre du haut)
+    if (HEAD_FALLBACK[t.key] && a[t.key] == null) return aGet(`t.${t.page}.${HEAD_FALLBACK[t.key]}`);
+    return aGet(t.key);
+  }
   return a[k] ?? (SLIDER[k] ? SLIDER[k][1] : undefined);
 }
 // valeurs à enregistrer pour une clé (réglage d'un onglet : tout l'objet « tabs », copié)
@@ -524,16 +532,26 @@ $("#apLang").addEventListener("click", () => setAppearance({ lang: LANG === "fr"
 
 // ---------- apparence d'un onglet : engrenage de la barre indicateur -> fenêtre avec les réglages qui touchent cet
 // onglet ; ceux qui touchent tous les onglets (fond, barre d'onglets) y sont propres à l'onglet (appearance.tabs)
-const PAGE_NAME = { calendar: "Calendar", comps: "Compos", assigns: "Assigns", members: "Members", loots: "Loots", craft: "Craft" };
+const PAGE_NAME = { calendar: "Calendar", comps: "Compos", assigns: "Assigns", logs: "Logs", members: "Members", loots: "Loots", craft: "Craft" };
 let tlPage = null;
+// « Frames opac/blur » : cadres propres à chaque onglet
+const FRAMES_HELP = {
+  calendar: "Opacity and blur of the day frames.", comps: "Opacity and blur of the character list.",
+  assigns: "Opacity and blur of the raid group frames (Recap).", logs: "Opacity and blur of the frame of the logs list.",
+  members: "Opacity and blur of the character lines and of the header bar.", craft: "Opacity and blur of the profession bars and category buttons.",
+  loots: "Opacity and blur of the frames: lines (History), players (Compare), Bislist, your characters and the loot intent (Wishlist), bosses (Tables).",
+};
 function tabLookHtml(page) {
   const a = ST.appearance || {};
   const help = t => `data-help="${esc(L(t))}"`;
   const sl = (label, keys, h) => `<div class="srow${keys.length > 1 ? " two" : ""}" ${help(h)}><span class="sl">${L(label)}</span>${keys.map(k => `<span class="slider" data-key="${k}"></span>`).join("")}</div>`;
   const sw = (label, key, on, h) => `<div class="srow" ${help(h)}><span class="sl">${L(label)}</span><button class="switch${on ? " on" : ""}" data-tlsw="${key}"><i></i></button></div>`;
   const own = k => `t.${page}.${k}`;
-  let h = sl("Background opacity", [own("bgAlpha")], "Opacity of the window background image in this tab only.")
-    + sl("List/Tab opac/blur", [own("tabsAlpha"), own("listGlass")], "Opacity and blur of the tab bar (and of the list of this tab) in this tab only.");
+  let h = sl("Background opac/blur", [own("bgAlpha"), own("bgBlur")], "Opacity and blur of the window background image in this tab only.")
+    + sl("Header opac/blur", [own("hdrAlpha"), own("hdrGlass")], page === "assigns"
+      ? "Opacity and blur of the top bar (tab names) and of the bar of the sub-tabs (Recap, bosses), in this tab only."
+      : "Opacity and blur of the top bar (tab names), in this tab only.")
+    + sl("Frames opac/blur", page === "loots" ? ["lootAlpha", "lootBlur"] : [own("tabsAlpha"), own("listGlass")], FRAMES_HELP[page] || "Opacity and blur of the frames of this tab.");
   if (page === "calendar") h += `<div class="srow" ${help("Alternate lockout weeks in the calendar (Wednesday to Tuesday).")}><span class="sl">${L("Lockouts")}</span>
       <input type="color" data-tlcol="lockA" value="${esc(a.lockA || "#0e0f12")}"><input type="color" data-tlcol="lockB" value="${esc(a.lockB || "#34363e")}"></div>`;
   const px = (key, h) => { const [label, def, lo, hi] = PXSET[key];
@@ -552,8 +570,7 @@ function tabLookHtml(page) {
       + sw("Members custom background", "charImgOn", !a.charImgOff, "Show the background pictures chosen by the players for their characters (Members, character details).");
     if (!a.charImgOff) h += sl("Custom Background opac/blur", ["charImgA", "charImgBlur"], "Opacity and blur of the background picture of a character, and opacity of the background of the character details.");
   }
-  if (page === "loots") h += sl("List opac/blur", ["lootAlpha", "lootBlur"], "Opacity and blur of the item lines (History), of the raid and boss bars (Boss) and of the player frames (Player).")
-    + `<div class="sec">${L("Phases & Raids")}</div><div id="tlPhaseSlot"></div>`;
+  if (page === "loots") h += `<div class="sec">${L("Phases & Raids")}</div><div id="tlPhaseSlot"></div>`;
   return h;
 }
 function renderTabLook() {

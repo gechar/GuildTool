@@ -654,6 +654,7 @@ function applyAppearance() {
   // Assigns : fond thématique (image du raid) à la place de l'image de fond générale
   const noBg = UI.page === "assigns" && a.assignNoBg;
   root.setProperty("--bg-alpha", a.bg && ST.bgUrl && !noBg ? (eff("bgAlpha") ?? 0.6) : 0);
+  root.setProperty("--bg-blur", eff("bgBlur") ?? 0);
   // couleurs d'alternance des lockouts (opacité 60 %)
   root.setProperty("--lock-a", (a.lockA || "#0e0f12") + "99");
   root.setProperty("--lock-b", (a.lockB || "#34363e") + "99");
@@ -661,6 +662,12 @@ function applyAppearance() {
   // fond thématique d'Assigns : même opacité que le fond général qu'il remplace
   root.setProperty("--assign-alpha", eff("bgAlpha") ?? 0.6);
   root.setProperty("--tabs-alpha", eff("tabsAlpha") ?? 1);
+  // barre du haut (et sous-onglets d'Assigns) : « Header opac/blur » ; sans valeur propre, l'ancien réglage de l'onglet
+  root.setProperty("--hdr-alpha", eff("hdrAlpha") ?? eff("tabsAlpha") ?? 1);
+  root.setProperty("--hdr-glass", eff("hdrGlass") ?? eff("listGlass") ?? 0);
+  const rgb = h => /^#[0-9a-f]{6}$/i.test(h || "") ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(",") : null;
+  root.setProperty("--lock-a-rgb", rgb(a.lockA) || "14,15,18");
+  root.setProperty("--lock-b-rgb", rgb(a.lockB) || "52,54,62");
   // Loots : fond des lignes et cadres ; Members : flou de l'image de fond des persos
   root.setProperty("--loot-alpha", a.lootAlpha ?? 0.85);
   root.setProperty("--loot-blur", a.lootBlur ?? 0);

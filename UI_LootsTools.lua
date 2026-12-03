@@ -847,7 +847,7 @@ function ns:WishAddRow(parent)
     if r then return r end
     r = CreateFrame("Frame", nil, parent)
     r:SetHeight(30)
-    ns.Fill(r, C.panel, 0.85)
+    ns.LootLookFill(r, C.panel, 0.85)    -- Frames opac/blur de l'onglet Loots
     ns.Border(r, C.hl)
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(22, 22)

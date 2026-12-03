@@ -24,4 +24,31 @@ t:SetAlpha(0.15)
 check(math.abs((t.base.a or 0) - 0.5) < 0.01, "flou à 50 % : moitié masquée (" .. tostring(t.base.a) .. ")")
 t:Hide()
 check(not t.base:IsShown(), "caché ensemble")
+-- Header / Frames : chaque onglet avec flou des cadres et de la barre du haut, fenêtre d'apparence de l'onglet
+ns.db.appearance.tabs = { calendar = { tabsAlpha = 0.4, listGlass = 0.7, hdrAlpha = 0.2, hdrGlass = 1 },
+                          members = { tabsAlpha = 0.3, listGlass = 1 }, assigns = { listGlass = 0.5 }, craft = { tabsAlpha = 0, listGlass = 1 } }
+ns.db.appearance.lootAlpha, ns.db.appearance.lootBlur = 0.5, 0.8
+for _, pg in ipairs({ "calendar", "comps", "assigns", "members", "loots", "craft" }) do
+    local o2, e2 = pcall(function() ns:ShowPage(pg) ns:AppearanceChanged() ns:FillTabLook() end)
+    check(o2, "onglet " .. pg .. " (Header / Frames, fenêtre d'apparence) : " .. tostring(e2))
+end
+ns.db.ui.page = "calendar"
+local ha, hg = ns:HeadLook()
+check(ha == 0.2 and hg == 1, "Header propre à l'onglet : " .. tostring(ha) .. " " .. tostring(hg))
+ns.db.ui.page = "members"
+ha, hg = ns:HeadLook()
+check(ha == 0.3 and hg == 1, "Header sans valeur propre : ancien réglage de l'onglet : " .. tostring(ha) .. " " .. tostring(hg))
+check(ns:AGet("t.members.hdrAlpha", 1) == 0.3, "curseur Header : valeur affichée = ancien réglage")
+-- Undo / Redo (réglage d'un onglet), Background blur
+ns.db.ui.page = "calendar"
+ns:SetAppearanceUndo("t.calendar.bgBlur", 0.5, "Background opac/blur")
+check(ns:Look().bgBlur == 0.5, "Background blur de l'onglet")
+local o3, e3 = pcall(function() ns:ApplyAppearance() end)
+check(o3 and ns.winBgBlur ~= nil, "image de fond floutée : " .. tostring(e3))
+ns:UndoSetting()
+check(ns:Look().bgBlur == nil, "Undo : réglage retiré")
+ns:RedoSetting()
+check(ns:Look().bgBlur == 0.5, "Redo : réglage remis")
+local o4, e4 = pcall(function() ns:FillTabLook() ns:UndoButtons(ns.tabLook) end)
+check(o4 and ns.tabLook.undo and ns.tabLook.redo, "boutons Undo / Redo de la fenêtre de l'onglet : " .. tostring(e4))
 SIM.print(("blur : %d OK, %d échec(s)"):format(ok, fail))

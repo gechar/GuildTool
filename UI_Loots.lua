@@ -129,21 +129,33 @@ end
 -- lignes (History), cadres de joueurs et de réactions (Player), barres de raid / boss (Items) : opacité de leur
 -- fond réglable (apparence de l'onglet Loots : « List opac/blur ») ; flou : fond flouté derrière la liste
 local LOOK = {}
-local function lookFill(f)
-    ns.Fill(f, C.panel, (ns.db.appearance or {}).lootAlpha or 0.85)
-    LOOK[#LOOK + 1] = f
+-- color / base : autre couleur de fond, opacité de base (0,85 = le réglage tel quel)
+local function lookFill(f, color, base)
+    color, base = color or C.panel, base or 0.85
+    ns.Fill(f, color, math.min(1, ((ns.db.appearance or {}).lootAlpha or 0.85) * base / 0.85))
+    LOOK[#LOOK + 1] = { f = f, c = color, k = base / 0.85 }
     return f.bg
 end
+ns.LootLookFill = lookFill
 function ns:LootListLook()
     local ap = self:Look()
-    for _, f in ipairs(LOOK) do f.bg:SetColorTexture(C.panel[1], C.panel[2], C.panel[3], ap.lootAlpha or 0.85) end
-    for _, area in ipairs({ self.lootsArea, self.lootsRoleArea }) do
-        if area then
-            if (ap.lootBlur or 0) > 0 then
-                self:BlurBehind(area, -6)
-                if area.blurTex and area.blurTex:IsShown() then area.blurTex:SetAlpha((ap.bgAlpha or 0.6) * ap.lootBlur) end
-            elseif area.blurTex then area.blurTex:Hide() end
+    local lb = (ap.bg and ap.lootBlur) or 0
+    for _, e in ipairs(LOOK) do
+        e.f.bg:SetColorTexture(e.c[1], e.c[2], e.c[3], math.min(1, (ap.lootAlpha or 0.85) * e.k))
+        -- image de fond floutée sous le cadre (Frames blur de Loots) : seulement les cadres affichés
+        if lb > 0 and e.f:IsVisible() and e.f:GetLeft() then
+            self:BlurBehind(e.f)
+            local t = e.f.blurTex
+            t.glass, t.off = lb, nil
+            if t:IsShown() then t:SetAlpha((ap.bgAlpha or 0.6) * lb) end
+        elseif e.f.blurTex then
+            e.f.blurTex.off = true
+            e.f.blurTex:Hide()
         end
+    end
+    -- (plus de flou derrière toute la zone : il floutait l'arrière-plan, pas les cadres)
+    for _, area in ipairs({ self.lootsArea, self.lootsRoleArea }) do
+        if area and area.blurTex then area.blurTex.off = true area.blurTex:Hide() end
     end
 end
 
@@ -370,6 +382,7 @@ function ns:CreateLootsPage(page)
     sf:SetPoint("TOPLEFT", PAD, -PAD)
     sf:SetPoint("BOTTOMRIGHT", -PAD, PAD)
     self.lootsArea, self.lootsRows, self.lootsCols = sf, {}, {}
+    sf:HookScript("OnVerticalScroll", function() if (ns:Look().lootBlur or 0) > 0 then ns:LootListLook() end end)
     self.lootsBars, self.lootsItems = {}, {}
     self.lootsEmpty = ns.Text(page, 12, 500, C.mute)
     self.lootsEmpty:SetPoint("TOPLEFT", PAD + 6, -PAD - 8)
@@ -536,6 +549,8 @@ function ns:CreateLootsPage(page)
     rs:SetPoint("BOTTOMRIGHT", -PAD, PAD)
     rs:Hide()
     self.lootsRoleArea = rs
+    rs:HookScript("OnVerticalScroll", function() if (ns:Look().lootBlur or 0) > 0 then ns:LootListLook() end end)
+    rs:HookScript("OnHorizontalScroll", function() if (ns:Look().lootBlur or 0) > 0 then ns:LootListLook() end end)
     -- mesure des noms d'objets (largeur de la colonne)
     self.lootsMeasure = ns.Text(page, 12.5, 700)
     self.lootsMeasure:Hide()
@@ -882,7 +897,7 @@ local GOLDL = { 1, 0.82, 0.48 }
 local function newBossBtn(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetWidth(BOSS_W)
-    b.fill = ns.Fill(b, C.input, 0.6)
+    b.fill = lookFill(b, C.input, 0.6)
     b.ban = b:CreateTexture(nil, "BACKGROUND", nil, 2)
     b.ban:SetPoint("TOPLEFT", 1, -1)
     b.ban:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -1531,6 +1546,8 @@ end
 function ns:RefreshLootsPage()
     local sf = self.lootsArea
     self:LootListLook()
+    -- cadres placés : leur image floutée recalée juste après
+    C_Timer.After(0, function() if ns.db.ui.page == "loots" then ns:LootListLook() end end)
     if not sf then return end
     local ui = self.db.ui
     ui.lootClasses = ui.lootClasses or {}

@@ -791,6 +791,7 @@ local function refreshRecap(self, a, comp)
             gf:SetSize(gw, 20 + 5 * 26 + 4)
             gf:SetPoint("TOPLEFT", col * (gw + 8), -38 - row * (20 + 5 * 26 + 12))
             gf.title:SetText(strupper(ns.L("Group")) .. " " .. g)
+            self:DressFrame(gf, gf.bg, C.panel, 0.85)        -- Frames opac/blur de l'onglet
             for k, r in ipairs(gf.rows) do
                 local name = comp.c[(g - 1) * 5 + k]
                 local show = name ~= nil
@@ -1000,14 +1001,14 @@ function ns:RefreshAssigns()
     local aspect = raid and (raid.fullAspect or raid.aspect)
     local fade = raid and raid.fade and (MEDIA .. raid.fade)
     local ap, W, H = self:Look(), a.win:GetWidth(), a.win:GetHeight()
-    local g = ap.listGlass or 0
+    local ha, g = self:HeadLook()
     local view = raid and raid.view
     -- fond thématique (option « Assign's Thematic Background ») : sinon le fond général reste
     if not ap.assignNoBg then file = nil end
     placeTheme(a.img, a.win, file, W, H, aspect, ap.bgAlpha or 0.6, fade, view)
     -- version floutée sous la barre, mélangée selon le réglage de flou
     placeImage(a.bar.glass, g > 0 and file and (file .. "_blur") or nil, W, H, aspect, (ap.bgAlpha or 0.6) * g, fade, view)
-    a.bar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], ap.tabsAlpha or 1)
+    a.bar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], ha)
     -- onglets : Récap + un par boss
     local x = 6
     for i = 0, comp and #tabs or -1 do

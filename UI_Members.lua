@@ -1137,6 +1137,9 @@ local function newRow(parent)
     r:SetHeight(ROW_H)
     r.bg = ns.Tex(r, C.white, "BACKGROUND", 0.025)
     r.bg:SetAllPoints()
+    -- fond de la ligne (Frames opac/blur de l'onglet), sous la bande des lignes paires
+    r.fr = r:CreateTexture(nil, "BACKGROUND", nil, -6)
+    r.fr:SetAllPoints()
     r.boxes = {}
     -- survol : surbrillance ; clic : ouvre / ferme le détail
     ns.Selection(r, 0)
@@ -1319,6 +1322,7 @@ function ns:CreateMembers(page)
     head:SetPoint("TOPRIGHT", -PAD, -PAD - 32)
     head:SetHeight(HEAD_H)
     ns.Fill(head, C.head, 0.8)
+    self.memberHeadBar = head
     self.memberColHeads = {}
     local sa = CreateFrame("Button", nil, head)
     sa:SetSize(16, 16)
@@ -1381,6 +1385,11 @@ function ns:CreateMembers(page)
     sf:SetPoint("BOTTOMRIGHT", -PAD, PAD)
     sf.child:SetWidth(ns.W - 2 - 2 * PAD - 8)
     self.membersArea = sf
+    -- image floutée des lignes recalée au défilement (seulement si les cadres sont floutés)
+    sf:HookScript("OnVerticalScroll", function()
+        if select(2, ns:FrameLook()) <= 0 then return end
+        for _, r in ipairs(ns.memberRows or {}) do if r:IsShown() then ns:DressFrame(r, r.fr, C.panel, 0.5) end end
+    end)
     self.memberRows, self.memberHeads = {}, {}
     self.memberDetail = createDetail(sf.child)
 end
@@ -1412,6 +1421,7 @@ function ns:RefreshMembers()
     -- fond de la liste : opacité et flou (Settings > Members Background opac/blur)
     local ap = self:Look()
     self.membersVeil:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], ap.membersAlpha or 0.55)
+    if self.memberHeadBar then self:DressFrame(self.memberHeadBar, self.memberHeadBar.bg, C.head, 0.8) end
     self:BlurBehind(self.membersBg)
     local bt = self.membersBg.blurTex
     if bt and bt:IsShown() then bt:SetAlpha((ap.bgAlpha or 0.6) * (ap.membersBlur or 0.6) / 0.6) end
@@ -1436,6 +1446,7 @@ function ns:RefreshMembers()
         r:SetPoint("TOPRIGHT", 0, -y)
         fillRow(r, u, i % 2 == 0)
         r:Show()
+        self:DressFrame(r, r.fr, C.panel, 0.5)
         y = y + ROW_H
         if self.expanded == u.name then
             detail:ClearAllPoints()

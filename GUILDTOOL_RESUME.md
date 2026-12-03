@@ -1575,6 +1575,22 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-03 : APPARENCE PAR ONGLET : « Header opac/blur » + « Frames opac/blur » + « Background opac/blur » (appli et addon).
+  - Header (nouveau, t.<onglet>.hdrAlpha / hdrGlass) : barre du haut (et sous-onglets d'Assigns) ; sans valeur propre =
+    ancien tabsAlpha / listGlass de l'onglet (rien ne bouge). Appli : --hdr-alpha / --hdr-glass (.top, .atabs) ;
+    settings.js HEAD_FALLBACK dans aGet. Addon : ns:HeadLook, ns:AGet (HEAD_FALLBACK).
+  - Frames (ex « List/Tab », mêmes clés tabsAlpha / listGlass) : cadres de l'onglet. Calendar : cases (lockouts
+    --lock-a-rgb × 0,6, flou des cases) ; Assigns : groupes du récap (.rgrp) ; Logs : .logswrap ; Members : lignes et
+    en-tête (.mrow / .mhead) ; Craft : barres et catégories ; Compos : liste de droite ; Loots : clés lootAlpha /
+    lootBlur (ancienne ligne « List opac/blur » retirée) + Bislist, liste de l'intention de loot, boss de Tables.
+    Addon : ns:FrameLook, ns:DressFrame(f, tex, couleur, base) = fond × opacité + BlurBehind × flou (t.glass, t.off
+    respectés par ApplyAppearance) ; Members recalé au défilement ; Loots : flou SOUS CHAQUE CADRE (plus derrière la
+    zone, qui floutait l'arrière-plan), recalé au défilement, lookFill(f, couleur, base) exporté (ns.LootLookFill).
+    Craft (addon) : image floutée sous les barres de métier, survol Highlight (barHov + bordure).
+  - Background opac/blur : t.<onglet>.bgBlur (et général) : appli = filter blur sur .winbg ; addon = winBgBlur
+    (bg_window_blur) mêlée à l'image nette.
+  - Addon : Undo + Redo (pile REDO, ns:RedoSetting, ns:UndoButtons) dans Settings et la fenêtre de l'onglet.
+  - Libellé général « Frames opac/blur » (valeur par défaut des cadres). FR : i18n.js et Locale.lua. test_blur 19 OK.
 - 2026-12-02 (14) : « VOILE BLANC » dans l'addon (Craft, Compos, Calendar plus clairs que l'appli ; Loots fidèle). Cause :
   `BlurBehind` ajoutait l'image floutée PAR-DESSUS l'image nette déjà dessinée sur toute la fenêtre (même opacité) ->
   image dessinée 2 fois sous les cases du calendrier, la tuile New comp, la barre du haut, la liste de droite,

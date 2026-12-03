@@ -69,24 +69,35 @@ function ns:ApplyAppearance()
     if self.asg and (self.db.ui.page ~= "assigns" or not a.assignNoBg) then self.asg.img.clip:Hide() self.asg.bar.glass.clip:Hide() end
     if a.bg and not (a.assignNoBg and self.db.ui.page == "assigns") then
         self.winBg:SetTexture(BG)
-        self.winBg:SetAlpha(a.bgAlpha or 0.6)
+        -- Background blur : l'image floutée (écrite par l'exe) remplace peu à peu l'image nette
+        local bb = math.max(0, math.min(1, a.bgBlur or 0))
+        self.winBg:SetAlpha((a.bgAlpha or 0.6) * (1 - bb))
         self.winBg:Show()
+        if not self.winBgBlur then
+            self.winBgBlur = self.winBg:GetParent():CreateTexture(nil, "BACKGROUND", nil, 1)
+            self.winBgBlur:SetAllPoints(self.winBg)
+            self.winBgBlur:SetTexture(BG_BLUR)
+        end
+        self.winBgBlur:SetAlpha((a.bgAlpha or 0.6) * bb)
+        self.winBgBlur:SetShown(bb > 0)
     else
         self.winBg:Hide()
+        if self.winBgBlur then self.winBgBlur:Hide() end
     end
     local thematic = a.assignNoBg and self.db.ui.page == "assigns"
     for _, t in ipairs(self.blurTextures) do
-        if not a.bg or thematic then t:Hide() else t:SetAlpha(a.bgAlpha or 0.6) t:Show() end
+        if not a.bg or thematic or t.off then t:Hide() else t:SetAlpha((a.bgAlpha or 0.6) * (t.glass or 1)) t:Show() end
     end
     for _, w in ipairs(self.compWidgets or {}) do w.img:SetAlpha(a.compAlpha or 0.3) end
-    -- barre du haut (onglets de page) : même réglages que la liste et la barre d'onglets
+    -- barre du haut (onglets de page) : « Header opac/blur » de l'onglet affiché
     if self.topBar and self.topBar.bg then
-        local g = a.listGlass or 0
-        self.topBar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], a.tabsAlpha or 1)
-        if g > 0 then
+        local ha, hg = self:HeadLook()
+        self.topBar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], ha)
+        if hg > 0 then
             self:BlurBehind(self.topBar)
-            if self.topBar.blurTex:IsShown() then self.topBar.blurTex:SetAlpha((a.bgAlpha or 0.6) * g) end
-        elseif self.topBar.blurTex then self.topBar.blurTex:Hide() end
+            self.topBar.blurTex.glass, self.topBar.blurTex.off = hg, nil
+            if self.topBar.blurTex:IsShown() then self.topBar.blurTex:SetAlpha((a.bgAlpha or 0.6) * hg) end
+        elseif self.topBar.blurTex then self.topBar.blurTex.off = true self.topBar.blurTex:Hide() end
     end
     if self.side then
         -- List/Tab opacity = fond ; List/Tab Blurred = part de l'image de fond floutée derrière la liste
@@ -101,9 +112,42 @@ function ns:ApplyAppearance()
     if self.tabLook and self.tabLook:IsShown() and self.tabLook.page ~= self.db.ui.page then self:FillTabLook() end
 end
 
+-- Réglages de l'onglet affiché. Header opac/blur : barre du haut (et sous-onglets d'Assigns) ; sans valeur propre,
+-- l'ancien réglage « List/Tab » (tabsAlpha / listGlass) qui la réglait jusqu'ici. Frames opac/blur : cadres de l'onglet.
+function ns:HeadLook()
+    local a = self:Look()
+    local ha = a.hdrAlpha
+    if ha == nil then ha = a.tabsAlpha or 1 end
+    local hg = a.hdrGlass
+    if hg == nil then hg = a.listGlass or 0 end
+    return ha, hg
+end
+function ns:FrameLook()
+    local a = self:Look()
+    return a.tabsAlpha or 1, a.listGlass or 0
+end
+-- Habille un cadre de l'onglet : fond (couleur, opacité de base × Frames opac) et image de fond floutée dessous
+-- (Frames blur : sa part, sur le fond plein de BlurBehind). Rappelée quand le cadre bouge (défilement).
+function ns:DressFrame(f, tex, color, base)
+    local fa, fg = self:FrameLook()
+    if tex then tex:SetColorTexture(color[1], color[2], color[3], math.min(1, (base or 1) * fa)) end
+    local a = self:Look()
+    if fg > 0 and a.bg and f:GetLeft() then
+        self:BlurBehind(f)
+        local t = f.blurTex
+        t.glass, t.off = fg, nil
+        if t:IsShown() then t:SetAlpha((a.bgAlpha or 0.6) * fg) end
+    elseif f.blurTex then
+        f.blurTex.off = true
+        f.blurTex:Hide()
+    end
+end
+
 -- Après un curseur d'apparence : fond, images ; la page Assigns (image du raid, barre d'onglets) est redessinée
 function ns:AppearanceChanged()
     self:ApplyAppearance()
+    if self.db.ui.page == "calendar" and self.FillCalendarRows then self:FillCalendarRows() end
+    if self.db.ui.page == "craft" and self.CraftDraw then self:CraftDraw() end
     if self.db.ui.page == "loots" and self.LootListLook then self:LootListLook() end
     if self.db.ui.page == "assigns" and self.RefreshAssigns then self:RefreshAssigns() end
     -- Members : fond de la liste, détail (talents, cadres, image du joueur)
@@ -116,11 +160,12 @@ end
 -- Annulation (Undo) : chaque réglage empile sa valeur précédente ; les changements rapprochés
 -- d'un même réglage (glissement d'un curseur) ne comptent qu'une fois
 ---------------------------------------------------------------------------
-local UNDO = {}
+local UNDO, REDO = {}, {}
 
-function ns:SetAppearanceUndo(key, value, label)
+function ns:SetAppearanceUndo(key, value, label, keepRedo)
     local prev = self:RawAppearance(key)
     if prev == value then return end
+    if not keepRedo then wipe(REDO) end
     local last = UNDO[#UNDO]
     if not (last and last.key == key and GetTime() - last.t < 1.5) then
         UNDO[#UNDO + 1] = { key = key, prev = prev, label = label }
@@ -152,11 +197,43 @@ end
 function ns:UndoSetting()
     local u = table.remove(UNDO)
     if not u then return end
+    -- valeurs d'avant l'annulation gardées pour Redo
+    if u.multi then
+        local cur = {}
+        for k in pairs(u.multi) do cur[k] = self:RawAppearance(k) end
+        REDO[#REDO + 1] = { multi = cur, label = u.label }
+    else
+        REDO[#REDO + 1] = { key = u.key, val = self:RawAppearance(u.key), label = u.label }
+    end
     -- (réglage d'onglet sans valeur propre avant : prev = nil, remis à nil -> le réglage général reprend)
     if u.multi then for k, v in pairs(u.multi) do self:SetAppearance(k, v) end
     else self:SetAppearance(u.key, u.prev) end
     self:UpdateSettings()
     self:Refresh()
+end
+-- refait le dernier réglage annulé (il redevient annulable)
+function ns:RedoSetting()
+    local r = table.remove(REDO)
+    if not r then return end
+    if r.multi then
+        local prev = {}
+        for k, v in pairs(r.multi) do prev[k] = self:RawAppearance(k) self:SetAppearance(k, v) end
+        UNDO[#UNDO + 1] = { multi = prev, label = r.label, t = 0 }
+    else
+        UNDO[#UNDO + 1] = { key = r.key, prev = self:RawAppearance(r.key), label = r.label, t = 0 }
+        self:SetAppearance(r.key, r.val)
+    end
+    if r.label == "Highlight" or r.key == "hl" or r.key == "hl2" then ns.ApplyHighlight(self.db.appearance.hl) ns.RepaintHighlight() end
+    self:UpdateSettings()
+    self:Refresh()
+end
+-- état des boutons Undo / Redo d'une fenêtre (Settings, apparence d'un onglet)
+function ns:UndoButtons(w)
+    if not (w and w.undo) then return end
+    local last, next_ = UNDO[#UNDO], REDO[#REDO]
+    w.undo:SetAlpha(last and 1 or 0.4) w.undo:SetEnabled(last and true or false)
+    w.redo:SetAlpha(next_ and 1 or 0.4) w.redo:SetEnabled(next_ and true or false)
+    if w.undoInfo then w.undoInfo:SetText(last and ns.L("Undo: {0}", ns.L(last.label)) or "") end
 end
 
 ---------------------------------------------------------------------------
@@ -384,8 +461,12 @@ function ns:CreateSettings(f)
     undo:SetPoint("BOTTOMLEFT", 8, 7)
     undo:SetScript("OnClick", function() ns:UndoSetting() end)
     w.undo = undo
+    local redo = ns.Button(w, L("Redo"), 70, 22)
+    redo:SetPoint("LEFT", undo, "RIGHT", 6, 0)
+    redo:SetScript("OnClick", function() ns:RedoSetting() end)
+    w.redo = redo
     w.undoInfo = ns.Text(w, 10.5, 400, C.mute)
-    w.undoInfo:SetPoint("LEFT", undo, "RIGHT", 8, 0)
+    w.undoInfo:SetPoint("LEFT", redo, "RIGHT", 8, 0)
     w.undoInfo:SetPoint("RIGHT", -18, 0)
     local fl = ns.Tex(w, C.border, "ARTWORK")
     fl:SetPoint("BOTTOMLEFT", 1, 36) fl:SetPoint("BOTTOMRIGHT", -1, 36) fl:SetHeight(1)
@@ -496,13 +577,14 @@ function ns:CreateSettings(f)
     miniSlider(cr, "compAlpha", 0.3, "Comp images")
     w.rows[#w.rows + 1] = cr
     -- liste des persos (Compos) et barre des onglets d'Assigns : opacité / flou sur une ligne
-    local gr = row("List/Tab opac/blur", "Opacity and blur of the character list (Raid Comps) and of the Assigns tabs bar. Lower the opacity with some blur for a glass look.")
-    miniSlider(gr, "listGlass", 0, "List/Tab opac/blur", nil, TWO_W)
-    miniSlider(gr, "tabsAlpha", 1, "List/Tab opac/blur", TWO_X, TWO_W)
+    local gr = row("Frames opac/blur", "Default opacity and blur of the frames of every tab (and of the top bar of the tabs without their own Header setting). Each tab can have its own: gear on the right of its bar. Lower the opacity with some blur for a glass look.")
+    miniSlider(gr, "listGlass", 0, "Frames opac/blur", nil, TWO_W)
+    miniSlider(gr, "tabsAlpha", 1, "Frames opac/blur", TWO_X, TWO_W)
     w.rows[#w.rows + 1] = gr
     -- opacité du fond général, et de l'image du raid quand le fond thématique d'Assigns la remplace
-    local bgr = row("Background opacity", "Opacity of the window background image (and of the raid image when the Assigns thematic background is on). The images are chosen in Guild Tool (Settings).")
-    miniSlider(bgr, "bgAlpha", 0.6, "Background opacity")
+    local bgr = row("Background opac/blur", "Opacity and blur of the window background image (and of the raid image when the Assigns thematic background is on). The images are chosen in Guild Tool (Settings).")
+    miniSlider(bgr, "bgBlur", 0, "Background opac/blur", nil, TWO_W)
+    miniSlider(bgr, "bgAlpha", 0.6, "Background opac/blur", TWO_X, TWO_W)
     w.rows[#w.rows + 1] = bgr
     -- Members : fond des arbres de talents (images de la fenêtre de talents), image de fond des persos
     local tbr = row("Talent background", "Opacity of the talent tree backgrounds (Members, character details).")
@@ -792,10 +874,26 @@ local function tlBuild(w, page)
         return r
     end
     local own = function(k) return "t." .. page .. "." .. k end
-    miniSlider(row("Background opacity", "Opacity of the window background image in this tab only."), own("bgAlpha"), 0.6, "Background opacity")
-    local lt = row("List/Tab opac/blur", "Opacity and blur of the tab bar (and of the list of this tab) in this tab only.")
-    miniSlider(lt, own("listGlass"), 0, "List/Tab opac/blur", nil, TWO_W)
-    miniSlider(lt, own("tabsAlpha"), 1, "List/Tab opac/blur", TWO_X, TWO_W)
+    local bgr = row("Background opac/blur", "Opacity and blur of the window background image in this tab only.")
+    miniSlider(bgr, own("bgBlur"), 0, "Background opac/blur", nil, TWO_W)
+    miniSlider(bgr, own("bgAlpha"), 0.6, "Background opac/blur", TWO_X, TWO_W)
+    local hr = row("Header opac/blur", "Opacity and blur of the top bar (tab names) in this tab only" .. (page == "assigns" and ", and of the bar of the sub-tabs (Recap, bosses)." or "."))
+    miniSlider(hr, own("hdrGlass"), 0, "Header opac/blur", nil, TWO_W)
+    miniSlider(hr, own("hdrAlpha"), 1, "Header opac/blur", TWO_X, TWO_W)
+    local FRAMES_HELP = {
+        calendar = "Opacity and blur of the day frames.", comps = "Opacity and blur of the character list.",
+        assigns = "Opacity and blur of the raid group frames (Recap).", members = "Opacity and blur of the character lines and of the header bar.",
+        craft = "Opacity and blur of the profession bars and category buttons.",
+        loots = "Opacity and blur of the frames: lines (History), players (Compare), Bislist, your characters and the loot intent (Wishlist), bosses (Tables).",
+    }
+    local fr = row("Frames opac/blur", FRAMES_HELP[page] or "Opacity and blur of the frames of this tab.")
+    if page == "loots" then
+        miniSlider(fr, "lootBlur", 0, "Frames opac/blur", nil, TWO_W)
+        miniSlider(fr, "lootAlpha", 0.85, "Frames opac/blur", TWO_X, TWO_W)
+    else
+        miniSlider(fr, own("listGlass"), 0, "Frames opac/blur", nil, TWO_W)
+        miniSlider(fr, own("tabsAlpha"), 1, "Frames opac/blur", TWO_X, TWO_W)
+    end
     if page == "calendar" then
         local kr = row("Lockouts", "Alternate lockout weeks in the calendar (Wednesday to Tuesday).")
         local kb = swatch(kr, "lockB") kb:SetPoint("RIGHT", -4, 0)
@@ -829,10 +927,6 @@ local function tlBuild(w, page)
             function() return not ns.db.appearance.charImgOff end)
         miniSlider(cb, "charImgBlur", 0, "Custom Background opac/blur", nil, TWO_W)
         miniSlider(cb, "charImgA", 0.5, "Custom Background opac/blur", TWO_X, TWO_W)
-    elseif page == "loots" then
-        local lr = row("List opac/blur", "Opacity and blur of the item lines (History), of the raid and boss bars (Boss) and of the player frames (Player).")
-        miniSlider(lr, "lootBlur", 0, "List opac/blur", nil, TWO_W)
-        miniSlider(lr, "lootAlpha", 0.85, "List opac/blur", TWO_X, TWO_W)
     end
     function box:Layout()
         local yy = 6
@@ -869,8 +963,14 @@ function ns:CreateTabLook()
     local close = ns.IconButton(bar, "×", 22, ns.L("Close (Esc)"))
     close:SetPoint("RIGHT", -3, 0)
     close:SetScript("OnClick", function() w:Hide() end)
+    w.undo = ns.Button(w, ns.L("Undo"), 60, 22)
+    w.undo:SetPoint("BOTTOMLEFT", 8, 7)
+    w.undo:SetScript("OnClick", function() ns:UndoSetting() end)
+    w.redo = ns.Button(w, ns.L("Redo"), 60, 22)
+    w.redo:SetPoint("LEFT", w.undo, "RIGHT", 6, 0)
+    w.redo:SetScript("OnClick", function() ns:RedoSetting() end)
     w.note = ns.Text(w, 10, 400, C.mute)
-    w.note:SetPoint("BOTTOMLEFT", 10, 8)
+    w.note:SetPoint("BOTTOMRIGHT", -10, 12)
     w.swatches, w.boxes = {}, {}
     w:EnableKeyboard(true)
     w:SetScript("OnKeyDown", function(f, key)
@@ -901,7 +1001,8 @@ function ns:FillTabLook()
     ns.SetFont(w.note, 10, 400)
     w.note:SetText(ns.L("Only this tab · general settings: Settings"))
     local h = box:Layout()
-    w:SetHeight(30 + h + 26)
+    w:SetHeight(30 + h + 36)
+    self:UndoButtons(w)
     w:Show()
     self:UpdateSwatches(w)
     for _, r in ipairs(box.rows) do if r.Update then r:Update() end end
@@ -912,15 +1013,13 @@ function ns:UpdateSettings()
     local tl = self.tabLook
     if tl and tl:IsShown() then
         if tl.page ~= self.db.ui.page then tl:Hide() else self:FillTabLook() end
+        self:UndoButtons(tl)
     end
     local w = self.settingsPage
     if not (w and w:IsShown()) then return end
     self:UpdateSwatches()
     for _, r in ipairs(w.rows) do r:Update() end
-    local last = UNDO[#UNDO]
-    w.undo:SetAlpha(last and 1 or 0.4)
-    w.undo:SetEnabled(last and true or false)
-    w.undoInfo:SetText(last and ns.L("Undo: {0}", ns.L(last.label)) or "")
+    self:UndoButtons(w)
 end
 
 -- Sélecteur de couleur du jeu (API moderne SetupColorPickerAndShow, sinon l'ancienne)

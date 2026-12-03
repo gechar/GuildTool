@@ -161,7 +161,7 @@ end
 -- ---------------------------------------------------------------- page
 local function panel(parent)
     local f = CreateFrame("Frame", nil, parent)
-    ns.Fill(f, C.panel, 0.9)
+    ns.LootLookFill(f, C.panel, 0.9)     -- Frames opac/blur de l'onglet Loots
     ns.Border(f, C.border)
     return f
 end

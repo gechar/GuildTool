@@ -114,7 +114,7 @@ function ns:MergeImport()
             db.appearance.listGlass = a.listGlass or db.appearance.listGlass
             db.appearance.lang = a.lang or db.appearance.lang
             db.appearance.hlGrad = a.hlGrad and true or false
-            for _, k in ipairs({ "assignAlpha", "tabsAlpha", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff",
+            for _, k in ipairs({ "assignAlpha", "tabsAlpha", "bgBlur", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff",
                                  "charImgBlur", "lootAlpha", "lootBlur", "buffBorder", "buffInt", "buffIconInt", "buffSizeR", "buffSizeG" }) do
                 if a[k] ~= nil then db.appearance[k] = a[k] end
             end
@@ -474,11 +474,15 @@ function ns:RawAppearance(key)
     return a[key]
 end
 -- valeur affichée (réglage d'onglet : sinon le réglage général)
+local HEAD_FALLBACK = { hdrAlpha = "tabsAlpha", hdrGlass = "listGlass" }
 function ns:AGet(key, def)
     local v = self:RawAppearance(key)
     if v == nil then
-        local _, k = tabKey(key)
+        local page, k = tabKey(key)
         if k then v = self.db.appearance[k] end
+        if v == nil and HEAD_FALLBACK[k or key] then
+            return self:AGet(page and ("t." .. page .. "." .. HEAD_FALLBACK[k]) or HEAD_FALLBACK[key], def)
+        end
     end
     if v == nil then v = def end
     return v

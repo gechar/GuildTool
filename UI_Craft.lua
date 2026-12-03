@@ -361,10 +361,15 @@ local function newRow(parent)
         if pt[3] > 0 then t:SetWidth(1) else t:SetHeight(1) end
         r.bar[i] = t
     end
+    r.bar.edges = { r.bar[1], r.bar[2], r.bar[3], r.bar[4] }   -- ns.SetBorderColor (survol)
     function r.bar:SetShown(on) for _, t in pairs(self) do if type(t) == "table" and t.SetShown then t:SetShown(on) end end end
     function r.bar:Hide() self:SetShown(false) end
     function r.bar:Show() self:SetShown(true) end
     r.bar:Hide()
+    r.barHov = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+    r.barHov:SetPoint("TOPLEFT", r.bar.bg, "TOPLEFT")
+    r.barHov:SetPoint("BOTTOMRIGHT", r.bar.bg, "BOTTOMRIGHT")
+    r.barHov:Hide()
     r.box, r.gbox = catBox(r), catBox(r)
     r.line, r.gline = ns.Tex(r, GOLD, "ARTWORK", 0.3), ns.Tex(r, GOLD, "ARTWORK", 0.3)
     r.line:SetWidth(1) r.gline:SetWidth(1)
@@ -386,7 +391,11 @@ local function newRow(parent)
         local l = self.l
         if not l then return end
         if l.kind == "row" or l.kind == "shut" then self.hl:SetAlpha(0.05) end
-        if l.kind == "prof" then self.bar.bg:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 0.85 * (ns:Look().tabsAlpha or 1)) end
+        if l.kind == "prof" then
+            self.barHov:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.16)
+            self.barHov:Show()
+            ns.SetBorderColor(self.bar, C.hl)
+        end
         local id = l.kind == "row" and l.r or (l.kind == "det" and l.mat and l.mat[1])
         if not id then return end
         ns.TipOwner(self)
@@ -398,7 +407,8 @@ local function newRow(parent)
     end)
     r:SetScript("OnLeave", function(self)
         self.hl:SetAlpha(0)
-        self.bar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], 0.85 * (ns:Look().tabsAlpha or 1))
+        self.barHov:Hide()
+        ns.SetBorderColor(self.bar, C.border)
         GameTooltip:Hide()
     end)
     return r
@@ -643,7 +653,9 @@ function ns:CraftDraw()
 end
 
 function ns:CraftDrawRow(r, l, axis)
-    for _, x in ipairs({ r.bar, r.box, r.gbox, r.line, r.gline, r.tri, r.icon, r.name, r.cnt, r.lvl, r.mIcon, r.mText, r.who, r.dc }) do x:Hide() end
+    for _, x in ipairs({ r.bar, r.barHov, r.box, r.gbox, r.line, r.gline, r.tri, r.icon, r.name, r.cnt, r.lvl, r.mIcon, r.mText, r.who, r.dc }) do x:Hide() end
+    -- image floutée : seulement sous une barre de métier (ligne réutilisée pour autre chose : retirée)
+    if l.kind ~= "prof" and r.blurTex then r.blurTex.off = true r.blurTex:Hide() end
     r.name:ClearAllPoints()
     -- bouton / trait de groupe (colonne 1) et de catégorie (colonne de sa profondeur)
     local function gutter(box, line, info, cont, x)
@@ -679,7 +691,16 @@ function ns:CraftDrawRow(r, l, axis)
     if l.kind == "prof" then
         local open = not K.collapsed[l.key]
         r.bar:Show()
-        r.bar.bg:SetColorTexture(C.head[1], C.head[2], C.head[3], 0.85 * (self:Look().tabsAlpha or 1))
+        -- fond (Frames opac) et image de fond floutée dessous (Frames blur), comme le verre de l'appli
+        self:DressFrame(r, r.bar.bg, C.head, 0.85)
+        if r.blurTex then
+            for _, t in ipairs({ r.blurTex, r.blurTex.base }) do
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", r.bar.bg, "TOPLEFT")
+                t:SetPoint("BOTTOMRIGHT", r.bar.bg, "BOTTOMRIGHT")
+            end
+        end
+        if r:IsMouseOver() then r:GetScript("OnEnter")(r) end
         r.tri:ClearAllPoints()
         r.tri:SetPoint("LEFT", r.bar.bg, "LEFT", 12, 0)
         r.tri:SetRotation(open and 0 or (math.pi / 2))
