@@ -132,8 +132,8 @@ local LOOK = {}
 -- color / base : autre couleur de fond, opacité de base (0,85 = le réglage tel quel)
 local function lookFill(f, color, base)
     color, base = color or C.panel, base or 0.85
-    ns.Fill(f, color, math.min(1, ((ns.db.appearance or {}).lootAlpha or 0.85) * base / 0.85))
-    LOOK[#LOOK + 1] = { f = f, c = color, k = base / 0.85 }
+    ns.Fill(f, color, (ns.db.appearance or {}).lootAlpha or 0.85)
+    LOOK[#LOOK + 1] = { f = f, c = color, k = 1 }     -- curseur = opacité réelle (100 % = opaque)
     return f.bg
 end
 ns.LootLookFill = lookFill

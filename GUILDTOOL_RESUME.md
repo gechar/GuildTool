@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-03 (4) : curseur « Frames opac » = opacité RÉELLE (100 % = opaque) : plus de coefficient (0,6 / 0,8 / 0,85)
+  sur les cadres (appli : calc(.x * var(--tabs-alpha)) -> var(--tabs-alpha) ; addon : DressFrame base 1, cases du
+  calendrier) ; Loots : lootAlpha tel quel pour tous ses cadres (boss, Bislist, intention de loot).
 - 2026-12-03 (3) : MEMBERS (appli et addon) : lignes en alternance de 2 couleurs (memRowA / memRowB, par défaut lockA /
   lockB du calendrier) × 0,6 × Frames opac ; barre d'en-tête : couleur memHead (défaut : couleur des barres) × 0,8 ×
   Frames ; sélecteurs dans la fenêtre de Members (« Line colors », « Header bar color »). « Members Background

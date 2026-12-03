@@ -791,7 +791,7 @@ local function refreshRecap(self, a, comp)
             gf:SetSize(gw, 20 + 5 * 26 + 4)
             gf:SetPoint("TOPLEFT", col * (gw + 8), -38 - row * (20 + 5 * 26 + 12))
             gf.title:SetText(strupper(ns.L("Group")) .. " " .. g)
-            self:DressFrame(gf, gf.bg, C.panel, 0.85)        -- Frames opac/blur de l'onglet
+            self:DressFrame(gf, gf.bg, C.panel, 1)        -- Frames opac/blur de l'onglet
             for k, r in ipairs(gf.rows) do
                 local name = comp.c[(g - 1) * 5 + k]
                 local show = name ~= nil

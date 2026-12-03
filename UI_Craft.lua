@@ -692,7 +692,7 @@ function ns:CraftDrawRow(r, l, axis)
         local open = not K.collapsed[l.key]
         r.bar:Show()
         -- fond (Frames opac) et image de fond floutée dessous (Frames blur), comme le verre de l'appli
-        self:DressFrame(r, r.bar.bg, C.head, 0.85)
+        self:DressFrame(r, r.bar.bg, C.head, 1)
         if r.blurTex then
             for _, t in ipairs({ r.blurTex, r.blurTex.base }) do
                 t:ClearAllPoints()

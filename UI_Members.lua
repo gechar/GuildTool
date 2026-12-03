@@ -1409,7 +1409,7 @@ function ns:CreateMembers(page)
     sf:HookScript("OnVerticalScroll", function()
         if select(2, ns:FrameLook()) <= 0 then return end
         for _, r in ipairs(ns.memberRows or {}) do
-            if r:IsShown() then ns:DressFrame(r, r.fr, memberColor(r.even and "memRowB" or "memRowA"), 0.6) end
+            if r:IsShown() then ns:DressFrame(r, r.fr, memberColor(r.even and "memRowB" or "memRowA"), 1) end
         end
         ns:MemberDetailBg()
     end)
@@ -1445,7 +1445,7 @@ function ns:RefreshMembers()
     local ap = self:Look()
     self.membersVeil:SetColorTexture(0, 0, 0, 0)
     if self.membersBg.blurTex then self.membersBg.blurTex.off = true self.membersBg.blurTex:Hide() end
-    if self.memberHeadBar then self:DressFrame(self.memberHeadBar, self.memberHeadBar.bg, memberColor("memHead"), 0.8) end
+    if self.memberHeadBar then self:DressFrame(self.memberHeadBar, self.memberHeadBar.bg, memberColor("memHead"), 1) end
     local order = self.db.ui.membersOrder
     local list = self:MembersUnits()
     for _, u in ipairs(list) do u.att = select(2, self:AttendanceOf(u)) or 0 end
@@ -1468,7 +1468,7 @@ function ns:RefreshMembers()
         fillRow(r, u, i % 2 == 0)
         r:Show()
         r.even = i % 2 == 0
-        self:DressFrame(r, r.fr, memberColor(r.even and "memRowB" or "memRowA"), 0.6)
+        self:DressFrame(r, r.fr, memberColor(r.even and "memRowB" or "memRowA"), 1)
         y = y + ROW_H
         if self.expanded == u.name then
             detail:ClearAllPoints()
