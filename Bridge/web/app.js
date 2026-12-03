@@ -836,6 +836,10 @@ function compHtml(comp) {
   const r = raidByKey(comp.raid) || phase().raids[0], LAY = LAYOUT[r.size];
   const all = [], roles = { Tank: 0, Healer: 0, Melee: 0, Ranged: 0 };
   let groups = "";
+  // groupe du chaman Windfury (les autres chamans posent les totems d'air de leur groupe)
+  const cls = [];
+  for (let s = 1; s <= r.size; s++) if (comp.c[s]) cls[s] = compUnit(comp, comp.c[s]).class;
+  const wfG = wfGroup(cls, r.size);
   for (let g = 0; g < r.size / 5; g++) {
     const members = [];
     let slots = "";
@@ -856,9 +860,9 @@ function compHtml(comp) {
       const pres = comp.event ? presOf(comp.event, name, u.tag) : null;
       slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display, true)}</span>${pres ? presIcon(pres) : ""}${warn}${lockBtn}</div>`;
     }
-    const gb = groupBuffs(members);
+    const gb = groupBuffs(members, wfG === g + 1);
     // titre à gauche, buffs du groupe à droite sur la même ligne (plus de « x/5 »)
-    groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span class="buffs">${GROUP_BUFFS.map((b, i) => gb.on[b.key] ? "" : buffImg(b, false, "g", i)).join("")}</span></div>${slots}</div>`;
+    groups += `<div class="grp"><div class="grp-h"><span>${L("Group")} ${g + 1}</span><span class="buffs">${GROUP_BUFFS.map((b, i) => gb.on[b.key] || gb.hide[b.key] ? "" : buffImg(b, false, "g", i)).join("")}</span></div>${slots}</div>`;
   }
   // buffs de raid (Trueshot Aura cachée sans chasseur Beastmastery / Survival), puis debuffs : à la suite s'ils tiennent
   // sur la même ligne, sinon en dessous (flex-wrap, bloc de debuffs insécable)

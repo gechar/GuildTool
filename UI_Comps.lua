@@ -628,6 +628,13 @@ local function fillComp(self, w, comp, index)
     w.valid.tex:SetVertexColor(ec[1], ec[2], ec[3])
     w.valid:SetAlpha(1)
     local all, roles, count = {}, { Tank = 0, Healer = 0, Melee = 0, Ranged = 0 }, 0
+    -- groupe du chaman Windfury (les autres chamans posent les totems d'air de leur groupe)
+    local cls = {}
+    for s = 1, raid.size do
+        local u = comp.c[s] and self:CompUnit(comp, comp.c[s])
+        cls[s] = u and u.class
+    end
+    local wfG = ns.WFGroup(cls, raid.size)
     for g = 1, raid.size / 5 do
         local gf, members = w.groups[g], {}
         gf.title:SetText(strupper(ns.L("Group")) .. " " .. g)
@@ -648,13 +655,13 @@ local function fillComp(self, w, comp, index)
                 if u.role and roles[u.role] then roles[u.role] = roles[u.role] + 1 end
             end
         end
-        local on = ns.GroupBuffs(members)
+        local on, hide = ns.GroupBuffs(members, wfG == g)
         -- buffs de groupe : seulement les manquants, serrés à droite du titre
         local miss = {}
         for i, b in ipairs(ns.GROUP_BUFFS) do
             setBuff(gf.buffs[i], on[b.key])
-            gf.buffs[i]:SetShown(not on[b.key])
-            if not on[b.key] then miss[#miss + 1] = gf.buffs[i] end
+            gf.buffs[i]:SetShown(not on[b.key] and not hide[b.key])
+            if not on[b.key] and not hide[b.key] then miss[#miss + 1] = gf.buffs[i] end
         end
         local head = groupHead(LOOK)
         for k, ic in ipairs(miss) do
@@ -880,7 +887,8 @@ function ns:CreateComps(page)
     sf:SetPoint("BOTTOMRIGHT", -3, 10)
     self.compArea = sf
     self.contentW = ns.W - ns.SIDE_W - 2 - 10 - 3 - 9
-    self.unitW = (self.contentW - 3 * GAP) / 4
+    -- colonne de 234 px au plus, comme l'appli (.comps : repeat(4, minmax(0, 234px)))
+    self.unitW = math.min(234, (self.contentW - 3 * GAP) / 4)
     sf.child:SetWidth(self.contentW)
     self.compWidgets = {}
     createTile(self, sf.child)

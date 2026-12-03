@@ -75,10 +75,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   jamais dans un raid qu'il fait déjà cette semaine). Glisser-déposer libre (entre compos aussi).
 - **« already in »** : un autre perso du joueur est dans une compo du même raid ET du même event de la semaine.
 - **« locked » / cadenas** : le perso est dans deux compos du même raid la même semaine ; clic = défilement + surbrillance 2 s.
-- **Buffs** (Data.lua = web/data.js, depuis 2.27.0) : de groupe = Tranquil Air, Mana Spring (chaman), Mana Tide (chaman
+- **Buffs** (Data.lua = web/data.js, depuis 2.27.0) : de groupe = Grace of Air / Tranquil Air (totems d'air, voir 2026-12-03 (8)), Mana Spring (chaman), Mana Tide (chaman
   Restoration), Vampiric Embrace et Dark Inspiration (prêtre Shadow). De raid (toute la compo) = Arcane Brilliance, Gift of the Wild,
   Fortitude, Spirit (tout prêtre), Battle Shout, Trueshot Aura (chasseur Beastmastery / Survival,
-  CACHÉE sinon : `hideOff`), Leader of the Pack (Feral / Guardian), Moonkin Aura, Windfury, Grace of Air, Strength of
+  CACHÉE sinon : `hideOff`), Leader of the Pack (Feral / Guardian), Moonkin Aura, Windfury, Strength of
   Earth, Flametongue (tout chaman), Salvation (dès un paladin, en plus des blessings) puis une Greater Blessing par
   paladin : Kings, Might, Wisdom, Light. Debuffs (`RAID_DEBUFFS`, `RaidDebuffs` / `raidDebuffs` -> {on, alt, effect}) :
   Curse of the Elements (démoniste), Sunder Armor (guerrier ; Expose Armor si voleur sans guerrier), Faerie Fire
@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-03 (8) : RAID COMPS, totems d'air par GROUPE (appli et addon) : Grace of Air quitte les buffs de raid.
+  `wfGroup` / `ns.WFGroup` : groupe du chaman qui pose Windfury (un groupe à 2+ chamans, le dernier ; sinon le groupe du
+  dernier chaman de la compo). `groupBuffs(members, wf)` / `ns.GroupBuffs` -> on, hide : chaque AUTRE chaman du groupe
+  pose Grace of Air si le groupe a au moins un rôle Melee, Tranquil Air si groupe de casters (Ranged / Healer, aucun
+  Melee) ; le totem qui ne concerne pas le groupe est caché. 1 seul chaman = Windfury, aucun totem d'air. Test
+  tools/wowsim/test_totems.lua. Addon : colonnes des compos de 234 px au plus (`unitW`), comme l'appli.
 - 2026-12-03 (7) : Calendar appli, mode absence : la position de défilement est gardée en SEMAINES (plus en pixels)
   au re-rendu, la hauteur des semaines changeant quand l'en-tête grandit (la 1re ligne n'est plus à moitié cachée) ;
   en-tête réduit de la largeur de la barre de défilement (`--sbw`, calFit) : colonnes alignées sur celles des semaines.

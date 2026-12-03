@@ -51,7 +51,10 @@ const isClass = c => m => m.class === c;
 const isSpec = (c, ...s) => m => m.class === c && s.includes(m.spec);
 // buffs de groupe (par groupe de 5)
 const GROUP_BUFFS = [
-  { key: "TA", icon: "spell_nature_brilliance", name: "Tranquil Air Totem", effect: "-20% threat", provider: "Shaman", test: isClass("SHAMAN") },
+  // totems d'air (totem: true) : un chaman du groupe autre que celui du Windfury ; Grace of Air pour un groupe de mêlée
+  // (au moins un rôle Melee), Tranquil Air pour un groupe de casters (Ranged / Healer, aucun Melee) : groupBuffs
+  { key: "GOA", icon: "spell_nature_invisibilitytotem", name: "Grace of Air Totem", effect: "+Agility", provider: "Shaman of a melee group (not the Windfury one)", test: isClass("SHAMAN"), totem: true },
+  { key: "TA", icon: "spell_nature_brilliance", name: "Tranquil Air Totem", effect: "-20% threat", provider: "Shaman of a caster group (not the Windfury one)", test: isClass("SHAMAN"), totem: true },
   { key: "MS", icon: "spell_nature_manaregentotem", name: "Mana Spring Totem", effect: "Restores mana every 2 sec", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "MTT", icon: "spell_frost_summonwaterelemental", name: "Mana Tide Totem", effect: "Restores mana to the party", provider: "Restoration Shaman", test: isSpec("SHAMAN", "Restoration") },
   { key: "VE", icon: "spell_shadow_unsummonbuilding", name: "Vampiric Embrace", effect: "Heals the party from Shadow damage", provider: "Shadow Priest", test: isSpec("PRIEST", "Shadow") },
@@ -69,7 +72,6 @@ const RAID_BUFFS = [
   { key: "LOTP", icon: "spell_nature_unyeildingstamina", name: "Leader of the Pack", effect: "+3% melee and ranged crit", provider: "Feral or Guardian Druid", test: isSpec("DRUID", "Feral", "Guardian") },
   { key: "MK", icon: "spell_nature_moonglow", name: "Moonkin Aura", effect: "+3% spell crit", provider: "Balance Druid", test: isSpec("DRUID", "Balance") },
   { key: "WF", icon: "spell_nature_windfury", name: "Windfury Totem", effect: "Chance of an extra melee attack", provider: "Shaman", test: isClass("SHAMAN") },
-  { key: "GOA", icon: "spell_nature_invisibilitytotem", name: "Grace of Air Totem", effect: "+Agility", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "SOE", icon: "spell_nature_earthbindtotem", name: "Strength of Earth Totem", effect: "+Strength", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "FT", icon: "spell_nature_guardianward", name: "Flametongue Totem", effect: "Fire damage on weapon hits", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "SAL", icon: "spell_holy_greaterblessingofsalvation", name: "Salvation", effect: "-30% threat", provider: "Any Paladin", paladins: 1 },
@@ -93,10 +95,32 @@ const RAID_DEBUFFS = [
 const isMeleeUnit = m => (m.role === "Melee" || m.role === "Tank") && m.class !== "SHAMAN" && m.class !== "HUNTER";
 const classCount = members => members.reduce((n, m) => (m.class && (n[m.class] = (n[m.class] || 0) + 1), n), {});
 
-function groupBuffs(members) {
-  const on = {};
-  for (const b of GROUP_BUFFS) if (members.some(b.test)) on[b.key] = true;
-  return { on };
+// groupe du chaman qui pose Windfury (1 n° de groupe, 0 = aucun chaman) : un groupe à 2+ chamans (le dernier), sinon le
+// groupe du dernier chaman de la compo. classes[slot] = classe du perso du slot (1 .. size)
+function wfGroup(classes, size) {
+  let last = 0, multi = 0;
+  const n = {};
+  for (let s = 1; s <= size; s++) {
+    if (classes[s] !== "SHAMAN") continue;
+    const g = Math.ceil(s / 5);
+    last = g;
+    n[g] = (n[g] || 0) + 1;
+    if (n[g] >= 2) multi = g;
+  }
+  return multi || last;
+}
+// -> { on, hide } ; wf = le chaman du Windfury est dans ce groupe. Totems d'air : chaque autre chaman du groupe pose
+// Grace of Air (groupe de mêlée) ou Tranquil Air (groupe de casters) ; le totem qui ne concerne pas le groupe est caché
+function groupBuffs(members, wf) {
+  const on = {}, hide = {};
+  for (const b of GROUP_BUFFS) if (!b.totem && members.some(b.test)) on[b.key] = true;
+  const sha = members.filter(isClass("SHAMAN")).length - (wf ? 1 : 0);
+  const melee = members.some(m => m.role === "Melee"), caster = !melee && members.some(m => m.role === "Ranged" || m.role === "Healer");
+  on.GOA = melee && sha > 0;
+  on.TA = caster && sha > 0;
+  hide.GOA = !melee;
+  hide.TA = !caster;
+  return { on, hide };
 }
 
 function raidBuffs(members) {
