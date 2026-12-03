@@ -180,10 +180,36 @@ end
 function ns:ToggleAbsenceMode()
     if not self.absMode then
         self.absMode, self.absSel = true, CopyTable(self.db.absences)
+        self.absWdSel = CopyTable(self.db.absWeekdays or {})
     else
         self.absMode = false
         self.db.absences = self.absSel
+        self.db.absWeekdays = self.absWdSel or {}
+        -- dernier jour du calendrier : les colonnes absentes par défaut sont prolongées au-delà par l'exe
+        local mx = calMax()
+        self.db.absWdUntil = tonumber(date("%Y%m%d", time({ year = math.floor(mx / 100), month = mx % 100 + 1, day = 0, hour = 12 })))
         self.db.absT = time()
+    end
+    self:Refresh()
+end
+
+-- (mode absence) en-tête d'une colonne : ce jour de la semaine absent par défaut (tous ses jours à venir, même ceux
+-- retirés avant) ; à nouveau = plus par défaut (ses jours à venir retirés). wd : lundi = 0
+function ns:ToggleAbsenceWeekday(wd)
+    if not self.absMode then return end
+    self.absWdSel = self.absWdSel or {}
+    local on = not self.absWdSel[wd]
+    self.absWdSel[wd] = on or nil
+    local mx = calMax()
+    local last = time({ year = math.floor(mx / 100), month = mx % 100 + 1, day = 0, hour = 12 })
+    local today = tonumber(date("%Y%m%d"))
+    local t = time({ year = tonumber(date("%Y")), month = tonumber(date("%m")), day = tonumber(date("%d")), hour = 12 })
+    while t <= last do
+        local key = date("%Y%m%d", t)
+        if (tonumber(date("%w", t)) + 6) % 7 == wd and tonumber(key) >= today then
+            self.absSel[key] = on or nil
+        end
+        t = t + ns.DAY
     end
     self:Refresh()
 end
@@ -211,6 +237,20 @@ function ns:CreateCalendar(page)
     local cal = { rows = {}, heads = {} }
     self.cal = cal
     for i = 1, 7 do cal.heads[i] = ns.Text(page, 10.5, 700, C.mute) end
+    -- en-têtes cliquables en mode absence (jour de la semaine absent par défaut)
+    cal.headBtns = {}
+    for i = 1, 7 do
+        local b = CreateFrame("Button", nil, page)
+        b:SetScript("OnClick", function() ns:ToggleAbsenceWeekday(i - 1) end)
+        b:SetScript("OnEnter", function(self)
+            if not ns.absMode then return end
+            ns.TipOwner(self)
+            GameTooltip:SetText(ns.L("Absent every {0} (from today): click again to cancel. A day can still be unselected alone.", ns.DayName(i)), 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        cal.headBtns[i] = b
+    end
     local sf = ns.ScrollArea(page)
     sf:SetPoint("TOPLEFT", PAD, -PAD - HEAD_H)
     sf:SetPoint("BOTTOMRIGHT", -PAD, PAD)
@@ -300,6 +340,14 @@ function ns:RefreshCalendar()
         h:ClearAllPoints()
         h:SetPoint("BOTTOMLEFT", page, "TOPLEFT", PAD + (d - 1) * cw + 6, -PAD - HEAD_H + 6)
         h:SetText(strupper(ns.DayName(d)))
+        -- jour absent par défaut : même rouge que les cases absentes
+        local wdOn = (self.absMode and self.absWdSel or self.db.absWeekdays or {})[d - 1]
+        if wdOn then h:SetTextColor(0.91, 0.54, 0.54) else h:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) end
+        local hb = cal.headBtns[d]
+        hb:ClearAllPoints()
+        hb:SetPoint("BOTTOMLEFT", page, "TOPLEFT", PAD + (d - 1) * cw, -PAD - HEAD_H)
+        hb:SetSize(cw, HEAD_H)
+        hb:SetShown(self.absMode and true or false)
     end
     -- du lundi de la semaine du 1er octobre 2026 au dernier jour du 12e mois après le mois actuel
     local first = time({ year = math.floor(CAL_MIN / 100), month = CAL_MIN % 100, day = 1, hour = 12 })

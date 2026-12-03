@@ -24,7 +24,7 @@ let ST = null;          // état renvoyé par Python
 // droits : hors ligne ou officier = modifications permises ; membre connecté sans droits = lecture seule
 const canEdit = () => !ST || ST.canEdit !== false;
 const denyEdit = () => toast(L("Only the officers can change the comps, assigns and raids of the guild."), true);
-let absMode = false, absSel = new Set();   // calendrier : mode sélection des absences
+let absMode = false, absSel = new Set(), absWd = new Set();   // calendrier : mode sélection des absences (jours, colonnes)
 const absences = () => new Set((ST && ST.absences) || []);
 let U = null;           // unités de la semaine affichée
 let flash = null;
@@ -1201,7 +1201,9 @@ function renderCalendar() {
   for (const ev of sortedEvents()) (byDay[ymd(ev.start)] = byDay[ymd(ev.start)] || []).push(ev);
   for (const k in byDay) byDay[k].sort(dayEvOrder);
   let head = '<div class="cal-head">';
-  for (let d = 0; d < 7; d++) head += `<span>${new Date(2026, 0, 5 + d).toLocaleString(LOC(), { weekday: "long" })}</span>`;
+  // en-têtes des colonnes : mode absence = clic pour tous les jours de la colonne ; rouge = absent par défaut
+  const wdOn = absMode ? absWd : new Set(ST.absWeekdays || []);
+  for (let d = 0; d < 7; d++) head += `<span${absMode ? ` class="wdpick${wdOn.has(d) ? " on" : ""}" data-absdow="${d}" data-help="${esc(L("Absent every {0} (from today): click again to cancel. A day can still be unselected alone.", new Date(2026, 0, 5 + d).toLocaleString(LOC(), { weekday: "long" })))}"` : wdOn.has(d) ? ' class="wdabs"' : ""}>${new Date(2026, 0, 5 + d).toLocaleString(LOC(), { weekday: "long" })}</span>`;
   head += "</div>";
   let html = "", rows = 0;
   for (let w0 = new Date(start); w0 <= end; w0.setDate(w0.getDate() + 7)) {
@@ -2330,16 +2332,33 @@ document.addEventListener("click", async e => {
   if ((el = t.closest("[data-pick]"))) { pickMonth(+el.dataset.pick); return; }
   // calendrier
   // mode absence : un clic sur un jour (ou un event du jour) le sélectionne / désélectionne
+  // mode absence : en-tête d'une colonne = ce jour de la semaine absent par défaut (tous ses jours à venir, même ceux
+  // retirés avant) ; à nouveau = plus par défaut (ses jours à venir retirés)
+  if (absMode && (el = t.closest("[data-absdow]"))) {
+    const wd = +el.dataset.absdow, on = !absWd.has(wd), today = ymd(now());
+    if (on) absWd.add(wd); else absWd.delete(wd);
+    const max = calMax(), end = new Date(Math.floor(max / 100), max % 100 + 1, 0, 12);
+    for (let d = new Date(); d <= end; d.setDate(d.getDate() + 1)) {
+      const k = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+      if ((d.getDay() + 6) % 7 !== wd || k < today) continue;
+      if (on) absSel.add(String(k)); else absSel.delete(String(k));
+    }
+    render(); return;
+  }
   if (absMode && (el = t.closest("[data-day]"))) {
     const k = String(ymd(+el.dataset.day));
     if (absSel.has(k)) absSel.delete(k); else absSel.add(k);
     render(); return;
   }
   if (t.closest("#navAbsence")) {
-    if (!absMode) { absMode = true; absSel = new Set(absences()); render(); }
+    if (!absMode) { absMode = true; absSel = new Set(absences()); absWd = new Set(ST.absWeekdays || []); render(); }
     else {
       absMode = false;
-      api().save_absences([...absSel]).then(list => { ST.absences = list; render(); toast(L("{0} absence day(s) saved.", list.length)); });
+      // dernier jour du calendrier : les colonnes absentes par défaut sont prolongées au-delà par l'exe
+      const max = calMax(), end = new Date(Math.floor(max / 100), max % 100 + 1, 0, 12);
+      const until = end.getFullYear() * 10000 + (end.getMonth() + 1) * 100 + end.getDate();
+      ST.absWeekdays = [...absWd].sort();
+      api().save_absences([...absSel], ST.absWeekdays, until).then(list => { ST.absences = list; render(); toast(L("{0} absence day(s) saved.", list.length)); });
     }
     return;
   }

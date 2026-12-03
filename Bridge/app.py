@@ -8,6 +8,7 @@
 import base64
 import ctypes
 import io
+import datetime
 import json
 import os
 import re
@@ -1385,7 +1386,8 @@ class Bridge:
         payload = {"t": remote.now(), "events": events, "weeks": weeks, "specs": specs, "specIcons": icons,
                    "charSpecs": {k: v[:2] for k, v in self._data["charSpecs"].items()},
                    "appearance": dict(self._appearance()),
-                   "absences": self._absences(), "absT": self._data.get("absT", 0),
+                   "absences": self._absences(), "absWeekdays": self._data.get("absWeekdays") or [], "absT": self._data.get("absT", 0),
+                   "absWeekdays": self._data.get("absWeekdays") or [],
                    "phases": self._lua_phases(), "presets": self._data.get("presets") or {},
                    "assigns": self._assigns(),
                    # nom de la guilde, lecture seule (membre sans droits d'officier), persos cachés (jamais envoyés)
@@ -1539,7 +1541,7 @@ class Bridge:
                 "order": ui.get("order") or ["spec", "class", "player", "alpha"],
                 "specIcons": self._spec_icon_urls(),
                 "appearance": self._appearance(),
-                "absences": self._absences(),
+                "absences": self._absences(), "absWeekdays": self._data.get("absWeekdays") or [],
                 "bgUrl": self._bg_url(),
                 "winRatio": WIN_W / WIN_H,
                 "minLevel": self.min_level(),
@@ -3488,19 +3490,59 @@ class Bridge:
             return a
 
     def _absences(self):
-        """Jours d'absence (« AAAAMMJJ ») ; ceux saisis en jeu gagnent s'ils sont plus récents."""
+        """Jours d'absence (« AAAAMMJJ ») ; ceux saisis en jeu gagnent s'ils sont plus récents. Jours de la semaine
+        absents par défaut (absWeekdays, lundi = 0) : leurs jours sont ajoutés au-delà de absWdUntil (dernier jour déjà
+        ajouté : un jour retiré à la main avant lui n'est jamais remis)."""
         sv = self._sv.get("absences")
         if isinstance(sv, dict) and int(self._sv.get("absT") or 0) > int(self._data.get("absT") or 0):
             self._data["absences"] = sorted(str(k) for k, v in sv.items() if v)
             self._data["absT"] = int(self._sv["absT"])
+            wd = self._sv.get("absWeekdays")
+            self._data["absWeekdays"] = sorted(int(k) for k, v in (wd.items() if isinstance(wd, dict) else []) if v and str(k).isdigit() and 0 <= int(k) <= 6)
+            if self._sv.get("absWdUntil"):
+                self._data["absWdUntil"] = int(self._sv["absWdUntil"])
             _save(DATA_PATH, self._data)
+        self._extend_weekdays()
         return self._data.get("absences", [])
 
-    def save_absences(self, days):
+    def _extend_weekdays(self):
+        """Jours de la semaine absents par défaut : jours suivants ajoutés jusqu'à 400 jours devant (calendrier)."""
+        wds = set(self._data.get("absWeekdays") or [])
+        if not wds:
+            return
+        today = datetime.date.today()
+        end = today + datetime.timedelta(days=400)
+        until = self._data.get("absWdUntil")
+        try:
+            d = datetime.datetime.strptime(str(until), "%Y%m%d").date() + datetime.timedelta(days=1) if until else today
+        except ValueError:
+            d = today
+        d = max(d, today)
+        if d > end:
+            return
+        days = set(self._data.get("absences") or [])
+        n0 = len(days)
+        while d <= end:
+            if d.weekday() in wds:
+                days.add(d.strftime("%Y%m%d"))
+            d += datetime.timedelta(days=1)
+        self._data["absences"] = sorted(days)
+        self._data["absWdUntil"] = int(end.strftime("%Y%m%d"))
+        if len(days) != n0:
+            self._data["absT"] = remote.now()
+            threading.Thread(target=self._push_absences, daemon=True).start()
+        _save(DATA_PATH, self._data)
+
+    def save_absences(self, days, weekdays=None, until=None):
+        """weekdays : jours de la semaine absents par défaut (lundi = 0) ; until : dernier jour déjà ajouté pour eux."""
         with self._lock:
             before = set(self._data.get("absences") or [])
             self._data["absences"] = sorted({str(d) for d in days if re.match(r"^\d{8}$", str(d))})
             self._data["absT"] = remote.now()
+            if weekdays is not None:
+                self._data["absWeekdays"] = sorted({int(w) for w in weekdays if str(w).isdigit() and 0 <= int(w) <= 6})
+                if until and re.match(r"^\d{8}$", str(until)):
+                    self._data["absWdUntil"] = int(until)
             _save(DATA_PATH, self._data)
             self._safe_write()
             added = set(self._data["absences"]) - before

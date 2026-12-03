@@ -1575,6 +1575,14 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-03 (5) : CALENDAR, ABSENCE PAR JOUR DE LA SEMAINE (appli et addon). Mode absence : clic sur l'en-tête d'une
+  colonne = ce jour de la semaine absent par défaut : tous ses jours d'aujourd'hui à la fin du calendrier ajoutés (même
+  ceux retirés avant = « refresh ») ; à nouveau = retirés. Un jour se retire seul sans toucher la colonne. En-tête
+  en rouge (#e98a8a, rouge des cases absentes). Stockage : jours concrets dans absences (partagés comme avant) +
+  absWeekdays (lundi = 0) + absWdUntil (dernier jour ajouté) ; exe `_extend_weekdays` (dans _absences) ajoute les
+  jours suivants jusqu'à 400 jours devant, jamais avant absWdUntil (un jour retiré n'est pas remis) ; save_absences
+  (days, weekdays, until) ; SV absWeekdays / absWdUntil repris avec absT ; Import absWeekdays. Appli : data-absdow,
+  .wdpick / .wdabs. Addon : ToggleAbsenceWeekday, cal.headBtns. test_absdow 8 OK.
 - 2026-12-03 (4) : curseur « Frames opac » = opacité RÉELLE (100 % = opaque) : plus de coefficient (0,6 / 0,8 / 0,85)
   sur les cadres (appli : calc(.x * var(--tabs-alpha)) -> var(--tabs-alpha) ; addon : DressFrame base 1, cases du
   calendrier) ; Loots : lootAlpha tel quel pour tous ses cadres (boss, Bislist, intention de loot).

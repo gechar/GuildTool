@@ -23,6 +23,7 @@ local FR = {
     -- fenêtre, pages
     ["Header opac/blur"] = "Barre du haut opac./flou",
     ["Frames opac/blur"] = "Cadres opac./flou",
+    ["Absent every {0} (from today): click again to cancel. A day can still be unselected alone."] = "Absent tous les {0} (à partir d'aujourd'hui) : clic à nouveau pour annuler. Un jour peut toujours être retiré seul.",
     ["Line colors"] = "Couleurs des lignes",
     ["Header bar color"] = "Couleur de la barre d'en-tête",
     ["Alternate colors of the character lines (by default the lockout colors of the calendar). Their opacity: Frames opac."] = "Couleurs alternées des lignes des persos (par défaut celles des lockouts du calendrier). Leur opacité : Cadres opac.",

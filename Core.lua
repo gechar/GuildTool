@@ -140,6 +140,9 @@ function ns:MergeImport()
     if type(imp.absences) == "table" and (imp.absT or 0) > (db.absT or 0) then
         db.absences = {}
         for _, d in ipairs(imp.absences) do db.absences[tostring(d)] = true end
+        -- jours de la semaine absents par défaut (lundi = 0)
+        db.absWeekdays = {}
+        for _, w in ipairs(type(imp.absWeekdays) == "table" and imp.absWeekdays or {}) do db.absWeekdays[tonumber(w)] = true end
         db.absT = imp.absT
     end
     -- état du compte dans l'exe : nom de la guilde, lecture seule (pas officier), persos cachés
