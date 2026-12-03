@@ -1691,6 +1691,9 @@ table.logs td.lgdate { display: grid; grid-template-columns: 1fr auto 1fr; gap: 
 .cal-head .wdpick { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   padding: 3px 6px; margin: 0 -1px 0 0; border: 1px solid rgba(56,58,67,.6);
   background-color: rgba(var(--lock-b-rgb, 52,54,62), var(--tabs-alpha, 1)); backdrop-filter: blur(calc(14px * var(--list-glass, .65))); }
+/* colonnes de l'en-tête = colonnes des semaines : place de la barre de défilement réservée à droite (--sbw, calFit) */
+.cal-head { padding-right: var(--sbw, 0px); box-sizing: border-box; }
+.cal-head .wdpick:last-child { margin-right: 0; }
 .cal-head .wdpick::after { content: ""; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid currentColor; }
 .cal-head .wdpick:hover { z-index: 5; color: #fff; background-image: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,.08));
   box-shadow: 0 0 5px 0 rgba(var(--hl-rgb, 111,124,255), .35), 0 0 24px 5px rgba(var(--hl-rgb, 111,124,255), .2), 0 0 56px 14px rgba(var(--hl-rgb, 111,124,255), .1); }

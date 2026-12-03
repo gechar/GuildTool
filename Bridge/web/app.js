@@ -1238,14 +1238,15 @@ function renderCalendar() {
     html += "</div>";
     rows++;
   }
-  const old = $("#calWeeks"), keep = old ? old.scrollTop : null;
+  // position gardée en semaines (pas en pixels) : la hauteur des semaines change quand l'en-tête grandit (mode absence)
+  const old = $("#calWeeks"), oldRow = old && parseFloat(old.style.getPropertyValue("--rowh")), keep = old ? old.scrollTop : null;
   $("#cal").innerHTML = head + `<div class="calweeks" id="calWeeks">${html}</div>`;
   $("#cal").classList.toggle("selecting", absMode);
   fitDayNotes();
   calFit();
   const box = $("#calWeeks");
   if (UI.calJump) { calScrollTo(UI.calJump); UI.calJump = null; }
-  else if (keep !== null) box.scrollTop = keep;
+  else if (keep !== null) box.scrollTop = oldRow ? keep / oldRow * (parseFloat(box.style.getPropertyValue("--rowh")) || oldRow) : keep;
   else calScrollTo(calClamp(new Date().getFullYear() * 100 + new Date().getMonth()));
   box.addEventListener("scroll", calScrolled, { passive: true });
   calScrolled();
@@ -1260,6 +1261,7 @@ function calFit() {
   box.style.setProperty("--rowh", rowh + "px");
   if (pos !== null && old !== rowh) box.scrollTop = pos * rowh;
   cal.style.maxWidth = Math.round(7 * CAL_RATIO * rowh + box.offsetWidth - box.clientWidth) + "px";
+  cal.style.setProperty("--sbw", (box.offsetWidth - box.clientWidth) + "px");
 }
 // ---------- Menu d'un jour (survol) : boutons d'1/4 de case, empilés, défilants
 //   Note (tous, partagée avec la guilde) · +Event Main Raid (officiers) · event communautaire (tous) ·

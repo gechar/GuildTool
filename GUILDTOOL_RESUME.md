@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-03 (7) : Calendar appli, mode absence : la position de défilement est gardée en SEMAINES (plus en pixels)
+  au re-rendu, la hauteur des semaines changeant quand l'en-tête grandit (la 1re ligne n'est plus à moitié cachée) ;
+  en-tête réduit de la largeur de la barre de défilement (`--sbw`, calFit) : colonnes alignées sur celles des semaines.
 - 2026-12-03 (6) : boss de test d'Hyjal (« … (test) ») retirés : TEST_BOSS_LOOT supprimé ; `_test_boss` ignore ces boss dans
   _merge_boss_loot / _merge_boss_ed et `_purge_test_bosses` (appelé par _boss_loot_view) les retire des loots vus et
   des modifications (bossLootEd, partagées avec la guilde : la table nettoyée repart avec une date plus récente) ;
