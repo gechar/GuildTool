@@ -35,10 +35,16 @@ end
 ns.db.ui.page = "calendar"
 local ha, hg = ns:HeadLook()
 check(ha == 0.2 and hg == 1, "Header propre à l'onglet : " .. tostring(ha) .. " " .. tostring(hg))
+-- Header et Frames indépendants : changer les cadres de l'onglet ne touche pas la barre du haut
 ns.db.ui.page = "members"
+local h0a, h0g = ns:HeadLook()
+ns:SetAppearanceUndo("t.members.tabsAlpha", 0.9, "Frames opac/blur")
+ns:SetAppearanceUndo("t.members.listGlass", 0.1, "Frames opac/blur")
 ha, hg = ns:HeadLook()
-check(ha == 0.3 and hg == 1, "Header sans valeur propre : ancien réglage de l'onglet : " .. tostring(ha) .. " " .. tostring(hg))
-check(ns:AGet("t.members.hdrAlpha", 1) == 0.3, "curseur Header : valeur affichée = ancien réglage")
+check(ha == h0a and hg == h0g, "Frames ne change pas Header : " .. tostring(ha) .. " " .. tostring(hg))
+ns:SetAppearanceUndo("t.members.hdrAlpha", 0.15, "Header opac/blur")
+check((ns:FrameLook()) == 0.9 and (ns:HeadLook()) == 0.15, "Header ne change pas Frames")
+check(ns.db.appearance.hdrMig == 1, "migration Header faite une fois")
 -- Undo / Redo (réglage d'un onglet), Background blur
 ns.db.ui.page = "calendar"
 ns:SetAppearanceUndo("t.calendar.bgBlur", 0.5, "Background opac/blur")

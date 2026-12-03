@@ -57,6 +57,19 @@ function ns:InitDB()
     db.appearance.membersAlpha = db.appearance.membersAlpha or 0.55
     db.appearance.membersBlur = db.appearance.membersBlur or 0.6
     db.appearance.tabsAlpha = db.appearance.tabsAlpha or 1
+    -- 2.36.5 : barre du haut réglée à part (Header) ; une seule fois, elle reprend l'ancien réglage List/Tab
+    local ap = db.appearance
+    if not ap.hdrMig then
+        if ap.hdrAlpha == nil then ap.hdrAlpha = ap.tabsAlpha end
+        if ap.hdrGlass == nil then ap.hdrGlass = ap.listGlass end
+        for _, vals in pairs(type(ap.tabs) == "table" and ap.tabs or {}) do
+            if type(vals) == "table" then
+                if vals.hdrAlpha == nil and vals.tabsAlpha ~= nil then vals.hdrAlpha = vals.tabsAlpha end
+                if vals.hdrGlass == nil and vals.listGlass ~= nil then vals.hdrGlass = vals.listGlass end
+            end
+        end
+        ap.hdrMig = 1
+    end
     db.appearance.hl = db.appearance.hl or "#6f7cff"
     db.appearance.hl2 = db.appearance.hl2 or "#3fc7eb"
     -- assigns : noms changés à la main par compo { [compId] = { t, n = { [itemId] = perso } } }
@@ -114,7 +127,7 @@ function ns:MergeImport()
             db.appearance.listGlass = a.listGlass or db.appearance.listGlass
             db.appearance.lang = a.lang or db.appearance.lang
             db.appearance.hlGrad = a.hlGrad and true or false
-            for _, k in ipairs({ "assignAlpha", "tabsAlpha", "bgBlur", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff",
+            for _, k in ipairs({ "assignAlpha", "tabsAlpha", "bgBlur", "hdrAlpha", "hdrGlass", "hl", "hl2", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur", "charImgOff",
                                  "charImgBlur", "lootAlpha", "lootBlur", "buffBorder", "buffInt", "buffIconInt", "buffSizeR", "buffSizeG" }) do
                 if a[k] ~= nil then db.appearance[k] = a[k] end
             end
@@ -474,15 +487,11 @@ function ns:RawAppearance(key)
     return a[key]
 end
 -- valeur affichée (réglage d'onglet : sinon le réglage général)
-local HEAD_FALLBACK = { hdrAlpha = "tabsAlpha", hdrGlass = "listGlass" }
 function ns:AGet(key, def)
     local v = self:RawAppearance(key)
     if v == nil then
-        local page, k = tabKey(key)
+        local _, k = tabKey(key)
         if k then v = self.db.appearance[k] end
-        if v == nil and HEAD_FALLBACK[k or key] then
-            return self:AGet(page and ("t." .. page .. "." .. HEAD_FALLBACK[k]) or HEAD_FALLBACK[key], def)
-        end
     end
     if v == nil then v = def end
     return v

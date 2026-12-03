@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-03 (2) : Header et Frames « liés » dans la fenêtre d'un onglet (appli). Cause : app.py `_clean_tabs` ne gardait
+  que bgAlpha / tabsAlpha / listGlass (TAB_KEYS) -> hdrAlpha / hdrGlass / bgBlur effacés à l'enregistrement, Header
+  retombait sur Frames (repli) ; listes des clés générales sans hdrAlpha / hdrGlass / bgBlur ; onglet logs absent de
+  TAB_PAGES. Correctifs : TAB_KEYS + clés générales, TAB_PAGES + logs ; migration unique (`hdrMig`) dans _appearance
+  (exe) et InitDB (addon) : hdrAlpha / hdrGlass = tabsAlpha / listGlass (général et par onglet) ; replis Header ->
+  Frames SUPPRIMÉS (settings.js aGet, app.js --hdr-*, Core.lua AGet, UI_Settings HeadLook). test_blur 20 OK.
 - 2026-12-03 : APPARENCE PAR ONGLET : « Header opac/blur » + « Frames opac/blur » + « Background opac/blur » (appli et addon).
   - Header (nouveau, t.<onglet>.hdrAlpha / hdrGlass) : barre du haut (et sous-onglets d'Assigns) ; sans valeur propre =
     ancien tabsAlpha / listGlass de l'onglet (rien ne bouge). Appli : --hdr-alpha / --hdr-glass (.top, .atabs) ;

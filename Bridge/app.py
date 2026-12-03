@@ -274,8 +274,9 @@ def _signature(value):
     return hashlib.sha1(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
-TAB_PAGES = ("calendar", "comps", "assigns", "members", "loots", "craft")
-TAB_KEYS = ("bgAlpha", "tabsAlpha", "listGlass")
+TAB_PAGES = ("calendar", "comps", "assigns", "logs", "members", "loots", "craft")
+# fond (opac / flou), cadres de l'onglet (Frames : tabsAlpha / listGlass), barre du haut (Header : hdrAlpha / hdrGlass)
+TAB_KEYS = ("bgAlpha", "bgBlur", "tabsAlpha", "listGlass", "hdrAlpha", "hdrGlass")
 
 
 # ---------------------------------------------------------------- Bislist : stats des objets (infobulle Wowhead)
@@ -367,7 +368,8 @@ def _crop_rect(v):
 
 
 def _clean_tabs(tabs):
-    """Réglages d'apparence propres à un onglet : {onglet: {bgAlpha, tabsAlpha, listGlass}} (0 à 1)."""
+    """Réglages d'apparence propres à un onglet : {onglet: {bgAlpha, bgBlur, tabsAlpha, listGlass, hdrAlpha, hdrGlass}}
+    (0 à 1)."""
     out = {}
     for page, vals in (tabs or {}).items():
         if page in TAB_PAGES and isinstance(vals, dict):
@@ -3405,10 +3407,23 @@ class Bridge:
         a = self._config.setdefault("appearance", dict(DEFAULT_CONFIG["appearance"]))
         for k, v in DEFAULT_CONFIG["appearance"].items():
             a.setdefault(k, v)
+        # 2.36.5 : la barre du haut a son propre réglage (Header) ; une seule fois, il reprend l'ancien réglage qui la
+        # réglait (List/Tab = tabsAlpha / listGlass), en général et par onglet : rien ne change à l'écran
+        if not a.get("hdrMig"):
+            a.setdefault("hdrAlpha", a.get("tabsAlpha", 1))
+            a.setdefault("hdrGlass", a.get("listGlass", 0))
+            for vals in (a.get("tabs") or {}).values():
+                if isinstance(vals, dict):
+                    if "tabsAlpha" in vals:
+                        vals.setdefault("hdrAlpha", vals["tabsAlpha"])
+                    if "listGlass" in vals:
+                        vals.setdefault("hdrGlass", vals["listGlass"])
+            a["hdrMig"] = 1
+            _save(CONFIG_PATH, self._config)
         sv = self._sv.get("appearance") if isinstance(self._sv.get("appearance"), dict) else None
         if sv and int(sv.get("t") or 0) > int(a.get("t") or 0):
             for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur",
-                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt"):
+                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt", "hdrAlpha", "hdrGlass", "bgBlur"):
                 if sv.get(k) is not None:
                     a[k] = float(sv[k])
             for k, lo, hi in BUFF_PX:
@@ -3445,7 +3460,7 @@ class Bridge:
         with self._lock:
             a = self._appearance()
             for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur",
-                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt"):
+                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt", "hdrAlpha", "hdrGlass", "bgBlur"):
                 if k in values:
                     a[k] = max(0.0, min(1.0, float(values[k])))
             for k, lo, hi in BUFF_PX:

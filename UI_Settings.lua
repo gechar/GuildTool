@@ -112,15 +112,11 @@ function ns:ApplyAppearance()
     if self.tabLook and self.tabLook:IsShown() and self.tabLook.page ~= self.db.ui.page then self:FillTabLook() end
 end
 
--- Réglages de l'onglet affiché. Header opac/blur : barre du haut (et sous-onglets d'Assigns) ; sans valeur propre,
--- l'ancien réglage « List/Tab » (tabsAlpha / listGlass) qui la réglait jusqu'ici. Frames opac/blur : cadres de l'onglet.
+-- Réglages de l'onglet affiché. Header opac/blur : barre du haut (et sous-onglets d'Assigns), indépendant des cadres ;
+-- Frames opac/blur : cadres de l'onglet.
 function ns:HeadLook()
     local a = self:Look()
-    local ha = a.hdrAlpha
-    if ha == nil then ha = a.tabsAlpha or 1 end
-    local hg = a.hdrGlass
-    if hg == nil then hg = a.listGlass or 0 end
-    return ha, hg
+    return a.hdrAlpha or 1, a.hdrGlass or 0
 end
 function ns:FrameLook()
     local a = self:Look()

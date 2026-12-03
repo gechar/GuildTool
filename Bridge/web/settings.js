@@ -439,7 +439,6 @@ const SLIDER = { detAlpha: ["Char details opac/blur", 0.22], detBlur: ["Char det
 // réglages en pixels (champ numérique) : clé -> [libellé, défaut, min, max]
 const PXSET = { buffSizeR: ["Raid buff icons size", 16, 10, 32], buffSizeG: ["Group buff icons size", 13, 8, 28], buffBorder: ["Buff frame thickness", 1, 1, 4] };
 // réglage d'un onglet : clé « t.<onglet>.<clé> » (appearance.tabs[onglet][clé]) ; sans valeur propre, le réglage général
-const HEAD_FALLBACK = { hdrAlpha: "tabsAlpha", hdrGlass: "listGlass" };
 const tabKey = k => { const m = /^t\.([a-z]+)\.(\w+)$/.exec(k || ""); return m ? { page: m[1], key: m[2] } : null; };
 const sliderMeta = k => SLIDER[(tabKey(k) || {}).key || k];
 function aGet(k) {
@@ -447,8 +446,6 @@ function aGet(k) {
   if (t) {
     const v = ((a.tabs || {})[t.page] || {})[t.key];
     if (v != null) return v;
-    // Header sans valeur propre : ancien réglage de l'onglet (« List/Tab », qui réglait la barre du haut)
-    if (HEAD_FALLBACK[t.key] && a[t.key] == null) return aGet(`t.${t.page}.${HEAD_FALLBACK[t.key]}`);
     return aGet(t.key);
   }
   return a[k] ?? (SLIDER[k] ? SLIDER[k][1] : undefined);

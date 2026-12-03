@@ -662,9 +662,9 @@ function applyAppearance() {
   // fond thématique d'Assigns : même opacité que le fond général qu'il remplace
   root.setProperty("--assign-alpha", eff("bgAlpha") ?? 0.6);
   root.setProperty("--tabs-alpha", eff("tabsAlpha") ?? 1);
-  // barre du haut (et sous-onglets d'Assigns) : « Header opac/blur » ; sans valeur propre, l'ancien réglage de l'onglet
-  root.setProperty("--hdr-alpha", eff("hdrAlpha") ?? eff("tabsAlpha") ?? 1);
-  root.setProperty("--hdr-glass", eff("hdrGlass") ?? eff("listGlass") ?? 0);
+  // barre du haut (et sous-onglets d'Assigns) : « Header opac/blur », indépendant des cadres (Frames)
+  root.setProperty("--hdr-alpha", eff("hdrAlpha") ?? 1);
+  root.setProperty("--hdr-glass", eff("hdrGlass") ?? 0);
   const rgb = h => /^#[0-9a-f]{6}$/i.test(h || "") ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(",") : null;
   root.setProperty("--lock-a-rgb", rgb(a.lockA) || "14,15,18");
   root.setProperty("--lock-b-rgb", rgb(a.lockB) || "52,54,62");
