@@ -1575,6 +1575,20 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-04 (3) : RAID COMPS DE L'APPLI EN RANGÉES : `compRows` = compos Main du même raid le même jour côte à côte
+  (clé raid|jour de l'event), les autres (communautaires, sans event) seules ; `.crow` = compos (largeur fixe
+  `--span` × 234 px) + `.crow-list` à droite, en tableau Tank | Heal | Melee | Ranged | Reserve (`renderList`, une
+  liste par rangée, chaque colonne défile seule, hauteur = celle des compos) : inscrits aux events de la rangée, moins
+  les persos placés dans une compo de la rangée ; Reserve = inscrits sans spé + le reste de la guilde (en-têtes du
+  critère de tri). Perso placé dans une autre rangée du même raid : montré, « locked » (doublon permis, signalé,
+  `lockOutside`). `buildUnits` prend toujours tous les events de la semaine ; `LISTU` remplace #list._visible ; clic =
+  `autoPlaceIn` (compo sélectionnée de la rangée, sinon la 1re avec une case libre). Panneau de droite -> barre du
+  bas (tri + Autofill Buffs / Autofill / Clear). Autofill inchangé (jamais deux fois le même perso dans un raid).
+  Rendu vérifié par capture Edge headless (scratchpad mkharness.py : faux pont pywebview + état réel).
+  Addon, Craft : champ Player = tous les pseudos, ceux qui correspondent au texte d'abord (couleur), un trait, les
+  autres (30 lignes au plus). Appli : déplacement de la fenêtre par la barre du haut suivi par l'exe (`win_drag` :
+  GetCursorPos / SetWindowPos tant que le bouton est enfoncé) : celui de pywebview décalait la fenêtre quand l'échelle
+  (zoom) n'était pas 1 (coordonnées de la page zoomées mélangées à celles de l'écran).
 - 2026-12-04 (2) : (1) Greater Blessing of Light retirée (n'existe plus sur Forever) : RAID_BUFFS + étape d'Autofill
   « paladin < 4 ». (2) ÉCHELLE DE L'APPLI : Ctrl + molette (0,8 à 1,6 par 0,05) = `win_zoom` (exe) : ZoomFactor de
   WebView2 ET taille de la fenêtre dans la même proportion (MinimumSize = 1200×760 × échelle, bornée à l'écran),

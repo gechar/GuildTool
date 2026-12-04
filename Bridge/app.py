@@ -4453,6 +4453,46 @@ class Bridge:
         z = float(getattr(self, "_zoom", 1) or 1)
         self._win().resize(max(int(1200 * z), int(width)), max(int(760 * z), int(height)))
 
+    def win_drag(self):
+        """Déplacement de la fenêtre (barre du haut) suivi par l'exe : position réelle du curseur (GetCursorPos) tant que
+        le bouton est enfoncé. Remplace celui de pywebview, qui mélangeait les coordonnées de la page (zoomées : échelle
+        de l'appli) et celles de l'écran -> décalage au premier mouvement quand l'échelle n'était pas 1."""
+        form = getattr(self._win(), "native", None)
+        if form is None or getattr(self, "_dragging", False) or getattr(self, "_maximized", False):
+            return False
+        import ctypes
+        from ctypes import wintypes
+        u32 = ctypes.windll.user32
+        box = []
+        try:
+            from System import Func, Type
+            form.Invoke(Func[Type](lambda: box.append(int(form.Handle.ToInt64()))))
+        except Exception as e:
+            host_log("drag:", e)
+            return False
+        hwnd = wintypes.HWND(box[0])
+        start, rect = wintypes.POINT(), wintypes.RECT()
+        u32.GetCursorPos(ctypes.byref(start))
+        u32.GetWindowRect(hwnd, ctypes.byref(rect))
+        vk = 0x02 if u32.GetSystemMetrics(23) else 0x01          # SM_SWAPBUTTON : bouton gauche « logique »
+        self._dragging = True
+
+        def run():
+            try:
+                pt = wintypes.POINT()
+                last = (start.x, start.y)
+                while u32.GetAsyncKeyState(vk) & 0x8000:
+                    u32.GetCursorPos(ctypes.byref(pt))
+                    if (pt.x, pt.y) != last:
+                        last = (pt.x, pt.y)
+                        # SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+                        u32.SetWindowPos(hwnd, None, rect.left + pt.x - start.x, rect.top + pt.y - start.y, 0, 0, 0x0001 | 0x0004 | 0x0010)
+                    time.sleep(0.008)
+            finally:
+                self._dragging = False
+        threading.Thread(target=run, daemon=True).start()
+        return True
+
     # échelle de l'appli (Ctrl + molette, comme la fenêtre de l'addon en jeu) : 0,8 à 1,6
     ZOOM_MIN, ZOOM_MAX = 0.8, 1.6
 

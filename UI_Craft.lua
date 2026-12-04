@@ -531,6 +531,24 @@ function ns:CraftSuggest(e)
         return
     end
     local q, items = strtrim(e:GetText() or ""):lower(), {}
+    local function pick(o) return { text = o, func = function() e:SetText(o) e.ph:Hide() e.x:Show() ns:CraftSearch(e) end } end
+    -- Player : toujours tous les pseudos ; ceux qui correspondent au texte tapé d'abord (en couleur), un trait, puis les autres
+    if e.key == "player" then
+        local others = {}
+        for _, o in ipairs(opts) do
+            if q ~= "" and o:lower():find(q, 1, true) then
+                local it = pick(o)
+                it.color = C.accent
+                items[#items + 1] = it
+            else
+                others[#others + 1] = pick(o)
+            end
+        end
+        if #items > 0 and #others > 0 then items[#items + 1] = { text = "|cff5a5d66- - - - - - - - - - - -|r", keep = true } end
+        for _, it in ipairs(others) do if #items < 30 then items[#items + 1] = it end end
+        if #items > 0 then self:OpenMenu(e, items, e:GetWidth()) elseif self.menu then self.menu:Hide() end
+        return
+    end
     for _, o in ipairs(opts) do
         if (q == "" or o:lower():find(q, 1, true)) and o:lower() ~= q and #items < 24 then
             items[#items + 1] = { text = o, func = function() e:SetText(o) e.ph:Hide() e.x:Show() ns:CraftSearch(e) end }

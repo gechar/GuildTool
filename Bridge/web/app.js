@@ -175,7 +175,8 @@ function myCompSpots(ev) {
 function buildUnits() {
   const roster = ST.roster, sel = selected(), signed = [], rest = [], byName = {};
   const events = new Set();
-  if (sel) { if (sel.event) events.add(sel.event); } else weekComps().forEach(c => c.event && events.add(c.event));
+  // tous les events des compos de la semaine : chaque rangée de compos a sa liste (renderList)
+  weekComps().forEach(c => c.event && events.add(c.event));
   // inscrits pas présents (absence, incertain) : dans Rest avec leur icône ; par perso, et par compte Discord (une
   // absence n'est pas toujours liée à un perso)
   const away = {}, awayTag = {}, awayUnl = [];
@@ -323,6 +324,19 @@ function autoPlace(u) {
     if (!ok) continue;
     const size = (raidByKey(comp.raid) || { size: 40 }).size;
     // les cases réservées (placeholders) restent libres pour un placement à la main
+    for (let s = 1; s <= size; s++) {
+      if (!comp.c[s] && !(comp.ph && comp.ph[s])) { comp.c[s] = u.name; flash = comp.id + ":" + s; commit(); return true; }
+    }
+  }
+  return false;
+}
+// Clic dans la liste d'une rangée : compo sélectionnée si elle est de la rangée, sinon la 1re de la rangée qui a une
+// case libre (jamais deux persos du même joueur dans une compo) ; cases réservées laissées libres
+function autoPlaceIn(u, comps) {
+  const sel = selected(), order = sel && comps.includes(sel) ? [sel, ...comps.filter(c => c !== sel)] : comps;
+  for (const comp of order.filter(canEditComp)) {
+    if (findInComp(comp, u.name) || rerollIn(comp, u.tag, u.name)) continue;
+    const size = (raidByKey(comp.raid) || { size: 40 }).size;
     for (let s = 1; s <= size; s++) {
       if (!comp.c[s] && !(comp.ph && comp.ph[s])) { comp.c[s] = u.name; flash = comp.id + ":" + s; commit(); return true; }
     }
@@ -877,7 +891,7 @@ function compHtml(comp) {
     .map(x => buffImg(x.b, x.on, "d", x.i, x.d)).join("");
   const roleHtml = ROLE_ORDER.map(ro => `<span title="${L(ro)}"><img src="${ROLE_ICON[ro]}" alt="${ro}">${roles[ro]}</span>`).join("");
   const narrow = LAY.span === 1;
-  return `<div class="comp${UI.selected === comp.id ? " selected" : ""}${narrow ? " narrow" : ""}${canEditComp(comp) ? " mine" : ""}" data-comp="${comp.id}" data-span="${LAY.span}" style="grid-column:span ${LAY.span};--bg-img:${r.bg ? `url('${r.bg}')` : "none"}">
+  return `<div class="comp${UI.selected === comp.id ? " selected" : ""}${narrow ? " narrow" : ""}${canEditComp(comp) ? " mine" : ""}" data-comp="${comp.id}" data-span="${LAY.span}" style="--span:${LAY.span};--bg-img:${r.bg ? `url('${r.bg}')` : "none"}">
     <div class="comp-h">
       <div class="evwrap${comp.event ? "" : " none"}"><span class="evtitle"><i class="tri"></i><b>${esc(eventTitle(comp.event))}</b></span><button class="evhit" data-evmenu="${comp.id}" title="${L("Link this comp to another event of the week")}"></button></div>
       ${comp.commu ? `<span class="cbadge" data-help="Community event comp: made by the creator of the event (or an officer).">${L("Commu")}</span>` : ""}${socialBadge(comp)}<button class="ib" data-assign="${comp.id}" data-help="${L("Assigns of this comp")}">${ASSIGN_SVG}</button>
@@ -1023,11 +1037,28 @@ function layoutComps(box) {
   }
 }
 
+// Rangées de compos : les compos Main du même raid le même jour côte à côte (une seule liste d'inscrits pour elles) ;
+// les autres (communautaires, sans event) chacune sur sa rangée. Ordre : celui de sortedComps
+let ROWS = [];
+function compRows(list) {
+  const rows = [], byKey = new Map();
+  for (const c of list) {
+    const ev = c.event && eventById(c.event);
+    const key = !c.commu && ev && ev.start ? c.raid + "|" + ymd(ev.start) : "c:" + c.id;
+    let row = byKey.get(key);
+    if (!row) { row = { key, raid: c.raid, comps: [] }; byKey.set(key, row); rows.push(row); }
+    row.comps.push(c);
+  }
+  return rows;
+}
 function renderComps() {
   const box = $("#comps"), scroll = box.scrollTop;
   // compos cachées (œil barré) : visibles des officiers (et du créateur de l'event, compo communautaire) seulement
-  box.innerHTML = sortedComps(weekComps().filter(canSeeComp)).map(compHtml).join("") + tileHtml();
-  layoutComps(box);
+  ROWS = compRows(sortedComps(weekComps().filter(canSeeComp)));
+  const tile = tileHtml();
+  box.innerHTML = ROWS.map((row, i) => `<div class="crow" data-crow="${i}"><div class="crow-comps">${row.comps.map(compHtml).join("")}</div>`
+    + `<div class="crow-list" data-crow="${i}"><div class="clgrid"></div></div></div>`).join("")
+    + (tile ? `<div class="crow tilerow"><div class="crow-comps">${tile}</div></div>` : "");
   flowRaidBuffs(box);
   document.body.classList.toggle("cc-mine", weekComps().some(canEditComp));
   box.scrollTop = scroll;
@@ -1109,65 +1140,81 @@ function chipsHtml(order) {
   return order.map((k, i) => (i ? '<span class="gt">›</span>' : "") + `<span class="chip" data-chip="${k}"><span class="gr">:::</span>${L(SORT_LABEL[k])}</span>`).join("");
 }
 
+// Liste des inscrits de chaque rangée, en tableau : Tank | Heal | Melee | Ranged (inscrits aux events de la rangée) |
+// Reserve (inscrits sans spé, puis le reste de la guilde, en-têtes comme l'ancienne liste) ; chaque colonne défile seule.
+// Un perso placé dans une compo de la rangée disparaît de sa liste ; placé dans une autre rangée du même raid : montré,
+// marqué « locked » (doublon permis, signalé). LISTU = persos des listes (data-row = index)
+let LISTU = [];
+const LIST_COLS = [["Tank", "Tank"], ["Healer", "Heal"], ["Melee", "Melee"], ["Ranged", "Ranged"]];
+// compo du même raid, hors de cette rangée, où est le perso
+function lockOutside(name, raid, comps) {
+  if (!name || name.startsWith("~")) return null;
+  for (const comp of weekComps()) {
+    if (comps.includes(comp) || comp.raid !== raid) continue;
+    const slot = findInComp(comp, name);
+    if (slot) return { comp, slot };
+  }
+  return null;
+}
+function listRowHtml(u) {
+  let rt = "";
+  if (u.lock) rt = `<span class="rt locked" data-lock="${lockAttr(u.lock)}">${L("locked")}</span>`;
+  else if (u.already) rt = `<span class="rt already">${esc(u.alreadyShort)}</span>`;
+  else if (u.unlinked) rt = `<span class="rt unlinked">${L("Unlinked")}</span>`;
+  else if (u.status && u.status !== "primary" && !PRES_SVG[u.status]) rt = `<span class="rt ${u.status}">${L(STATUS_TEXT[u.status] || u.status)}</span>`;
+  // présence : absent / incertain (Rest), en retard (Signed)
+  if (u.pres) rt = presIcon(u.pres) + rt;
+  else if (!u.signed && !u.spec) rt = `<span class="rt nospec">${L("no spec")}</span>`;
+  const i = LISTU.push(u) - 1;
+  return `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${esc(discordName(u))}</span>${rt}</div>`;
+}
 function renderList() {
-  const sel = selected(), counts = { signed: 0, rest: 0 }, visible = [];
-  for (const key of ["signed", "rest"]) for (const u of U[key]) {
-    const hidden = sel ? findInComp(sel, u.name) : isPlaced(u.name);
-    if (hidden) continue;
-    counts[key]++;
-    if (key !== UI.tab) continue;
-    visible.push(u);
-    u.lock = sel ? lockoutOf(u.name, sel.raid, sel) : null;
-    const a = alreadyIn(u);
-    u.already = a ? L("Already in {0} with {1}", compLabel(a.comp), unitFor(a.name).display) : null;
-    u.alreadyShort = a ? L("already in {0}", compLabel(a.comp)) : null;
-  }
-  document.querySelectorAll(".stab").forEach(b => {
-    b.classList.toggle("on", b.dataset.tab === UI.tab);
-    b.querySelector("span").textContent = counts[b.dataset.tab];
-  });
-  const st = $("#selText");
-  st.textContent = sel ? L("Selected: {0} · {1}", compLabel(sel), eventTitle(sel.event)) : L("All events of the week");
-  st.classList.toggle("on", !!sel);
+  LISTU = [];
   document.querySelector('[data-chipbar="order"]').innerHTML = chipsHtml(UI.order);
-  sortUnits(visible, UI.order);
-  const primary = UI.order[0], groupCount = {};
-  visible.forEach(u => { const h = HEAD[primary](u); groupCount[h] = (groupCount[h] || 0) + 1; });
-  // groupes : en-tête + persos ; tri par rôle : ligne verticale de la couleur du rôle, de son icône au dernier perso
-  let html = "", last = null;
-  visible.forEach((u, i) => {
-    const h = HEAD[primary](u);
-    if (h !== last) {
-      const role = primary === "spec" && ROLE_ICON[h];
-      html += (last !== null ? "</div>" : "") + `<div class="lgrp${role ? " rline" : ""}"${role ? ` style="--rc:${ROLE_COLOR[h] || "#9a9ea9"}"` : ""}>`
-        + headerHtml(primary, h, groupCount[h]);
-      last = h;
+  const flat = UI.order.filter(k => k !== "spec");
+  ROWS.forEach((row, ri) => {
+    const box = document.querySelector(`.crow-list[data-crow="${ri}"] .clgrid`);
+    if (!box) return;
+    const evs = new Set(row.comps.map(c => c.event).filter(Boolean));
+    const placed = n => row.comps.some(c => findInComp(c, n));
+    const mark = u => {
+      const v = { ...u, lock: lockOutside(u.name, row.raid, row.comps) };
+      let a = null;
+      if (u.tag) for (const c of row.comps) { const n = rerollIn(c, u.tag, u.name); if (n) { a = { comp: c, name: n }; break; } }
+      v.already = a ? L("Already in {0} with {1}", compLabel(a.comp), unitFor(a.name).display) : null;
+      v.alreadyShort = a ? L("already in {0}", compLabel(a.comp)) : null;
+      return v;
+    };
+    const signed = U.signed.filter(u => [...u.events].some(e => evs.has(e)) && !placed(u.name)).map(mark);
+    const reserve = signed.filter(u => !ROLE_ORDER.includes(u.role)).concat(U.rest.filter(u => !placed(u.name)).map(mark));
+    let html = "";
+    for (const [role, label] of LIST_COLS) {
+      const list = signed.filter(u => u.role === role);
+      sortUnits(list, flat);
+      html += `<div class="clcol" style="--rc:${ROLE_COLOR[role]}"><div class="clh"><img src="${ROLE_ICON[role]}" alt=""><span>${L(label)}</span><span class="n">${list.length}</span></div>`
+        + `<div class="clbody">${list.map(listRowHtml).join("")}</div></div>`;
     }
-    let rt = "";
-    if (u.lock) rt = `<span class="rt locked" data-lock="${lockAttr(u.lock)}">${L("locked")}</span>`;
-    else if (u.already) rt = `<span class="rt already">${esc(u.alreadyShort)}</span>`;
-    else if (u.unlinked) rt = `<span class="rt unlinked">${L("Unlinked")}</span>`;
-    else if (u.status && u.status !== "primary" && !PRES_SVG[u.status]) rt = `<span class="rt ${u.status}">${L(STATUS_TEXT[u.status] || u.status)}</span>`;
-    // présence : absent / incertain (Rest), en retard (Signed)
-    if (u.pres) rt = presIcon(u.pres) + rt;
-    else if (!u.signed && !u.spec) rt = `<span class="rt nospec">${L("no spec")}</span>`;
-    html += `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${esc(discordName(u))}</span>${rt}</div>`;
+    // réserve : groupes du critère de tri principal (rôles par défaut), comme l'ancienne liste
+    sortUnits(reserve, UI.order);
+    const primary = UI.order[0], groupCount = {};
+    reserve.forEach(u => { const h = HEAD[primary](u); groupCount[h] = (groupCount[h] || 0) + 1; });
+    let rh = "", last = null;
+    for (const u of reserve) {
+      const h = HEAD[primary](u);
+      if (h !== last) {
+        const role = primary === "spec" && ROLE_ICON[h];
+        rh += (last !== null ? "</div>" : "") + `<div class="lgrp${role ? " rline" : ""}"${role ? ` style="--rc:${ROLE_COLOR[h] || "#9a9ea9"}"` : ""}>` + headerHtml(primary, h, groupCount[h]);
+        last = h;
+      }
+      rh += listRowHtml(u);
+    }
+    if (last !== null) rh += "</div>";
+    html += `<div class="clcol reserve"><div class="clh"><span>${L("Reserve")}</span><span class="n">${reserve.length}</span></div><div class="clbody">${rh}</div></div>`;
+    // défilement de chaque colonne gardé d'un rendu à l'autre
+    const keep = [...box.querySelectorAll(".clbody")].map(b => b.scrollTop);
+    box.innerHTML = html;
+    box.querySelectorAll(".clbody").forEach((b, k) => { b.scrollTop = keep[k] || 0; });
   });
-  if (last !== null) html += "</div>";
-  if (!visible.length) {
-    const msg = UI.tab === "rest" ? L("No other level {0}+ in the guild roster.", ST.minLevel)
-      : !eventsInWeek(currentWeek()).length ? L("No Raid-Helper event this lockout week.")
-      : L("No sign-ups left. Link a comp to an event (arrow next to its title) to see its sign-ups.");
-    html = `<div class="empty-list">${msg}</div>`;
-  }
-  const list = $("#list"), scroll = list.scrollTop;
-  list.innerHTML = html;
-  // pseudos Discord alignés à gauche, juste après le nom de perso le plus long
-  const nms = [...list.querySelectorAll(".row .nm")];
-  const right = Math.max(0, ...nms.map(n => n.offsetLeft + n.offsetWidth));
-  nms.forEach(n => { n.style.minWidth = (right - n.offsetLeft) + "px"; });
-  list.scrollTop = scroll;
-  list._visible = visible;
 }
 
 // ---------- Calendar : défilement continu, d'octobre 2026 (pas avant) à 12 mois après le mois actuel
@@ -2338,7 +2385,7 @@ document.addEventListener("pointerup", e => {
   const el = document.elementFromPoint(e.clientX, e.clientY);
   const slot = el && el.closest("[data-slot]");
   if (slot) { const [cid, s] = slot.dataset.slot.split(":"); dropOnSlot(d.name, d.from, compById(cid), +s); }
-  else if (d.from && el && el.closest("#side")) removeFromComp(d.from.comp, d.from.slot);
+  else if (d.from && el && el.closest(".crow-list, #side")) removeFromComp(d.from.comp, d.from.slot);
   render();
 });
 
@@ -2361,7 +2408,7 @@ document.addEventListener("click", async e => {
     if (ce && !canEditComp(compById(ce.dataset.comp))) { if (!t.closest(".slot.empty")) denyEdit(); return; }
   }
   if ((t.closest("[data-addraid],[data-addev]") && !canAddComp())
-      || (t.closest("#list .row,#autofillBtn,#afBuffBtn,#clearBtn") && !weekComps().some(canEditComp))) { denyEdit(); return; }
+      || (t.closest(".crow-list .row,#autofillBtn,#afBuffBtn,#clearBtn") && !weekComps().some(canEditComp))) { denyEdit(); return; }
   if ((el = t.closest("[data-lock]"))) { goToLock(LOCKS[+el.dataset.lock]); return; }
   if ((el = t.closest(".ptab"))) { UI.page = el.dataset.page; render(); return; }
   if ((el = t.closest("[data-phase]"))) { setPhase(+el.dataset.phase); return; }
@@ -2532,11 +2579,10 @@ document.addEventListener("click", async e => {
     UI.selected = null; render(); return;
   }
   // liste
-  if ((el = t.closest(".stab"))) { UI.tab = el.dataset.tab; render(); $("#list").scrollTop = 0; return; }
-  if ((el = t.closest(".row"))) {
-    const u = $("#list")._visible[+el.dataset.row];
-    if (!autoPlace(u)) toast(L(selected() ? "This comp is full or already has one of this player's characters."
-      : u.signed ? "No comp with a free slot for an event this player signed up for." : "No free slot: add a comp with +."), true);
+  if ((el = t.closest(".row[data-row]"))) {
+    const u = LISTU[+el.dataset.row], row = ROWS[+(el.closest("[data-crow]") || {}).dataset?.crow];
+    if (!u || !row) return;
+    if (!autoPlaceIn(u, row.comps)) toast(L("No free slot in the comps of this row for this player."), true);
     render(); return;
   }
   if ((el = t.closest("#afBuffBtn"))) { autofill(true); render(); return; }
@@ -2563,8 +2609,8 @@ document.addEventListener("contextmenu", e => {
     else { delete comp.ph[s]; commit(); }
     hideTip(); render(); return;
   }
-  const row = e.target.closest(".row");
-  const u = row ? $("#list")._visible[+row.dataset.row] : null;
+  const row = e.target.closest(".row[data-row]");
+  const u = row ? LISTU[+row.dataset.row] : null;
   if (!u) return;
   const at = { x: e.clientX, y: e.clientY };
   if (u.signed) openMenu(at, [{ text: L(u.unlinked ? "Link to a Discord tag…" : "Change Discord link…"), fn: () => openLink(u) }]);
@@ -2596,9 +2642,9 @@ document.addEventListener("mouseover", e => {
   if (sp) return showTip(spellTip(sp.dataset.spell, sp), sp);
   const pf = e.target.closest("[data-prof]");
   if (pf) return showTip(`<b>${esc(pf.dataset.prof)}</b><div class="p">${esc(pf.dataset.lvl)}</div>`, pf);
-  const r = e.target.closest(".row");
+  const r = e.target.closest(".row[data-row]");
   if (r) {
-    const u = $("#list")._visible[+r.dataset.row];
+    const u = LISTU[+r.dataset.row];
     return showTip(unitTip(u) + `<div class="p">${L(u.signed ? "Click: place (selected comp, or first comp of an event signed) · Drag: place · Right-click: link"
       : "Click: place (selected comp, or first comp of an event signed) · Drag: place · Right-click: spec")}</div>`, r);
   }
@@ -2735,6 +2781,15 @@ async function reload() {
   if (!$("#settingsWin").hidden) fillSettings();
 }
 
+// déplacement de la fenêtre par la barre du haut : suivi par l'exe (win_drag, position réelle du curseur) à la place de
+// celui de pywebview, faux quand l'échelle n'est pas 1 (coordonnées de la page zoomées)
+window.addEventListener("mousedown", e => {
+  const a = window.pywebview && window.pywebview.api;
+  if (e.button !== 0 || !(a && a.win_drag) || !(e.target.closest && e.target.closest(".pywebview-drag-region"))) return;
+  e.stopPropagation();                               // ni le glisser de pywebview
+  if (e.target.closest("button, a, input, select, textarea, .ptab")) return;
+  a.win_drag();
+}, true);
 // échelle de l'appli : Ctrl + molette (comme la fenêtre de l'addon en jeu) = page ET fenêtre agrandies ensemble
 // (exe : win_zoom, zoom de WebView2 + taille de la fenêtre) ; 0,8 à 1,6 par pas de 0,05
 let appScale = 1, scaleBusy = false, scaleWant = null;
