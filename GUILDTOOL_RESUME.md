@@ -1575,6 +1575,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-04 (5) : Raid Comps : zone des compos ramenée à leur largeur réelle (compos passées à la ligne), le tableau
+  prend toute la place restante. PUBLIÉE : v2.36.5 (gechar/GuildTool-releases).
 - 2026-12-04 (4) : Raid Comps en rangées : redimensionnement de la fenêtre = renderComps ET renderList (les tableaux
   se vidaient) ; tableau 700 px au moins (colonnes de rôle 125 px, Reserve 190 px : ~8 lettres de nom), compos
   limitées à la largeur restante (à la ligne au besoin) ; `.crow-list` en `contain: size` (ne grandit jamais la

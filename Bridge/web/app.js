@@ -1060,6 +1060,11 @@ function renderComps() {
     + `<div class="crow-list" data-crow="${i}"><div class="clgrid"></div></div></div>`).join("")
     + (tile ? `<div class="crow tilerow"><div class="crow-comps">${tile}</div></div>` : "");
   flowRaidBuffs(box);
+  // compos passées à la ligne : leur zone ramenée à leur largeur réelle (le tableau prend toute la place restante)
+  box.querySelectorAll(".crow:not(.tilerow) .crow-comps").forEach(c => {
+    const right = Math.max(0, ...[...c.children].map(x => x.offsetLeft + x.offsetWidth)) - c.offsetLeft;
+    if (right > 0) c.style.width = right + "px";
+  });
   document.body.classList.toggle("cc-mine", weekComps().some(canEditComp));
   box.scrollTop = scroll;
   flash = null;
