@@ -330,13 +330,16 @@ local function groupPrefs(u, members, prefs, G)
     for g = 1, G do if not has(out, g) then out[#out + 1] = g end end
     return out
 end
--- ordre de placement : persos choisis pour un buff, puis heals, tanks, Shadow / Balance, mêlées, chasseurs, casters
+-- paladin Retribution (Shockadin compris) : aura dispersée, un Ret par groupe au plus tant que possible
+local function isRet(u) return u.class == "PALADIN" and (u.spec == "Retribution" or u.spec == "Shockadin") end
+-- ordre de placement : persos choisis pour un buff, puis heals, tanks, Shadow / Balance, mêlées (Ret d'abord, aura
+-- dispersée ; Feral en dernier, sans Windfury : le premier à déborder dans un groupe de casters), chasseurs, casters
 local function placeRank(u, prefs)
     if (prefs and prefs[u]) or (u.class == "SHAMAN" and SHAMAN_GROUPS[u.spec or ""]) then return 0 end
     if u.role == "Healer" then return 1 end
     if u.role == "Tank" then return 2 end
     if shadowBal(u) then return 3 end
-    if u.role == "Melee" then return 4 end
+    if u.role == "Melee" then return isRet(u) and 4 or u.class == "DRUID" and 4.4 or 4.2 end
     if u.class == "HUNTER" then return 5 end
     return 6
 end
@@ -363,6 +366,24 @@ local function freeSlot(bySlot, u, size, prefs)
             for s = (g - 1) * 5 + 1, g * 5 do if bySlot[s] and bySlot[s].class == "SHAMAN" then n = n + 1 end end
             return n
         end)
+    end
+    -- Ret dispersés au maximum : groupe avec le moins de Ret d'abord ; à égalité, celui d'un paladin tank, puis l'ordre voulu
+    if isRet(u) then
+        local function inG(g, t)
+            local n = 0
+            for s = (g - 1) * 5 + 1, g * 5 do if bySlot[s] and t(bySlot[s]) then n = n + 1 end end
+            return n
+        end
+        local function palTank(x) return x.class == "PALADIN" and x.role == "Tank" end
+        local key, out = {}, copy(list)
+        for i, g in ipairs(out) do key[g] = { inG(g, isRet), inG(g, palTank) > 0 and 0 or 1, i } end
+        table.sort(out, function(a, b)
+            local x, y = key[a], key[b]
+            if x[1] ~= y[1] then return x[1] < y[1] end
+            if x[2] ~= y[2] then return x[2] < y[2] end
+            return x[3] < y[3]
+        end)
+        list = out
     end
     for _, g in ipairs(list) do
         for s = (g - 1) * 5 + 1, g * 5 do if not bySlot[s] then return s end end

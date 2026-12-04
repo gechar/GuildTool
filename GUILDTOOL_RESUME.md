@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-04 : AUTOFILL, groupes (autofill.js = Autofill.lua) : paladins Ret (Shockadin compris) dispersés au maximum
+  (`afRet` / `isRet` dans freeSlot : groupe avec le moins de Ret, à égalité celui d'un paladin tank, puis l'ordre voulu)
+  et placés avant les autres mêlées ; Feral placés après (pas de Windfury : premiers à déborder dans un groupe de
+  casters) ; placeRank mêlée = Ret 4, autres 4.2, druide 4.4. Test tools/wowsim/test_retspread.lua.
 - 2026-12-03 (8) : RAID COMPS, totems d'air par GROUPE (appli et addon) : Grace of Air quitte les buffs de raid.
   `wfGroup` / `ns.WFGroup` : groupe du chaman qui pose Windfury (un groupe à 2+ chamans, le dernier ; sinon le groupe du
   dernier chaman de la compo). `groupBuffs(members, wf)` / `ns.GroupBuffs` -> on, hide : chaque AUTRE chaman du groupe
