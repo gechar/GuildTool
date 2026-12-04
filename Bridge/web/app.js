@@ -1091,7 +1091,7 @@ function flowRaidBuffs(root) {
   }
 }
 let flowTimer = null;
-window.addEventListener("resize", () => { clearTimeout(flowTimer); flowTimer = setTimeout(() => { if (UI.page === "comps") renderComps(); else if (UI.page === "calendar") { calFit(); fitDayNotes(); } }, 150); });
+window.addEventListener("resize", () => { clearTimeout(flowTimer); flowTimer = setTimeout(() => { if (UI.page === "comps") { renderComps(); renderList(); } else if (UI.page === "calendar") { calFit(); fitDayNotes(); } }, 150); });
 // calendrier : largeur suivie tout de suite (sans attendre la fin du redimensionnement)
 window.addEventListener("resize", () => { if (UI.page === "calendar") calFit(); });
 
@@ -1168,6 +1168,22 @@ function listRowHtml(u) {
   const i = LISTU.push(u) - 1;
   return `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${esc(discordName(u))}</span>${rt}</div>`;
 }
+// tableau des inscrits de chaque rangée = sa partie visible (rangée plus haute que l'écran : en-têtes et noms toujours
+// en vue en faisant défiler ses compos), 140 px au moins
+function pinLists() {
+  const box = $("#comps");
+  if (!box || UI.page !== "comps") return;
+  const vb = box.getBoundingClientRect();
+  box.querySelectorAll(".crow-list").forEach(el => {
+    const g = el.querySelector(".clgrid"), r = el.getBoundingClientRect();
+    if (!g) return;
+    const top = Math.max(r.top, vb.top), bot = Math.min(r.bottom, vb.bottom);
+    const h = Math.min(r.height, Math.max(140, bot - top));
+    g.style.height = h + "px";
+    g.style.top = Math.max(0, Math.min(r.height - h, vb.top - r.top)) + "px";
+  });
+}
+$("#comps").addEventListener("scroll", pinLists, { passive: true });
 function renderList() {
   LISTU = [];
   document.querySelector('[data-chipbar="order"]').innerHTML = chipsHtml(UI.order);
@@ -1215,6 +1231,7 @@ function renderList() {
     box.innerHTML = html;
     box.querySelectorAll(".clbody").forEach((b, k) => { b.scrollTop = keep[k] || 0; });
   });
+  pinLists();
 }
 
 // ---------- Calendar : défilement continu, d'octobre 2026 (pas avant) à 12 mois après le mois actuel
