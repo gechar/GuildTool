@@ -783,6 +783,17 @@ body.mcoldrag, body.mcoldrag * { cursor: col-resize !important; user-select: non
 .mrow .cn b { color: var(--c); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mrow .dc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #aeb2bc; }
 .mrow .dc.mute, .mute { color: var(--mute); }
+/* (officier) pseudo Discord modifiable : case cliquable, champ + suggestions des membres du serveur */
+.mrow .dc.tagedit { cursor: text; position: relative; overflow: visible; }
+.mrow:has(.taginput) { overflow: visible; position: relative; z-index: 30; }
+.mrow .dc.tagedit:hover { color: #fff; text-decoration: underline dotted rgba(255,255,255,.4); }
+.mrow .dc .taginput { width: 100%; box-sizing: border-box; height: 22px; padding: 0 6px; font: inherit; color: #fff;
+  background: var(--input, #2a2b31); border: 1px solid rgba(var(--hl-rgb, 111,124,255), .8); outline: none; }
+.mrow .dc .tagsugg { position: absolute; left: 0; top: 100%; z-index: 50; min-width: 240px; max-height: 260px; overflow-y: auto;
+  background: var(--panel, #24252b); border: 1px solid var(--border); box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.mrow .dc .tagsugg .ts { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+.mrow .dc .tagsugg .ts em { color: var(--mute); font-style: normal; font-size: 11px; }
+.mrow .dc .tagsugg .ts:hover, .mrow .dc .tagsugg .ts.on { background: rgba(var(--hl-rgb, 111,124,255), .25); }
 /* niveau : centré sous « Level », nombres alignés à droite entre eux */
 .mrow .lv { font-weight: 600; justify-self: center; width: 2.2em; text-align: right; }
 .mhead span:nth-child(4) { text-align: center; }

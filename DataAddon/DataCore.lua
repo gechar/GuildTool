@@ -69,9 +69,20 @@ function ns:RecordMyChar()
     if name then self.db.myChars[name] = { c = class, l = level, t = time() } end
 end
 function ns:IsHidden(name) return self.db.hidden[name] and true or false end
+-- grade de guilde d'officier : un des 3 plus hauts (0 = GM, 1, 2) ou nom contenant officier / officer / guild master
+function ns.OfficerRank(rankName, rankIndex)
+    if rankIndex and rankIndex <= 2 then return true end
+    local n = strlower(rankName or "")
+    return n:find("offici", 1, true) ~= nil or n:find("officer", 1, true) ~= nil or n:find("guild master", 1, true) ~= nil
+           or n:find("guildmaster", 1, true) ~= nil
+end
+-- officier : liste de l'appli, ou grade de guilde d'officier (roster : rk)
 function ns:IsOfficer(name)
     name = name and (name:match("^([^%-]+)") or name)
-    return name ~= nil and self.db.officers[name] == true
+    if name == nil then return false end
+    if self.db.officers[name] == true then return true end
+    local r = (self.db.roster or {})[name]
+    return r ~= nil and r.rk == true
 end
 function ns:IsAdmin(name)
     name = name and (name:match("^([^%-]+)") or name)
@@ -92,10 +103,10 @@ function ns:ScanRoster()
     if not n or n == 0 then return end
     local roster = {}
     for i = 1, n do
-        local name, _, _, level, _, _, _, _, online, _, class = GetGuildRosterInfo(i)
+        local name, rankName, rankIndex, level, _, _, _, _, online, _, class = GetGuildRosterInfo(i)
         if name then
             name = name:match("^([^%-]+)") or name
-            roster[name] = { c = class, l = level, tag = self:TagOf(name), on = online and true or nil }
+            roster[name] = { c = class, l = level, tag = self:TagOf(name), on = online and true or nil, rk = ns.OfficerRank(rankName, rankIndex) or nil }
         end
     end
     self.db.roster = roster

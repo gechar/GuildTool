@@ -132,8 +132,8 @@ end
 local function iAmOfficer()
     if ns:IsOfficer(me()) or (IsGuildLeader and IsGuildLeader()) then return true end
     if next(ns.db.officers or {}) then return false end
-    local _, _, rank = GetGuildInfo("player")
-    return rank ~= nil and rank <= 1
+    local _, rankName, rank = GetGuildInfo("player")
+    return rank ~= nil and (ns.OfficerRank or function(_, i) return i <= 1 end)(rankName, rank)
 end
 local function isOfficer(name) return ns:IsOfficer(name) or (name == me() and iAmOfficer()) end
 

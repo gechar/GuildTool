@@ -108,7 +108,6 @@ ns.RAID_BUFFS = {
     { key = "GBK",  spell = 25898, icon = "spell_magic_greaterblessingofkings",    name = "Greater Blessing of Kings",   effect = "+10% all stats",              provider = "1st Paladin (talent)",    paladins = 1 },
     { key = "GBM",  spell = 25916, icon = "spell_holy_greaterblessingofkings",     name = "Greater Blessing of Might",   effect = "+Attack power",               provider = "2nd Paladin",             paladins = 2 },
     { key = "GBW",  spell = 25918, icon = "spell_holy_greaterblessingofwisdom",    name = "Greater Blessing of Wisdom",  effect = "+Mana every 5 sec",           provider = "3rd Paladin",             paladins = 3 },
-    { key = "GBL",  spell = 25890, icon = "spell_holy_greaterblessingoflight",     name = "Greater Blessing of Light",   effect = "+Healing received",           provider = "4th Paladin",             paladins = 4 },
 }
 
 -- debuffs sur les boss ; vars = variantes selon la classe qui l'apporte (icône / nom / sort remplacés)

@@ -80,7 +80,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   Fortitude, Spirit (tout prêtre), Battle Shout, Trueshot Aura (chasseur Beastmastery / Survival,
   CACHÉE sinon : `hideOff`), Leader of the Pack (Feral / Guardian), Moonkin Aura, Windfury, Strength of
   Earth, Flametongue (tout chaman), Salvation (dès un paladin, en plus des blessings) puis une Greater Blessing par
-  paladin : Kings, Might, Wisdom, Light. Debuffs (`RAID_DEBUFFS`, `RaidDebuffs` / `raidDebuffs` -> {on, alt, effect}) :
+  paladin : Kings, Might, Wisdom (plus de Light sur Forever). Debuffs (`RAID_DEBUFFS`, `RaidDebuffs` / `raidDebuffs` -> {on, alt, effect}) :
   Curse of the Elements (démoniste), Sunder Armor (guerrier ; Expose Armor si voleur sans guerrier), Faerie Fire
   (druide ; Curse of Recklessness si pas de druide et 2+ démonistes), Purge (chaman > prêtre « Dispel Magic » >
   familier du démoniste « Devour Magic », 1 seul buff), Tranquilizing Shot (chasseur). Variantes : `vars` + `v`.
@@ -112,7 +112,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   G4 > 3 ; ajouté le 2026-10-17, absent de la liste de l'utilisateur, sans lui le Shadow n'était jamais pris), druide (Gift of the Wild ; Resto G4 > 3), mage (G3 > 4 > 2), démoniste
   (G3 > 4 > 2), Sunder (guerrier OU voleur : `split`, la 1re compo prend la 1re option, les suivantes les autres),
   Faerie Fire (druide Balance > Guardian > Feral > Resto), Purge (chaman OU prêtre, split), chasseur (Tranquilizing
-  Shot), paladins 1 à 4 (Kings + Salvation, Might, Wisdom, Light). Une étape n'est JAMAIS sautée faute de place de
+  Shot), paladins 1 à 3 (Kings + Salvation, Might, Wisdom). Une étape n'est JAMAIS sautée faute de place de
   rôle (avant : 3 heals déjà pris -> paladin Holy refusé dans une compo 10, 2e paladin donné à la 1re). Parmi les
   persos possibles (`tier`) : rôle encore nécessaire (tank / heal sous le minimum) > dps > tank / heal en surplus
   (heals jusqu'à 1,5 x) > n'importe lequel ; à égalité le statut. Toujours une place laissée pour 1 tank et 1 heal
@@ -1575,6 +1575,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-04 (2) : (1) Greater Blessing of Light retirée (n'existe plus sur Forever) : RAID_BUFFS + étape d'Autofill
+  « paladin < 4 ». (2) ÉCHELLE DE L'APPLI : Ctrl + molette (0,8 à 1,6 par 0,05) = `win_zoom` (exe) : ZoomFactor de
+  WebView2 ET taille de la fenêtre dans la même proportion (MinimumSize = 1200×760 × échelle, bornée à l'écran),
+  enregistrée (config « uiScale »), remise à l'ouverture (`win_zoom(null)`) ; version web : zoom du navigateur.
+  (3) GRADE D'OFFICIER (addon, Data, /tlc) : `ns.OfficerRank(nom, index)` = 3 plus hauts grades (0..2) ou nom avec
+  officier / officer / guild master ; roster `rk` ; `IsOfficer` = liste de l'appli OU rk ; fallback sans liste idem.
+  (4) Pseudo Discord d'un officier / admin : accepté dans la fenêtre du pseudo et des messages E seulement pour un
+  perso au grade d'officier (`ns:RankOfficer`) ; exe `_game_tags` idem (roster rk). Cause du « Nasty pas identifié » :
+  nty953 est officier + admin sur Discord, son pseudo était refusé partout. (5) (officier) Members de l'appli : clic sur
+  la colonne Discord = champ + suggestions (membres du serveur : pseudo / nom) ; `set_char_tag` -> data « tagEdits »,
+  doc « tag_<perso> » {u} ("" = retiré) ; priorité : en jeu < perso partagé < officier (`_all_tags` : roster(),
+  charTags de l'Import, `_char_owners`). Tests : tools/wowsim/test_rankoff.lua (wow.lua : grades, SIM.rank).
 - 2026-12-04 : AUTOFILL, groupes (autofill.js = Autofill.lua) : paladins Ret (Shockadin compris) dispersés au maximum
   (`afRet` / `isRet` dans freeSlot : groupe avec le moins de Ret, à égalité celui d'un paladin tank, puis l'ordre voulu)
   et placés avant les autres mêlées ; Feral placés après (pas de Windfury : premiers à déborder dans un groupe de

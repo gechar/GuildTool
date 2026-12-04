@@ -98,7 +98,6 @@ local STEPS = {
     { need = function(c) return count(c, PAL) < 1 end, opts = { { t = PAL } } },                                -- Kings + Salvation
     { need = function(c) return count(c, PAL) < 2 end, opts = { { t = PAL } } },                                -- Might
     { need = function(c) return count(c, PAL) < 3 end, opts = { { t = PAL } } },                                -- Wisdom
-    { need = function(c) return count(c, PAL) < 4 end, opts = { { t = PAL } } },                                -- Light
 }
 
 -- présence incertaine (Late, Tentative, Bench) : répartie entre les compos

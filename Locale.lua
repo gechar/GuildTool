@@ -7,7 +7,7 @@ local FR = {
     ["Your Discord account"] = "Ton compte Discord", ["Never looted: remove it from this boss"] = "Jamais looté : le retirer de ce boss", ["Later"] = "Plus tard", ["Discord: {0}"] = "Discord : {0}",
     ["Guild Tool links your characters to your Discord account (raid sign-ups, comps, loot). Type your unique Discord username once (Discord > your profile, under your name). It is saved for this WoW account and shared with the guild."] = "Guild Tool relie tes persos à ton compte Discord (inscriptions aux raids, compos, loots). Tape une fois ton pseudo Discord unique (Discord > ton profil, sous ton nom). Il est gardé pour ce compte WoW et partagé avec la guilde.",
     ["A Discord username has 2 to 32 characters: letters, numbers, _ and ."] = "Un pseudo Discord fait 2 à 32 caractères : lettres, chiffres, _ et .",
-    ["This Discord account is an officer / admin one: they sign in with the Guild Tool app."] = "Ce compte Discord est celui d'un officier / admin : ils se connectent avec l'appli Guild Tool.",
+    ["This Discord account is an officer / admin one: only a character with an officer guild rank can use it."] = "Ce compte Discord est celui d'un officier / admin : seul un perso au grade d'officier dans la guilde peut le prendre.",
     ["Not found on the guild's Discord server (your unique username, not your display name). OK again: keep it anyway."] = "Introuvable sur le serveur Discord de la guilde (ton pseudo unique, pas ton nom affiché). OK de nouveau : le garder quand même.",
     ["Discord account saved: {0}"] = "Compte Discord enregistré : {0}",
     ["Only the owner of this character or an officer can change it."] = "Seuls le propriétaire de ce perso ou un officier peuvent le changer.",

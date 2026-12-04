@@ -1218,9 +1218,9 @@ class Bridge:
         if not isinstance(r, dict):
             return {}
         # pseudo annoncé en jeu (joueur sans l'appli) < perso partagé par un joueur connecté à l'appli
-        auto = {**self._game_tags(), **self._auto_tags()}
-        if auto:
-            r = {n: ({**e, "tag": auto[n]} if n in auto and isinstance(e, dict) else e) for n, e in r.items()}
+        auto, edits = self._all_tags(), self._tag_edits()
+        if auto or edits:
+            r = {n: ({**e, "tag": auto.get(n)} if (n in auto or n in edits) and isinstance(e, dict) else e) for n, e in r.items()}
         return r
 
     # ------------------------------------------------------------ liaison inscription -> joueur -> perso
@@ -1402,7 +1402,7 @@ class Bridge:
                    "guildTitle": self._title(), "readOnly": not self.can_edit(),
                    # commande de l'addon choisie par un admin ; tags Discord trouvés par l'exe (liaison auto) ;
                    # persos des officiers (droits temporaires compris) : seuls à pouvoir modifier en jeu
-                   "slash": self._slash(), "charTags": {**self._game_tags(), **self._auto_tags()}, "officers": self._officer_chars(),
+                   "slash": self._slash(), "charTags": self._all_tags(), "officers": self._officer_chars(),
                    # l'appli (ou GuildTool Sync) tourne : l'addon ne demande pas le pseudo Discord et l'annonce aux
                    # autres joueurs (pastille verte dans Members) ; « on » faux à sa fermeture
                    "app": {"on": not self._closing, "kind": self.HOST, "t": remote.now()},
@@ -2406,6 +2406,16 @@ class Bridge:
             if n not in out and e.get("id"):
                 r, g = relay.get(n) or {}, ro.get(n) or {}
                 out[n] = {"id": e["id"], "name": e.get("n") or u, "c": r.get("c") or g.get("c"), "l": r.get("l") or g.get("l"), "relay": True}
+        # pseudo choisi par un officier : son compte Discord (annuaire) ; retiré : plus de propriétaire
+        for n, u in self._tag_edits().items():
+            e = dr.get(u) or {}
+            if not u:
+                out.pop(n, None)
+            elif e.get("id"):
+                r, g = relay.get(n) or {}, ro.get(n) or {}
+                o = out.get(n) or {}
+                out[n] = {"id": e["id"], "name": e.get("n") or u, "c": o.get("c") or r.get("c") or g.get("c"),
+                          "l": o.get("l") or r.get("l") or g.get("l"), "relay": True}
         me = (self._cloud.session.get("user") or {}) if self._cloud.logged else {}
         for c in self._my_chars():
             if not c.get("hidden"):
@@ -2583,8 +2593,8 @@ class Bridge:
 
     def _game_tags(self):
         """Pseudos Discord annoncés en jeu par les joueurs sans l'appli (fenêtre de l'addon, partagés par les messages
-        de l'addon, relayés par le serveur) : {perso: pseudo}, le plus récent gagne ; jamais celui d'un admin /
-        officier (ceux-là se connectent avec l'appli)."""
+        de l'addon, relayés par le serveur) : {perso: pseudo}, le plus récent gagne ; celui d'un admin / officier
+        seulement pour un perso au grade de guilde d'officier."""
         out, when = {}, {}
 
         def add(n, u, t):
@@ -2597,8 +2607,10 @@ class Bridge:
         for n, e in sv.items():
             if isinstance(e, dict):
                 add(n, e.get("u"), e.get("t"))
+        # pseudo d'officier / admin : seulement pour un perso au grade de guilde d'officier (roster de l'addon : rk)
         boss = {u for u, e in self._discord_dir().items() if e.get("a") or e.get("o")}
-        return {n: u for n, u in out.items() if u not in boss}
+        ro = self._sv.get("roster") if isinstance(self._sv.get("roster"), dict) else {}
+        return {n: u for n, u in out.items() if u not in boss or (ro.get(n) or {}).get("rk")}
 
     def _merge_game_picks(self):
         """Spés / Main choisies en jeu (Members de l'addon : les miennes, celles reçues des autres joueurs) plus
@@ -2728,6 +2740,9 @@ class Bridge:
         # spés d'un perso choisies dans Members (officier : un doc par perso ; propriétaire : avec son perso partagé)
         for name, sp in (self._data.get("specPicks") or {}).items():
             docs["spec_" + name] = (int(sp.get("t") or 0), {k: v for k, v in sp.items() if k != "t"})
+        # pseudo Discord d'un perso choisi par un officier (Members), un doc par perso
+        for name, e in (self._data.get("tagEdits") or {}).items():
+            docs["tag_" + name] = (int(e.get("t") or 0), {"u": e.get("u") or ""})
         # catégories du jeu des recettes (onglet Craft), un doc par métier
         for prof, v in (self._data.get("recipeCats") or {}).items():
             docs["rcats_" + prof] = (int(v.get("t") or 0), {k: x for k, x in v.items() if k != "t"})
@@ -2906,6 +2921,10 @@ class Bridge:
                     self._data.setdefault("specPicks", {})[doc_id[5:]] = {**(value or {}), "t": t}
             elif doc_id.startswith("wcl_"):
                 self._data.setdefault("wclPicks", {})[doc_id[4:]] = {"code": (value or {}).get("code") or "", "t": t}
+            elif doc_id.startswith("tag_"):
+                cur = (self._data.get("tagEdits") or {}).get(doc_id[4:]) or {}
+                if t >= int(cur.get("t") or 0):
+                    self._data.setdefault("tagEdits", {})[doc_id[4:]] = {"u": str((value or {}).get("u") or ""), "t": t}
             elif doc_id.startswith("rcats_"):
                 self._data.setdefault("recipeCats", {})[doc_id[6:]] = {**(value or {}), "t": t}
             elif doc_id.startswith("rc_"):
@@ -3353,6 +3372,36 @@ class Bridge:
             return "id:" + str(o["id"])
         tag = (self.roster().get(name) or {}).get("tag")
         return "tag:" + str(tag).lower() if tag else None
+
+    def set_char_tag(self, name, tag):
+        """(officier) Pseudo Discord d'un perso choisi à la main dans Members : prioritaire sur tout le reste (perso
+        partagé, pseudo annoncé en jeu) ; "" = plus de pseudo. Partagé avec la guilde (doc « tag_<perso> »)."""
+        cl = self._cloud
+        if cl.logged and cl.guild_id and not cl.officer:
+            return {"ok": False, "error": "Only the officers can change the Discord account of a character."}
+        tag = str(tag or "").strip().lower().lstrip("@")
+        if tag and not re.match(r"^[a-z0-9_.]{2,32}$", tag):
+            return {"ok": False, "error": "A Discord username has 2 to 32 characters: letters, numbers, _ and ."}
+        with self._lock:
+            self._data.setdefault("tagEdits", {})[str(name)] = {"u": tag, "t": remote.now()}
+            _save(DATA_PATH, self._data)
+            self._safe_write()
+        self.live(True)
+        return {"ok": True}
+
+    def _tag_edits(self):
+        """Pseudos choisis par un officier : {perso: pseudo} ("" = retiré)."""
+        return {n: str(e.get("u") or "") for n, e in (self._data.get("tagEdits") or {}).items() if isinstance(e, dict)}
+
+    def _all_tags(self):
+        """Pseudo Discord de chaque perso : annoncé en jeu < perso partagé par un joueur connecté < choisi par un officier."""
+        out = {**self._game_tags(), **self._auto_tags()}
+        for n, u in self._tag_edits().items():
+            if u:
+                out[n] = u
+            else:
+                out.pop(n, None)
+        return out
 
     def set_spec_pick(self, name, slot, spec):
         """Spé principale (slot « m ») ou secondaire (« o ») d'un perso, None = celle des talents ; « mn » : 1 = Main,
@@ -4401,7 +4450,50 @@ class Bridge:
         return {"ok": True}
 
     def win_resize(self, width, height):
-        self._win().resize(max(1200, int(width)), max(760, int(height)))
+        z = float(getattr(self, "_zoom", 1) or 1)
+        self._win().resize(max(int(1200 * z), int(width)), max(int(760 * z), int(height)))
+
+    # échelle de l'appli (Ctrl + molette, comme la fenêtre de l'addon en jeu) : 0,8 à 1,6
+    ZOOM_MIN, ZOOM_MAX = 0.8, 1.6
+
+    def win_zoom(self, scale=None):
+        """Échelle de l'appli : zoom de la page (WebView2, ZoomFactor) ET taille de la fenêtre dans la même proportion
+        (la mise en page reste la même, en plus grand) ; taille minimum de la fenêtre à l'échelle. scale = None :
+        celle enregistrée (ouverture de la fenêtre). Rend l'échelle appliquée."""
+        if scale is None:
+            scale = self._config.get("uiScale") or 1
+        scale = round(max(self.ZOOM_MIN, min(self.ZOOM_MAX, float(scale))), 2)
+        if self._config.get("uiScale") != scale:
+            with self._lock:
+                self._config["uiScale"] = scale
+                _save(CONFIG_PATH, self._config)
+        form = getattr(self._win(), "native", None)
+        if form is None or not hasattr(form, "webview"):
+            return scale
+
+        def apply():
+            from System.Drawing import Size
+            import System.Windows.Forms as WinForms
+            cur = float(form.webview.ZoomFactor or 1)
+            dpi = float(getattr(form, "_scale", 1) or 1)
+            area = WinForms.Screen.FromControl(form).WorkingArea
+            # taille minimum à l'échelle (jamais plus grande que l'écran)
+            form.MinimumSize = Size(min(int(1200 * scale * dpi), area.Width), min(int(760 * scale * dpi), area.Height))
+            if abs(cur - scale) > 0.001 and form.WindowState == WinForms.FormWindowState.Normal:
+                r = scale / cur
+                form.Size = Size(min(int(form.Width * r), area.Width), min(int(form.Height * r), area.Height))
+            form.webview.ZoomFactor = scale
+
+        try:
+            from System import Func, Type
+            if form.InvokeRequired:
+                form.Invoke(Func[Type](apply))
+            else:
+                apply()
+            self._zoom = scale
+        except Exception as e:                    # pas de WebView2 (autre moteur) : échelle non appliquée
+            host_log("zoom:", e)
+        return scale
 
     def save_config(self, cfg):
         with self._lock:

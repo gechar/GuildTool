@@ -270,17 +270,27 @@ function ns:RequestRoster()
     if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
 end
 
+-- grade de guilde d'officier : un des 3 plus hauts (0 = GM, 1, 2) ou nom contenant officier / officer / guild master
+function ns.OfficerRank(rankName, rankIndex)
+    if rankIndex and rankIndex <= 2 then return true end
+    local n = strlower(rankName or "")
+    return n:find("offici", 1, true) ~= nil or n:find("officer", 1, true) ~= nil or n:find("guild master", 1, true) ~= nil
+           or n:find("guildmaster", 1, true) ~= nil
+end
+
 function ns:ScanRoster()
     local n = GetNumGuildMembers()
     if not n or n == 0 then return end
     local roster = {}
     for i = 1, n do
-        local name, _, _, level, _, _, note, _, online, _, class = GetGuildRosterInfo(i)
+        local name, rankName, rankIndex, level, _, _, note, _, online, _, class = GetGuildRosterInfo(i)
         if name then
             name = name:match("^([^%-]+)") or name
             -- pseudo Discord : celui de l'appli (perso partagé), sinon celui annoncé en jeu (Identity.lua) ; la note
             -- de guilde n'est plus lue (gardée pour le diagnostic) ; on = connecté en jeu
-            roster[name] = { c = class, l = level, tag = self:TagOf(name), note = note ~= "" and note or nil, on = online and true or nil }
+            -- rk = grade d'officier (ns.OfficerRank) : officier en jeu, même sans l'appli
+            roster[name] = { c = class, l = level, tag = self:TagOf(name), note = note ~= "" and note or nil, on = online and true or nil,
+                             rk = ns.OfficerRank(rankName, rankIndex) or nil }
         end
     end
     self.db.roster = roster
@@ -299,9 +309,13 @@ function ns:ApplyCharTags()
 end
 
 -- Officier (ou droits temporaires donnés dans l'exe) : perso de la liste envoyée par l'exe
+-- ou grade de guilde d'officier (roster : rk)
 function ns:IsOfficer(name)
     name = name and (name:match("^([^%-]+)") or name)
-    return name ~= nil and self.db.officers ~= nil and self.db.officers[name] == true
+    if name == nil then return false end
+    if self.db.officers ~= nil and self.db.officers[name] == true then return true end
+    local r = (self.db.roster or {})[name]
+    return r ~= nil and r.rk == true
 end
 
 -- Admin du serveur Discord (liste des persos envoyée par l'exe, ou compte de l'exe) ; sans guilde : tout est local
@@ -413,8 +427,8 @@ end
 function ns:IsOfficerOrGM()
     if self:IsOfficer(self:MyName()) or (IsGuildLeader and IsGuildLeader()) then return true end
     if next(self.db.officers or {}) then return false end
-    local _, _, rank = GetGuildInfo("player")
-    return rank ~= nil and rank <= 1
+    local _, rankName, rank = GetGuildInfo("player")
+    return rank ~= nil and ns.OfficerRank(rankName, rank)
 end
 
 function ns:CanEdit()

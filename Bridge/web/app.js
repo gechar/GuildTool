@@ -1550,6 +1550,44 @@ function openWeek(ts, eventId) {
 }
 
 // ---------- Members
+// (officier) pseudo Discord d'un perso : la case devient un champ, suggestions = membres du serveur Discord (pseudo
+// unique et nom affiché, trouvés par l'un ou l'autre) ; Entrée = enregistrer, Échap = annuler, vide = retirer
+function openTagEdit(cell) {
+  const name = cell.dataset.tagedit, cur = (ST.roster[name] || {}).tag || "";
+  const players = ((ST.discordMembers || {}).players || []).filter(p => p && p.username);
+  cell.innerHTML = `<input class="taginput" value="${esc(cur)}" spellcheck="false" placeholder="${esc(L("Discord username"))}"><div class="tagsugg"></div>`;
+  const inp = cell.querySelector("input"), box = cell.querySelector(".tagsugg");
+  tagEditing = inp;
+  let pick = -1, shown = [];
+  const close = () => { tagEditing = null; render(); };
+  const save = async v => {
+    tagEditing = null;
+    const r = await api().set_char_tag(name, v);
+    if (!r || r.ok === false) { toast((r && r.error) || "Error", true); render(); return; }
+    toast(v ? L("{0}: Discord account {1}", name, "@" + v) : L("{0}: no Discord account", name));
+    reload();
+  };
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase().replace(/^@/, "");
+    shown = players.filter(p => !q || p.username.toLowerCase().includes(q) || String(p.name || "").toLowerCase().includes(q))
+      .sort((a, b) => (b.username.toLowerCase().startsWith(q) || String(b.name || "").toLowerCase().startsWith(q)) - (a.username.toLowerCase().startsWith(q) || String(a.name || "").toLowerCase().startsWith(q))
+        || String(a.name || a.username).localeCompare(String(b.name || b.username)))
+      .slice(0, 8);
+    pick = Math.min(pick, shown.length - 1);
+    box.innerHTML = shown.map((p, i) => `<div class="ts${i === pick ? " on" : ""}" data-u="${esc(p.username)}"><b>${esc(p.name || p.username)}</b><em>@${esc(p.username)}</em></div>`).join("");
+    box.style.display = shown.length ? "" : "none";
+  };
+  inp.addEventListener("input", () => { pick = -1; draw(); });
+  inp.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pick = Math.max(-1, Math.min(shown.length - 1, pick + (e.key === "ArrowDown" ? 1 : -1))); draw(); }
+    else if (e.key === "Enter") { e.preventDefault(); save(pick >= 0 && shown[pick] ? shown[pick].username : inp.value.trim().toLowerCase().replace(/^@/, "")); }
+    else if (e.key === "Escape") { e.preventDefault(); close(); }
+  });
+  box.addEventListener("mousedown", e => { const s = e.target.closest("[data-u]"); if (s) { e.preventDefault(); save(s.dataset.u); } });
+  inp.addEventListener("blur", () => setTimeout(() => { if (tagEditing === inp) close(); }, 150));
+  inp.focus(); inp.select();
+  draw();
+}
 // nom Discord affiché d'un joueur (tag) : celui de sa dernière inscription Raid-Helper
 let tagNamesST = null, tagNamesMap = {};
 function tagNames() {
@@ -2030,7 +2068,11 @@ document.addEventListener("click", e => {
   if (!(e.target.closest && e.target.closest("[data-mnochar]"))) return;
   UI.mNoCharOpen = !UI.mNoCharOpen; saveUI(); renderMembers();
 });
+// (officier) pseudo Discord d'un perso modifié dans la liste : champ ouvert, la liste n'est pas redessinée
+let tagEditing = null;
 function renderMembers() {
+  if (tagEditing && document.body.contains(tagEditing)) return;
+  tagEditing = null;
   ATT = null;
   const trash = isOfficerUser() ? Object.entries(ST.charTrash || {}).sort((a, b) => b[1].t - a[1].t) : [];
   if (!trash.length) memberTrash = false;
@@ -2061,7 +2103,7 @@ function renderMembers() {
     html += `<div class="mrow${expanded === u.name ? " open" : ""}" data-detail="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">
       <span class="cn">${cls ? `<img src="icons/class_${cls}.jpg" alt="">` : ""}<b>${nameHtml(u.display)}</b></span>
       <span class="mn">${memberMainHtml(u)}</span>
-      <span class="dc${u.discord ? "" : " mute"}">${esc(u.discord || (u.tag ? "@" + u.tag : ""))}</span>
+      <span class="dc${u.discord ? "" : " mute"}${off && !u.notLinked ? " tagedit" : ""}"${off && !u.notLinked ? ` data-tagedit="${esc(u.name)}" data-help="Click: change the Discord account of this character (officers)."` : ""}>${esc(u.discord || (u.tag ? "@" + u.tag : ""))}</span>
       <span class="lv">${u.level || ""}</span>
       <span class="sp">${memberSpecsHtml(u)}</span>
       <span class="at">${(() => { const a = attendanceOf(u); return a.total ? `${a.n} <em>(${a.total})</em>` : '<span class="mute">-</span>'; })()}</span>
@@ -2422,6 +2464,7 @@ document.addEventListener("click", async e => {
     if (u) memberSpecMenu(el, u, el.dataset.slot);
     return;
   }
+  if ((el = t.closest("[data-tagedit]"))) { if (!t.closest("input")) openTagEdit(el); return; }
   if ((el = t.closest("[data-detail]"))) { expanded = expanded === el.dataset.detail ? null : el.dataset.detail; render(); return; }
   // tuile « + »
   if ((el = t.closest("[data-addraid]"))) { addState = { raid: el.dataset.addraid }; render(); return; }
@@ -2692,7 +2735,26 @@ async function reload() {
   if (!$("#settingsWin").hidden) fillSettings();
 }
 
+// échelle de l'appli : Ctrl + molette (comme la fenêtre de l'addon en jeu) = page ET fenêtre agrandies ensemble
+// (exe : win_zoom, zoom de WebView2 + taille de la fenêtre) ; 0,8 à 1,6 par pas de 0,05
+let appScale = 1, scaleBusy = false, scaleWant = null;
+function sendScale() {
+  const a = window.pywebview && window.pywebview.api;
+  if (scaleBusy || scaleWant === null || !(a && a.win_zoom)) return;
+  const want = scaleWant; scaleWant = null; scaleBusy = true;
+  a.win_zoom(want).then(s => { appScale = +s || want; }).finally(() => { scaleBusy = false; sendScale(); });
+}
+document.addEventListener("wheel", e => {
+  if (!e.ctrlKey || !window.pywebview) return;     // version web : zoom du navigateur
+  e.preventDefault(); e.stopPropagation();          // ni le zoom de la page seule, ni les molettes des onglets
+  const base = scaleWant ?? appScale;
+  scaleWant = Math.round(Math.max(0.8, Math.min(1.6, base + (e.deltaY < 0 ? 0.05 : -0.05))) * 100) / 100;
+  if (scaleWant === appScale) { scaleWant = null; return; }
+  sendScale();
+}, { passive: false, capture: true });
 window.addEventListener("pywebviewready", async () => {
+  // échelle enregistrée, remise à l'ouverture de la fenêtre
+  { const a = window.pywebview && window.pywebview.api; if (a && a.win_zoom) a.win_zoom(null).then(s => { appScale = +s || 1; }).catch(() => {}); }
   await reload();
   if (now() - (ST.lastSync || 0) > 120 && ST.config.apiKey) doSync();
   setInterval(async () => { if (!dragging && await api().poll()) reload(); }, 3000);

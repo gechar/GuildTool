@@ -3,7 +3,8 @@
 -- Appli : Import.lua « app = { on, kind, t } » (écrit par l'exe ou GuildTool Sync à leur lancement, « on » faux à
 -- leur fermeture), relu à la connexion / au /reload. Un joueur sans l'appli donne une fois son pseudo Discord
 -- (fenêtre de l'addon) : gardé pour le compte (GuildToolDB.discordTag) et annoncé à la guilde avec ses persos.
--- Les pseudos des officiers / admins du serveur Discord ne peuvent pas être pris ainsi (ils utilisent l'appli).
+-- Les pseudos des officiers / admins du serveur Discord ne peuvent être pris ainsi que par un perso au grade de guilde
+-- d'officier (ns.OfficerRank : 3 plus hauts grades, ou nom avec officier / officer / guild master).
 --
 -- Messages de l'addon (préfixe « GuildTool », canal GUILD) ajoutés ici :
 --   "E\t<perso>\t<appli 1/0>\t<pseudo ou ->\t<autres persos du compte, séparés par des virgules>"
@@ -74,6 +75,16 @@ function ns:ProtectedTag(u)
     return false
 end
 
+-- perso au grade de guilde d'officier (roster) ; moi : mon grade lu tout de suite
+function ns:RankOfficer(name)
+    if name and name == self:MyName() then
+        local _, rn, ri = GetGuildInfo("player")
+        if ri and ns.OfficerRank and ns.OfficerRank(rn, ri) then return true end
+    end
+    local r = name and (self.db.roster or {})[name]
+    return r ~= nil and r.rk == true
+end
+
 -- entrée de l'annuaire Discord d'un pseudo : { n = nom sur le serveur, r / rc = rôle et couleur, own = propriétaire }
 function ns:DirEntry(tag)
     local e = tag and (self.db.dir or {})[lower(tag)]
@@ -123,7 +134,7 @@ function ns:MergeIdentity()
     -- pseudo d'officier / admin pris en jeu par un autre perso que les siens (partagés par l'appli) : retiré
     for name, e in pairs(db.tags) do
         if type(e) == "table" and e.u and self:ProtectedTag(e.u) and (db.charTags or {})[name] ~= e.u
-           and not (db.myChars[name] and self:AppOn()) then
+           and not (db.myChars[name] and self:AppOn()) and not self:RankOfficer(name) then
             db.tags[name] = nil
             local r = (db.roster or {})[name]
             if r and r.tag == e.u then r.tag = nil end
@@ -282,8 +293,8 @@ local function onIdentity(name, rest, sender)
     ns.exeLive[name] = flag == "1"
     local changed = false
     tag = lower(tag)
-    -- pseudo réservé (officier / admin) : jamais pris d'un message du jeu (le perso vient de l'appli : charTags)
-    if tag and tag ~= "-" and tag:match("^[%w_%.]+$") and not ns:ProtectedTag(tag) then
+    -- pseudo réservé (officier / admin) : pris d'un message du jeu seulement si le perso a un grade d'officier
+    if tag and tag ~= "-" and tag:match("^[%w_%.]+$") and (not ns:ProtectedTag(tag) or ns:RankOfficer(name)) then
         if setTag(name, tag) then changed = true end
         for other in (others or ""):gmatch("[^,]+") do
             if ns.db.roster[other] and setTag(other, tag) then changed = true end
@@ -332,7 +343,7 @@ function ns:OnDirectory(text, name, sender)
         if type(p) == "table" and (p.t or 0) > ((cur and cur.t) or 0) then db.specPicks[n] = p end
     end
     -- mon pseudo pris entre-temps par un officier : à redemander
-    if db.discordTag and self:ProtectedTag(db.discordTag) then db.discordTag = nil end
+    if db.discordTag and self:ProtectedTag(db.discordTag) and not self:RankOfficer(self:MyName()) then db.discordTag = nil end
     self:ApplyCharTags()
     self:ApplyMyTag()
     if self.Refresh then self:Refresh() end
@@ -417,8 +428,8 @@ local function buildWindow()
             hint = ""
         elseif #u < 2 or #u > 32 or not u:match("^[a-z0-9_%.]+$") then
             hint, col = L("A Discord username has 2 to 32 characters: letters, numbers, _ and ."), C.red
-        elseif ns:ProtectedTag(u) then
-            hint, col = L("This Discord account is an officer / admin one: they sign in with the Guild Tool app."), C.red
+        elseif ns:ProtectedTag(u) and not ns:RankOfficer(ns:MyName()) then
+            hint, col = L("This Discord account is an officer / admin one: only a character with an officer guild rank can use it."), C.red
         else
             local d = ns:DirEntry(u)
             if d then

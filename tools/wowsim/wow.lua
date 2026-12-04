@@ -134,12 +134,15 @@ SIM.class = "PALADIN"
 function UnitName() return SIM.me end
 function UnitClass() return "Paladin", SIM.class end
 function UnitLevel() return 60 end
-function GetGuildInfo() return "TWO" end
+-- grade : SIM.rank = { nom, index } (par défaut « Member », 4)
+function GetGuildInfo() local r = SIM.rank or {} return "TWO", r[1] or "Member", r[2] or 4 end
 SIM.roster = {}
 function GetNumGuildMembers() return #SIM.roster end
 function GetGuildRosterInfo(i)
     local r = SIM.roster[i]
-    return r[1], "", 0, r[3] or 60, "", "", r[5] or "", "", r[4] or false, 0, r[2]
+    -- r[6] = { nom du grade, index } (par défaut « Member », 4)
+    local rk = r[6] or {}
+    return r[1], rk[1] or "Member", rk[2] or 4, r[3] or 60, "", "", r[5] or "", "", r[4] or false, 0, r[2]
 end
 function SetGuildRosterShowOffline() end
 function GetGuildRosterShowOffline() return true end

@@ -50,7 +50,6 @@ const AF_STEPS = [
   { need: c => afCount(c, afC("PALADIN")) < 1, opts: [{ t: afC("PALADIN") }] },                            // Kings + Salvation
   { need: c => afCount(c, afC("PALADIN")) < 2, opts: [{ t: afC("PALADIN") }] },                            // Might
   { need: c => afCount(c, afC("PALADIN")) < 3, opts: [{ t: afC("PALADIN") }] },                            // Wisdom
-  { need: c => afCount(c, afC("PALADIN")) < 4, opts: [{ t: afC("PALADIN") }] },                            // Light
 ];
 
 // présence incertaine (Late, Tentative, Bench) : répartie entre les compos
