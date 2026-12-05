@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-05 (6) : CACHE DE WEBVIEW2 : l'appli gardait l'ancien app.js d'un exe à l'autre (le serveur de pywebview,
+  bottle, n'envoyait pas d'en-tête de cache -> fraîcheur « heuristique ») : les changements du post Discord n'étaient
+  pas visibles. sync.py `no_web_cache()` : `bottle.static_file` enveloppé -> « Cache-Control: no-cache » (revalidé par
+  ETag) ; exe différent du dernier lancement (taille:date dans %APPDATA%\GuildTool\webbuild.txt) : dossiers Cache et
+  Code Cache de WebView2 supprimés avant webview.start.
 - 2026-12-05 (5) : Post Discord : case « toutes les compos de la rangée » COCHÉE par défaut (image et mentions de
   toutes) ; aperçu de l'image dans la fenêtre (`postShot` -> `postCanvas`, refait à chaque changement des cases, la
   dernière demande gagne), c'est cette image qui part ; fenêtre élargie (760 px).

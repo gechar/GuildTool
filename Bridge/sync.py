@@ -715,6 +715,41 @@ k32.SetEvent.argtypes = [wt.HANDLE]
 k32.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
 
 
+def no_web_cache():
+    """Fichiers de la page servis avec « Cache-Control: no-cache » (revalidés par leur ETag : 304 si inchangés) ; exe
+    différent du dernier lancement (taille + date) : cache disque de WebView2 vidé (anciennes pages gardées)."""
+    try:
+        import bottle
+        if not getattr(bottle.static_file, "_gt", False):
+            orig = bottle.static_file
+
+            def static_file(*a, **k):
+                r = orig(*a, **k)
+                try:
+                    r.set_header("Cache-Control", "no-cache")
+                except Exception:
+                    pass
+                return r
+            static_file._gt = True
+            bottle.static_file = static_file
+    except Exception as e:
+        log("no-cache :", e)
+    try:
+        import shutil
+        exe = sys.executable
+        stamp = "%d:%d" % (os.path.getsize(exe), int(os.path.getmtime(exe)))
+        mark = os.path.join(app.APP_DIR, "webbuild.txt")
+        old = open(mark, encoding="utf-8").read().strip() if os.path.exists(mark) else ""
+        if old != stamp:
+            base = os.path.join(app.APP_DIR, "webview", "EBWebView", "Default")
+            for sub in ("Cache", "Code Cache"):
+                shutil.rmtree(os.path.join(base, sub), ignore_errors=True)
+            open(mark, "w", encoding="utf-8").write(stamp)
+            log("nouvel exe : cache de WebView2 vidé")
+    except Exception as e:
+        log("cache :", e)
+
+
 def main():
     global TRAY
     # une seule fois par session Windows : relancé alors qu'il tourne déjà -> l'appli s'ouvre dans celui qui tourne
@@ -753,6 +788,9 @@ def main():
         # lancé à la main : l'appli ; avec Windows : seulement l'icône (synchro de fond)
         if "--startup" not in sys.argv:
             s.show_app()
+    # pages toujours revalidées (sinon WebView2 gardait l'ancien app.js d'une version à l'autre : le serveur de
+    # pywebview n'envoie pas d'en-tête de cache) ; cache disque du navigateur vidé quand l'exe a changé
+    no_web_cache()
     # un seul serveur (Settings et appli) sur le port de l'ancien exe (42001) et son stockage : préférences
     # d'affichage de l'appli gardées
     webview.start(started, debug="--debug" in sys.argv, private_mode=False, http_port=app.free_port(42001),
