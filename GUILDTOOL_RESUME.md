@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-05 (7) : image du post Discord en erreur (« unsupported color function "color" ») avec une case réservée
+  (rôle / classe sans perso) : sa bordure était en `color-mix()` (calculée en « color(srgb …) », que html2canvas ne lit
+  pas) -> rgba calculé en JS (`--cb` dans phSlotHtml). Éviter color-mix / color() dans tout ce qui part en image.
 - 2026-12-05 (6) : CACHE DE WEBVIEW2 : l'appli gardait l'ancien app.js d'un exe à l'autre (le serveur de pywebview,
   bottle, n'envoyait pas d'en-tête de cache -> fraîcheur « heuristique ») : les changements du post Discord n'étaient
   pas visibles. sync.py `no_web_cache()` : `bottle.static_file` enveloppé -> « Cache-Control: no-cache » (revalidé par

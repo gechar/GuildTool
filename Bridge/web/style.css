@@ -132,7 +132,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .slot:not(.empty):hover { background: var(--hover); }
 .slot.missing .nm { opacity: .5; }
 /* case réservée (placeholder) : rôle ou classe, pas un perso */
-.slot.ph { background: rgba(0,0,0,.3); border: 1px dashed color-mix(in srgb, var(--c) 55%, transparent); }
+.slot.ph { background: rgba(0,0,0,.3); border: 1px dashed var(--cb, rgba(154,158,169,.55)); }
 .slot.ph .bar { opacity: .5; }
 .slot.ph .nm { font-style: italic; }
 .slot.empty { cursor: pointer; }

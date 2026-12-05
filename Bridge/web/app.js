@@ -844,7 +844,9 @@ function phSlotHtml(comp, s, ph) {
   const icon = sicon ? `<img class="si" src="${sicon}" alt="">` : ph.k ? `<img class="si" src="icons/class_${ph.k.toLowerCase()}.jpg" alt="">`
     : ph.r ? `<img class="si" src="${ROLE_ICON[ph.r]}" alt="">` : "";
   const label = ph.s ? `${L(ph.s)}${ph.k ? " " + L(CLASS_NAME[ph.k] || "") : ""}` : ph.k ? L(CLASS_NAME[ph.k] || ph.k) : L(ph.r || "");
-  return `<div class="slot ph" data-slot="${comp.id}:${s}" data-ph="1" style="--c:${col}"><span class="bar"></span>${icon}<span class="nm">${esc(label)}</span></div>`;
+  // bordure en rgba (pas color-mix : html2canvas, image du post Discord, ne lit pas la couleur « color(srgb …) »)
+  const rgb = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16) || 0).join(",");
+  return `<div class="slot ph" data-slot="${comp.id}:${s}" data-ph="1" style="--c:${col};--cb:rgba(${rgb},.55)"><span class="bar"></span>${icon}<span class="nm">${esc(label)}</span></div>`;
 }
 function compHtml(comp) {
   const r = raidByKey(comp.raid) || phase().raids[0], LAY = LAYOUT[r.size];
