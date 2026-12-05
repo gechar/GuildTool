@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-05 (5) : Post Discord : case « toutes les compos de la rangée » COCHÉE par défaut (image et mentions de
+  toutes) ; aperçu de l'image dans la fenêtre (`postShot` -> `postCanvas`, refait à chaque changement des cases, la
+  dernière demande gagne), c'est cette image qui part ; fenêtre élargie (760 px).
 - 2026-12-05 (4) : Post Discord d'une compo : rangée de plusieurs compos (même raid Main, même jour) -> case « One
   image with all the comps of this row, side by side » (`postRowComps`) : image = html2canvas de `.crow-comps` ; message
   proposé et mentions = toutes les compos de la rangée sans doublon (`postRowMentions`), message mis à jour au cochage

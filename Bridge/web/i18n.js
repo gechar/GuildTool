@@ -341,7 +341,7 @@ const FR = {
   "Click: spec in this comp · Right-click: remove · Drag: move or swap": "Clic : spé dans cette compo · Clic droit : retirer · Glisser : déplacer ou échanger",
   "You are in the comp: {0}": "Tu es dans la compo : {0}", "Not in the comp of this event.": "Pas dans la compo de cet event.",
   "Remove this character from the shared database (everyone stops seeing it).": "Retire ce perso de la base partagée (plus personne ne le voit).",
-  "Heal": "Heal", "Reserve": "Réserve", "One image with all the comps of this row, side by side": "Une seule image avec toutes les compos de cette rangée, côte à côte", "Other items": "Autres objets", "No free slot in the comps of this row for this player.": "Aucune case libre pour ce joueur dans les compos de cette rangée.",
+  "Heal": "Heal", "Reserve": "Réserve", "Preparing the image…": "Préparation de l'image…", "One image with all the comps of this row, side by side": "Une seule image avec toutes les compos de cette rangée, côte à côte", "Other items": "Autres objets", "No free slot in the comps of this row for this player.": "Aucune case libre pour ce joueur dans les compos de cette rangée.",
   "Click: change the Discord account of this character (officers).": "Clic : changer le compte Discord de ce perso (officiers).",
   "Discord username": "Pseudo Discord", "{0}: Discord account {1}": "{0} : compte Discord {1}", "{0}: no Discord account": "{0} : plus de compte Discord",
   "Only the officers can change the Discord account of a character.": "Seuls les officiers peuvent changer le compte Discord d'un perso.",

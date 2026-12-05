@@ -2709,24 +2709,45 @@ function openPost(id) {
   const row = ROWS.find(x => x.comps.includes(postComp));
   postRowComps = row && row.comps.length > 1 ? row.comps : null;
   $("#postRowL").hidden = !postRowComps;
-  $("#postRow").checked = false;
+  // plusieurs compos sur la rangée : image et mentions de toutes par défaut
+  $("#postRow").checked = !!postRowComps;
   const opts = chans.map(([cid, n]) => `<option value="c:${cid}">#${esc(String(n).replace(/^#/, ""))}</option>`).join("");
   $("#postHook").innerHTML = opts;
   // dernier salon choisi
   if (UI.postTarget && [...$("#postHook").options].some(o => o.value === UI.postTarget)) $("#postHook").value = UI.postTarget;
-  $("#postText").value = postGenText = postMessage(false);
+  $("#postText").value = postGenText = postMessage(!!postRowComps);
   $("#postModal").hidden = false;
+  postShot();
 }
+// image envoyée, montrée en aperçu dans la fenêtre : la compo, ou toutes celles de la rangée (case cochée) ; refaite à
+// chaque changement des cases (la dernière demande gagne)
+let postCanvas = null, postShotN = 0;
+async function postShot() {
+  const n = ++postShotN, box = $("#postPreview");
+  postCanvas = null;
+  if (!$("#postImage").checked || !postComp) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  box.innerHTML = `<div class="help">${esc(L("Preparing the image…"))}</div>`;
+  const one = document.querySelector(`.comp[data-comp="${postComp.id}"]`);
+  if (!one) { box.innerHTML = ""; return; }
+  const el = postRowComps && $("#postRow").checked ? one.closest(".crow-comps") : one;
+  try {
+    const canvas = await html2canvas(el, { backgroundColor: "#1e1f24", scale: 2, logging: false, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc")) });
+    if (n !== postShotN) return;
+    postCanvas = canvas;
+    box.innerHTML = `<img src="${canvas.toDataURL("image/png")}" alt="">`;
+  } catch (err) { if (n === postShotN) box.innerHTML = `<div class="ko">${esc(String(err))}</div>`; }
+}
+document.addEventListener("change", e => { if ((e.target.id === "postRow" || e.target.id === "postImage") && postComp && !$("#postModal").hidden) postShot(); });
 $("#postSend").addEventListener("click", async () => {
   const btn = $("#postSend");
   btn.disabled = true; btn.textContent = L("Posting…");
   try {
     let image = null;
     if ($("#postImage").checked) {
-      const one = document.querySelector(`.comp[data-comp="${postComp.id}"]`);
-      const el = postRowComps && $("#postRow").checked ? one.closest(".crow-comps") : one;
-      const canvas = await html2canvas(el, { backgroundColor: "#1e1f24", scale: 2, logging: false, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc")) });
-      image = canvas.toDataURL("image/png");
+      // l'image de l'aperçu (attendue si elle se prépare encore)
+      if (!postCanvas) await postShot();
+      if (postCanvas) image = postCanvas.toDataURL("image/png");
     }
     const target = $("#postHook").value;
     UI.postTarget = target; saveUI();
