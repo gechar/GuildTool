@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-05 : Loots > Wishlist, ajout à la main : le champ objet ouvre un déroulant en ARBRE raid > boss > objets
+  (`wishItemTree` : bossLootData = tables + objets vus + ajouts des officiers ; phase la plus récente d'abord, ordre des
+  boss de Settings > Phases puis Trash), traits verticaux par niveau ; frappe = filtre par nom ou n° (lien Wowhead :
+  son n°) ; n° hors tables = « Item #n » ; objets connus hors tables qui correspondent : « Other items ». Ouvert au
+  focus, gardé ouvert d'un rendu à l'autre (`wishNew.listOpen`, noms chargés de Wowhead), fermé au clic ailleurs.
 - 2026-12-04 (5) : Raid Comps : zone des compos ramenée à leur largeur réelle (compos passées à la ligne), le tableau
   prend toute la place restante. PUBLIÉE : v2.36.5 (gechar/GuildTool-releases).
 - 2026-12-04 (4) : Raid Comps en rangées : redimensionnement de la fenêtre = renderComps ET renderList (les tableaux
