@@ -1575,6 +1575,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-05 (3) : Loots > Tables : barre repliée = 50 % de la largeur, dépliée = 90 % (avant : la largeur dépliée
+  ne changeait pas), centrées ; boss du raid déplié (`.lbcats`) sur les mêmes 90 % ; recadrage : (largeur / 2) / 136.
 - 2026-12-05 (2) : Loots > Tables : barre d'un raid REPLIÉ = un tiers de la largeur, centrée (136 px de haut, lettres
   « verre » 34 px) ; dépliée : toute la largeur, comme avant. `animateRaidBars` anime aussi la largeur (centrée :
   marges auto), cadrage calculé aux deux tailles. Outil de recadrage (Settings > Phases, ⛶) au format de la barre

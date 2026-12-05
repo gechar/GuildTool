@@ -468,10 +468,10 @@ function lootRunTip(list) {
 // bouton dans la marge, aussi haut que sa liste de loots, avec sa bannière (cadrage du bouton fermé, agrandi en hauteur
 // une fois déplié : placeCrop) ; clic droit sur un raid = tous ses boss dépliés / repliés
 // boutons des boss 33 % plus petits (127 x 29,4 : même format que 190 x 44, donc mêmes cadrages)
-const BOSS_BTN_W = 127, BOSS_BTN_H = 29.4, RAID_BAR_H = 136, RAID_BAR_RATIO = 3.1;
-// format d'une barre de raid repliée (un tiers de la largeur de la page, 136 px de haut) : celui de l'outil de recadrage
+const BOSS_BTN_W = 127, BOSS_BTN_H = 29.4, RAID_BAR_H = 136, RAID_BAR_RATIO = 4.7;
+// format d'une barre de raid repliée (moitié de la largeur de la page, 136 px de haut) : celui de l'outil de recadrage
 const raidBarRatio = () => { const p = document.querySelector("#page-loots .lbosses"); const w = (p && p.clientWidth) || (window.innerWidth - 24);
-  return w > 0 ? (w / 3) / RAID_BAR_H : RAID_BAR_RATIO; };
+  return w > 0 ? (w / 2) / RAID_BAR_H : RAID_BAR_RATIO; };
 // boss replié : bouton 50 % plus large (format du recadrage de la bannière) ; déplié : 127 de large
 const BOSS_BTN_SHUT_W = BOSS_BTN_W * 1.5;
 let lootRaidBosses = {};
@@ -574,7 +574,7 @@ function renderLootBoss() {
 function animateRaidBars(box, oldH) {
   box.querySelectorAll(".lraidb").forEach(el => {
     // hauteur d'arrivée d'après l'état (un rendu en pleine animation mesurerait une hauteur intermédiaire)
-    // largeur aussi : repliée = un tiers centré, dépliée = toute la largeur
+    // largeur aussi : repliée = moitié, dépliée = 90 %, centrées
     const old = oldH[el.dataset.lraid], to = el.classList.contains("open") ? 34 : RAID_BAR_H;
     if (!old || old.h === to) return;
     const from = old.h, bd = el.offsetWidth - el.clientWidth, toW = el.offsetWidth, fromW = old.w || toW;

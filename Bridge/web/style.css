@@ -550,8 +550,9 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lbcats.lbin { animation: lbin .3s ease both; }
 @keyframes lbin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 /* raid replié : barre 4 fois plus haute (format de son recadrage) ; déplié : bande du milieu de ce cadrage */
-/* replié : un tiers de la largeur, centré (format du recadrage : RAID_BAR_W) ; déplié : toute la largeur */
-.lbosses .cfprof.lraidb:not(.open) { height: 136px; width: 33.333%; margin-left: auto; margin-right: auto; flex: none; }
+/* replié : moitié de la largeur, centré (format du recadrage : raidBarRatio) ; déplié : 90 %, centré */
+.lbosses .cfprof.lraidb:not(.open) { height: 136px; width: 50%; margin-left: auto; margin-right: auto; flex: none; }
+.lbosses .cfprof.lraidb.open { width: 90%; flex: none; }
 .lraidb .car { flex: none; border-left: 7px solid #fff !important; border-top: 5px solid transparent !important; border-bottom: 5px solid transparent !important; filter: drop-shadow(0 1px 2px #000); margin-left: 2px; }
 .lraidb::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, rgba(0,0,0,.7), rgba(0,0,0,.25) 40%, rgba(0,0,0,.25) 70%, rgba(0,0,0,.65)); }
@@ -559,7 +560,7 @@ textarea.ef { height: auto; min-height: 46px; padding: 6px 9px; resize: vertical
 .lraidb .lrn2 { font-size: 14px; text-shadow: 0 1px 3px #000; }
 .lraidb .lrs { color: #d6d8de; font-size: 11px; font-weight: 600; text-shadow: 0 1px 2px #000; }
 .lraidb em { color: #d6d8de; text-shadow: 0 1px 2px #000; }
-.lbcats { display: flex; flex-direction: column; }
+.lbcats { display: flex; flex-direction: column; width: 90%; margin: 0 auto; flex: none; }
 .lbblock { position: relative; display: grid; grid-template-columns: 151px minmax(0, 1fr); margin: 7px 0 7px; }
 /* boss replié : bouton 50 % plus large (190,5), marge d'autant */
 .lbblock.shut { grid-template-columns: 214.5px minmax(0, 1fr); }
