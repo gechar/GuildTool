@@ -1083,6 +1083,7 @@ body.mcoldrag, body.mcoldrag * { cursor: col-resize !important; user-select: non
 .form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px; }
 .form label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
 .form label.check input { width: auto; }
+.form label.check[hidden] { display: none; }
 .help { color: var(--mute); font-weight: 400; font-size: 11px; margin: 0; }
 .help code { color: var(--text); }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }

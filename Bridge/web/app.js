@@ -2679,19 +2679,42 @@ document.addEventListener("mouseover", e => {
 });
 
 // ------------------------------------------------------------------ Discord : publication
-let postComp = null;
+let postComp = null, postRowComps = null, postGenText = "";
+// message proposé : raid, event, mentions de la compo (ou de toutes les compos de la rangée, sans doublon)
+function postRowMentions(all) {
+  const list = all && postRowComps ? postRowComps : [postComp], seen = new Set(), text = [], uids = [];
+  for (const c of list) {
+    const m = mentions(c);
+    m.text.split(" ").filter(Boolean).forEach(t => { if (!seen.has(t)) { seen.add(t); text.push(t); } });
+    m.uids.forEach(u => { if (!uids.includes(u)) uids.push(u); });
+  }
+  return { text: text.join(" "), uids };
+}
+function postMessage(all) {
+  const r = raidByKey(postComp.raid), ev = eventById(postComp.event);
+  return `**${r ? r.name : ""}** · ${ev ? eventLabel(ev) : ""}\n${postRowMentions(all).text}`;
+}
+// case « toutes les compos de la rangée » : message proposé mis à jour s'il n'a pas été modifié à la main
+document.addEventListener("change", e => {
+  if (e.target.id !== "postRow" || !postComp) return;
+  if ($("#postText").value === postGenText) $("#postText").value = postGenText = postMessage(e.target.checked);
+});
 const inGuildPost = () => !!(ST.cloud && ST.cloud.logged && ST.cloud.guild);
 function openPost(id) {
   // salons du serveur Discord de la guilde (relevés à la synchro, publiés par le bot du serveur)
   const chans = inGuildPost() ? Object.entries(ST.rhChannels || {}).sort((a, b) => String(a[1]).localeCompare(String(b[1]))) : [];
   if (!chans.length) { toast(L(inGuildPost() ? "No Discord channel read yet: Sync first." : "Log in with Discord and choose your guild server to post on Discord."), true); return; }
   postComp = compById(id);
-  const r = raidByKey(postComp.raid), ev = eventById(postComp.event);
+  // rangée de plusieurs compos (même raid Main, même jour) : une seule image de toutes, côte à côte (case à cocher)
+  const row = ROWS.find(x => x.comps.includes(postComp));
+  postRowComps = row && row.comps.length > 1 ? row.comps : null;
+  $("#postRowL").hidden = !postRowComps;
+  $("#postRow").checked = false;
   const opts = chans.map(([cid, n]) => `<option value="c:${cid}">#${esc(String(n).replace(/^#/, ""))}</option>`).join("");
   $("#postHook").innerHTML = opts;
   // dernier salon choisi
   if (UI.postTarget && [...$("#postHook").options].some(o => o.value === UI.postTarget)) $("#postHook").value = UI.postTarget;
-  $("#postText").value = `**${r ? r.name : ""}** · ${ev ? eventLabel(ev) : ""}\n${mentions(postComp).text}`;
+  $("#postText").value = postGenText = postMessage(false);
   $("#postModal").hidden = false;
 }
 $("#postSend").addEventListener("click", async () => {
@@ -2700,13 +2723,14 @@ $("#postSend").addEventListener("click", async () => {
   try {
     let image = null;
     if ($("#postImage").checked) {
-      const el = document.querySelector(`.comp[data-comp="${postComp.id}"]`);
+      const one = document.querySelector(`.comp[data-comp="${postComp.id}"]`);
+      const el = postRowComps && $("#postRow").checked ? one.closest(".crow-comps") : one;
       const canvas = await html2canvas(el, { backgroundColor: "#1e1f24", scale: 2, logging: false, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc")) });
       image = canvas.toDataURL("image/png");
     }
     const target = $("#postHook").value;
     UI.postTarget = target; saveUI();
-    const res = await api().post_discord(-1, $("#postText").value, mentions(postComp).uids, image, target.slice(2), postComp.id);
+    const res = await api().post_discord(-1, $("#postText").value, postRowMentions(postRowComps && $("#postRow").checked).uids, image, target.slice(2), postComp.id);
     if (res.ok) { $("#postModal").hidden = true; toast(L("Posted to Discord.")); } else toast(res.error, true);
   } catch (err) { toast(String(err), true); }
   btn.disabled = false; btn.textContent = L("Post");
