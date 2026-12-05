@@ -51,9 +51,8 @@ const isClass = c => m => m.class === c;
 const isSpec = (c, ...s) => m => m.class === c && s.includes(m.spec);
 // buffs de groupe (par groupe de 5)
 const GROUP_BUFFS = [
-  // totems d'air (totem: true) : un chaman du groupe autre que celui du Windfury ; Grace of Air pour un groupe de mêlée
-  // (au moins un rôle Melee), Tranquil Air pour un groupe de casters (Ranged / Healer, aucun Melee) : groupBuffs
-  { key: "GOA", icon: "spell_nature_invisibilitytotem", name: "Grace of Air Totem", effect: "+Agility", provider: "Shaman of a melee group (not the Windfury one)", test: isClass("SHAMAN"), totem: true },
+  // totem d'air (totem: true) : Tranquil Air pour un groupe de casters (Ranged / Healer, aucun Melee), posé par un chaman
+  // du groupe autre que celui du Windfury : groupBuffs (Grace of Air, lui, touche tout le raid : RAID_BUFFS)
   { key: "TA", icon: "spell_nature_brilliance", name: "Tranquil Air Totem", effect: "-20% threat", provider: "Shaman of a caster group (not the Windfury one)", test: isClass("SHAMAN"), totem: true },
   { key: "MS", icon: "spell_nature_manaregentotem", name: "Mana Spring Totem", effect: "Restores mana every 2 sec", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "MTT", icon: "spell_frost_summonwaterelemental", name: "Mana Tide Totem", effect: "Restores mana to the party", provider: "Restoration Shaman", test: isSpec("SHAMAN", "Restoration") },
@@ -72,6 +71,7 @@ const RAID_BUFFS = [
   { key: "LOTP", icon: "spell_nature_unyeildingstamina", name: "Leader of the Pack", effect: "+3% melee and ranged crit", provider: "Feral or Guardian Druid", test: isSpec("DRUID", "Feral", "Guardian") },
   { key: "MK", icon: "spell_nature_moonglow", name: "Moonkin Aura", effect: "+3% spell crit", provider: "Balance Druid", test: isSpec("DRUID", "Balance") },
   { key: "WF", icon: "spell_nature_windfury", name: "Windfury Totem", effect: "Chance of an extra melee attack", provider: "Shaman", test: isClass("SHAMAN") },
+  { key: "GOA", icon: "spell_nature_invisibilitytotem", name: "Grace of Air Totem", effect: "+Agility", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "SOE", icon: "spell_nature_earthbindtotem", name: "Strength of Earth Totem", effect: "+Strength", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "FT", icon: "spell_nature_guardianward", name: "Flametongue Totem", effect: "Fire damage on weapon hits", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "SAL", icon: "spell_holy_greaterblessingofsalvation", name: "Salvation", effect: "-30% threat", provider: "Any Paladin", paladins: 1 },
@@ -108,16 +108,14 @@ function wfGroup(classes, size) {
   }
   return multi || last;
 }
-// -> { on, hide } ; wf = le chaman du Windfury est dans ce groupe. Totems d'air : chaque autre chaman du groupe pose
-// Grace of Air (groupe de mêlée) ou Tranquil Air (groupe de casters) ; le totem qui ne concerne pas le groupe est caché
+// -> { on, hide } ; wf = le chaman du Windfury est dans ce groupe. Tranquil Air : posé par un autre chaman d'un groupe
+// de casters ; caché pour un groupe qui compte une mêlée
 function groupBuffs(members, wf) {
   const on = {}, hide = {};
   for (const b of GROUP_BUFFS) if (!b.totem && members.some(b.test)) on[b.key] = true;
   const sha = members.filter(isClass("SHAMAN")).length - (wf ? 1 : 0);
   const melee = members.some(m => m.role === "Melee"), caster = !melee && members.some(m => m.role === "Ranged" || m.role === "Healer");
-  on.GOA = melee && sha > 0;
   on.TA = caster && sha > 0;
-  hide.GOA = !melee;
   hide.TA = !caster;
   return { on, hide };
 }

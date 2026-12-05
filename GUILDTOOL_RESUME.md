@@ -75,10 +75,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   jamais dans un raid qu'il fait déjà cette semaine). Glisser-déposer libre (entre compos aussi).
 - **« already in »** : un autre perso du joueur est dans une compo du même raid ET du même event de la semaine.
 - **« locked » / cadenas** : le perso est dans deux compos du même raid la même semaine ; clic = défilement + surbrillance 2 s.
-- **Buffs** (Data.lua = web/data.js, depuis 2.27.0) : de groupe = Grace of Air / Tranquil Air (totems d'air, voir 2026-12-03 (8)), Mana Spring (chaman), Mana Tide (chaman
+- **Buffs** (Data.lua = web/data.js, depuis 2.27.0) : de groupe = Tranquil Air (totem d'air, voir 2026-12-03 (8) et 2026-12-06 (1)), Mana Spring (chaman), Mana Tide (chaman
   Restoration), Vampiric Embrace et Dark Inspiration (prêtre Shadow). De raid (toute la compo) = Arcane Brilliance, Gift of the Wild,
   Fortitude, Spirit (tout prêtre), Battle Shout, Trueshot Aura (chasseur Beastmastery / Survival,
-  CACHÉE sinon : `hideOff`), Leader of the Pack (Feral / Guardian), Moonkin Aura, Windfury, Strength of
+  CACHÉE sinon : `hideOff`), Leader of the Pack (Feral / Guardian), Moonkin Aura, Windfury, Grace of Air, Strength of
   Earth, Flametongue (tout chaman), Salvation (dès un paladin, en plus des blessings) puis une Greater Blessing par
   paladin : Kings, Might, Wisdom (plus de Light sur Forever). Debuffs (`RAID_DEBUFFS`, `RaidDebuffs` / `raidDebuffs` -> {on, alt, effect}) :
   Curse of the Elements (démoniste), Sunder Armor (guerrier ; Expose Armor si voleur sans guerrier), Faerie Fire
@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (1) : Grace of Air REVIENT dans les buffs de raid (appli et addon) : le totem touche tout le raid, pas le
+  groupe. Seul Tranquil Air reste un totem de groupe (groupe de casters, chaman autre que celui du Windfury) ;
+  `groupBuffs` / `ns.GroupBuffs` ne gèrent plus que TA. test_totems.lua mis à jour.
 - 2026-12-05 (7) : image du post Discord en erreur (« unsupported color function "color" ») avec une case réservée
   (rôle / classe sans perso) : sa bordure était en `color-mix()` (calculée en « color(srgb …) », que html2canvas ne lit
   pas) -> rgba calculé en JS (`--cb` dans phSlotHtml). Éviter color-mix / color() dans tout ce qui part en image.

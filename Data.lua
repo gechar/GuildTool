@@ -80,9 +80,8 @@ end
 
 -- buffs de groupe (par groupe de 5)
 ns.GROUP_BUFFS = {
-    -- totems d'air (totem = true) : un chaman du groupe autre que celui du Windfury ; Grace of Air pour un groupe de
-    -- mêlée (au moins un rôle Melee), Tranquil Air pour un groupe de casters (Ranged / Healer, aucun Melee) : GroupBuffs
-    { key = "GOA", spell = 25359, icon = "spell_nature_invisibilitytotem",   name = "Grace of Air Totem", effect = "+Agility",                           provider = "Shaman of a melee group (not the Windfury one)", test = isClass("SHAMAN"), totem = true },
+    -- totem d'air (totem = true) : Tranquil Air pour un groupe de casters (Ranged / Healer, aucun Melee), posé par un
+    -- chaman du groupe autre que celui du Windfury : GroupBuffs (Grace of Air, lui, touche tout le raid : RAID_BUFFS)
     { key = "TA",  spell = 25908, icon = "spell_nature_brilliance",          name = "Tranquil Air Totem", effect = "-20% threat",                        provider = "Shaman of a caster group (not the Windfury one)", test = isClass("SHAMAN"), totem = true },
     { key = "MS",  spell = 10497, icon = "spell_nature_manaregentotem",      name = "Mana Spring Totem",  effect = "Restores mana every 2 sec",          provider = "Shaman",             test = isClass("SHAMAN") },
     { key = "MTT", spell = 17359, icon = "spell_frost_summonwaterelemental", name = "Mana Tide Totem",    effect = "Restores mana to the party",         provider = "Restoration Shaman", test = isSpec("SHAMAN", "Restoration") },
@@ -102,6 +101,7 @@ ns.RAID_BUFFS = {
     { key = "LOTP", spell = 17007, icon = "spell_nature_unyeildingstamina",        name = "Leader of the Pack",          effect = "+3% melee and ranged crit",   provider = "Feral or Guardian Druid", test = isSpec("DRUID", "Feral", "Guardian") },
     { key = "MK",   spell = 24907, icon = "spell_nature_moonglow",                 name = "Moonkin Aura",                effect = "+3% spell crit",              provider = "Balance Druid",           test = isSpec("DRUID", "Balance") },
     { key = "WF",   spell = 10614, icon = "spell_nature_windfury",                 name = "Windfury Totem",              effect = "Chance of an extra melee attack", provider = "Shaman",              test = isClass("SHAMAN") },
+    { key = "GOA",  spell = 25359, icon = "spell_nature_invisibilitytotem",        name = "Grace of Air Totem",          effect = "+Agility",                    provider = "Shaman",                  test = isClass("SHAMAN") },
     { key = "SOE",  spell = 25361, icon = "spell_nature_earthbindtotem",           name = "Strength of Earth Totem",     effect = "+Strength",                   provider = "Shaman",                  test = isClass("SHAMAN") },
     { key = "FT",   spell = 16387, icon = "spell_nature_guardianward",             name = "Flametongue Totem",           effect = "Fire damage on weapon hits",  provider = "Shaman",                  test = isClass("SHAMAN") },
     { key = "SAL",  spell = 25895, icon = "spell_holy_greaterblessingofsalvation", name = "Salvation",                   effect = "-30% threat",                 provider = "Any Paladin",             paladins = 1 },
@@ -149,8 +149,8 @@ function ns.WFGroup(classes, size)
 end
 
 -- members = liste de { class, spec, role } ; wf = le chaman du Windfury est dans ce groupe ; retourne on (clé -> true),
--- hide (clé -> true : totem d'air qui ne concerne pas ce groupe). Chaque autre chaman du groupe pose Grace of Air
--- (groupe de mêlée) ou Tranquil Air (groupe de casters)
+-- hide (clé -> true : Tranquil Air caché pour un groupe qui compte une mêlée). Tranquil Air : posé par un autre
+-- chaman d'un groupe de casters
 function ns.GroupBuffs(members, wf)
     local on, hide = {}, {}
     for _, b in ipairs(ns.GROUP_BUFFS) do
@@ -166,9 +166,8 @@ function ns.GroupBuffs(members, wf)
         if m.role == "Melee" then melee = true elseif m.role == "Ranged" or m.role == "Healer" then caster = true end
     end
     caster = caster and not melee
-    on.GOA = melee and sha > 0 or nil
     on.TA = caster and sha > 0 or nil
-    hide.GOA, hide.TA = not melee, not caster
+    hide.TA = not caster
     return on, hide
 end
 
