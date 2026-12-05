@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-05 (2) : Loots > Tables : barre d'un raid REPLIÉ = un tiers de la largeur, centrée (136 px de haut, lettres
+  « verre » 34 px) ; dépliée : toute la largeur, comme avant. `animateRaidBars` anime aussi la largeur (centrée :
+  marges auto), cadrage calculé aux deux tailles. Outil de recadrage (Settings > Phases, ⛶) au format de la barre
+  repliée : `raidBarRatio()` = (largeur de la page / 3) / 136 (≈ 3,1 ; avant ≈ 9) ; les anciens cadrages restent
+  utilisables (même largeur et centre, plus d'image en hauteur) mais peuvent être refaits.
 - 2026-12-05 : Loots > Wishlist, ajout à la main : le champ objet ouvre un déroulant en ARBRE raid > boss > objets
   (`wishItemTree` : bossLootData = tables + objets vus + ajouts des officiers ; phase la plus récente d'abord, ordre des
   boss de Settings > Phases puis Trash), traits verticaux par niveau ; frappe = filtre par nom ou n° (lien Wowhead :

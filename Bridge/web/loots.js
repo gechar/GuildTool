@@ -468,7 +468,10 @@ function lootRunTip(list) {
 // bouton dans la marge, aussi haut que sa liste de loots, avec sa bannière (cadrage du bouton fermé, agrandi en hauteur
 // une fois déplié : placeCrop) ; clic droit sur un raid = tous ses boss dépliés / repliés
 // boutons des boss 33 % plus petits (127 x 29,4 : même format que 190 x 44, donc mêmes cadrages)
-const BOSS_BTN_W = 127, BOSS_BTN_H = 29.4, RAID_BAR_H = 136, RAID_BAR_RATIO = 8;
+const BOSS_BTN_W = 127, BOSS_BTN_H = 29.4, RAID_BAR_H = 136, RAID_BAR_RATIO = 3.1;
+// format d'une barre de raid repliée (un tiers de la largeur de la page, 136 px de haut) : celui de l'outil de recadrage
+const raidBarRatio = () => { const p = document.querySelector("#page-loots .lbosses"); const w = (p && p.clientWidth) || (window.innerWidth - 24);
+  return w > 0 ? (w / 3) / RAID_BAR_H : RAID_BAR_RATIO; };
 // boss replié : bouton 50 % plus large (format du recadrage de la bannière) ; déplié : 127 de large
 const BOSS_BTN_SHUT_W = BOSS_BTN_W * 1.5;
 let lootRaidBosses = {};
@@ -552,7 +555,7 @@ function renderLootBoss() {
   ensureItems(searching ? ids : ids.slice(0, 40));
   // défilement gardé quand un raid / boss est déplié ou replié ; hauteur des barres de raid d'avant (animation)
   const old = box.querySelector(".lbosses"), scroll = old ? old.scrollTop : 0, oldH = {}, oldB = {};
-  if (old) old.querySelectorAll(".lraidb").forEach(b => { oldH[b.dataset.lraid] = b.offsetHeight; });
+  if (old) old.querySelectorAll(".lraidb").forEach(b => { oldH[b.dataset.lraid] = { h: b.offsetHeight, w: b.offsetWidth }; });
   // boss : état et tailles d'avant (animation du bloc et du bouton)
   if (old) old.querySelectorAll(".lbbtn").forEach(b => {
     const blk = b.closest(".lbblock");
@@ -571,25 +574,30 @@ function renderLootBoss() {
 function animateRaidBars(box, oldH) {
   box.querySelectorAll(".lraidb").forEach(el => {
     // hauteur d'arrivée d'après l'état (un rendu en pleine animation mesurerait une hauteur intermédiaire)
-    const from = oldH[el.dataset.lraid], to = el.classList.contains("open") ? 34 : RAID_BAR_H, w = el.clientWidth;
-    if (!from || from === to) return;
+    // largeur aussi : repliée = un tiers centré, dépliée = toute la largeur
+    const old = oldH[el.dataset.lraid], to = el.classList.contains("open") ? 34 : RAID_BAR_H;
+    if (!old || old.h === to) return;
+    const from = old.h, bd = el.offsetWidth - el.clientWidth, toW = el.offsetWidth, fromW = old.w || toW;
     // transitions posées seulement le temps de l'animation (sinon chaque nouveau rendu ferait glisser l'image)
     const layers = [el, ...el.querySelectorAll(".cimgbg, .glass")];
-    const TR = "height .28s ease, font-size .28s ease, background-size .28s ease, background-position .28s ease";
+    const TR = "height .32s ease, width .32s ease, font-size .32s ease, background-size .32s ease, background-position .32s ease";
     el.style.height = from + "px";
-    placeCrop(el, w, from);
+    el.style.width = fromW + "px";
+    placeCrop(el, fromW - bd, from);
     void el.offsetHeight;
-    // lettres : taille de départ (l'autre état), puis celle de la classe (transition CSS)
+    // lettres : taille de départ (l'autre état), puis celle de la classe (transition CSS) ; 34 px replié, 26 px déplié
     const big = to < from;
-    el.querySelectorAll(".glass").forEach(g => { g.style.fontSize = parseFloat(getComputedStyle(g).fontSize) * (big ? 2 : 0.5) + "px"; });
+    el.querySelectorAll(".glass").forEach(g => { g.style.fontSize = parseFloat(getComputedStyle(g).fontSize) * (big ? 34 / 26 : 26 / 34) + "px"; });
     void el.offsetHeight;
     layers.forEach(x => { x.style.transition = TR; });
     el.style.height = to + "px";
+    el.style.width = toW + "px";
     el.querySelectorAll(".glass").forEach(g => { g.style.fontSize = ""; });
-    placeCrop(el, w, to);
+    placeCrop(el, toW - bd, to);
     el.addEventListener("transitionend", function done(e) {
       if (e.target !== el || e.propertyName !== "height") return;
       el.style.height = "";
+      el.style.width = "";
       layers.forEach(x => { x.style.transition = ""; });
       // fin de l'animation : lettres « verre » réalignées sur l'image (leur place a bougé avec leur taille)
       setTimeout(() => placeCrop(el), 40);

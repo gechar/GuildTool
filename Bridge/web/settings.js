@@ -977,7 +977,8 @@ $("#phaseEd").addEventListener("click", async e => {
   if ((el = e.target.closest("[data-rbar]"))) {
     const i = +el.dataset.rbar, r = ST.phases[edPhase].raids[i], url = raidBgUrl(r);
     // format de la barre d'un raid replié (4 fois la hauteur d'une barre dépliée) ; déplié : bande du milieu de ce cadrage
-    const bar = document.querySelector(".lraidb"), ratio = bar && bar.clientWidth ? bar.clientWidth / RAID_BAR_H : RAID_BAR_RATIO;
+    // barre repliée : un tiers de la largeur de la page Loots, 136 px de haut (raidBarRatio)
+    const ratio = raidBarRatio();
     const rect = url && await cropOn(url, ratio, "Raid bar", "Part of the raid picture shown on its bar (Loots tab, Tables).", r.bar);
     if (rect) { const next = phasesData(); next[edPhase].raids[i].bar = rect; await savePhases(next, "Raid bar"); }
     return;
