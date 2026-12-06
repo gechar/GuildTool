@@ -1575,6 +1575,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (5) : Loots > Tables : raid replié à 85 % de la largeur (recadrage x 0,85), déplié à 95 % (boss aussi).
 - 2026-12-06 (4) : APPLI, Loots > Tables : barre d'un raid replié à 70 % de la largeur (au lieu de 50 % ; recadrage
   `raidBarRatio` = largeur x 0,7 / 136) ; côtés en fondu (mask-image, 16 % replié / 7 % déplié, bords gauche / droit
   transparents), contenu décalé du fondu (marges 11 % / 6 %).
