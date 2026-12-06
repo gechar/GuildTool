@@ -1889,3 +1889,6 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
   text-shadow: 0 1px 3px #000; border: 1px solid rgba(255,210,122,.32); border-radius: 0;
   background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0) 30px), rgba(var(--input-rgb), var(--ph-boss-a, 1)); }
 .bossrow input.bname:hover, .bossrow input.bname:focus { border-color: var(--gold); }
+/* nom d'un boss : rendu des boutons de boss REPLIÉS de Loots > Tables (gris, cadre neutre) ; doré au survol / saisie */
+.bossrow input.bname, #page-settings .bossrow input.bname { color: var(--mute); border-color: var(--border); }
+.bossrow input.bname:hover, .bossrow input.bname:focus { color: var(--gold); border-color: var(--gold); }

@@ -2157,7 +2157,9 @@ local function hideWhenLeft(w)
     end)
 end
 
--- Couleurs des officiers : une ligne par officier connu (couleurs envoyées au raid)
+-- Couleurs des officiers : une ligne par officier de la guilde (grade d'officier dans le roster ; pas la liste de
+-- l'appli, qui garde d'anciens noms) présent dans le groupe / raid, moi compris (couleurs envoyées au raid) ; les
+-- couleurs d'anciens officiers sont oubliées
 function ns:LootColorsWindow()
     local w = lc.colWin
     if not w then
@@ -2178,9 +2180,24 @@ function ns:LootColorsWindow()
         lc.colWin = w
     end
     local d = db()
-    local names = {}
-    for n in pairs(d.colors) do names[#names + 1] = n end
-    if not d.colors[me()] then myColor() names[#names + 1] = me() end
+    local names, seen, roster = {}, {}, (ns.db or {}).roster or {}
+    local function rankOff(n)
+        n = n and (n:match("^([^%-]+)") or n)
+        if n == me() then return iAmOfficer() or (roster[n] or {}).rk == true end
+        return (roster[n] or {}).rk == true
+    end
+    local function add(n)
+        if n and not seen[n] and rankOff(n) then seen[n] = true names[#names + 1] = n end
+    end
+    add(me())
+    for i = 1, GetNumGroupMembers() do
+        add((UnitName(IsInRaid() and ("raid" .. i) or ("party" .. i))))
+    end
+    if seen[me()] and not d.colors[me()] then myColor() end
+    -- anciens officiers (plus officiers d'après le roster de guilde) : retirés ; roster pas encore lu : rien retiré
+    if next((ns.db or {}).roster or {}) then
+        for n in pairs(d.colors) do if not rankOff(n) then d.colors[n] = nil end end
+    end
     table.sort(names)
     ns.SetFont(w.title, 12.5, 700)
     w.title:SetText(L("Officer colors"))

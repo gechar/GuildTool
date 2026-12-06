@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (12) :
+  - ADDON /tlc, Officer colors (`LootColorsWindow`) : une ligne par officier de GRADE (roster `rk`, moi : iAmOfficer)
+    présent dans le groupe / raid, moi compris ; plus la liste de l'appli (gardait d'anciens noms) ni toutes les
+    couleurs connues ; couleurs des non-officiers effacées (si le roster est lu). Test tools/wowsim/test_lccolors.lua.
+  - Settings > Phases & Raids : nom de boss au rendu des boutons REPLIÉS de Loots > Tables (gris, cadre neutre),
+    doré au survol / à la saisie.
 - 2026-12-06 (11) : onglet Settings : Frames opac/blur = lignes de réglages (`.srow`, chacune son flou) ; plus de flou
   sur toute la page (`.fwbody`) : un parent avec backdrop-filter empêchait le flou des cadres de raids / boss (Raid /
   Boss Frames blur sans effet). Nom de boss : rendu des boutons de boss de Loots > Tables (dégradé sombre en haut,
