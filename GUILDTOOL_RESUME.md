@@ -1575,6 +1575,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (14) : aide « ? » : icône de l'utilisateur redessinée (point d'interrogation en dégradé jaune -> orange,
+  SVG `.qico`), en grand dans le fond de la bulle (`.hpbg`, 18 %) ; bulle encadrée orange (#ffa31f, lueur), titre doré.
 - 2026-12-06 (13) :
   - AIDE « ? » (appli) : bouton à gauche de la palette (`#tabHelpBtn`), bulle `#helpPop` (× et Échap) : à quoi sert la
     page ; une par onglet et par sous-onglet (`helpKey` : « loots:wish », « settings:phases »…). Texte par défaut

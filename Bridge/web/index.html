@@ -46,7 +46,7 @@
     <div class="vbtns" id="viewBtns" hidden></div>
     <div class="setundo" id="setUndoBar" hidden><span class="undoinfo" id="undoInfo"></span><button class="btn small" id="setUndo" data-help="Ctrl+Z">Undo</button><button class="btn small" id="setRedo" data-help="Ctrl+Y">Redo</button></div>
     <div class="vbtns" id="setTabs" hidden><button class="ltab" data-stab="social"><span>Social</span></button><button class="ltab" data-stab="appearance"><span>Appearance</span></button><button class="ltab" data-stab="phases"><span>Phases &amp; Raids</span></button><button class="ltab" data-stab="admin"><span>Admin</span></button></div>
-    <button class="tbtn ico thelp" id="tabHelpBtn" data-help="What is this page for?"><svg class="tico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.8v.5"/><circle class="fill" cx="12" cy="17.1" r="1.2"/></svg></button>
+    <button class="tbtn ico thelp" id="tabHelpBtn" data-help="What is this page for?"><svg class="qico" viewBox="0 0 24 24"><defs><linearGradient id="qgBtn" x1="0" y1="2" x2="0" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd84a"/><stop offset=".55" stop-color="#ffab1f"/><stop offset="1" stop-color="#ff7a00"/></linearGradient></defs><path d="M7.6 8.1a4.4 4.4 0 1 1 6.3 4c-1.2.6-1.9 1.5-1.9 2.8v.7" fill="none" stroke="url(#qgBtn)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="19.9" r="2" fill="url(#qgBtn)"/></svg></button>
     <button class="tbtn ico tlook" id="tabLookBtn" data-help="Appearance of this tab"><svg class="tico" viewBox="0 0 24 24"><path d="M11.6 3.2C6.6 3.2 2.8 6.9 2.8 11.6c0 4.7 3.8 8.4 8.4 8.4 1.3 0 2.1-.8 2.1-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.9 1.9-1.9h2.1c2.7 0 4.9-2 4.9-4.6 0-4.2-4.2-5.9-9.6-5.9z"/><circle class="fill" cx="7.3" cy="11.6" r="1.45"/><circle class="fill" cx="8.7" cy="7.6" r="1.45"/><circle class="fill" cx="12.6" cy="6.3" r="1.45"/><circle class="fill" cx="16.4" cy="8" r="1.45"/></svg></button>
     <div class="lsearch" id="lootSearch" hidden><input id="lootQ" autocomplete="off" spellcheck="false"><div class="lsug" id="lootSug" hidden></div><button class="ltypebtn" id="lootTypeBtn" hidden>Type</button><div class="ltypelist" id="lootTypeList" hidden></div></div>
   </div>
@@ -133,6 +133,7 @@
 <div class="chipghost" id="chipGhost" hidden></div>
 
 <div class="helppop" id="helpPop" hidden>
+  <svg class="hpbg" viewBox="0 0 24 24"><defs><linearGradient id="qgBg" x1="0" y1="2" x2="0" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd84a"/><stop offset=".55" stop-color="#ffab1f"/><stop offset="1" stop-color="#ff7a00"/></linearGradient></defs><path d="M7.6 8.1a4.4 4.4 0 1 1 6.3 4c-1.2.6-1.9 1.5-1.9 2.8v.7" fill="none" stroke="url(#qgBg)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="19.9" r="2" fill="url(#qgBg)"/></svg>
   <div class="hphead"><b id="helpTitle"></b><button class="hpx" id="helpClose" data-help="Close (Esc)">×</button></div>
   <div class="hpbody" id="helpBody"></div>
   <div class="hpedit" id="helpEdit" hidden><textarea id="helpText" rows="9"></textarea>

@@ -1910,3 +1910,11 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 .hpbtns #helpReset { margin-right: auto; }
 .hpfoot { display: flex; justify-content: flex-end; padding: 0 12px 10px; }
 .hpfoot[hidden], .hpedit[hidden], .hpbody[hidden] { display: none; }
+/* aide : point d'interrogation jaune / orange (bouton et fond de la bulle) ; bulle encadrée de la même couleur */
+.sub .thelp .qico { width: 19px; height: 19px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.helppop { border-color: #ffa31f; box-shadow: 0 0 6px rgba(255,163,31,.4), 0 0 18px rgba(255,140,0,.15), 0 14px 40px rgba(0,0,0,.6); overflow: hidden; }
+.helppop .hpbg { position: absolute; right: -14px; bottom: -18px; width: 170px; height: 170px; opacity: .18; pointer-events: none; }
+.helppop > :not(.hpbg) { position: relative; }
+.helppop .hphead { border-bottom-color: rgba(255,163,31,.35); }
+.helppop .hphead b { color: #ffc24a; }
+.helppop .hpedit textarea:focus { border-color: #ffa31f; outline: none; }
