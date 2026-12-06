@@ -802,6 +802,33 @@ class Bridge:
             self._safe_write()
         return {"ok": True, "flags": self._guild_flags()}
 
+    def _help_texts(self):
+        """Textes d'aide (bouton « ? ») écrits par les officiers {page: texte} ; page absente = texte par défaut."""
+        h = (self._data.get("guildSettings") or {}).get("help")
+        return {str(k): str(v) for k, v in h.items() if isinstance(v, str)} if isinstance(h, dict) else {}
+
+    def set_help_text(self, page, text):
+        """(officier) Texte d'aide d'une page (onglet ou sous-onglet) ; vide = retour au texte par défaut."""
+        if not self.can_admin():
+            return {"ok": False, "error": "Officers only."}
+        page = str(page or "")[:40]
+        if not re.match(r"^[a-z]+(:[a-z]+)?$", page):
+            return {"ok": False, "error": "Bad page."}
+        with self._lock:
+            gs = dict(self._data.get("guildSettings") or {})
+            h = dict(gs.get("help") or {})
+            text = str(text or "").strip()[:3000]
+            if text:
+                h[page] = text
+            else:
+                h.pop(page, None)
+            gs["help"] = h
+            gs["t"] = remote.now()
+            self._data["guildSettings"] = gs
+            _save(DATA_PATH, self._data)
+            self._safe_write()
+        return {"ok": True, "help": self._help_texts()}
+
     def _wish_arch_hide(self):
         """Archives de wishlist retirées par un officier {« perso|objet »: 1} (réglages de la guilde) ; les retraits faits
         en jeu par un officier (GuildToolDB.wishArchHide) y sont ajoutés."""
@@ -1437,7 +1464,7 @@ class Bridge:
                    # date de mes wishlists (le jeu garde ses propres modifications si elles sont plus récentes)
                    "wishlistT": {n: int(w.get("t") or 0) for n, w in self._wishlist().items()},
                    # vues de Loots cachées aux membres, archives de wishlist retirées par un officier
-                   "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(),
+                   "guildFlags": self._guild_flags(), "helpTexts": self._help_texts(), "wishArchHide": self._wish_arch_hide(),
                    # Bislist : EP des objets de raid pour chaque spé, meilleur set qui les contient (infobulle)
                    "bisTip": self._bis_tip(),
                    # Loots > Bislist en jeu : sets, poids, talents, stats des objets des sets
@@ -1520,7 +1547,7 @@ class Bridge:
                 "mainSpecs": self._main_specs(), "online": self._online(), "lootDB": self._loot_list(),
                 "bossLoot": self._boss_loot_view(), "bossLootEd": {k: e for k, e in (self._data.get("bossLootEd") or {}).items() if "(test)|" not in k},
                 "wishlists": self._wishlists_view(), "charImages": self._char_images(),
-                "guildFlags": self._guild_flags(), "wishArchHide": self._wish_arch_hide(), "bis": self._data.get("bis") or {},
+                "guildFlags": self._guild_flags(), "helpTexts": self._help_texts(), "wishArchHide": self._wish_arch_hide(), "bis": self._data.get("bis") or {},
                 # utilisateurs de Guild Tool de la guilde (Bislist : « Allow Edit », choisis par les officiers)
                 "guildUsers": sorted(({"id": str(m.get("discord_id")), "n": m.get("nick") or m.get("name") or m.get("username") or "?",
                                        "u": m.get("username") or "", "r": [r.get("id") for r in m.get("roles") or [] if isinstance(r, dict)],

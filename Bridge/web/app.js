@@ -535,6 +535,7 @@ function render() {
   else if (UI.page === "settings") { /* contenu : syncSettingsPage */ }
   else renderMembers();
   if (typeof syncSettingsPage === "function") syncSettingsPage();
+  if (typeof syncHelp === "function") syncHelp();
   saveUI();
 }
 
@@ -601,7 +602,7 @@ function layoutLootSub() {
   const box = sub.getBoundingClientRect(), w = sel.offsetWidth, GAP = 14;
   const tabs = logs ? [$("#subTitle")] : [...$("#viewBtns").children], last = tabs.length && tabs[tabs.length - 1].getBoundingClientRect();
   const minL = last ? last.right - box.left + GAP : 0;
-  const right = (logs ? [$("#subInfo"), $("#tabLookBtn")] : [$("#navPrev"), $("#lootSearch"), $("#tabLookBtn")]).find(e => e && !e.hidden && e.offsetWidth);
+  const right = (logs ? [$("#subInfo"), $("#tabHelpBtn")] : [$("#navPrev"), $("#lootSearch"), $("#tabHelpBtn")]).find(e => e && !e.hidden && e.offsetWidth);
   const maxL = (right ? right.getBoundingClientRect().left - box.left : box.width) - GAP - w;
   sel.style.left = Math.max(0, Math.min(Math.max((box.width - w) / 2, minL), maxL)) + "px";
 }
@@ -2951,6 +2952,7 @@ window.addEventListener("pywebviewready", async () => {
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   if (!$("#namePick").hidden) { $("#namePick").hidden = true; return; }
+  if (!$("#helpPop").hidden) { showHelp(false); return; }
   if (!$("#menu").hidden) { closeMenu(); return; }
   const modals = [...document.querySelectorAll(".modal")].filter(m => !m.hidden);
   if (modals.length) { modals.forEach(m => { m.hidden = true; }); return; }

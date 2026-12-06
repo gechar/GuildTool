@@ -1575,6 +1575,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (13) :
+  - AIDE « ? » (appli) : bouton à gauche de la palette (`#tabHelpBtn`), bulle `#helpPop` (× et Échap) : à quoi sert la
+    page ; une par onglet et par sous-onglet (`helpKey` : « loots:wish », « settings:phases »…). Texte par défaut
+    `HELP_DEFAULT` (settings.js, FR dans i18n.js) ; texte des officiers pour toute la guilde (« Edit », « Default »
+    = retour au défaut) : `set_help_text` -> guildSettings.help (doc « settings » partagé), `ST.helpTexts`.
+    Montrée d'office à la première visite de chaque page (`UI.helpSeen`, `syncHelp` en fin de render et de
+    showSetTab). Éléments calés à droite de la sous-barre décalés de 32 px.
+  - ADDON /tlc : infobulle d'un objet sans les objets équipés du même emplacement ; comparaison seulement Maj
+    maintenue (`itemTip` : GameTooltip_SuppressAutomaticCompareItem, MODIFIER_STATE_CHANGED).
+  - ADDON, bouton de la mini-carte : plus de contour doré (MiniMap-TrackingBorder), icône 33 px (+50 %).
 - 2026-12-06 (12) :
   - ADDON /tlc, Officer colors (`LootColorsWindow`) : une ligne par officier de GRADE (roster `rk`, moi : iAmOfficer)
     présent dans le groupe / raid, moi compris ; plus la liste de l'appli (gardait d'anciens noms) ni toutes les

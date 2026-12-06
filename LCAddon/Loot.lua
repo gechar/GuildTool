@@ -75,6 +75,29 @@ local function db()
     return d
 end
 local function me() return ns:MyName() end
+-- infobulle d'un objet : seulement l'objet ; les objets équipés du même emplacement (comparaison) seulement tant
+-- que Maj est maintenue (même avec « toujours comparer » du jeu)
+local tipLink
+local function compareSync()
+    if not (tipLink and GameTooltip:IsShown()) then return end
+    if IsShiftKeyDown() then
+        if GameTooltip_ShowCompareItem then pcall(GameTooltip_ShowCompareItem, GameTooltip) end
+    elseif GameTooltip_HideShoppingTooltips then
+        GameTooltip_HideShoppingTooltips(GameTooltip)
+    end
+end
+local function itemTip(link)
+    if GameTooltip_SuppressAutomaticCompareItem then pcall(GameTooltip_SuppressAutomaticCompareItem, GameTooltip) end
+    GameTooltip:SetHyperlink(link)
+    tipLink = link
+    C_Timer.After(0, compareSync)
+end
+do
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("MODIFIER_STATE_CHANGED")
+    f:SetScript("OnEvent", compareSync)
+    GameTooltip:HookScript("OnHide", function() tipLink = nil end)
+end
 -- exemplaire « fini » (échangé, fenêtre d'échange passée, ou vu il y a plus de 3 h) : seul sur sa ligne, jamais
 -- regroupé avec un nouveau loot du même objet (ses réactions ne passent pas au nouveau)
 local function stale(it)
@@ -1503,7 +1526,7 @@ local function nameButton(parent)
         if e.EnableMouseMotion then e:EnableMouseMotion(true) else e:EnableMouse(true) end
         if e.SetPropagateMouseClicks then e:SetPropagateMouseClicks(true) end
         e:SetScript("OnEnter", function(self)
-            if self.link then ns.TipOwner(self) GameTooltip:SetHyperlink(self.link) GameTooltip:Show() end
+            if self.link then ns.TipOwner(self) itemTip(self.link) GameTooltip:Show() end
         end)
         e:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b.eqIcons[i] = e
@@ -1618,7 +1641,7 @@ local function lootRow(parent)
     r.iconBtn:SetAllPoints(r.icon)
     r.iconBtn:EnableMouse(true)
     r.iconBtn:SetScript("OnEnter", function(self)
-        if r.link then ns.TipOwner(self) GameTooltip:SetHyperlink(r.link) GameTooltip:Show() end
+        if r.link then ns.TipOwner(self) itemTip(r.link) GameTooltip:Show() end
     end)
     r.iconBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.name = ns.Text(r.head, 12.5, 700)
@@ -2118,7 +2141,7 @@ function ns:LootHeldList(y)
                 self.hl:Show()
                 if self.link then
                     ns.TipOwner(self)
-                    GameTooltip:SetHyperlink(self.link)
+                    itemTip(self.link)
                     GameTooltip:AddLine(L("Click: ask {0} to trade it to you (/tlc trade).", self.ownerName or "?"), 0.44, 0.78, 1, true)
                     GameTooltip:Show()
                 end
@@ -2307,7 +2330,7 @@ function ns:LootBagList()
             r.name:SetPoint("RIGHT", -50, 0)
             r.lvl = ns.Text(r, 10.5, 500, C.mute)
             r.lvl:SetPoint("RIGHT", -6, 0)
-            r:SetScript("OnEnter", function(self) ns.TipOwner(self) GameTooltip:SetHyperlink(self.it.link) GameTooltip:Show() end)
+            r:SetScript("OnEnter", function(self) ns.TipOwner(self) itemTip(self.it.link) GameTooltip:Show() end)
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             r:SetScript("OnClick", function(self)
                 lc.pick = lc.pick or {}

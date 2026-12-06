@@ -37,6 +37,70 @@ document.addEventListener("keydown", e => {
   if (k === "z" || k === "y") { e.preventDefault(); settingsUndo(k === "y"); }
 });
 
+// ------------------------------------------------------------------ aide (« ? ») : à quoi sert la page
+// une aide par onglet et par sous-onglet (Loots, Settings) ; texte des officiers (ST.helpTexts) sinon celui-ci ;
+// montrée d'office la première fois qu'on arrive sur la page (UI.helpSeen)
+const HELP_DEFAULT = {
+  "calendar": "The raid calendar of the guild, filled from Raid-Helper. Click an event to see its sign-ups and its comp; past events show their logs. Use Absence to mark the days you will be away (the officers see it when they build the comps).",
+  "comps": "The raid comps of the lockout week. Drag the sign-ups from the list on the right into the groups, or let Autofill do it (raid buffs first). The icons above each comp are the missing raid buffs and debuffs. The eye shows the comp to everyone, the arrow posts it on Discord.",
+  "assigns": "The assignments of a comp, boss by boss: who tanks, heals, interrupts or goes where on the map. Recap sums up the jobs of each player. Click the title to choose another comp.",
+  "logs": "The reports of the guild on Warcraft Logs, phase by phase. Click a report to open it in your browser.",
+  "members": "Every character of the guild: main, Discord name, specs, attendance, professions and role. Click a line to see the character's gear, talents and attendance. Drag the sort chips at the top to change the order.",
+  "loots:boss": "The loot tables of each raid, boss by boss, with who received each item. The star adds an item to the wishlist of one of your characters.",
+  "loots:wish": "The wishlist of your characters: the items you want, and for which spec (BiS, Up, Off Spec…). The officers use it to distribute the loot. Obtained items move to the archives at the next phase.",
+  "loots:bis": "The best in slot list of each spec: stat weights, the best item of each slot and the talents. Click a slot to choose another item.",
+  "loots:role": "Compare the loot received by the players of a role, lockout by lockout, to keep the distribution fair.",
+  "loots:all": "Every item attributed during the raids (/tlc in game), with the player and the roll. The officers can fix an attribution or add one by hand with +.",
+  "craft": "All the recipes of the game and who can craft them in the guild. The four searches add up: item, profession, reagent, player. Hover a craft to see its tooltip.",
+  "settings:social": "Your Discord account, your characters and their Discord tag.",
+  "settings:appearance": "The look of the app (and of the addon): language, opacities and blur, colors and background. Each tab also has its own settings: palette on the right of its bar.",
+  "settings:phases": "(Officers) The phases of the guild and their raids: pictures, bar of the Loots tab, bosses with their icon and banner. Click a raid to edit its bosses, click a picture to change or crop it.",
+  "settings:admin": "(Officers and admins) The settings of the guild: displayed name, addon command, officers, Loots views hidden from the members, Raid-Helper events and keys.",
+};
+const helpKey = () => UI.page === "loots" ? "loots:" + (UI.lootTab || "all") : UI.page === "settings" ? "settings:" + (UI.setTab || "appearance") : UI.page;
+const helpTitle = k => { const [p, s] = k.split(":");
+  const sub = s && ((LOOT_VIEWS.find(x => x[0] === s) || [])[1] || { social: "Social", appearance: "Appearance", phases: "Phases & Raids", admin: "Admin" }[s]);
+  return L(PAGE_NAME[p] || p) + (sub ? " · " + L(sub) : ""); };
+let helpFor = null;
+function showHelp(show) {
+  const pop = $("#helpPop");
+  if (!show) { pop.hidden = true; helpFor = null; return; }
+  const k = helpKey(), own = (ST.helpTexts || {})[k];
+  helpFor = k;
+  $("#helpTitle").textContent = helpTitle(k);
+  $("#helpBody").textContent = own || L(HELP_DEFAULT[k] || "No help for this page yet.");
+  $("#helpBody").hidden = false;
+  $("#helpEdit").hidden = true;
+  $("#helpFoot").hidden = !isOfficerUser();
+  pop.hidden = false;
+  UI.helpSeen = { ...(UI.helpSeen || {}), [k]: 1 };
+  saveUI();
+}
+// appelé par render() : page changée -> aide de la nouvelle page si elle est ouverte, ou première visite
+function syncHelp() {
+  const k = helpKey();
+  if (!$("#helpEdit").hidden && helpFor === k) return;
+  if ($("#helpPop").hidden ? !(UI.helpSeen || {})[k] : helpFor !== k) showHelp(true);
+}
+$("#tabHelpBtn").addEventListener("click", () => showHelp($("#helpPop").hidden || helpFor !== helpKey()));
+$("#helpClose").addEventListener("click", () => showHelp(false));
+$("#helpEditBtn").addEventListener("click", () => {
+  const k = helpFor;
+  $("#helpText").value = (ST.helpTexts || {})[k] || L(HELP_DEFAULT[k] || "");
+  $("#helpBody").hidden = true; $("#helpFoot").hidden = true; $("#helpEdit").hidden = false;
+  $("#helpText").focus();
+});
+$("#helpCancel").addEventListener("click", () => showHelp(true));
+async function saveHelp(text) {
+  const r = await api().set_help_text(helpFor, text);
+  if (!r || r.ok === false) { toast((r && r.error) || "Error", true); return; }
+  ST.helpTexts = r.help;
+  showHelp(true);
+  toast(L("Saved for the whole guild."));
+}
+$("#helpSave").addEventListener("click", () => saveHelp($("#helpText").value));
+$("#helpReset").addEventListener("click", () => saveHelp(""));
+
 // ------------------------------------------------------------------ ouverture : onglet Settings
 // show = true : va sur l'onglet ; false : revient à l'onglet d'avant ; rien : bascule
 function toggleSettings(show) {
@@ -114,6 +178,7 @@ function showSetTab(tab) {
   if (tab === "social") renderSocial();
   document.querySelectorAll("#setTabs [data-stab]").forEach(b => b.classList.toggle("on", b.dataset.stab === tab));
   document.querySelectorAll("#setBody [data-stabpage]").forEach(p => { p.hidden = p.dataset.stabpage !== tab; });
+  if (UI.page === "settings" && typeof syncHelp === "function") syncHelp();
 }
 $("#setTabs").addEventListener("click", e => {
   const b = e.target.closest("[data-stab]");
