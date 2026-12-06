@@ -71,9 +71,9 @@ end
 function ns:CreateLootSearch()
     local sub = self.sub
     local e = CreateFrame("EditBox", nil, sub)
-    -- à gauche de l'engrenage (6 + 28 + 8) ; 230 de large, Type compris
+    -- à gauche de la palette et du « ? » (6 + 28 + 4 + 28 + 8) ; 230 de large, Type compris
     e:SetSize(230, 22)
-    e:SetPoint("RIGHT", sub, "RIGHT", -42, 0)
+    e:SetPoint("RIGHT", sub, "RIGHT", -74, 0)
     e:SetAutoFocus(false)
     e:SetFontObject(ChatFontNormal)
     e:SetTextInsets(6, 6, 0, 0)

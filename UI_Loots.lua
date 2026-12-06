@@ -785,6 +785,19 @@ local function trunc(s, n)
     end
     return out .. "…"
 end
+-- barre d'un raid (Tables) : côtés en fondu (masque horizontal) ; mask = nil : barre normale (réutilisée ailleurs)
+function ns.LootBarFade(b, mask)
+    if b.fadeName == mask then return end
+    local layers = { b.fill, b.bgTex, b.bgBlur, b.shade, b.edges and b.edges[1], b.edges and b.edges[2] }
+    if b.fadeMask and b.fadeName then for _, t in ipairs(layers) do if t then t:RemoveMaskTexture(b.fadeMask) end end end
+    b.fadeName = mask
+    if b.edges then for i = 3, 4 do b.edges[i]:SetShown(mask == nil) end end
+    if not mask then return end
+    b.fadeMask = b.fadeMask or b:CreateMaskTexture()
+    b.fadeMask:SetAllPoints()
+    b.fadeMask:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    for _, t in ipairs(layers) do if t then t:AddMaskTexture(b.fadeMask) end end
+end
 local function newBar(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetHeight(BAR_H)
@@ -1244,6 +1257,7 @@ function ns:RefreshLootsBoss(list)
         local b = self.lootsBars[st.nb] or newBar(sf.child)
         self.lootsBars[st.nb] = b
         b.okey, b.wishKey = okey, nil
+        ns.LootBarFade(b, nil)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", x, -st.y)
         b:SetWidth(st.w - x)
@@ -1286,6 +1300,12 @@ function ns:RefreshLootsBoss(list)
             bar(0, raid.key, raid.name, ns.L("{0} items", total), nil, rh)
             local rb = self.lootsBars[st.nb]
             rb.raidKey = raid.key
+            -- 85 % de la largeur repliée, 95 % dépliée, centrée ; côtés en fondu (masque), plus de bords gauche / droit
+            local bw = math.floor(st.w * (ro and 0.95 or 0.85))
+            rb:ClearAllPoints()
+            rb:SetPoint("TOPLEFT", math.floor((st.w - bw) / 2), -(st.y - rh - 3))
+            rb:SetWidth(bw)
+            ns.LootBarFade(rb, ro and "fade_h7" or "fade_h")
             -- nom et taille en grandes lettres claires translucides (lettres « verre » de l'appli) ; repliée : deux fois plus
             -- lettres « verre » de l'appli (le jeu ne remplit pas un texte d'image) : claires et très translucides (l'image
             -- du raid se voit à travers), ombre fine ; triangle pareil ; texte accroché au triangle (écart qui grandit avec lui)
@@ -1307,7 +1327,7 @@ function ns:RefreshLootsBoss(list)
             if raid.bg then
                 local cr = type(raid.bar) == "table" and raid.bar or {}
                 local al, bl = cr.a or 1, cr.b or 0
-                local l, r, t, bt = ns.CropCoords(raid.bar, raid.bgAspect, st.w, rh)
+                local l, r, t, bt = ns.CropCoords(raid.bar, raid.bgAspect, bw, rh)
                 rb.bgTex:SetTexture("Interface\\AddOns\\GuildTool\\media\\" .. raid.bg)
                 rb.bgTex:SetTexCoord(l, r, t, bt)
                 rb.bgTex:SetAlpha(al * (1 - bl))

@@ -1575,6 +1575,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (15) : WEB PUBLIÉ (deploy_web, build 20261206220222, étiquette 2.36.5) avec tous les changements de l'appli.
+  - Appli : Loots, libellé du lockout à largeur fixe (`lootWeekLabelW` : plus long libellé de l'année ou « All
+    lockouts ») -> le sélecteur de phase ne bouge plus. Version web : déplacement / échelle de la fenêtre de l'exe
+    (win_drag, win_zoom) neutralisés (`GT_WEB` ; webrt.py) -> Ctrl + molette = zoom du navigateur.
+  - ADDON (port de l'appli) : aide « ? » (media/help.tga, bulle orange avec grand « ? » en fond, × / Échap, textes de
+    la guilde via l'import `helpTexts`, défauts `ns.HELP_DEFAULT` + FR, première visite `db.ui.helpSeen`, `SyncHelp`
+    dans Refresh) ; palette (media/tablook.tga) à la place de l'engrenage de la barre ; recherche / lockout décalés
+    de 32 px ; lockout à largeur fixe (`LootWeekLabelW`) ; Tables : barre d'un raid à 85 % repliée / 95 % dépliée,
+    centrée, côtés en fondu (masques media/fade_h, fade_h7 : `ns.LootBarFade`). Pas porté : onglet Settings (l'addon
+    garde sa fenêtre), éditeur Phases & Raids (exe seulement), image du post Discord (exe).
 - 2026-12-06 (14) : aide « ? » : icône de l'utilisateur redessinée (point d'interrogation en dégradé jaune -> orange,
   SVG `.qico`), en grand dans le fond de la bulle (`.hpbg`, 18 %) ; bulle encadrée orange (#ffa31f, lueur), titre doré.
 - 2026-12-06 (13) :

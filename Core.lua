@@ -184,6 +184,8 @@ function ns:MergeImport()
     -- archives de wishlist retirées par un officier ; vues de Loots cachées aux membres (réglages de la guilde)
     db.wishArchHideImp = type(imp.wishArchHide) == "table" and imp.wishArchHide or {}
     db.guildFlags = type(imp.guildFlags) == "table" and imp.guildFlags or {}
+    -- textes d'aide (« ? ») écrits par les officiers dans l'appli {page: texte}
+    db.helpTexts = type(imp.helpTexts) == "table" and imp.helpTexts or {}
     -- Bislist : EP des objets de raid par spé, meilleur set (infobulle, BisTip.lua)
     db.bisTip = type(imp.bisTip) == "table" and imp.bisTip or {}
     -- Loots > Bislist (lecture seule) : {specs, stats, items} (exe _bis_game)

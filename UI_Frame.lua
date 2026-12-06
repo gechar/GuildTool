@@ -694,12 +694,16 @@ function ns:RefreshTop()
     if page == "loots" then
         local week = self:LootWeekTab()
         sub.prev:SetShown(week) sub.next:SetShown(week) sub.title:SetShown(week) sub.titleBtn:SetShown(week)
-        sub.next:SetPoint("RIGHT", sub, "RIGHT", -42 - 230 - 10, 0)
+        sub.next:SetPoint("RIGHT", sub, "RIGHT", -74 - 230 - 10, 0)
         sub.title:ClearAllPoints()
         sub.title:SetPoint("RIGHT", sub.next, "LEFT", -10, 0)
+        -- largeur fixe = libellé le plus long (le sélecteur de phase, calé dessus, ne bouge plus d'un lockout à l'autre)
+        sub.title:SetWidth(self:LootWeekLabelW())
+        sub.title:SetJustifyH("CENTER")
         sub.prev:SetPoint("RIGHT", sub.title, "LEFT", -10, 0)
         if self.LayoutLootSub then self:LayoutLootSub() end
     else
+        sub.title:SetWidth(0)
         sub.prev:SetPoint("LEFT", 12, 0)
         if nav then
             sub.title:ClearAllPoints()
@@ -709,12 +713,28 @@ function ns:RefreshTop()
     end
 end
 
+-- Loots : largeur du plus long libellé de lockout (« All lockouts » ou un lockout de l'année), mesurée une fois par langue
+function ns:LootWeekLabelW()
+    local lang = ns.Lang and ns.Lang() or "en"
+    if self.lootWeekW and self.lootWeekW.lang == lang then return self.lootWeekW.w end
+    local m = self.lootWeekMeasure or ns.Text(self.sub, 14, 700)
+    self.lootWeekMeasure = m
+    m:Hide()
+    ns.SetFont(m, 14, 700)
+    local ws0, w = self:WeekStart(time()), 0
+    for i = -60, 8 do m:SetText(self:WeekLabel(ws0 + i * ns.WEEK)) w = math.max(w, m:GetStringWidth()) end
+    m:SetText(ns.L("All lockouts")) w = math.max(w, m:GetStringWidth())
+    self.lootWeekW = { lang = lang, w = math.ceil(w) + 4 }
+    return self.lootWeekW.w
+end
+
 function ns:Refresh()
     if not (self.frame and self.frame:IsShown()) then return end
     local page = self.db.ui.page
     for key, frame in pairs(self.pages) do frame:SetShown(key == page) end
     self:ApplyAppearance()
     self:RefreshTop()
+    if self.SyncHelp then self:SyncHelp() end
     if page == "calendar" then
         self:RefreshCalendar()
     elseif page == "comps" then

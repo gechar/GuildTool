@@ -991,12 +991,19 @@ function ns:CreateTabLook()
         if key == "ESCAPE" then f:SetPropagateKeyboardInput(false) f:Hide() else f:SetPropagateKeyboardInput(true) end
     end)
     self.tabLook = w
-    -- engrenage à droite de la barre indicateur ; le texte d'info de la barre passe à sa gauche
-    local b = ns.IconBox(self.sub, "Interface\\AddOns\\GuildTool\\media\\gear", "Appearance of this tab", 28, 24)
+    -- palette à droite de la barre indicateur, aide « ? » à sa gauche ; le texte d'info de la barre passe à leur gauche
+    local b = ns.IconBox(self.sub, "Interface\\AddOns\\GuildTool\\media\\tablook", "Appearance of this tab", 28, 24)
     b:SetPoint("RIGHT", -6, 0)
+    b.icon:SetSize(17, 17)
     b:SetScript("OnClick", function() if w:IsShown() and w.page == ns.db.ui.page then w:Hide() else ns:FillTabLook() end end)
+    local hb = ns.IconBox(self.sub, "Interface\\AddOns\\GuildTool\\media\\help", "What is this page for?", 28, 24)
+    hb:SetPoint("RIGHT", b, "LEFT", -4, 0)
+    hb.icon:SetSize(18, 18)
+    hb.icon:SetVertexColor(1, 1, 1)
+    hb:SetScript("OnClick", function() ns:ShowHelp(not (ns.helpWin and ns.helpWin:IsShown() and ns.helpWin.key == ns:HelpKey())) end)
+    self.helpBtn = hb
     self.sub.info:ClearAllPoints()
-    self.sub.info:SetPoint("RIGHT", b, "LEFT", -10, 0)
+    self.sub.info:SetPoint("RIGHT", hb, "LEFT", -10, 0)
     self.tabLookBtn = b
 end
 -- contenu de la fenêtre pour l'onglet affiché (construit une fois par onglet)
@@ -1236,4 +1243,90 @@ function ns:ShowSettings()
     w:Show()
     self:PlaceSettings()
     self:UpdateSettings()
+end
+
+-- ------------------------------------------------------------------ aide (« ? ») : à quoi sert la page (= appli)
+-- une aide par onglet et par vue de Loots ; texte des officiers (écrit dans l'appli, db.helpTexts) sinon celui-ci ;
+-- montrée d'office la première fois qu'on arrive sur la page (db.ui.helpSeen)
+ns.HELP_DEFAULT = {
+    ["calendar"] = "The raid calendar of the guild, filled from Raid-Helper. Click an event to see its sign-ups and its comp; past events show their logs. Use Absence to mark the days you will be away (the officers see it when they build the comps).",
+    ["comps"] = "The raid comps of the lockout week. Drag the sign-ups from the list on the right into the groups, or let Autofill do it (raid buffs first). The icons above each comp are the missing raid buffs and debuffs. The eye shows the comp to everyone, the arrow posts it on Discord.",
+    ["assigns"] = "The assignments of a comp, boss by boss: who tanks, heals, interrupts or goes where on the map. Recap sums up the jobs of each player. Click the title to choose another comp.",
+    ["logs"] = "The reports of the guild on Warcraft Logs, phase by phase. Click a report to open it in your browser.",
+    ["members"] = "Every character of the guild: main, Discord name, specs, attendance, professions and role. Click a line to see the character's gear, talents and attendance. Drag the sort chips at the top to change the order.",
+    ["loots:boss"] = "The loot tables of each raid, boss by boss, with who received each item. The star adds an item to the wishlist of one of your characters.",
+    ["loots:wish"] = "The wishlist of your characters: the items you want, and for which spec (BiS, Up, Off Spec…). The officers use it to distribute the loot. Obtained items move to the archives at the next phase.",
+    ["loots:bis"] = "The best in slot list of each spec: stat weights, the best item of each slot and the talents. Click a slot to choose another item.",
+    ["loots:role"] = "Compare the loot received by the players of a role, lockout by lockout, to keep the distribution fair.",
+    ["loots:all"] = "Every item attributed during the raids (/tlc in game), with the player and the roll. The officers can fix an attribution or add one by hand with +.",
+    ["craft"] = "All the recipes of the game and who can craft them in the guild. The four searches add up: item, profession, reagent, player. Hover a craft to see its tooltip.",
+}
+local HELP_TAB = { calendar = "Calendar", comps = "Compos", assigns = "Assigns", logs = "Logs", members = "Members", loots = "Loots", craft = "Craft" }
+local HELP_SUB = { boss = "Tables", wish = "Wishlist", bis = "Bislist", role = "Compare", all = "History" }
+local HELP_OR = { 1, 0.64, 0.12 }
+function ns:HelpKey()
+    local p = self.db.ui.page
+    if p == "loots" then return "loots:" .. (ns.lootTab or "all") end
+    return p
+end
+function ns:ShowHelp(show)
+    local w = self.helpWin
+    if not show then if w then w:Hide() end return end
+    if not w then
+        w = CreateFrame("Frame", nil, self.frame)
+        w:SetFrameStrata("DIALOG")
+        w:SetWidth(380)
+        w:SetPoint("TOPRIGHT", self.sub, "BOTTOMRIGHT", -6, -6)
+        w:EnableMouse(true)
+        ns.Fill(w, C.bg, 0.97)
+        ns.Border(w, HELP_OR)
+        -- grand « ? » en fond, en bas à droite
+        w.mark = w:CreateTexture(nil, "BORDER")
+        w.mark:SetTexture("Interface\\AddOns\\GuildTool\\media\\help")
+        w.mark:SetSize(150, 150)
+        w.mark:SetPoint("BOTTOMRIGHT", 12, -16)
+        w.mark:SetAlpha(0.18)
+        w.title = ns.Text(w, 13, 700, { 1, 0.76, 0.29 })
+        w.title:SetPoint("TOPLEFT", 12, -10)
+        local close = ns.IconButton(w, "×", 22)
+        close:SetPoint("TOPRIGHT", -4, -4)
+        close:SetScript("OnClick", function() w:Hide() end)
+        w.line = ns.Tex(w, HELP_OR, "ARTWORK", 0.35)
+        w.line:SetHeight(1)
+        w.line:SetPoint("TOPLEFT", 1, -32) w.line:SetPoint("TOPRIGHT", -1, -32)
+        w.body = ns.Text(w, 12, 400, { 0.84, 0.85, 0.87 })
+        w.body:SetPoint("TOPLEFT", 12, -42)
+        w.body:SetWidth(356)
+        w.body:SetJustifyH("LEFT")
+        w.body:SetJustifyV("TOP")
+        if w.body.SetSpacing then w.body:SetSpacing(3) end
+        w:EnableKeyboard(true)
+        w:SetScript("OnKeyDown", function(f, key)
+            if InCombatLockdown() then return end
+            if key == "ESCAPE" then f:SetPropagateKeyboardInput(false) f:Hide() else f:SetPropagateKeyboardInput(true) end
+        end)
+        self.helpWin = w
+    end
+    local k = self:HelpKey()
+    local p, sub = k:match("^(%a+):?(%a*)$")
+    w.key = k
+    ns.SetFont(w.title, 13, 700)
+    w.title:SetText(ns.L(HELP_TAB[p] or p or "") .. ((sub and sub ~= "") and (" · " .. ns.L(HELP_SUB[sub] or sub)) or ""))
+    ns.SetFont(w.body, 12, 400)
+    local own = (self.db.helpTexts or {})[k]
+    w.body:SetText(own or ns.L(ns.HELP_DEFAULT[k] or "No help for this page yet."))
+    w:SetHeight(math.max(90, 54 + w.body:GetStringHeight()))
+    w:Show()
+    self.db.ui.helpSeen = self.db.ui.helpSeen or {}
+    self.db.ui.helpSeen[k] = true
+end
+-- page changée : aide de la nouvelle page si la bulle est ouverte, ou première visite
+function ns:SyncHelp()
+    if not (self.frame and self.frame:IsShown() and self.sub) then return end
+    local k, w = self:HelpKey(), self.helpWin
+    if w and w:IsShown() then
+        if w.key ~= k then self:ShowHelp(true) end
+    elseif not (self.db.ui.helpSeen or {})[k] then
+        self:ShowHelp(true)
+    end
 end

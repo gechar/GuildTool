@@ -582,6 +582,23 @@ function setPhase(i) {
   api().set_phase(i);
   render();
 }
+// largeur du plus long libellé de lockout (mesurée une fois par langue, avec la police du titre)
+let lootWeekW = null;
+function lootWeekLabelW() {
+  if (lootWeekW && lootWeekW.lang === LANG) return lootWeekW.w;
+  const m = document.createElement("span"), t = $("#subTitle");
+  m.className = t.className;
+  Object.assign(m.style, { position: "absolute", visibility: "hidden", whiteSpace: "nowrap", minWidth: "0" });
+  t.parentElement.appendChild(m);
+  let w = 0;
+  const ws0 = weekStart(now());
+  for (let i = -60; i <= 8; i++) { m.innerHTML = weekLabelHtml(ws0 + i * WEEK); w = Math.max(w, m.offsetWidth); }
+  m.textContent = L("All lockouts"); w = Math.max(w, m.offsetWidth);
+  m.remove();
+  if (!w) return 0;
+  lootWeekW = { lang: LANG, w: Math.ceil(w) + 4 };
+  return lootWeekW.w;
+}
 // onglet Loots : vues affichées comme des onglets (même surbrillance que les onglets généraux)
 // ordre : Tables, Wishlist, Bislist, Compare, History
 const LOOT_VIEWS = [["boss", "Tables"], ["wish", "Wishlist"], ["bis", "Bislist"], ["role", "Compare"], ["all", "History"]];
@@ -762,6 +779,7 @@ function renderTop() {
   $("#navAbsence").hidden = UI.page !== "calendar";
   $("#navEditComp").hidden = !(UI.page === "assigns" && assignComp());  $("#navAbsence").textContent = L(absMode ? "Confirm" : "Absence");
   $("#navAbsence").classList.toggle("confirm", absMode);
+  if (UI.page !== "loots") $("#subTitle").style.minWidth = "";
   if (UI.page === "comps") {
     const n = eventsInWeek(currentWeek()).length;
     $("#subTitle").innerHTML = weekLabelHtml(currentWeek());
@@ -781,6 +799,9 @@ function renderTop() {
     ["#navPrev", "#navNext"].forEach(id => { $(id).hidden = !week; });
     document.body.classList.toggle("lweek", week);
     if (UI.lootWeek) $("#subTitle").innerHTML = weekLabelHtml(UI.lootWeek); else $("#subTitle").textContent = L("All lockouts");
+    // largeur fixe = libellé le plus long (« All lockouts » ou un lockout de l'année) : le sélecteur de phase, calé
+    // dessus, ne bouge plus d'un lockout à l'autre
+    $("#subTitle").style.minWidth = lootWeekLabelW() + "px";
     renderLootFilter();
   } else if (UI.page === "logs") {
     $("#subTitle").textContent = L("Warcraft Logs");
@@ -2899,7 +2920,7 @@ async function reload() {
 // celui de pywebview, faux quand l'échelle n'est pas 1 (coordonnées de la page zoomées)
 window.addEventListener("mousedown", e => {
   const a = window.pywebview && window.pywebview.api;
-  if (e.button !== 0 || !(a && a.win_drag) || !(e.target.closest && e.target.closest(".pywebview-drag-region"))) return;
+  if (window.GT_WEB || e.button !== 0 || !(a && a.win_drag) || !(e.target.closest && e.target.closest(".pywebview-drag-region"))) return;
   e.stopPropagation();                               // ni le glisser de pywebview
   if (e.target.closest("button, a, input, select, textarea, .ptab")) return;
   a.win_drag();
@@ -2914,7 +2935,7 @@ function sendScale() {
   a.win_zoom(want).then(s => { appScale = +s || want; }).finally(() => { scaleBusy = false; sendScale(); });
 }
 document.addEventListener("wheel", e => {
-  if (!e.ctrlKey || !window.pywebview) return;     // version web : zoom du navigateur
+  if (!e.ctrlKey || !window.pywebview || window.GT_WEB) return;     // version web : zoom du navigateur
   e.preventDefault(); e.stopPropagation();          // ni le zoom de la page seule, ni les molettes des onglets
   const base = scaleWant ?? appScale;
   scaleWant = Math.round(Math.max(0.8, Math.min(1.6, base + (e.deltaY < 0 ? 0.05 : -0.05))) * 100) / 100;
@@ -2923,7 +2944,7 @@ document.addEventListener("wheel", e => {
 }, { passive: false, capture: true });
 window.addEventListener("pywebviewready", async () => {
   // échelle enregistrée, remise à l'ouverture de la fenêtre
-  { const a = window.pywebview && window.pywebview.api; if (a && a.win_zoom) a.win_zoom(null).then(s => { appScale = +s || 1; }).catch(() => {}); }
+  { const a = window.pywebview && window.pywebview.api; if (a && a.win_zoom && !window.GT_WEB) a.win_zoom(null).then(s => { appScale = +s || 1; }).catch(() => {}); }
   await reload();
   if (now() - (ST.lastSync || 0) > 120 && ST.config.apiKey) doSync();
   setInterval(async () => { if (!dragging && await api().poll()) reload(); }, 3000);
