@@ -480,6 +480,7 @@ local function newEditRow(parent)
         s:ClearFocus()
     end)
     r.item:SetScript("OnTextChanged", function(s) s.ph:SetShown(s:GetText() == "") end)
+    ns.ItemTreeHook(r.item, function(id) ns:LootNewSetItem(id) end)
     -- perso : liste filtrée au fil de la frappe
     r.to = editBox(r, 180, "Character")
     r.to:SetScript("OnTextChanged", function(s, user)
@@ -873,6 +874,7 @@ function ns:WishAddRow(parent)
         if id then ns:WishNewSetItem(id) end
     end)
     r.item = e
+    ns.ItemTreeHook(e, function(id) ns:WishNewSetItem(id) end)
     r.char = ns.Button(r, "", 150, 22)
     r.char:SetPoint("LEFT", e, "RIGHT", 8, 0)
     r.char:SetScript("OnClick", function(b)
@@ -940,4 +942,151 @@ function ns:WishAddRowFill()
     ns.SetFont(r.char.label, 11, 700) r.char.label:SetText(n.char or L("Character")) r.char.label:SetTextColor(cc[1], cc[2], cc[3])
     ns.SetFont(r.kind.label, 11, 700) r.kind.label:SetText(L(KIND_LABEL[n.k])) r.kind.label:SetTextColor(kc[1], kc[2], kc[3])
     ns.SetFont(r.ok.label, 11, 700) r.ok.label:SetText("OK")
+end
+
+-- ------------------------------------------------------------------ objet choisi dans un arbre (= appli)
+-- Champ « objet » des ajouts à la main (Wishlist, History) : déroulant raid > boss > objets (tables de loot, phase la
+-- plus récente d'abord) ; la frappe filtre par nom ou par n° (lien : son n°) ; n° hors des tables = « Item #n »
+local TREE_ROW, TREE_MAX = 20, 400
+function ns:ItemTreeOpen(edit, onPick)
+    local t = self.itemTree
+    if not t then
+        t = CreateFrame("Frame", nil, UIParent)
+        t:SetFrameStrata("FULLSCREEN_DIALOG")
+        t:SetClampedToScreen(true)
+        t:SetSize(440, 360)
+        t:EnableMouse(true)
+        ns.Fill(t, { 0.09, 0.094, 0.11 }, 0.98)
+        ns.Border(t, C.hl)
+        t.sf = ns.ScrollArea(t)
+        t.sf:SetPoint("TOPLEFT", 2, -3)
+        t.sf:SetPoint("BOTTOMRIGHT", -2, 3)
+        t.sf.child:SetWidth(430)
+        t.lines = {}
+        t:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+        t:SetScript("OnEvent", function(f)
+            if f:IsShown() and not f.pending then
+                f.pending = true
+                C_Timer.After(0.3, function() f.pending = nil if f:IsShown() then ns:ItemTreeFill() end end)
+            end
+        end)
+        self.itemTree = t
+    end
+    t.edit, t.onPick = edit, onPick
+    t:SetScale(edit:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", 0, -2)
+    t:Show()
+    self:ItemTreeFill()
+end
+function ns:ItemTreeClose() if self.itemTree then self.itemTree:Hide() end end
+local function treeLine(t, i)
+    local b = t.lines[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, t.sf.child)
+    b:SetHeight(TREE_ROW)
+    b.hl = ns.Tex(b, C.hl, "BACKGROUND", 0)
+    b.hl:SetAllPoints()
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(16, 16)
+    b.text = ns.Text(b, 11.5, 600)
+    b.id = ns.Text(b, 10, 500, C.mute)
+    b.id:SetPoint("RIGHT", -8, 0)
+    b:SetScript("OnEnter", function(s) if s.itemId then s.hl:SetAlpha(0.22) end end)
+    b:SetScript("OnLeave", function(s) s.hl:SetAlpha(0) end)
+    b:SetScript("OnClick", function(s)
+        if not s.itemId then return end
+        local tr = ns.itemTree
+        tr:Hide()
+        if tr.edit then tr.edit:ClearFocus() end
+        if tr.onPick then tr.onPick(s.itemId) end
+    end)
+    t.lines[i] = b
+    return b
+end
+function ns:ItemTreeFill()
+    local t = self.itemTree
+    if not (t and t.edit) then return end
+    local q = strtrim(t.edit:GetText() or "")
+    local idq = q:match("item:(%d+)") or q:match("^(%d+)$")
+    local ql = idq or strlower(q)
+    local data = ns.LootBossData and ns.LootBossData(self.LootRecords and self:LootRecords() or {}) or {}
+    local n, y, all = 0, 0, {}
+    local function line(kind, text, x, id)
+        if n >= TREE_MAX then return end
+        n = n + 1
+        local b = treeLine(t, n)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", x, -y) b:SetPoint("TOPRIGHT", 0, -y)
+        b.itemId = id
+        b.hl:SetAlpha(0)
+        b.text:ClearAllPoints()
+        if kind == "item" then
+            local name, _, qu, _, _, _, _, _, _, ic = GetItemInfo(id)
+            local qc = ITEM_QUALITY_COLORS and qu and ITEM_QUALITY_COLORS[qu] or { r = 1, g = 1, b = 1 }
+            b.icon:SetTexture(ic or (GetItemIcon and GetItemIcon(id)) or 134400)
+            b.icon:ClearAllPoints() b.icon:SetPoint("LEFT", 4, 0) b.icon:Show()
+            b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+            ns.SetFont(b.text, 11.5, 600)
+            b.text:SetText(name or ns.L("Item #{0}", id))
+            b.text:SetTextColor(qc.r, qc.g, qc.b)
+            b.id:SetText(id)
+        else
+            b.icon:Hide()
+            b.text:SetPoint("LEFT", 4, 0)
+            ns.SetFont(b.text, kind == "raid" and 12.5 or 11, 700)
+            b.text:SetText(kind == "raid" and strupper(text) or text)
+            local c = kind == "raid" and C.white or { 0.79, 0.8, 0.83 }
+            b.text:SetTextColor(c[1], c[2], c[3])
+            b.id:SetText("")
+        end
+        b:Show()
+        y = y + TREE_ROW
+    end
+    local function match(id)
+        if ql == "" then return true end
+        if tostring(id):find(ql, 1, true) then return true end
+        if idq then return false end
+        local name = GetItemInfo(id)
+        return name and strlower(name):find(ql, 1, true) and true or false
+    end
+    if idq then line("item", nil, 0, tonumber(idq)) end
+    for pi = #ns.PHASES, 1, -1 do
+        for _, raid in ipairs(ns.PHASES[pi].raids or {}) do
+            local bosses = data[raid.key] or {}
+            local raidShown = false
+            for _, bo in ipairs(ns.LootBossNames(raid, bosses)) do
+                local ids = {}
+                for id in pairs(bosses[bo.name] or {}) do all[id] = true if match(id) then ids[#ids + 1] = id end end
+                table.sort(ids)
+                if #ids > 0 then
+                    if not raidShown then line("raid", raid.name, 0) raidShown = true end
+                    line("boss", bo.name == "Trash" and ns.L("Trash") or bo.name, 12)
+                    for _, id in ipairs(ids) do line("item", nil, 24, id) end
+                end
+            end
+        end
+    end
+    if idq and all[tonumber(idq)] then
+        -- n° des tables : déjà dans l'arbre, pas de ligne « Item #n » en tête
+        local b = t.lines[1]
+        if b and b.itemId == tonumber(idq) and n > 1 then b:Hide() end
+    end
+    if n == 0 then line("boss", ns.L("No item found."), 4) end
+    for i = n + 1, #t.lines do t.lines[i]:Hide() end
+    t.sf.child:SetHeight(math.max(y, 1))
+    t:SetHeight(math.min(360, y + 8))
+    t.sf:UpdateThumb()
+end
+-- branché sur un champ : ouvert au focus, filtré à la frappe, fermé à la sortie du champ (sauf clic dans la liste)
+function ns.ItemTreeHook(edit, onPick)
+    edit:HookScript("OnEditFocusGained", function(s) ns:ItemTreeOpen(s, onPick) end)
+    edit:HookScript("OnTextChanged", function(s, user) if user and ns.itemTree and ns.itemTree:IsShown() and ns.itemTree.edit == s then ns:ItemTreeFill() end end)
+    edit:HookScript("OnEditFocusLost", function(s)
+        C_Timer.After(0.15, function()
+            local tr = ns.itemTree
+            if tr and tr.edit == s and not tr:IsMouseOver() and not s:HasFocus() then tr:Hide() end
+        end)
+    end)
+    edit:HookScript("OnHide", function(s) local tr = ns.itemTree if tr and tr.edit == s then tr:Hide() end end)
 end

@@ -719,17 +719,14 @@ function ns:Invalidate() self.units = nil self.rindex = nil end
 ---------------------------------------------------------------------------
 -- Signed : inscrits de l'event de la compo sélectionnée, sinon de tous les events représentés par une compo
 function ns:GetUnits()
-    local ws, sel = self:CurrentWeek(), self:Selected()
-    local key = ws .. ":" .. (sel and sel.id or "") .. ":" .. (sel and sel.event or "")
+    -- inscrits de TOUS les events des compos de la semaine (chaque rangée de compos filtre les siens, comme l'appli)
+    local ws = self:CurrentWeek()
+    local key = ws .. ":all"
     if self.units and self.units.key == key then return self.units end
     local db, roster = self.db, self.db.roster
     local events = {}
-    if sel then
-        if sel.event then events[sel.event] = true end
-    else
-        for _, comp in ipairs(self:GetWeek().comps) do
-            if comp.event then events[comp.event] = true end
-        end
+    for _, comp in ipairs(self:GetWeek().comps) do
+        if comp.event then events[comp.event] = true end
     end
     local signed, rest, byName = {}, {}, {}
     for _, ev in ipairs(self:EventsInWeek(ws)) do
@@ -892,6 +889,74 @@ function ns:AutoPlace(u)
                     return comp, slot
                 end
             end
+        end
+    end
+end
+
+-- Clic dans le tableau d'une rangée : compo sélectionnée si elle est de la rangée, sinon la 1re de la rangée qui a une
+-- case libre (jamais deux persos du même joueur dans une compo)
+function ns:AutoPlaceIn(u, comps)
+    local sel, week, order = self:Selected(), self:GetWeek(), {}
+    local inRow = false
+    for _, c in ipairs(comps) do if c == sel then inRow = true end end
+    if inRow then order[1] = sel end
+    for _, c in ipairs(comps) do if c ~= sel or not inRow then order[#order + 1] = c end end
+    local any = false
+    for _, comp in ipairs(order) do if self:MayEditComp(comp) then any = true break end end
+    if not any then self:CanEdit() return true end
+    for _, comp in ipairs(order) do
+        if self:MayEditComp(comp) and not self:FindInComp(comp, u.name) and not self:RerollIn(comp, u.tag, u.name) then
+            local raid = self:RaidByKey(comp.raid)
+            for slot = 1, raid and raid.size or 40 do
+                if not comp.c[slot] then
+                    comp.c[slot] = u.name
+                    self:Touch(week)
+                    return comp, slot
+                end
+            end
+        end
+    end
+end
+
+-- Ordre des compos (= appli) : Main avant communautaires, puis raid 20 > 40 > 10, puis date de l'event (sans event : à la fin)
+local SIZE_RANK = { [20] = 0, [40] = 1, [10] = 2 }
+function ns:SortedComps(list)
+    local keyed = {}
+    for i, c in ipairs(list) do
+        local r, ev = self:RaidByKey(c.raid) or {}, c.event and self:EventById(c.event)
+        keyed[i] = { c = c, i = i, k1 = c.commu and 1 or 0, k2 = SIZE_RANK[tonumber(r.size) or 0] or 3, k3 = ev and ev.start or math.huge }
+    end
+    table.sort(keyed, function(a, b)
+        if a.k1 ~= b.k1 then return a.k1 < b.k1 end
+        if a.k2 ~= b.k2 then return a.k2 < b.k2 end
+        if a.k3 ~= b.k3 then return a.k3 < b.k3 end
+        return a.i < b.i
+    end)
+    local out = {}
+    for i, x in ipairs(keyed) do out[i] = x.c end
+    return out
+end
+-- Rangées (= appli) : compos Main du même raid le même jour côte à côte ; les autres (communautaires, sans event) seules
+function ns:CompRows(list)
+    local rows, byKey = {}, {}
+    for _, c in ipairs(list) do
+        local ev = c.event and self:EventById(c.event)
+        local key = (not c.commu and ev and ev.start) and (c.raid .. "|" .. date("%Y%m%d", ev.start)) or ("c:" .. tostring(c.id))
+        local row = byKey[key]
+        if not row then row = { key = key, raid = c.raid, comps = {} } byKey[key] = row rows[#rows + 1] = row end
+        row.comps[#row.comps + 1] = c
+    end
+    return rows
+end
+-- Compo du même raid, hors de ces compos (une rangée), où est le perso -> { comp, index, slot }
+function ns:LockOutside(name, raidKey, comps)
+    if not name or name:sub(1, 1) == "~" then return nil end
+    local mine = {}
+    for _, c in ipairs(comps) do mine[c] = true end
+    for i, comp in ipairs(self:GetWeek().comps) do
+        if not mine[comp] and comp.raid == raidKey then
+            local slot = self:FindInComp(comp, name)
+            if slot then return { comp = comp, index = i, slot = slot } end
         end
     end
 end

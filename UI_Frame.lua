@@ -239,7 +239,8 @@ end
 local TAB_ICON = "Interface\\AddOns\\GuildTool\\media\\"
 local PAGES = { { "calendar", "Calendar", TAB_ICON .. "tab_calendar" }, { "comps", "Compos", TAB_ICON .. "tab_comps" },
                 { "assigns", "Assigns", TAB_ICON .. "assign_icon" }, { "members", "Members", TAB_ICON .. "tab_members" },
-                { "loots", "Loots", TAB_ICON .. "helmet" }, { "craft", "Craft", TAB_ICON .. "tab_craft" } }
+                { "loots", "Loots", TAB_ICON .. "helmet" }, { "craft", "Craft", TAB_ICON .. "tab_craft" },
+                { "settings", "Settings", TAB_ICON .. "gear" } }
 
 -- Sélecteur de phase : jusqu'à 5 numéros, celui du milieu est la phase choisie ;
 -- perspective : les voisins rétrécissent et s'estompent ; molette = phase précédente / suivante
@@ -371,6 +372,7 @@ function ns:CreateFrame()
     if gt:find("%u") and gt == gt:upper() then gt = gt:sub(1, 1) .. gt:sub(2):lower() end
     title:SetText(gt)
     if title:GetStringWidth() > 180 then title:SetWidth(180) end
+    title:Hide()   -- plus de nom de guilde à gauche des onglets (comme l'appli)
 
 
     -- onglets de page
@@ -394,7 +396,7 @@ function ns:CreateFrame()
             b.label:SetPoint("CENTER")
             b:SetWidth(b.label:GetStringWidth() + 32)
         end
-        if i == 1 then b:SetPoint("BOTTOM", top, "BOTTOM", 0, 0) b:SetPoint("LEFT", title, "RIGHT", 24, 0) else b:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 2, 0) end
+        if i == 1 then b:SetPoint("BOTTOM", top, "BOTTOM", 0, 0) b:SetPoint("LEFT", top, "LEFT", 12, 0) else b:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 2, 0) end
         b.key, b.title = pg[1], pg[2]
         b:SetScript("OnClick", function(btn) ns:ShowPage(btn.key) end)
         -- survol : nom et icône en blanc (comme dans l'appli), couleur normale en sortant
@@ -435,6 +437,8 @@ function ns:CreateFrame()
 
     self:CreateSettings(f)
     self.settingsBtn:SetPoint("RIGHT", close, "LEFT", -10, 0)
+    self.settingsBtn:SetWidth(1)
+    self.settingsBtn:Hide()   -- onglet Settings à la place de l'engrenage
     self.syncText = ns.Text(top, 11, 400, C.mute)
     self.syncText:SetPoint("RIGHT", self.reloadBtn or self.settingsBtn, "LEFT", -10, 0)
     self.syncDot = ns.Tex(top, C.ok, "ARTWORK")
@@ -545,6 +549,7 @@ function ns:CreateFrame()
     self:CreateAssigns(self.pages.assigns)
     self:CreateLootsPage(self.pages.loots)
     self:CreateCraftPage(self.pages.craft)
+    self:SettingsAsPage(self.pages.settings)
     self:CreateMonthPicker(sub.titleBtn)
     self:CreateLockoutList(sub.titleBtn)
 end
@@ -644,7 +649,8 @@ function ns:RefreshTop()
         self.syncDot:SetColorTexture(0.9, 0.7, 0.2)
     end
     local sub, page = self.sub, self.db.ui.page
-    local nav = page ~= "members" and page ~= "craft"
+    local nav = page ~= "members" and page ~= "craft" and page ~= "settings"
+    if self.settingsUndoBar then self.settingsUndoBar:SetShown(page == "settings") end
     if self.lootsTabs then
         for _, x in ipairs({ self.lootsWheel, self.lootsTabs }) do x:SetShown(page == "loots") end
         self:LootSearchUpdate()
@@ -675,6 +681,11 @@ function ns:RefreshTop()
     elseif page == "loots" then
         -- lockout des loots (« All » = tous)
         sub.title:SetText(self.lootWeek and self:WeekLabel(self.lootWeek) or L("All lockouts"))
+        sub.info:SetText("")
+    elseif page == "settings" then
+        sub.title:ClearAllPoints()
+        sub.title:SetPoint("LEFT", 14, 0)
+        sub.title:SetText(L("Settings"))
         sub.info:SetText("")
     elseif page == "craft" then
         sub.title:ClearAllPoints()
@@ -746,6 +757,10 @@ function ns:Refresh()
         self:RefreshLootsPage()
     elseif page == "craft" then
         self:RefreshCraftPage()
+    elseif page == "settings" then
+        self.settingsPage:Show()
+        self:PlaceSettings()
+        self:UpdateSettings()
     else
         self:RefreshMembers()
     end

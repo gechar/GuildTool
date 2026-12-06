@@ -881,12 +881,14 @@ end
 function ns:CreateComps(page)
     local area = CreateFrame("Frame", nil, page)
     area:SetPoint("TOPLEFT")
-    area:SetPoint("BOTTOMRIGHT", -ns.SIDE_W, 0)
+    area:SetPoint("BOTTOMRIGHT", 0, ns.COMPS_BAR_H or 44)
     local sf = ns.ScrollArea(area)
     sf:SetPoint("TOPLEFT", 10, -10)
     sf:SetPoint("BOTTOMRIGHT", -3, 10)
     self.compArea = sf
-    self.contentW = ns.W - ns.SIDE_W - 2 - 10 - 3 - 9
+    ns.compArea = sf
+    -- toute la largeur (plus de panneau de droite : tableau des inscrits à droite de chaque rangée, barre en bas)
+    self.contentW = ns.W - 2 - 10 - 3 - 9
     -- colonne de 234 px au plus, comme l'appli (.comps : repeat(4, minmax(0, 234px)))
     self.unitW = math.min(234, (self.contentW - 3 * GAP) / 4)
     sf.child:SetWidth(self.contentW)
@@ -925,6 +927,8 @@ function ns:SignedFor(eventId, name, tag)
     return s.names[name] or (tag and s.tags[tag]) or false
 end
 
+-- Rangées (= appli) : compos Main du même raid le même jour côte à côte (à la ligne si elles ne tiennent pas), le
+-- tableau des inscrits de la rangée à leur droite (toute la place restante, 520 px au moins), hauteur de la rangée
 function ns:RefreshComps()
     LOOK = M()
     self.signedCache = {}
@@ -934,47 +938,61 @@ function ns:RefreshComps()
     -- compos cachées (œil barré) : visibles des officiers seulement
     local shown = {}
     for _, comp in ipairs(week.comps) do if comp.valid or self:MayEditComp(comp) then shown[#shown + 1] = comp end end
-    -- tuile « + » : largeur d'une compo 10, ou du raid choisi
-    local state = self.addState
-    local tileSpan = 1
-    if state and state.raid then tileSpan = ns.LAYOUT[self:RaidByKey(state.raid).size].span end
-    -- 1er passage : rangées de la grille (4 colonnes) ; hauteur d'une rangée = celle de sa compo la plus haute
-    -- (les buffs passent à la ligne dans les compos étroites)
-    local items, rowH, col, row = {}, {}, 0, 0
-    for _, comp in ipairs(shown) do
-        local raid = self:RaidByKey(comp.raid) or self:GetPhase().raids[1]
-        items[#items + 1] = { comp = comp, raid = raid, span = ns.LAYOUT[raid.size].span }
-    end
-    items[#items + 1] = { tile = true, span = tileSpan }
-    for _, it in ipairs(items) do
-        if col + it.span > 4 then col, row = 0, row + 1 end
-        it.col, it.row = col, row
-        it.rows = it.tile and 1 or buffRows(spanW(it.span), LOOK)
-        rowH[row] = math.max(rowH[row] or 0, compHeight(LOOK, it.rows))
-        col = col + it.span
-    end
-    local top, y = {}, 0
-    for r = 0, row do top[r] = y y = y + rowH[r] + GAP end
-    for i, it in ipairs(items) do
-        local frame
-        if it.tile then
-            frame = self.addTile
-            frame:SetSize(spanW(it.span), rowH[it.row])
-        else
-            frame = self.compWidgets[i] or self:NewCompWidget()
-            self.compWidgets[i] = frame
-            layoutComp(frame, it.raid, spanW(it.span), rowH[it.row], it.rows)
+    shown = self:SortedComps(shown)
+    local rows = self:CompRows(shown)
+    local weekIndex = {}
+    for i, c in ipairs(week.comps) do weekIndex[c] = i end
+    local W, LIST_MIN = self.contentW, 520
+    local compsMax = W - GAP - LIST_MIN
+    local units = self:GetUnits()
+    self.rowLists = self.rowLists or {}
+    local y, wi = 0, 0
+    for ri, row in ipairs(rows) do
+        -- compos en lignes dans la largeur laissée au tableau
+        local items, lineH, line, x, right = {}, {}, 1, 0, 0
+        for _, comp in ipairs(row.comps) do
+            local raid = self:RaidByKey(comp.raid) or self:GetPhase().raids[1]
+            local cw = spanW(ns.LAYOUT[raid.size].span)
+            if x > 0 and x + cw > compsMax then line, x = line + 1, 0 end
+            local nrows = buffRows(cw, LOOK)
+            items[#items + 1] = { comp = comp, raid = raid, x = x, w = cw, line = line, rows = nrows }
+            lineH[line] = math.max(lineH[line] or 0, compHeight(LOOK, nrows))
+            x = x + cw + GAP
+            right = math.max(right, x - GAP)
         end
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", it.col * (self.unitW + GAP), -top[it.row])
-        frame.y = top[it.row]
-        if not it.tile then
-            fillComp(self, frame, it.comp, i)
+        local lineTop, t = {}, 0
+        for l = 1, line do lineTop[l] = t t = t + lineH[l] + (l < line and GAP or 0) end
+        local rowH = math.max(t, 140)
+        for _, it in ipairs(items) do
+            wi = wi + 1
+            local frame = self.compWidgets[wi] or self:NewCompWidget()
+            self.compWidgets[wi] = frame
+            layoutComp(frame, it.raid, it.w, lineH[it.line], it.rows)
+            frame:ClearAllPoints()
+            frame:SetPoint("TOPLEFT", it.x, -(y + lineTop[it.line]))
+            frame.y = y + lineTop[it.line]
+            fillComp(self, frame, it.comp, weekIndex[it.comp])
             self.widgetOf[it.comp] = frame
             frame:Show()
         end
+        local lf = self.rowLists[ri] or self:NewRowList(self.compArea.child)
+        self.rowLists[ri] = lf
+        lf:ClearAllPoints()
+        lf:SetPoint("TOPLEFT", right + GAP, -y)
+        self:FillRowList(lf, row, W - right - GAP, rowH, units)
+        y = y + rowH + GAP
     end
-    for i = #shown + 1, #self.compWidgets do self.compWidgets[i]:Hide() end
+    for i = wi + 1, #self.compWidgets do self.compWidgets[i]:Hide() end
+    for i = #rows + 1, #self.rowLists do self.rowLists[i]:Hide() end
+    -- tuile « + » : seule sur sa ligne, après les rangées
+    local state = self.addState
+    local tileSpan = 1
+    if state and state.raid then tileSpan = ns.LAYOUT[self:RaidByKey(state.raid).size].span end
+    local tileH = compHeight(LOOK, 1)
+    self.addTile:SetSize(spanW(tileSpan), tileH)
+    self.addTile:ClearAllPoints()
+    self.addTile:SetPoint("TOPLEFT", 0, -y)
+    y = y + tileH
     self:BlurBehind(self.addTile)
     self:RefreshTile()
     self.compArea.child:SetHeight(math.max(y, 1))

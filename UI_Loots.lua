@@ -1226,6 +1226,8 @@ local function bossNames(raid, bosses)
     return names
 end
 
+ns.LootBossData, ns.LootBossNames = bossData, bossNames
+
 function ns:RefreshLootsBoss(list)
     local sf = self.lootsArea
     local data, receivers = bossData(list), {}

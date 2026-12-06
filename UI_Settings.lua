@@ -434,6 +434,7 @@ function ns:CreateSettings(f)
 
     -- barre du haut : titre, croix ; glisser = déplacer
     local bar = CreateFrame("Frame", nil, w)
+    w.bar = bar
     bar:SetPoint("TOPLEFT", 1, -1)
     bar:SetPoint("TOPRIGHT", -1, -1)
     bar:SetHeight(28)
@@ -466,9 +467,11 @@ function ns:CreateSettings(f)
     w.undoInfo:SetPoint("RIGHT", -18, 0)
     local fl = ns.Tex(w, C.border, "ARTWORK")
     fl:SetPoint("BOTTOMLEFT", 1, 36) fl:SetPoint("BOTTOMRIGHT", -1, 36) fl:SetHeight(1)
+    w.footLine = fl
 
     -- coin de redimensionnement
     local grip = CreateFrame("Button", nil, w)
+    w.grip = grip
     grip:SetSize(14, 14)
     grip:SetPoint("BOTTOMRIGHT", -1, 1)
     for i = 0, 1 do
@@ -765,8 +768,47 @@ function ns:CreateSettings(f)
 end
 
 -- Position et taille (dans la fenêtre principale) : 1/4 de la largeur, 1/2 de la hauteur par défaut
+-- Onglet Settings (= appli) : la fenêtre devient la page (plus de cadre, de barre de titre ni de coin), contenu centré
+-- (720 px au plus) ; Undo / Redo dans la barre indicateur, à gauche du « ? »
+function ns:SettingsAsPage(page)
+    local w = self.settingsPage
+    if not (w and page) then return end
+    self.settingsAsPage = page
+    w:SetParent(page)
+    w:SetFrameLevel(page:GetFrameLevel() + 1)
+    w:ClearAllPoints()
+    w:SetAllPoints(page)
+    w.bg:Hide()
+    for _, e in ipairs(w.edges or {}) do e:Hide() end
+    if w.hlEdges then for _, e in ipairs(w.hlEdges) do e:Hide() end end
+    w.bar:Hide() w.grip:Hide() w.footLine:Hide()
+    w:EnableKeyboard(false)
+    w:SetScript("OnKeyDown", nil)
+    local ub = CreateFrame("Frame", nil, self.sub)
+    ub:SetSize(420, 24)
+    ub:SetPoint("RIGHT", self.helpBtn or self.tabLookBtn, "LEFT", -8, 0)
+    for _, x in ipairs({ w.undo, w.redo, w.undoInfo }) do x:SetParent(ub) x:ClearAllPoints() end
+    w.redo:SetPoint("RIGHT", 0, 0)
+    w.undo:SetPoint("RIGHT", w.redo, "LEFT", -6, 0)
+    w.undoInfo:SetPoint("RIGHT", w.undo, "LEFT", -8, 0)
+    w.undoInfo:SetJustifyH("RIGHT")
+    ub:Hide()
+    self.settingsUndoBar = ub
+    w:Show()
+end
 function ns:PlaceSettings()
     local w, f = self.settingsPage, self.frame
+    local page = self.settingsAsPage
+    if page then
+        local cw = math.min(720, (page:GetWidth() or ns.W) - 20)
+        w.scroll:ClearAllPoints()
+        w.scroll:SetPoint("TOP", page, "TOP", 0, -10)
+        w.scroll:SetPoint("BOTTOM", page, "BOTTOM", 0, 10)
+        w.scroll:SetWidth(cw)
+        w.scroll.child:SetWidth(cw - 8)
+        w.scroll:UpdateThumb()
+        return
+    end
     local r = self.db.ui.setWin
     if not r then
         r = { w = ns.W / 4, h = ns.H / 2, x = ns.W * 0.73, y = 50 }
@@ -1239,6 +1281,12 @@ end
 
 function ns:ShowSettings()
     local w = self.settingsPage
+    -- onglet Settings : y aller (ou revenir à l'onglet d'avant)
+    if self.settingsAsPage then
+        if self.db.ui.page == "settings" then self:ShowPage(self.db.ui.setFrom or "calendar")
+        else self.db.ui.setFrom = self.db.ui.page self:ShowPage("settings") end
+        return
+    end
     if w:IsShown() then w:Hide() return end
     w:Show()
     self:PlaceSettings()
@@ -1250,7 +1298,7 @@ end
 -- montrée d'office la première fois qu'on arrive sur la page (db.ui.helpSeen)
 ns.HELP_DEFAULT = {
     ["calendar"] = "The raid calendar of the guild, filled from Raid-Helper. Click an event to see its sign-ups and its comp; past events show their logs. Use Absence to mark the days you will be away (the officers see it when they build the comps).",
-    ["comps"] = "The raid comps of the lockout week. Drag the sign-ups from the list on the right into the groups, or let Autofill do it (raid buffs first). The icons above each comp are the missing raid buffs and debuffs. The eye shows the comp to everyone, the arrow posts it on Discord.",
+    ["comps"] = "The raid comps of the lockout week. Drag the sign-ups from the table on the right of each row (same raid, same day) into the groups, or let Autofill do it (raid buffs first). The icons above each comp are the missing raid buffs and debuffs. The eye shows the comp to everyone, the arrow posts it on Discord.",
     ["assigns"] = "The assignments of a comp, boss by boss: who tanks, heals, interrupts or goes where on the map. Recap sums up the jobs of each player. Click the title to choose another comp.",
     ["logs"] = "The reports of the guild on Warcraft Logs, phase by phase. Click a report to open it in your browser.",
     ["members"] = "Every character of the guild: main, Discord name, specs, attendance, professions and role. Click a line to see the character's gear, talents and attendance. Drag the sort chips at the top to change the order.",

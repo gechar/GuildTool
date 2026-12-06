@@ -1575,6 +1575,21 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (16) : ADDON, port de l'appli (suite) :
+  - RAID COMPS EN RANGÉES (= appli) : `ns:SortedComps` (Main avant commu, 20 > 40 > 10, date), `ns:CompRows`
+    (raid|jour), compos d'une rangée côte à côte (à la ligne au-delà de largeur - 520), tableau des inscrits à droite
+    (`NewRowList` / `FillRowList`, UI_List.lua) : Tank | Heal | Melee | Ranged (inscrits aux events de la rangée,
+    trait de couleur du rôle) | Reserve (sans spé + reste de la guilde, en-têtes du tri), chaque colonne défile seule
+    (molette passée aux compos si elle ne défile pas) ; placé dans la rangée = retiré ; autre rangée du même raid =
+    « locked » (`LockOutside`) ; clic = `AutoPlaceIn` (compo sélectionnée de la rangée, sinon la 1re avec une case).
+    `GetUnits` = inscrits de tous les events de la semaine. Panneau de droite -> barre du bas (`CreateSide` : tri +
+    Autofill Buffs / Autofill / Scan guild / Clear, self.side). Test test_comprows.lua.
+  - ONGLET SETTINGS : `SettingsAsPage` (la fenêtre devient la page : sans cadre ni barre, contenu centré 720 px,
+    Undo / Redo dans la barre indicateur à gauche du « ? »), engrenage du haut retiré, `ShowSettings` = aller /
+    revenir ; nom de guilde à gauche des onglets caché. Test test_settab.lua.
+  - Wishlist / History, ajout à la main : déroulant en arbre raid > boss > objets (`ItemTreeOpen` / `ItemTreeHook`,
+    données `ns.LootBossData` / `LootBossNames`), filtre nom / n°, « Item #n ». Test test_itemtree.lua.
+  - Aide de Raid Comps (appli et addon) : « tableau à droite de chaque rangée ».
 - 2026-12-06 (15) : WEB PUBLIÉ (deploy_web, build 20261206220222, étiquette 2.36.5) avec tous les changements de l'appli.
   - Appli : Loots, libellé du lockout à largeur fixe (`lootWeekLabelW` : plus long libellé de l'année ou « All
     lockouts ») -> le sélecteur de phase ne bouge plus. Version web : déplacement / échelle de la fenêtre de l'exe
