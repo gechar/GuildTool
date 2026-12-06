@@ -51,6 +51,7 @@ function toggleSettings(show) {
 function syncSettingsPage() {
   const on = UI.page === "settings", w = $("#settingsWin");
   $("#setTabs").hidden = !on;
+  $("#setUndoBar").hidden = !on;
   if (on && w.hidden) { w.hidden = false; fillSettings(); }
   else if (!on) w.hidden = true;
 }

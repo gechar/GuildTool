@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (3) : APPLI. Onglets : icône + nom comme avant (abandon des icônes seules) ; nom de la guilde à gauche
+  caché (`#appTitle`). Onglet Settings : plus de cadre, contenu à même la page en colonnes (440 px), lignes teintées
+  comme Members sous UN flou (`.fwbody`) ; Undo / Redo (et « Undo: … ») à droite de la sous-barre (`#setUndoBar`).
+  Phases & Raids en grand (barres de raid 52 px, vignettes 84 px, boss en 32 px). History : nom de famille juste
+  après le prénom dans les listes de persos (`#lnToList`, `#lootToList`).
 - 2026-12-06 (2) : APPLI seulement (web en ligne et addon pas encore mis à jour).
   - Members : UN flou pour toute la liste (`#page-members .mlist`), les lignes ne font que teinter (plus de
     backdrop-filter par ligne : bandes nettes, aspect rigide / vitreux depuis les réglages par onglet).
