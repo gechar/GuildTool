@@ -3482,7 +3482,8 @@ class Bridge:
         sv = self._sv.get("appearance") if isinstance(self._sv.get("appearance"), dict) else None
         if sv and int(sv.get("t") or 0) > int(a.get("t") or 0):
             for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur",
-                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt", "hdrAlpha", "hdrGlass", "bgBlur"):
+                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt", "hdrAlpha", "hdrGlass", "bgBlur",
+                      "phRaidA", "phRaidB", "phBossA", "phBossB"):
                 if sv.get(k) is not None:
                     a[k] = float(sv[k])
             for k, lo, hi in BUFF_PX:
@@ -3519,7 +3520,8 @@ class Bridge:
         with self._lock:
             a = self._appearance()
             for k in ("compAlpha", "bgAlpha", "listGlass", "assignAlpha", "tabsAlpha", "talentBg", "charImgA", "detAlpha", "detBlur", "membersAlpha", "membersBlur",
-                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt", "hdrAlpha", "hdrGlass", "bgBlur"):
+                      "charImgBlur", "lootAlpha", "lootBlur", "buffInt", "buffIconInt", "hdrAlpha", "hdrGlass", "bgBlur",
+                      "phRaidA", "phRaidB", "phBossA", "phBossB"):
                 if k in values:
                     a[k] = max(0.0, min(1.0, float(values[k])))
             for k, lo, hi in BUFF_PX:

@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (10) : Raid / Boss Frames opac/blur (Settings) : refusés par l'exe (clés absentes de la liste de
+  save_appearance et de la fusion) -> phRaidA/B, phBossA/B ajoutés. Fenêtre d'apparence de Loots : écart au-dessus et
+  au-dessous du sélecteur de phase.
 - 2026-12-06 (9) :
   - Image du post Discord (`postClone`, onclone de html2canvas, image seulement) : fond transparent
     (backgroundColor null), opacité du fond des compos réglable dans la fenêtre (`#postAlpha`, `UI.postAlpha` : fond

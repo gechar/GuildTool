@@ -1880,3 +1880,5 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 .postalpha input { flex: 1; }
 .postalpha b { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 .postprev { background: repeating-conic-gradient(#2a2b31 0 25%, #1e1f24 0 50%) 0 0 / 16px 16px; }
+/* fenêtre d'apparence (Loots) : écart au-dessus et au-dessous du sélecteur de phase */
+.tlwin .phrow { margin: 8px 0 10px; }
