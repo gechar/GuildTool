@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (11) : onglet Settings : Frames opac/blur = lignes de réglages (`.srow`, chacune son flou) ; plus de flou
+  sur toute la page (`.fwbody`) : un parent avec backdrop-filter empêchait le flou des cadres de raids / boss (Raid /
+  Boss Frames blur sans effet). Nom de boss : rendu des boutons de boss de Loots > Tables (dégradé sombre en haut,
+  doré, 11,5 px, 30 px de haut).
 - 2026-12-06 (10) : Raid / Boss Frames opac/blur (Settings) : refusés par l'exe (clés absentes de la liste de
   save_appearance et de la fusion) -> phRaidA/B, phBossA/B ajoutés. Fenêtre d'apparence de Loots : écart au-dessus et
   au-dessous du sélecteur de phase.

@@ -1797,8 +1797,10 @@ table.logs td.lgdate { display: grid; grid-template-columns: 1fr auto 1fr; gap: 
 #page-settings .stabpage:not([hidden]):not([data-stabpage="phases"]) { display: block; columns: 440px; column-gap: 36px; }
 #page-settings .stabpage > *, #page-settings .stabpage > div > * { break-inside: avoid; }
 /* un seul flou pour toute la page (comme Members), les lignes ne font que teinter */
-#page-settings .fwbody { backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
-#page-settings .srow { padding: 3px 10px; margin-bottom: 2px; min-height: 30px; background: rgba(var(--panel-rgb), calc(.75 * var(--tabs-alpha, 1))); }
+/* Frames opac/blur = les lignes de réglages (chacune son flou) ; pas de flou sur la page entière : il bloquait celui
+   des cadres de raids / boss (un élément flouté au-dessus d'un autre flouté ne voit plus le fond) */
+#page-settings .srow { padding: 3px 10px; margin-bottom: 2px; min-height: 30px; background: rgba(var(--panel-rgb), var(--tabs-alpha, 1));
+  backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
 #page-settings .sec { margin: 14px 0 6px; }
 #page-settings .sfield { margin-bottom: 8px; }
 body.pg-settings .sub .vbtns { left: 12px; transform: none; align-items: center; gap: 4px; }
@@ -1882,3 +1884,8 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 .postprev { background: repeating-conic-gradient(#2a2b31 0 25%, #1e1f24 0 50%) 0 0 / 16px 16px; }
 /* fenêtre d'apparence (Loots) : écart au-dessus et au-dessous du sélecteur de phase */
 .tlwin .phrow { margin: 8px 0 10px; }
+/* nom d'un boss : même rendu que les boutons des boss de Loots > Tables (dégradé sombre en haut, doré, 11,5 px) */
+.bossrow input.bname, #page-settings .bossrow input.bname { height: 30px; padding: 0 6px; font-size: 11.5px; font-weight: 700; color: var(--gold);
+  text-shadow: 0 1px 3px #000; border: 1px solid rgba(255,210,122,.32); border-radius: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0) 30px), rgba(var(--input-rgb), var(--ph-boss-a, 1)); }
+.bossrow input.bname:hover, .bossrow input.bname:focus { border-color: var(--gold); }
