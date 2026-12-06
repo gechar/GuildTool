@@ -1575,6 +1575,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (9) :
+  - Image du post Discord (`postClone`, onclone de html2canvas, image seulement) : fond transparent
+    (backgroundColor null), opacité du fond des compos réglable dans la fenêtre (`#postAlpha`, `UI.postAlpha` : fond
+    et image du raid), titre = date de l'event (2e ligne de date cachée, triangle caché), cadre rouge / vert des
+    icônes de buffs redessiné en bordure (html2canvas ignore outline). Aperçu sur damier.
+  - Totems de raid : Windfury dès 1 chaman, Grace of Air avec un 2e chaman (`shamans` dans RAID_BUFFS, data.js et
+    Data.lua, raidBuffs / ns.RaidBuffs).
+  - Apparence propre à l'onglet Settings : refusée par l'exe (TAB_PAGES sans « settings », les valeurs étaient
+    nettoyées à l'enregistrement) -> ajouté.
 - 2026-12-06 (8) : Phases & Raids (Settings ET apparence de Loots, même éditeur `#phaseEd`) :
   - Boss : icône ronde cliquable (`data-bimg` : import + cadrage rond) ; bannière cliquable (`data-bbanner` :
     recadrage, « Change picture… » dans la même fenêtre ; sans bannière : choix direct) ; plus de boutons ▣ 🖼 ⛶.

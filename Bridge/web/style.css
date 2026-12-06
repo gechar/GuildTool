@@ -1874,3 +1874,9 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 /* fenêtre d'apparence (étroite) : « N Boss » à droite du nom, pas au milieu */
 .tlwin .praid .pboss { position: static; transform: none; margin-left: auto; }
 .tlwin .praid .pn { flex: 0 1 auto; }
+
+/* fenêtre « Post comp to Discord » : opacité du fond des compos (image seulement) ; aperçu en damier (transparence) */
+#postModal .form label.postalpha { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 600; }
+.postalpha input { flex: 1; }
+.postalpha b { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.postprev { background: repeating-conic-gradient(#2a2b31 0 25%, #1e1f24 0 50%) 0 0 / 16px 16px; }

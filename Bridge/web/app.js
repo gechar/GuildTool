@@ -2729,8 +2729,31 @@ function openPost(id) {
   // dernier salon choisi
   if (UI.postTarget && [...$("#postHook").options].some(o => o.value === UI.postTarget)) $("#postHook").value = UI.postTarget;
   $("#postText").value = postGenText = postMessage(!!postRowComps);
+  $("#postAlpha").value = UI.postAlpha ?? 100;
+  $("#postAlphaV").textContent = $("#postAlpha").value + "%";
   $("#postModal").hidden = false;
   postShot();
+}
+// image du post seulement (pas l'appli) : fond transparent entre les compos, opacité du fond des compos (réglage de la
+// fenêtre), titre = date de l'event (« Sun 13/12 - 21:00 », plus de 2e ligne de date), cadre rouge / vert des icônes
+// de buffs en bordure (html2canvas ne dessine pas les outline)
+function postClone(doc) {
+  const k = ($("#postAlpha") ? +$("#postAlpha").value : 100) / 100;
+  const ca = +(getComputedStyle(document.documentElement).getPropertyValue("--comp-alpha") || 0.3);
+  doc.documentElement.style.setProperty("--comp-alpha", ca * k);
+  doc.querySelectorAll(".comp").forEach(c => { c.style.background = `rgba(var(--bg-rgb), ${k})`; });
+  doc.querySelectorAll(".comp").forEach(c => {
+    const d = c.querySelector(".evdate"), t = c.querySelector(".evtitle b"), tri = c.querySelector(".evtitle .tri");
+    if (d && t && d.textContent.trim()) { t.textContent = d.textContent; d.style.display = "none"; }
+    if (tri) tri.style.display = "none";
+  });
+  const win = doc.defaultView || window;
+  doc.querySelectorAll(".bf").forEach(b => {
+    const cs = win.getComputedStyle(b), w = parseFloat(cs.outlineWidth) || 1;
+    b.style.boxSizing = "border-box";
+    b.style.border = `${w}px solid ${cs.outlineColor}`;
+    b.style.outline = "none";
+  });
 }
 // image envoyée, montrée en aperçu dans la fenêtre : la compo, ou toutes celles de la rangée (case cochée) ; refaite à
 // chaque changement des cases (la dernière demande gagne)
@@ -2745,13 +2768,23 @@ async function postShot() {
   if (!one) { box.innerHTML = ""; return; }
   const el = postRowComps && $("#postRow").checked ? one.closest(".crow-comps") : one;
   try {
-    const canvas = await html2canvas(el, { backgroundColor: "#1e1f24", scale: 2, logging: false, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc")) });
+    const canvas = await html2canvas(el, { backgroundColor: null, scale: 2, logging: false, onclone: postClone, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc")) });
     if (n !== postShotN) return;
     postCanvas = canvas;
     box.innerHTML = `<img src="${canvas.toDataURL("image/png")}" alt="">`;
   } catch (err) { if (n === postShotN) box.innerHTML = `<div class="ko">${esc(String(err))}</div>`; }
 }
 document.addEventListener("change", e => { if ((e.target.id === "postRow" || e.target.id === "postImage") && postComp && !$("#postModal").hidden) postShot(); });
+// opacité du fond des compos (image du post) : aperçu refait après le réglage
+let postAlphaT = 0;
+document.addEventListener("input", e => {
+  if (e.target.id !== "postAlpha") return;
+  $("#postAlphaV").textContent = e.target.value + "%";
+  UI.postAlpha = +e.target.value; saveUI();
+  postCanvas = null;
+  clearTimeout(postAlphaT);
+  postAlphaT = setTimeout(() => { if (postComp && !$("#postModal").hidden) postShot(); }, 250);
+});
 $("#postSend").addEventListener("click", async () => {
   const btn = $("#postSend");
   btn.disabled = true; btn.textContent = L("Posting…");

@@ -59,7 +59,7 @@ const GROUP_BUFFS = [
   { key: "VE", icon: "spell_shadow_unsummonbuilding", name: "Vampiric Embrace", effect: "Heals the party from Shadow damage", provider: "Shadow Priest", test: isSpec("PRIEST", "Shadow") },
   { key: "DI", icon: "spell_warlock_demonsoul", name: "Dark Inspiration", effect: "+15% Spirit for the party (Mind Blast, Mind Flay)", provider: "Shadow Priest (talent)", test: isSpec("PRIEST", "Shadow") },
 ];
-// buffs de raid (toute la compo). paladins = nombre de paladins requis : Salvation dès un paladin, puis une Greater
+// buffs de raid (toute la compo). shamans = nombre de chamans requis (Windfury : 1, Grace of Air : 2). paladins = nombre de paladins requis : Salvation dès un paladin, puis une Greater
 // Blessing par paladin dans cet ordre. hideOff = caché (pas grisé) quand absent.
 const RAID_BUFFS = [
   { key: "AB", icon: "spell_holy_magicalsentry", name: "Arcane Brilliance", effect: "+Intellect", provider: "Mage", test: isClass("MAGE") },
@@ -70,8 +70,8 @@ const RAID_BUFFS = [
   { key: "TSA", icon: "ability_trueshot", name: "Trueshot Aura", effect: "+Attack power", provider: "Beastmastery or Survival Hunter", test: isSpec("HUNTER", "Beastmastery", "Survival"), hideOff: true },
   { key: "LOTP", icon: "spell_nature_unyeildingstamina", name: "Leader of the Pack", effect: "+3% melee and ranged crit", provider: "Feral or Guardian Druid", test: isSpec("DRUID", "Feral", "Guardian") },
   { key: "MK", icon: "spell_nature_moonglow", name: "Moonkin Aura", effect: "+3% spell crit", provider: "Balance Druid", test: isSpec("DRUID", "Balance") },
-  { key: "WF", icon: "spell_nature_windfury", name: "Windfury Totem", effect: "Chance of an extra melee attack", provider: "Shaman", test: isClass("SHAMAN") },
-  { key: "GOA", icon: "spell_nature_invisibilitytotem", name: "Grace of Air Totem", effect: "+Agility", provider: "Shaman", test: isClass("SHAMAN") },
+  { key: "WF", icon: "spell_nature_windfury", name: "Windfury Totem", effect: "Chance of an extra melee attack", provider: "1st Shaman", test: isClass("SHAMAN"), shamans: 1 },
+  { key: "GOA", icon: "spell_nature_invisibilitytotem", name: "Grace of Air Totem", effect: "+Agility", provider: "2nd Shaman", test: isClass("SHAMAN"), shamans: 2 },
   { key: "SOE", icon: "spell_nature_earthbindtotem", name: "Strength of Earth Totem", effect: "+Strength", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "FT", icon: "spell_nature_guardianward", name: "Flametongue Totem", effect: "Fire damage on weapon hits", provider: "Shaman", test: isClass("SHAMAN") },
   { key: "SAL", icon: "spell_holy_greaterblessingofsalvation", name: "Salvation", effect: "-30% threat", provider: "Any Paladin", paladins: 1 },
@@ -121,8 +121,8 @@ function groupBuffs(members, wf) {
 }
 
 function raidBuffs(members) {
-  const on = {}, paladins = classCount(members).PALADIN || 0;
-  for (const b of RAID_BUFFS) on[b.key] = b.paladins ? paladins >= b.paladins : members.some(b.test);
+  const on = {}, n = classCount(members), paladins = n.PALADIN || 0, shamans = n.SHAMAN || 0;
+  for (const b of RAID_BUFFS) on[b.key] = b.paladins ? paladins >= b.paladins : b.shamans ? shamans >= b.shamans : members.some(b.test);
   return on;
 }
 

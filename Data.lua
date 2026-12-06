@@ -100,8 +100,8 @@ ns.RAID_BUFFS = {
     { key = "TSA",  spell = 20906, icon = "ability_trueshot",                      name = "Trueshot Aura",               effect = "+Attack power",               provider = "Beastmastery or Survival Hunter", test = isSpec("HUNTER", "Beastmastery", "Survival"), hideOff = true },
     { key = "LOTP", spell = 17007, icon = "spell_nature_unyeildingstamina",        name = "Leader of the Pack",          effect = "+3% melee and ranged crit",   provider = "Feral or Guardian Druid", test = isSpec("DRUID", "Feral", "Guardian") },
     { key = "MK",   spell = 24907, icon = "spell_nature_moonglow",                 name = "Moonkin Aura",                effect = "+3% spell crit",              provider = "Balance Druid",           test = isSpec("DRUID", "Balance") },
-    { key = "WF",   spell = 10614, icon = "spell_nature_windfury",                 name = "Windfury Totem",              effect = "Chance of an extra melee attack", provider = "Shaman",              test = isClass("SHAMAN") },
-    { key = "GOA",  spell = 25359, icon = "spell_nature_invisibilitytotem",        name = "Grace of Air Totem",          effect = "+Agility",                    provider = "Shaman",                  test = isClass("SHAMAN") },
+    { key = "WF",   spell = 10614, icon = "spell_nature_windfury",                 name = "Windfury Totem",              effect = "Chance of an extra melee attack", provider = "1st Shaman",          test = isClass("SHAMAN"), shamans = 1 },
+    { key = "GOA",  spell = 25359, icon = "spell_nature_invisibilitytotem",        name = "Grace of Air Totem",          effect = "+Agility",                    provider = "2nd Shaman",              test = isClass("SHAMAN"), shamans = 2 },
     { key = "SOE",  spell = 25361, icon = "spell_nature_earthbindtotem",           name = "Strength of Earth Totem",     effect = "+Strength",                   provider = "Shaman",                  test = isClass("SHAMAN") },
     { key = "FT",   spell = 16387, icon = "spell_nature_guardianward",             name = "Flametongue Totem",           effect = "Fire damage on weapon hits",  provider = "Shaman",                  test = isClass("SHAMAN") },
     { key = "SAL",  spell = 25895, icon = "spell_holy_greaterblessingofsalvation", name = "Salvation",                   effect = "-30% threat",                 provider = "Any Paladin",             paladins = 1 },
@@ -172,10 +172,14 @@ function ns.GroupBuffs(members, wf)
 end
 
 function ns.RaidBuffs(members)
-    local on, paladins = {}, countClasses(members).PALADIN or 0
+    -- shamans = nombre de chamans requis (Windfury : 1, Grace of Air : 2)
+    local n = countClasses(members)
+    local on, paladins, shamans = {}, n.PALADIN or 0, n.SHAMAN or 0
     for _, b in ipairs(ns.RAID_BUFFS) do
         if b.paladins then
             on[b.key] = paladins >= b.paladins
+        elseif b.shamans then
+            on[b.key] = shamans >= b.shamans
         else
             for _, m in ipairs(members) do
                 if b.test(m) then on[b.key] = true break end

@@ -270,7 +270,7 @@ def _signature(value):
     return hashlib.sha1(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
-TAB_PAGES = ("calendar", "comps", "assigns", "logs", "members", "loots", "craft")
+TAB_PAGES = ("calendar", "comps", "assigns", "logs", "members", "loots", "craft", "settings")
 # fond (opac / flou), cadres de l'onglet (Frames : tabsAlpha / listGlass), barre du haut (Header : hdrAlpha / hdrGlass)
 TAB_KEYS = ("bgAlpha", "bgBlur", "tabsAlpha", "listGlass", "hdrAlpha", "hdrGlass")
 
