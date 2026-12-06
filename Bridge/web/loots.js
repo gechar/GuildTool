@@ -240,6 +240,11 @@ function renderLoots() {
     const inp = $("#lootToIn");
     if (inp) { inp.focus(); fillLootTo(inp); }
   }
+  // déroulant des objets de la ligne ajoutée : gardé ouvert d'un rendu à l'autre (noms chargés de Wowhead)
+  if (lootNew && !lootNew.id && lootNew.listOpen) {
+    const inp = $("#lnItem");
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); fillLnItem(); }
+  }
 }
 
 // Ligne ajoutée à la main : objet (nom, n° ou lien Wowhead), perso (liste filtrée), réaction, date et heure
@@ -269,18 +274,11 @@ function lootKnownItems() {
   for (const [raid, bosses] of Object.entries(ST.bossLoot || {})) for (const items of Object.values(bosses || {})) for (const id of Object.keys(items || {})) if (!m.has(id)) m.set(id, itemInfo(id).name);
   return m;
 }
+// History, ajout à la main : même déroulant en arbre raid > boss > objets que la Wishlist (fillItemTree)
 function fillLnItem() {
-  const inp = $("#lnItem"), q = inp.value.trim(), list = $("#lnItemList");
-  const idm = q.match(/item[=:](\d+)/i) || q.match(/^(\d+)$/);
-  let html = "";
-  if (idm) html = `<button data-lnitem="${idm[1]}">${L("Item #{0}", idm[1])}</button>`;
-  else if (q.length >= 2) {
-    const ql = q.toLowerCase(), out = [];
-    for (const [id, name] of lootKnownItems()) if (name && String(name).toLowerCase().includes(ql)) out.push([id, name]);
-    html = out.slice(0, 30).map(([id, name]) => `<button data-lnitem="${id}" style="color:${QUALITY_COLOR[itemInfo(id).q] || "#fff"}">${esc(name)}</button>`).join("");
-  }
-  list.innerHTML = html || `<div class="help">${L(q.length < 2 ? "Type at least 2 letters, an ID or a Wowhead link." : "No item found.")}</div>`;
-  list.hidden = false;
+  if (!lootNew) return;
+  lootNew.listOpen = true;
+  fillItemTree($("#lnItem"), $("#lnItemList"), "lnitem");
 }
 function fillLnTo() {
   const q = $("#lnTo").value.trim().toLowerCase(), list = $("#lnToList");
@@ -327,6 +325,7 @@ function lnSetT(t) {
 document.addEventListener("focusin", e => {
   if (e.target.id === "lnDate") { $("#lnCal").hidden = false; fillLnCal(); }
   if (e.target.id === "lnTo") fillLnTo();
+  if (e.target.id === "lnItem" && lootNew) fillLnItem();
 });
 document.addEventListener("input", e => {
   if (e.target.id === "lnItem") { lootNew.itemTxt = e.target.value; lootNew.id = null; fillLnItem(); }
@@ -802,7 +801,7 @@ document.addEventListener("click", async e => {
   // ligne ajoutée à la main
   if (t.closest("[data-lootadd]")) { lootNew = { id: null, to: "", kind: "", t: now() }; renderLoots(); $("#lnItem").focus(); return; }
   if ((el = t.closest("[data-lnitem]"))) {
-    lootNew.id = +el.dataset.lnitem; lootNew.itemTxt = "";
+    lootNew.id = +el.dataset.lnitem; lootNew.itemTxt = ""; lootNew.listOpen = false;
     ensureItems([lootNew.id]);
     renderLoots(); $("#lnTo").focus(); return;
   }
@@ -828,7 +827,7 @@ document.addEventListener("click", async e => {
     reload(); return;
   }
   if (lootNew) {
-    if (!t.closest("#lnItem") && !t.closest("#lnItemList") && $("#lnItemList")) $("#lnItemList").hidden = true;
+    if (!t.closest("#lnItem") && !t.closest("#lnItemList") && $("#lnItemList")) { $("#lnItemList").hidden = true; lootNew.listOpen = false; }
     if (!t.closest("#lnTo") && !t.closest("#lnToList") && $("#lnToList")) $("#lnToList").hidden = true;
     if (!t.closest("#lnDate") && !t.closest("#lnCal") && $("#lnCal")) $("#lnCal").hidden = true;
   }
@@ -963,14 +962,15 @@ function wishItemTree() {
   }
   return out;
 }
-function fillWnItem() {
-  const inp = $("#wnItem"), list = $("#wnItemList");
+function fillWnItem() { fillItemTree($("#wnItem"), $("#wnItemList"), "wnitem"); }
+// déroulant en arbre d'un champ objet ; attr = data-… des boutons (wnitem : Wishlist, lnitem : History)
+function fillItemTree(inp, list, attr) {
   if (!inp || !list) return;
   const q = inp.value.trim(), idm = q.match(/item[=:](\d+)/i) || q.match(/^(\d+)$/);
   const ql = idm ? idm[1] : q.toLowerCase();
   const match = id => !ql || String(id).includes(ql) || String(itemInfo(id).name || "").toLowerCase().includes(ql);
   const itemBtn = id => { const it = itemInfo(id);
-    return `<button data-wnitem="${id}" class="wtitem"><span class="wtic"${it.icon ? ` style="background-image:url('${ICON_URL(it.icon)}')"` : ""}></span>`
+    return `<button data-${attr}="${id}" class="wtitem"><span class="wtic"${it.icon ? ` style="background-image:url('${ICON_URL(it.icon)}')"` : ""}></span>`
       + `<span style="color:${QUALITY_COLOR[it.q] || "#fff"}">${esc(it.name || "?")}</span><small>${id}</small></button>`; };
   const tree = wishItemTree(), all = new Set();
   let html = "";
@@ -984,7 +984,7 @@ function fillWnItem() {
     if (rh) html += `<div class="wtraid"><span class="wthead raid">${esc(raid.name)}</span><div class="wtbosses">${rh}</div></div>`;
   }
   // n° tapé hors des tables, ou objets connus (sacs, attributions) qui correspondent au nom
-  if (idm && !all.has(idm[1])) html = `<button data-wnitem="${idm[1]}">${L("Item #{0}", idm[1])}</button>` + html;
+  if (idm && !all.has(idm[1])) html = `<button data-${attr}="${idm[1]}">${L("Item #{0}", idm[1])}</button>` + html;
   else if (!idm && ql.length >= 2) {
     const other = [];
     for (const [id, name] of lootKnownItems()) if (!all.has(String(id)) && name && String(name).toLowerCase().includes(ql)) other.push(id);

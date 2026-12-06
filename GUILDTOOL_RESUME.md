@@ -1575,6 +1575,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (2) : APPLI seulement (web en ligne et addon pas encore mis à jour).
+  - Members : UN flou pour toute la liste (`#page-members .mlist`), les lignes ne font que teinter (plus de
+    backdrop-filter par ligne : bandes nettes, aspect rigide / vitreux depuis les réglages par onglet).
+  - Onglet SETTINGS (ancienne fenêtre flottante `#settingsWin`, devenue `.setpanel` dans `#page-settings`, cadre
+    centré de 640 px) : sous-onglets Social / Appearance / Phases & Raids / Admin dans la sous-barre (`#setTabs`,
+    style des vues de Loots). `toggleSettings(show)` va sur l'onglet / revient à l'onglet d'avant (`UI.setFrom`) ;
+    `syncSettingsPage()` (fin de render) remplit la page quand elle s'ouvre. Plus de bouton engrenage dans la
+    barre du haut, plus d'Échap pour fermer. Icône : roue dentée symétrique à 8 dents, rond au centre exact.
+  - Onglets : icônes seules en 28 px ; survol = icône 14 px + nom (`.ptn`, agrandi de 30 % comme avant).
+  - Apparence de l'onglet : icône palette (à la place de l'engrenage) ; cachée sur l'onglet Settings.
+  - Loots > History, ajout à la main : même déroulant en arbre raid > boss > objets que la Wishlist
+    (`fillItemTree(inp, list, attr)` commun ; `lootNew.listOpen` gardé d'un rendu à l'autre).
 - 2026-12-06 (1) : Grace of Air REVIENT dans les buffs de raid (appli et addon) : le totem touche tout le raid, pas le
   groupe. Seul Tranquil Air reste un totem de groupe (groupe de casters, chaman autre que celui du Windfury) ;
   `groupBuffs` / `ns.GroupBuffs` ne gèrent plus que TA. test_totems.lua mis à jour.

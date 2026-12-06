@@ -1243,7 +1243,7 @@ input[type=color] { width: 54px; height: 30px; padding: 2px; flex: none; }
 /* deux curseurs sur une ligne (opac/blur) : plus étroits, le nom du réglage a plus de place */
 .srow.two .slider input[type=range] { width: 40px; }
 .srow.two .slider .pct { width: 32px; }
-/* apparence d'un onglet : bouton engrenage à droite de la barre indicateur, fenêtre dédiée */
+/* apparence d'un onglet : bouton palette à droite de la barre indicateur, fenêtre dédiée */
 .sub .tlook { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 26px; }
 /* (sans la marge intérieure des boutons à icône, qui ne laissait que 10 px à l'icône) */
 .sub .tlook { padding: 0; display: grid; place-items: center; }
@@ -1719,7 +1719,10 @@ table.logs td.lgdate { display: grid; grid-template-columns: 1fr auto 1fr; gap: 
 .logswrap { background: rgba(var(--panel-rgb), var(--tabs-alpha, 1)); backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
 /* Members : lignes des persos et barre d'en-tête */
 /* lignes en alternance : couleurs des lockouts du calendrier par défaut (réglables dans Members), opacité = Frames */
-#page-members .mrow { background-color: rgba(var(--mrow-a-rgb, 14,15,18), var(--tabs-alpha, 1)); backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
+/* Members : UN flou pour toute la liste (un flou par ligne donnait des bandes nettes, aspect rigide / vitreux) ; les
+   lignes ne font que teinter par-dessus */
+#page-members .mlist { backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
+#page-members .mrow { background-color: rgba(var(--mrow-a-rgb, 14,15,18), var(--tabs-alpha, 1)); }
 #page-members .mrow:nth-child(even of .mrow) { background-color: rgba(var(--mrow-b-rgb, 52,54,62), var(--tabs-alpha, 1)); }
 #page-members .mhead { background-color: rgba(var(--mhead-rgb, var(--head-rgb)), var(--tabs-alpha, 1)); backdrop-filter: blur(calc(14px * var(--list-glass, 0))); }
 /* cadre développé d'un perso : « Members Background opac/blur » */
@@ -1759,7 +1762,7 @@ table.logs td.lgdate { display: grid; grid-template-columns: 1fr auto 1fr; gap: 
 .clcol:not(.reserve) .clbody .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Wishlist, ajout à la main : déroulant en arbre raid > boss > objets (traits verticaux comme le schéma) */
-#wnItemList.wtree { max-height: 460px; padding: 4px 0 6px; }
+.eflist.wtree { max-height: 460px; padding: 4px 0 6px; }
 .wtree .wthead { display: block; padding: 5px 10px 3px; font-size: 11px; font-weight: 700; color: #c9ccd4; }
 .wtree .wthead.raid { font-size: 12.5px; color: #fff; text-transform: uppercase; letter-spacing: .05em; }
 .wtree .wtbosses { margin-left: 12px; border-left: 2px solid rgba(255,255,255,.22); }
@@ -1773,3 +1776,21 @@ table.logs td.lgdate { display: grid; grid-template-columns: 1fr auto 1fr; gap: 
 .postprev[hidden] { display: none; }
 .postprev img { max-width: 100%; max-height: 320px; object-fit: contain; display: inline-block; }
 #postModal .dialog { width: 760px; }
+
+/* ---------- onglets : icônes seules (2x) ; survol : icône réduite de moitié et nom de l'onglet (agrandi de 30 %) */
+.ptab .ptico, .ptab .ptico.pimg { width: 28px; height: 28px; margin: 0; transition: width .16s, height .16s, margin .16s; }
+.ptab .ptn { display: inline-block; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width .16s, opacity .16s; }
+.ptab:hover .ptico, .ptab:hover .ptico.pimg { width: 14px; height: 14px; margin-right: 6px; }
+.ptab:hover .ptn { max-width: 120px; opacity: 1; }
+.ptab.on:not(:hover) .ptl { transform: none; }
+.ptab .ptico.gear { stroke-linejoin: round; stroke-width: 1.9; }
+.ptab:hover .ptico.gear { stroke-width: 2.2; }
+
+/* ---------- onglet Settings (ancienne fenêtre) : cadre centré, sous-onglets dans la sous-barre */
+#page-settings.on { display: flex; justify-content: center; padding: 12px; }
+#page-settings .setpanel { display: flex; flex-direction: column; width: min(640px, 100%); height: 100%; min-height: 0;
+  background: rgba(var(--bg-rgb), var(--tabs-alpha, .97)); backdrop-filter: blur(calc(16px * var(--list-glass, 0))); border: 1px solid var(--border); }
+#page-settings .setpanel[hidden] { display: none; }
+#page-settings .fwbody { padding: 8px 18px 16px; }
+body.pg-settings .sub .vbtns { left: 12px; transform: none; align-items: center; gap: 4px; }
+body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none; }

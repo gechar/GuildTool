@@ -1,5 +1,5 @@
 "use strict";
-// Fenêtre Settings flottante : déplaçable par sa barre, redimensionnable par son coin, toujours au premier plan.
+// Onglet Settings (ancienne fenêtre flottante) : sous-onglets dans la sous-barre (comme Loots).
 // Pas de bouton Save : chaque changement est enregistré tout de suite et empilé pour « Undo » (annulation à rebours).
 
 // ------------------------------------------------------------------ annulation
@@ -37,43 +37,23 @@ document.addEventListener("keydown", e => {
   if (k === "z" || k === "y") { e.preventDefault(); settingsUndo(k === "y"); }
 });
 
-// ------------------------------------------------------------------ ouverture, déplacement, taille
+// ------------------------------------------------------------------ ouverture : onglet Settings
+// show = true : va sur l'onglet ; false : revient à l'onglet d'avant ; rien : bascule
 function toggleSettings(show) {
-  const w = $("#settingsWin");
-  show = show ?? w.hidden;
-  if (show) {
-    const app = $("#app").getBoundingClientRect();
-    const s = UI.setWin || { w: Math.round(app.width / 4), h: Math.round(app.height / 2), x: Math.round(app.width * 0.73), y: 56 };
-    placeSettings(s);
-    fillSettings();
-  }
-  w.hidden = !show;
+  show = show ?? UI.page !== "settings";
+  if (show && UI.page !== "settings") { UI.setFrom = UI.page; UI.page = "settings"; }
+  else if (!show && UI.page === "settings") UI.page = UI.setFrom && UI.setFrom !== "settings" ? UI.setFrom : "calendar";
+  else return;
+  render();
   hideTip();
 }
-function placeSettings(s) {
-  const W = innerWidth, H = innerHeight;
-  s.w = Math.max(280, Math.min(s.w, W - 8));
-  s.h = Math.max(240, Math.min(s.h, H - 8));
-  s.x = Math.max(0, Math.min(s.x, W - s.w));
-  s.y = Math.max(0, Math.min(s.y, H - s.h));
-  Object.assign($("#settingsWin").style, { left: s.x + "px", top: s.y + "px", width: s.w + "px", height: s.h + "px" });
-  UI.setWin = s;
+// appelé par render() : la page Settings est remplie quand elle devient visible
+function syncSettingsPage() {
+  const on = UI.page === "settings", w = $("#settingsWin");
+  $("#setTabs").hidden = !on;
+  if (on && w.hidden) { w.hidden = false; fillSettings(); }
+  else if (!on) w.hidden = true;
 }
-function dragFrom(e, onMove) {
-  e.preventDefault();
-  const sx = e.clientX, sy = e.clientY, start = { ...UI.setWin };
-  const move = ev => onMove(start, ev.clientX - sx, ev.clientY - sy);
-  const up = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); saveUI(); };
-  document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", up);
-}
-$("#setBar").addEventListener("pointerdown", e => {
-  if (e.target.closest("button")) return;
-  dragFrom(e, (s, dx, dy) => placeSettings({ ...s, x: s.x + dx, y: s.y + dy }));
-});
-$("#setGrip").addEventListener("pointerdown", e => dragFrom(e, (s, dx, dy) => placeSettings({ ...s, w: s.w + dx, h: s.h + dy })));
-$("#setClose").addEventListener("click", () => toggleSettings(false));
-window.addEventListener("resize", () => { if (!$("#settingsWin").hidden) placeSettings(UI.setWin); });
 
 // ------------------------------------------------------------------ contenu
 function fillSettings() {

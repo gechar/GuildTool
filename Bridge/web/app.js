@@ -532,7 +532,9 @@ function render() {
   else if (UI.page === "craft") renderCraft();
   else if (UI.page === "logs") renderLogs();
   else if (UI.page === "loots") renderLoots();
+  else if (UI.page === "settings") { /* contenu : syncSettingsPage */ }
   else renderMembers();
+  if (typeof syncSettingsPage === "function") syncSettingsPage();
   saveUI();
 }
 
@@ -730,6 +732,10 @@ function renderTop() {
   if (UI.page === "loots") renderViewBtns();
   document.body.classList.toggle("pg-loots", UI.page === "loots");
   document.body.classList.toggle("pg-logs", UI.page === "logs");
+  document.body.classList.toggle("pg-settings", UI.page === "settings");
+  // pas d'apparence propre à l'onglet Settings
+  $("#tabLookBtn").hidden = UI.page === "settings";
+  if (UI.page === "settings" && !$("#tabLookWin").hidden) toggleTabLook(false);
   $("#phaseWheel").classList.toggle("ro", UI.page === "comps" && !ST.isAdmin);
   document.querySelectorAll(".ptab").forEach(b => b.classList.toggle("on", b.dataset.page === UI.page));
   // nom de la guilde (serveur Discord choisi, renommable par un officier)
@@ -744,7 +750,7 @@ function renderTop() {
     s.innerHTML = `<i></i><span class="ls">${esc(L("Last Sync"))}<br>${p2(d.getDate())}/${p2(d.getMonth() + 1)} - ${p2(d.getHours())}:${p2(d.getMinutes())}</span>`;
   } else { s.className = "st-line warn"; s.innerHTML = `<i></i>${L("Not synced yet")}`; sz.title = ""; }
   // sous-barre
-  const nav = UI.page !== "members" && UI.page !== "craft" && UI.page !== "logs";
+  const nav = UI.page !== "members" && UI.page !== "craft" && UI.page !== "logs" && UI.page !== "settings";
   ["#navPrev", "#navNext", "#navToday"].forEach(id => { $(id).hidden = !nav; });
   $("#subTitle").hidden = UI.page === "loots" && !["role", "all"].includes(UI.lootTab || "all");
   requestAnimationFrame(layoutLootSub);
@@ -776,6 +782,9 @@ function renderTop() {
   } else if (UI.page === "logs") {
     $("#subTitle").textContent = L("Warcraft Logs");
     $("#subInfo").textContent = L("Reports of the guild on Warcraft Logs · click a report to open it · past events of the Calendar show their logs");
+  } else if (UI.page === "settings") {
+    $("#subTitle").textContent = "";
+    $("#subInfo").textContent = "";
   } else if (UI.page === "craft") {
     $("#subTitle").textContent = L("Crafts");
     $("#subInfo").textContent = L("All the recipes of the game (ProfDB export) · the four searches add up · hover a craft for its tooltip");
@@ -2447,7 +2456,6 @@ document.addEventListener("click", async e => {
   }
   if (t.closest("[data-phist]")) { pickHistory = true; showPicker(); return; }
   if (t.closest("#syncBtn")) { doSync(); return; }
-  if (t.closest("#settingsBtn")) { toggleSettings(); return; }
   if ((el = t.closest("[data-pick]"))) { pickMonth(+el.dataset.pick); return; }
   // calendrier
   // mode absence : un clic sur un jour (ou un event du jour) le sélectionne / désélectionne
@@ -2911,7 +2919,6 @@ document.addEventListener("keydown", e => {
   const modals = [...document.querySelectorAll(".modal")].filter(m => !m.hidden);
   if (modals.length) { modals.forEach(m => { m.hidden = true; }); return; }
   if (UI.page === "assigns" && assignEscape()) return;
-  if (!$("#settingsWin").hidden) { toggleSettings(false); return; }
   if (!$("#tabLookWin").hidden) { toggleTabLook(false); return; }
   addState = null; absMode = false;
   if (ST) render();
