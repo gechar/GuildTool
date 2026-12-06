@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (17) : ADDON, bulle d'aide : texte sur plusieurs lignes (ns.Text met SetWordWrap(false) : remis à true,
+  SetMaxLines(0)) -> la bulle grandit vers le bas (hauteur remesurée une image plus tard) ; grand « ? » de fond à la
+  taille de la bulle (110 px au plus, coin bas-droit, SetClipsChildren).
 - 2026-12-06 (16) : ADDON, port de l'appli (suite) :
   - RAID COMPS EN RANGÉES (= appli) : `ns:SortedComps` (Main avant commu, 20 > 40 > 10, date), `ns:CompRows`
     (raid|jour), compos d'une rangée côte à côte (à la ligne au-delà de largeur - 520), tableau des inscrits à droite

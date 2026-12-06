@@ -1331,8 +1331,9 @@ function ns:ShowHelp(show)
         -- grand « ? » en fond, en bas à droite
         w.mark = w:CreateTexture(nil, "BORDER")
         w.mark:SetTexture("Interface\\AddOns\\GuildTool\\media\\help")
-        w.mark:SetSize(150, 150)
-        w.mark:SetPoint("BOTTOMRIGHT", 12, -16)
+        -- (taille suivant la hauteur de la bulle, toujours dedans : SetHelpMark)
+        w.mark:SetPoint("BOTTOMRIGHT", -6, 6)
+        w:SetClipsChildren(true)
         w.mark:SetAlpha(0.18)
         w.title = ns.Text(w, 13, 700, { 1, 0.76, 0.29 })
         w.title:SetPoint("TOPLEFT", 12, -10)
@@ -1345,6 +1346,10 @@ function ns:ShowHelp(show)
         w.body = ns.Text(w, 12, 400, { 0.84, 0.85, 0.87 })
         w.body:SetPoint("TOPLEFT", 12, -42)
         w.body:SetWidth(356)
+        -- texte sur plusieurs lignes (la bulle grandit vers le bas)
+        w.body:SetWordWrap(true)
+        if w.body.SetNonSpaceWrap then w.body:SetNonSpaceWrap(true) end
+        if w.body.SetMaxLines then w.body:SetMaxLines(0) end
         w.body:SetJustifyH("LEFT")
         w.body:SetJustifyV("TOP")
         if w.body.SetSpacing then w.body:SetSpacing(3) end
@@ -1363,7 +1368,15 @@ function ns:ShowHelp(show)
     ns.SetFont(w.body, 12, 400)
     local own = (self.db.helpTexts or {})[k]
     w.body:SetText(own or ns.L(ns.HELP_DEFAULT[k] or "No help for this page yet."))
-    w:SetHeight(math.max(90, 54 + w.body:GetStringHeight()))
+    -- hauteur d'après le texte (remesurée une image plus tard : police pas toujours prête)
+    local function fit()
+        local h = math.max(90, 56 + math.ceil(w.body:GetStringHeight()))
+        w:SetHeight(h)
+        local m = math.min(110, h - 44)
+        w.mark:SetSize(m, m)
+    end
+    fit()
+    C_Timer.After(0, fit)
     w:Show()
     self.db.ui.helpSeen = self.db.ui.helpSeen or {}
     self.db.ui.helpSeen[k] = true
