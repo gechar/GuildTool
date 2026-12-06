@@ -1815,10 +1815,10 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 #page-settings .phrow select { flex: none; width: 320px; height: 34px; padding: 0 10px; font-size: 14px; font-weight: 700; }
 #page-settings .phrow .ib { width: 34px; height: 34px; font-size: 16px; }
 #page-settings .praids { gap: 6px; }
-#page-settings .praid { height: 52px; gap: 12px; padding-right: 8px; background: rgba(var(--panel-rgb), calc(.8 * var(--tabs-alpha, 1))); border: 1px solid var(--border); }
-#page-settings .praid .pthumb { width: 84px; height: 42px; }
+#page-settings .praid { position: relative; height: 66px; gap: 14px; cursor: pointer; padding-right: 8px; background: rgba(var(--panel-rgb), calc(.8 * var(--tabs-alpha, 1))); border: 1px solid var(--border); }
+#page-settings .praid .pthumb { width: 104px; height: 52px; }
 #page-settings .praid .pn { font-size: 15px; }
-#page-settings .praid .ps { font-size: 13px; margin-right: 6px; }
+#page-settings .praid .ps { font-size: 15px; color: var(--mute); font-weight: 700; }
 #page-settings .praid .ibw { height: 30px; padding: 0 14px; font-size: 12px; }
 #page-settings .praid .ib { width: 30px; height: 30px; font-size: 14px; }
 #page-settings .bossed { gap: 6px; padding: 10px 12px 14px 60px; border-left: 2px solid rgba(255,255,255,.12); margin-left: 30px; }
@@ -1828,3 +1828,16 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 #page-settings .bossrow .bnr { width: 160px; height: 25px; }
 #page-settings .bossrow .ib { width: 30px; height: 30px; }
 #page-settings #edNewRaid, #page-settings #bossAdd { align-self: flex-start; height: 32px; padding: 0 16px; font-size: 13px; }
+
+/* Settings > Phases & Raids : barre d'un raid (clic = boss), « N Boss » au milieu, vignette cadrée comme la barre ;
+   survol de la vignette : pointillés, assombrie, icône photo (clic = image du raid) */
+#page-settings .praid:hover, #page-settings .praid.on { border-color: var(--hl); }
+#page-settings .praid .pboss { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #c9ccd4; font-size: 13px; font-weight: 700; pointer-events: none; }
+#page-settings .praid .pthumb { position: relative; border: 1px solid var(--border); box-sizing: border-box; cursor: pointer; }
+#page-settings .praid .pthumb::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0); transition: background .15s; }
+#page-settings .praid .pthumb:hover { outline: 1px dashed rgba(255,255,255,.75); outline-offset: 2px; }
+#page-settings .praid .pthumb:hover::after { background: rgba(0,0,0,.35); }
+#page-settings .praid .pcam { position: absolute; left: 50%; top: 50%; z-index: 1; width: 22px; height: 22px; transform: translate(-50%, -50%); opacity: 0; transition: opacity .15s; pointer-events: none; }
+#page-settings .praid .pthumb:hover .pcam { opacity: 1; }
+#page-settings .praid .pcam svg { width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #000); }
+#cropAlt { margin-right: auto; }

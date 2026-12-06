@@ -692,6 +692,7 @@ async function saveCfg(k, v, undoable) {
 let crop = null, cropDone = null;
 // fx : curseurs Opacity / Blurred (image d'une barre de raid, bannière d'un boss), valeurs de départ dans init (a, b)
 function openCrop(res, title, help, onSave, round, init, fx) {
+  $("#cropAlt").hidden = true;
   $("#cropFx").hidden = !fx;
   $("#cropA").value = Math.round(((init && init.a) ?? 1) * 100);
   $("#cropB").value = Math.round(((init && init.b) ?? 0) * 100);
@@ -820,11 +821,13 @@ function renderPhaseEditor() {
   const opts = ST.phases.map((p, i) => `<option value="${i}"${i === edPhase ? " selected" : ""}>${esc(p.name)}</option>`).join("");
   const rows = ph.raids.map((r, i) => {
     const img = r.custom ? (ST.raidImages[r.key] || {}).bg : `img/bg_${r.key}.jpg`;
-    return `<div class="praid" data-ri="${i}"><span class="grip6" data-rgrip="${i}"></span>
-      <span class="pthumb"${img ? ` style="background-image:url('${img}')"` : ""}></span><span class="pn">${esc(r.name)}</span><span class="ps">${r.size}</span>
-      <button class="ibw${edBoss === r.key ? " on" : ""}" data-rboss="${i}" data-help="Bosses of this raid (Loots tab, Boss view): loots picked up on a known boss go to its list">${L("Bosses")} ${(r.bosses || []).length}</button>
-      ${img ? `<button class="ib" data-rbar="${i}" data-help="Crop the picture on the raid bar (Loots tab, Tables)">⛶</button>` : ""}
-      ${r.custom ? `<button class="ib" data-rimg="${i}" data-help="Change picture">▣</button>` : ""}<button class="ib" data-rdel="${i}" data-help="Remove from this phase">×</button></div>`
+    // clic sur la barre : liste des boss (édition) ; clic sur l'image : recadrage sur la barre du raid + changement
+    // d'image (raid ajouté) dans la même fenêtre
+    return `<div class="praid${edBoss === r.key ? " on" : ""}" data-ri="${i}" data-rboss="${i}" data-help="Bosses of this raid (Loots tab, Boss view): loots picked up on a known boss go to its list"><span class="grip6" data-rgrip="${i}"></span>
+      <span class="pthumb" data-rpic="${i}"${img ? ` style="background-image:url('${img}')"` : ""} data-help="${r.custom ? "Change the picture, or crop it on the raid bar (Loots tab, Tables)" : "Crop the picture on the raid bar (Loots tab, Tables)"}"><i class="pcam"><svg viewBox="0 0 24 24"><path d="M4 8h3.2l1.6-2.4h6.4L16.8 8H20v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg></i></span>
+      <span class="pn"><b class="ps">${r.size}</b> - ${esc(r.name)}</span>
+      <span class="pboss">${L("{0} Boss", (r.bosses || []).length)}</span>
+      <button class="ib" data-rdel="${i}" data-help="Remove from this phase">×</button></div>`
       + (edBoss === r.key ? bossEdHtml(r) : "");
   }).join("");
   // une phase vide (sans raid) peut être supprimée, s'il en reste au moins une
@@ -868,10 +871,17 @@ function editBosses(fn, label) {
   return savePhases(next, label);
 }
 // recadrage d'une image déjà là (url) au format demandé ; rect (fractions) ou null si annulé
-function cropOn(url, ratio, title, help, init) {
+// alt = { label, fn } : bouton de plus dans la fenêtre (ferme le recadrage puis appelle fn)
+function cropOn(url, ratio, title, help, init, alt) {
   return new Promise(resolve => {
     let done = false;
     openCrop({ url, ratio }, title, help, rect => { done = true; resolve(rect); return true; }, false, init, true);
+    if (alt) {
+      const b = $("#cropAlt");
+      b.textContent = L(alt.label);
+      b.hidden = false;
+      b.onclick = () => { $("#cropModal").hidden = true; setTimeout(alt.fn, 0); };
+    }
     const obs = new MutationObserver(() => { if ($("#cropModal").hidden) { obs.disconnect(); if (!done) resolve(null); } });
     obs.observe($("#cropModal"), { attributes: true, attributeFilter: ["hidden"] });
   });
@@ -923,7 +933,8 @@ $("#phaseEd").addEventListener("click", async e => {
     return;
   }
   if (e.target.closest("#edNewRaid")) return newRaid();
-  if ((el = e.target.closest("[data-rboss]"))) {
+  if ((el = e.target.closest("[data-rpic]"))) return editRaidPic(+el.dataset.rpic);
+  if ((el = e.target.closest("[data-rboss]")) && !e.target.closest("button, input, [data-rgrip]")) {
     const key = ST.phases[edPhase].raids[+el.dataset.rboss].key;
     edBoss = edBoss === key ? null : key;
     renderPhaseEditor();
@@ -986,6 +997,25 @@ $("#phaseEd").addEventListener("click", async e => {
     }
   }
 });
+// image d'un raid (clic sur sa vignette) : recadrage sur sa barre (Loots > Tables) ; raid ajouté : « Change picture… »
+// dans la même fenêtre (nouvelle image, cadrée au format des compos, puis retour au recadrage de la barre)
+async function editRaidPic(i) {
+  const r = ST.phases[edPhase].raids[i];
+  if (!r) return;
+  const change = async () => {
+    const pic = await raidPicture(r.key, r.size, r.name);
+    if (!pic) return;
+    const next = phasesData();
+    Object.assign(next[edPhase].raids[i], picFields(pic));
+    await savePhases(next, "Raid picture");
+    editRaidPic(i);
+  };
+  const url = raidBgUrl(r);
+  if (!url) { if (r.custom) await change(); return; }
+  const rect = await cropOn(url, raidBarRatio(), "Raid picture", "Part of the raid picture shown on its bar (Loots tab, Tables).", r.bar,
+    r.custom ? { label: "Change picture…", fn: change } : null);
+  if (rect) { const next = phasesData(); next[edPhase].raids[i].bar = rect; await savePhases(next, "Raid bar"); }
+}
 const picFields = r => ({ img: true, tex: r.tex, full: true, fullAspect: r.fullAspect });
 // Image d'un raid : l'image entière est gardée (fond d'Assigns) ; une copie recadrée au format du cadre de compo
 // (10, 20 ou 40) sert aux compos ; texture de l'addon « Phase1_MountHyjal » → resolve(résultat) ou null
