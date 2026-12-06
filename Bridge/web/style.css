@@ -1804,7 +1804,7 @@ table.logs td.lgdate { display: grid; grid-template-columns: 1fr auto 1fr; gap: 
 body.pg-settings .sub .vbtns { left: 12px; transform: none; align-items: center; gap: 4px; }
 body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none; }
 /* Undo / Redo : à droite de la sous-barre */
-.sub .setundo { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; }
+.sub .setundo { position: absolute; right: 46px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; }
 .sub .setundo[hidden] { display: none; }
 .sub .setundo .undoinfo { max-width: 320px; margin-right: 6px; }
 .sub .setundo .btn:disabled { opacity: .4; cursor: default; }
@@ -1812,10 +1812,9 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 /* ---------- Settings > Phases & Raids : en grand */
 #page-settings .phed { display: flex; flex-direction: column; gap: 10px; max-width: 1100px; }
 #page-settings .phrow { gap: 6px; }
-#page-settings .phrow select { flex: none; width: 320px; height: 34px; padding: 0 10px; font-size: 14px; font-weight: 700; }
 #page-settings .phrow .ib { width: 34px; height: 34px; font-size: 16px; }
 #page-settings .praids { gap: 6px; }
-#page-settings .praid { position: relative; height: 66px; gap: 14px; cursor: pointer; padding-right: 8px; background: rgba(var(--panel-rgb), calc(.8 * var(--tabs-alpha, 1))); border: 1px solid var(--border); }
+#page-settings .praid { height: 66px; gap: 14px; padding-right: 8px; }
 #page-settings .praid .pthumb { width: 104px; height: 52px; }
 #page-settings .praid .pn { font-size: 15px; }
 #page-settings .praid .ps { font-size: 15px; color: var(--mute); font-weight: 700; }
@@ -1823,10 +1822,10 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 #page-settings .praid .ib { width: 30px; height: 30px; font-size: 14px; }
 #page-settings .bossed { gap: 6px; padding: 10px 12px 14px 60px; border-left: 2px solid rgba(255,255,255,.12); margin-left: 30px; }
 #page-settings .bossrow { gap: 10px; }
-#page-settings .bossrow input { height: 32px; max-width: 360px; font-size: 13.5px; }
+#page-settings .bossrow input { height: 32px; max-width: 288px; font-size: 13.5px; }
 #page-settings .bthumb { width: 32px; height: 32px; }
 #page-settings .bossrow .bnr { width: 160px; height: 25px; }
-#page-settings .bossrow .ib { width: 30px; height: 30px; }
+#page-settings .bossrow .ib { width: 32px; height: 32px; }
 #page-settings #edNewRaid, #page-settings #bossAdd { align-self: flex-start; height: 32px; padding: 0 16px; font-size: 13px; }
 
 /* Settings > Phases & Raids : barre d'un raid (clic = boss), « N Boss » au milieu, vignette cadrée comme la barre ;
@@ -1841,3 +1840,37 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 #page-settings .praid .pthumb:hover .pcam { opacity: 1; }
 #page-settings .praid .pcam svg { width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #000); }
 #cropAlt { margin-right: auto; }
+
+/* Phases & Raids (Settings et apparence de Loots) : barre d'un raid cliquable (boss), cadres des raids et des boss
+   réglables (Raid / Boss Frames opac/blur : apparence de l'onglet Settings) */
+.praid { position: relative; cursor: pointer; border: 1px solid var(--border);
+  background: rgba(var(--panel-rgb), var(--ph-raid-a, .8)) !important; backdrop-filter: blur(calc(14px * var(--ph-raid-b, 0))); }
+.praid:hover, .praid.on { border-color: var(--hl); }
+.praid .pboss { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #c9ccd4; font-size: 12px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+.praid .pthumb { border: 1px solid var(--border); box-sizing: border-box; }
+/* image cliquable (raid, icône et bannière de boss) : survol = pointillés, assombrie, icône photo */
+.pick { position: relative; cursor: pointer; }
+.pick::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(0,0,0,0); transition: background .15s; pointer-events: none; }
+.pick:hover { outline: 1px dashed rgba(255,255,255,.75); outline-offset: 2px; }
+.pick:hover::after { background: rgba(0,0,0,.35); }
+.pick .pcam { position: absolute; left: 50%; top: 50%; z-index: 1; height: min(22px, 80%); aspect-ratio: 1; transform: translate(-50%, -50%); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.pick:hover .pcam { opacity: 1; }
+.pick .pcam svg { display: block; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #000); }
+/* nom d'un boss : cadre des boutons de boss de Loots > Tables (doré) */
+.bossrow input.bname { flex: 0 1 160px; min-width: 0; padding: 0 8px; color: var(--gold); font-weight: 700; border: 1px solid rgba(255,210,122,.32);
+  background-color: rgba(var(--input-rgb), var(--ph-boss-a, 1)); backdrop-filter: blur(calc(14px * var(--ph-boss-b, 0))); }
+.bossrow input.bname:hover, .bossrow input.bname:focus { border-color: var(--gold); outline: none; }
+#page-settings .bossrow input.bname { flex: 0 1 288px; }
+/* ↑ et × plus grands */
+.ib.big { font-size: 17px; font-weight: 700; }
+#page-settings .ib.big { font-size: 20px; }
+/* sélecteur de phase (comme les autres onglets), à la place de la liste déroulante */
+.phrow { align-items: center; }
+.edphsel { margin: 0; flex-wrap: nowrap; }
+.edphsel .aphb { height: 24px; min-width: 36px; padding: 0 8px; font-size: 14px; }
+#page-settings .edphsel .aphb { height: 30px; min-width: 46px; font-size: 17px; }
+/* sélecteur de phase de l'éditeur : sans cases vides (collé à gauche, « + » juste après) */
+.edphsel .aphb.ph0 { display: none; }
+/* fenêtre d'apparence (étroite) : « N Boss » à droite du nom, pas au milieu */
+.tlwin .praid .pboss { position: static; transform: none; margin-left: auto; }
+.tlwin .praid .pn { flex: 0 1 auto; }

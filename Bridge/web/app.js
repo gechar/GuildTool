@@ -691,6 +691,11 @@ function applyAppearance() {
   // Loots : fond des lignes et cadres ; Members : flou de l'image de fond des persos
   root.setProperty("--loot-alpha", a.lootAlpha ?? 0.85);
   root.setProperty("--loot-blur", a.lootBlur ?? 0);
+  // Settings > Phases & Raids : cadres des raids et des boss
+  root.setProperty("--ph-raid-a", a.phRaidA ?? 0.8);
+  root.setProperty("--ph-raid-b", a.phRaidB ?? 0);
+  root.setProperty("--ph-boss-a", a.phBossA ?? 1);
+  root.setProperty("--ph-boss-b", a.phBossB ?? 0);
   root.setProperty("--char-blur", a.charImgBlur ?? 0);
   // Members : fond des arbres de talents, image de fond des persos
   root.setProperty("--tal-bg", a.talentBg ?? 0.35);
@@ -733,9 +738,6 @@ function renderTop() {
   document.body.classList.toggle("pg-loots", UI.page === "loots");
   document.body.classList.toggle("pg-logs", UI.page === "logs");
   document.body.classList.toggle("pg-settings", UI.page === "settings");
-  // pas d'apparence propre à l'onglet Settings
-  $("#tabLookBtn").hidden = UI.page === "settings";
-  if (UI.page === "settings" && !$("#tabLookWin").hidden) toggleTabLook(false);
   $("#phaseWheel").classList.toggle("ro", UI.page === "comps" && !ST.isAdmin);
   document.querySelectorAll(".ptab").forEach(b => b.classList.toggle("on", b.dataset.page === UI.page));
   // nom de la guilde (serveur Discord choisi, renommable par un officier)

@@ -1575,6 +1575,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (8) : Phases & Raids (Settings ET apparence de Loots, même éditeur `#phaseEd`) :
+  - Boss : icône ronde cliquable (`data-bimg` : import + cadrage rond) ; bannière cliquable (`data-bbanner` :
+    recadrage, « Change picture… » dans la même fenêtre ; sans bannière : choix direct) ; plus de boutons ▣ 🖼 ⛶.
+    Rendu commun `.pick` (pointillés, assombri, icône photo). Nom du boss : cadre doré des boutons de boss de Loots
+    (`input.bname`), 20 % plus court. ↑ et × plus grands (`.ib.big`, croix des raids aussi).
+  - Sélecteur de phase P1 / P2 (`phaseBtns(..., "data-edph")`, molette, `setEdPhase`) à la place de la liste.
+  - Fenêtre d'apparence étroite : « N Boss » à droite du nom.
+  - Apparence de l'onglet Settings (palette, comme les autres onglets) : Raid Frames opac/blur (`phRaidA/B`,
+    --ph-raid-a/b : cadres des raids) et Boss Frames opac/blur (`phBossA/B` : cadres des noms de boss). Undo / Redo
+    décalés à gauche de la palette.
 - 2026-12-06 (7) : « Change picture… » pour TOUS les raids (plus seulement les raids ajoutés) ; `raidBgUrl` /
   `raidBlurUrl` : image choisie dans Settings d'abord (`ST.raidImages[key]`), sinon celle d'origine.
 - 2026-12-06 (6) : Settings > Phases & Raids : barre d'un raid « 10 - Barrow Deeps », « N Boss » au milieu, clic sur la
