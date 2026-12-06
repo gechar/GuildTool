@@ -988,8 +988,9 @@ function placeCrop(el, W, H) {
 const placeCrops = root => (root || document).querySelectorAll("[data-cimg]").forEach(el => placeCrop(el));
 const cropAttr = r => r ? [r.x, r.y, r.w, r.h, r.a ?? 1, r.b ?? 0].join(",") : "";
 // image de fond d'un raid (la même que dans Settings > Phases & Raids)
-const raidBgUrl = r => r.custom ? (ST.raidImages[r.key] || {}).bg : `img/bg_${r.key}.jpg`;
-const raidBlurUrl = r => r.custom ? (ST.raidImages[r.key] || {}).blur : `img/bg_${r.key}_blur.jpg`;
+// image choisie dans Settings (tout raid), sinon celle d'origine (raids de base)
+const raidBgUrl = r => (ST.raidImages[r.key] || {}).bg || (r.custom ? undefined : `img/bg_${r.key}.jpg`);
+const raidBlurUrl = r => (ST.raidImages[r.key] || {}).blur || (r.custom ? undefined : `img/bg_${r.key}_blur.jpg`);
 
 // Ordre d'affichage des compos : Main avant communautaires, puis raid 20 > 40 > 10, puis date de l'event (sans event : à la fin)
 const SIZE_RANK = { 20: 0, 40: 1, 10: 2 };

@@ -1575,6 +1575,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-06 (7) : « Change picture… » pour TOUS les raids (plus seulement les raids ajoutés) ; `raidBgUrl` /
+  `raidBlurUrl` : image choisie dans Settings d'abord (`ST.raidImages[key]`), sinon celle d'origine.
 - 2026-12-06 (6) : Settings > Phases & Raids : barre d'un raid « 10 - Barrow Deeps », « N Boss » au milieu, clic sur la
   barre (hors boutons / poignée) = liste des boss (plus de bouton « Bosses N ») ; plus d'icônes ⛶ / ▣ : clic sur la
   vignette (survol : pointillés, assombrie, icône photo) = `editRaidPic(i)` : recadrage sur la barre de Loots, et pour

@@ -820,11 +820,11 @@ function renderPhaseEditor() {
   const ph = ST.phases[edPhase];
   const opts = ST.phases.map((p, i) => `<option value="${i}"${i === edPhase ? " selected" : ""}>${esc(p.name)}</option>`).join("");
   const rows = ph.raids.map((r, i) => {
-    const img = r.custom ? (ST.raidImages[r.key] || {}).bg : `img/bg_${r.key}.jpg`;
+    const img = raidBgUrl(r);
     // clic sur la barre : liste des boss (édition) ; clic sur l'image : recadrage sur la barre du raid + changement
     // d'image (raid ajouté) dans la même fenêtre
     return `<div class="praid${edBoss === r.key ? " on" : ""}" data-ri="${i}" data-rboss="${i}" data-help="Bosses of this raid (Loots tab, Boss view): loots picked up on a known boss go to its list"><span class="grip6" data-rgrip="${i}"></span>
-      <span class="pthumb" data-rpic="${i}"${img ? ` style="background-image:url('${img}')"` : ""} data-help="${r.custom ? "Change the picture, or crop it on the raid bar (Loots tab, Tables)" : "Crop the picture on the raid bar (Loots tab, Tables)"}"><i class="pcam"><svg viewBox="0 0 24 24"><path d="M4 8h3.2l1.6-2.4h6.4L16.8 8H20v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg></i></span>
+      <span class="pthumb" data-rpic="${i}"${img ? ` style="background-image:url('${img}')"` : ""} data-help="Change the picture, or crop it on the raid bar (Loots tab, Tables)"><i class="pcam"><svg viewBox="0 0 24 24"><path d="M4 8h3.2l1.6-2.4h6.4L16.8 8H20v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg></i></span>
       <span class="pn"><b class="ps">${r.size}</b> - ${esc(r.name)}</span>
       <span class="pboss">${L("{0} Boss", (r.bosses || []).length)}</span>
       <button class="ib" data-rdel="${i}" data-help="Remove from this phase">×</button></div>`
@@ -997,7 +997,7 @@ $("#phaseEd").addEventListener("click", async e => {
     }
   }
 });
-// image d'un raid (clic sur sa vignette) : recadrage sur sa barre (Loots > Tables) ; raid ajouté : « Change picture… »
+// image d'un raid (clic sur sa vignette) : recadrage sur sa barre (Loots > Tables) ; tout raid : « Change picture… »
 // dans la même fenêtre (nouvelle image, cadrée au format des compos, puis retour au recadrage de la barre)
 async function editRaidPic(i) {
   const r = ST.phases[edPhase].raids[i];
@@ -1011,9 +1011,9 @@ async function editRaidPic(i) {
     editRaidPic(i);
   };
   const url = raidBgUrl(r);
-  if (!url) { if (r.custom) await change(); return; }
+  if (!url) { await change(); return; }
   const rect = await cropOn(url, raidBarRatio(), "Raid picture", "Part of the raid picture shown on its bar (Loots tab, Tables).", r.bar,
-    r.custom ? { label: "Change picture…", fn: change } : null);
+    { label: "Change picture…", fn: change });
   if (rect) { const next = phasesData(); next[edPhase].raids[i].bar = rect; await savePhases(next, "Raid bar"); }
 }
 const picFields = r => ({ img: true, tex: r.tex, full: true, fullAspect: r.fullAspect });
