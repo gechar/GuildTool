@@ -1097,12 +1097,16 @@ function renderComps() {
     + `<div class="crow-list" data-crow="${i}"><div class="clgrid"></div></div></div>`).join("")
     + (tile ? `<div class="crow tilerow"><div class="crow-comps">${tile}</div></div>` : "");
   flowRaidBuffs(box);
-  // rangée « carrée » : ceil(√n) compos par ligne (4 : 2 x 2, 5 : 3 + 2) ; puis zone ramenée à la largeur réelle des
-  // compos (le tableau prend toute la place restante)
+  // compos de la rangée : toutes sur une ligne si elles tiennent (tableau 700 px au moins à droite) ; sinon lignes
+  // équilibrées (4 pour 3 places : 2 + 2, 5 : 3 + 2) ; puis zone ramenée à la largeur réelle des compos
   box.querySelectorAll(".crow:not(.tilerow) .crow-comps").forEach(c => {
-    const kids = [...c.children], per = Math.ceil(Math.sqrt(kids.length || 1));
+    const kids = [...c.children], n = kids.length || 1;
     const w = Math.max(0, ...kids.map(x => x.offsetWidth));
-    if (w) c.style.width = (per * w + (per - 1) * 10) + "px";
+    if (!w) return;
+    const avail = c.parentElement.clientWidth - 710 - 10;
+    const cap = Math.max(1, Math.floor((avail + 10) / (w + 10)));
+    const per = n <= cap ? n : Math.ceil(n / Math.ceil(n / cap));
+    c.style.width = (per * w + (per - 1) * 10) + "px";
   });
   box.querySelectorAll(".crow:not(.tilerow) .crow-comps").forEach(c => {
     const right = Math.max(0, ...[...c.children].map(x => x.offsetLeft + x.offsetWidth)) - c.offsetLeft;
