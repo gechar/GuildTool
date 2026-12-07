@@ -949,11 +949,14 @@ function ns:RefreshComps()
     local y, wi = 0, 0
     for ri, row in ipairs(rows) do
         -- compos en lignes dans la largeur laissée au tableau
-        local items, lineH, line, x, right = {}, {}, 1, 0, 0
+        -- rangée « carrée » : ceil(√n) compos par ligne au plus (4 : 2 x 2, 5 : 3 + 2), moins si la largeur manque
+        local items, lineH, line, x, right, inLine = {}, {}, 1, 0, 0, 0
+        local per = math.ceil(math.sqrt(#row.comps))
         for _, comp in ipairs(row.comps) do
             local raid = self:RaidByKey(comp.raid) or self:GetPhase().raids[1]
             local cw = spanW(ns.LAYOUT[raid.size].span)
-            if x > 0 and x + cw > compsMax then line, x = line + 1, 0 end
+            if x > 0 and (x + cw > compsMax or inLine >= per) then line, x, inLine = line + 1, 0, 0 end
+            inLine = inLine + 1
             local nrows = buffRows(cw, LOOK)
             items[#items + 1] = { comp = comp, raid = raid, x = x, w = cw, line = line, rows = nrows }
             lineH[line] = math.max(lineH[line] or 0, compHeight(LOOK, nrows))

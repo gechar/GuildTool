@@ -936,12 +936,17 @@ function ns:SortedComps(list)
     for i, x in ipairs(keyed) do out[i] = x.c end
     return out
 end
--- Rangées (= appli) : compos Main du même raid le même jour côte à côte ; les autres (communautaires, sans event) seules
+-- Rangées (= appli) : compos du même raid liées à un event du salon Main Raid (ou de son archive), quel que soit le
+-- jour, côte à côte ; les autres (communautaires, sans event, autres salons) seules
+function ns:IsMainEvent(ev)
+    local main, arch = self.db.mainChannel, self.db.mainArchive
+    return ev ~= nil and ev.chId ~= nil and ((main and main ~= "" and ev.chId == main) or (arch and arch ~= "" and ev.chId == arch)) and true or false
+end
 function ns:CompRows(list)
     local rows, byKey = {}, {}
     for _, c in ipairs(list) do
         local ev = c.event and self:EventById(c.event)
-        local key = (not c.commu and ev and ev.start) and (c.raid .. "|" .. date("%Y%m%d", ev.start)) or ("c:" .. tostring(c.id))
+        local key = (not c.commu and self:IsMainEvent(ev)) and ("main|" .. c.raid) or ("c:" .. tostring(c.id))
         local row = byKey[key]
         if not row then row = { key = key, raid = c.raid, comps = {} } byKey[key] = row rows[#rows + 1] = row end
         row.comps[#row.comps + 1] = c

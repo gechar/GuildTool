@@ -13,14 +13,15 @@ local ws = ns:WeekStart(time())
 local t0 = ws + 5 * 86400 + 20 * 3600
 local raid = ns:GetPhase().raids[2]   -- raid 20
 ns.db.events = {
-    { id = "e1", title = "Main Raid", start = t0, signups = {
+    { id = "e1", chId = "M", title = "Main Raid", start = t0, signups = {
         { n = "Tanky", c = "WARRIOR", s = "Protection", r = "Tank", st = "primary" },
         { n = "Healy", c = "PRIEST", s = "Holy", r = "Healer", st = "primary" },
         { n = "Stabby", c = "ROGUE", s = "Combat", r = "Melee", st = "primary" },
         { n = "Nospec", c = "MAGE", st = "tentative" } } },
-    { id = "e2", title = "Main Raid 2", start = t0 + 3600, signups = { { n = "Pewpew", c = "MAGE", s = "Fire", r = "Ranged", st = "primary" } } },
+    { id = "e2", chId = "M", title = "Main Raid 2", start = t0 - 2 * 86400, signups = { { n = "Pewpew", c = "MAGE", s = "Fire", r = "Ranged", st = "primary" } } },
 }
 ns.db.ui.week = ws
+ns.db.mainChannel = "M"
 local week = ns:GetWeek(ws)
 week.comps = {}
 local c1 = ns:NewComp(raid.key, "e1") c1.valid = true

@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-07 : RAID COMPS, rangées (appli et addon) : compos du même raid liées à un event du salon Main Raid (ou de son
+  archive), QUEL QUE SOIT LE JOUR (`isMainEvent` / `ns:IsMainEvent`, clé « main|raid ») ; les autres seules. Rangée
+  « carrée » : ceil(√n) compos par ligne au plus (4 : 2 x 2, 5 : 3 + 2 ; appli : largeur de .crow-comps, addon :
+  `per` dans RefreshComps), moins si la largeur manque. Aide de Raid Comps mise à jour. test_comprows.lua : 2 events
+  Main de jours différents = une rangée.
 - 2026-12-06 (17) : ADDON, bulle d'aide : texte sur plusieurs lignes (ns.Text met SetWordWrap(false) : remis à true,
   SetMaxLines(0)) -> la bulle grandit vers le bas (hauteur remesurée une image plus tard) ; grand « ? » de fond à la
   taille de la bulle (110 px au plus, coin bas-droit, SetClipsChildren).

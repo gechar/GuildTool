@@ -1079,8 +1079,9 @@ let ROWS = [];
 function compRows(list) {
   const rows = [], byKey = new Map();
   for (const c of list) {
+    // même raid, event du salon Main Raid (ou son archive), quel que soit le jour ; les autres seules
     const ev = c.event && eventById(c.event);
-    const key = !c.commu && ev && ev.start ? c.raid + "|" + ymd(ev.start) : "c:" + c.id;
+    const key = !c.commu && isMainEvent(ev) ? "main|" + c.raid : "c:" + c.id;
     let row = byKey.get(key);
     if (!row) { row = { key, raid: c.raid, comps: [] }; byKey.set(key, row); rows.push(row); }
     row.comps.push(c);
@@ -1096,7 +1097,13 @@ function renderComps() {
     + `<div class="crow-list" data-crow="${i}"><div class="clgrid"></div></div></div>`).join("")
     + (tile ? `<div class="crow tilerow"><div class="crow-comps">${tile}</div></div>` : "");
   flowRaidBuffs(box);
-  // compos passées à la ligne : leur zone ramenée à leur largeur réelle (le tableau prend toute la place restante)
+  // rangée « carrée » : ceil(√n) compos par ligne (4 : 2 x 2, 5 : 3 + 2) ; puis zone ramenée à la largeur réelle des
+  // compos (le tableau prend toute la place restante)
+  box.querySelectorAll(".crow:not(.tilerow) .crow-comps").forEach(c => {
+    const kids = [...c.children], per = Math.ceil(Math.sqrt(kids.length || 1));
+    const w = Math.max(0, ...kids.map(x => x.offsetWidth));
+    if (w) c.style.width = (per * w + (per - 1) * 10) + "px";
+  });
   box.querySelectorAll(".crow:not(.tilerow) .crow-comps").forEach(c => {
     const right = Math.max(0, ...[...c.children].map(x => x.offsetLeft + x.offsetWidth)) - c.offsetLeft;
     if (right > 0) c.style.width = right + "px";

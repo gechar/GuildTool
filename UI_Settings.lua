@@ -1298,7 +1298,7 @@ end
 -- montrée d'office la première fois qu'on arrive sur la page (db.ui.helpSeen)
 ns.HELP_DEFAULT = {
     ["calendar"] = "The raid calendar of the guild, filled from Raid-Helper. Click an event to see its sign-ups and its comp; past events show their logs. Use Absence to mark the days you will be away (the officers see it when they build the comps).",
-    ["comps"] = "The raid comps of the lockout week. Drag the sign-ups from the table on the right of each row (same raid, same day) into the groups, or let Autofill do it (raid buffs first). The icons above each comp are the missing raid buffs and debuffs. The eye shows the comp to everyone, the arrow posts it on Discord.",
+    ["comps"] = "The raid comps of the lockout week. Drag the sign-ups from the table on the right of each row (same raid, Main Raid events) into the groups, or let Autofill do it (raid buffs first). The icons above each comp are the missing raid buffs and debuffs. The eye shows the comp to everyone, the arrow posts it on Discord.",
     ["assigns"] = "The assignments of a comp, boss by boss: who tanks, heals, interrupts or goes where on the map. Recap sums up the jobs of each player. Click the title to choose another comp.",
     ["logs"] = "The reports of the guild on Warcraft Logs, phase by phase. Click a report to open it in your browser.",
     ["members"] = "Every character of the guild: main, Discord name, specs, attendance, professions and role. Click a line to see the character's gear, talents and attendance. Drag the sort chips at the top to change the order.",
