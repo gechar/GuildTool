@@ -2725,17 +2725,68 @@ document.addEventListener("mouseover", e => {
 });
 
 // ------------------------------------------------------------------ Discord : publication
-let postComp = null, postRowComps = null, postGenText = "";
-// message proposé : raid, event, mentions de la compo (ou de toutes les compos de la rangée, sans doublon)
-function postRowMentions(all) {
-  const list = all && postRowComps ? postRowComps : [postComp], seen = new Set(), text = [], uids = [];
-  for (const c of list) {
-    const m = mentions(c);
-    m.text.split(" ").filter(Boolean).forEach(t => { if (!seen.has(t)) { seen.add(t); text.push(t); } });
-    m.uids.forEach(u => { if (!uids.includes(u)) uids.push(u); });
+let postComp = null, postRowComps = null, postGenText = "", postPeople = [];
+// joueurs du message : inscrits aux events de la compo (ou de toutes les compos de la rangée) et joueurs placés ;
+// « in » = un de ses persos est dans la compo (ou la rangée), « bench » sinon ; cochés = mentionnés (par défaut : in)
+function postPeopleBuild(all) {
+  const list = all && postRowComps ? postRowComps : [postComp];
+  const evIds = new Set(list.map(c => c.event).filter(Boolean)), map = {};
+  for (const ev of ST.events) for (const s of ev.signups) if (s.tag && s.uid) map[s.tag] = s.uid;
+  for (const [uid, tag] of Object.entries(ST.links)) map[tag] = map[tag] || uid;
+  const inTags = new Set(), inUids = new Set(), placed = [];
+  for (const c of list) for (let s = 1; s <= 40; s++) {
+    if (!c.c[s]) continue;
+    const u = unitFor(c.c[s]), uid = u.uid || (u.tag && map[u.tag]);
+    if (u.tag) inTags.add(u.tag);
+    if (uid) inUids.add(uid);
+    placed.push({ u, uid });
+  }
+  const people = new Map();
+  const add = (key, p) => { if (!people.has(key)) people.set(key, p); };
+  for (const ev of ST.events) {
+    if (!evIds.has(ev.id)) continue;
+    for (const s of ev.signups) {
+      const uid = s.uid || (s.tag && map[s.tag]);
+      const key = uid || (s.tag ? "@" + s.tag : "n:" + s.n);
+      const isIn = (s.tag && inTags.has(s.tag)) || (uid && inUids.has(uid));
+      add(key, { key, name: s.n || (s.tag ? "@" + s.tag : "?"), uid, tag: s.tag, in: !!isIn, on: !!isIn });
+    }
+  }
+  // placés sans inscription (liste du reste de la guilde)
+  for (const { u, uid } of placed) {
+    if (!uid && !u.tag) continue;
+    add(uid || "@" + u.tag, { key: uid || "@" + u.tag, name: discordName(u) || u.display, uid, tag: u.tag, in: true, on: true });
+  }
+  postPeople = [...people.values()].sort((a, b) => (b.in - a.in) || String(a.name).localeCompare(String(b.name)));
+  renderPostPeople();
+}
+function renderPostPeople() {
+  const on = postPeople.filter(p => p.on).length;
+  $("#postPplBtn").innerHTML = `<span>${esc(L("Players to ping"))}</span><b>${on} / ${postPeople.length}</b><i class="car"></i>`;
+  $("#postPplList").innerHTML = postPeople.map((p, i) => `<label class="pprow"><input type="checkbox" data-ppl="${i}"${p.on ? " checked" : ""}>`
+    + `<span class="ppn">${esc(p.name)}</span><span class="ppst ${p.in ? "in" : "bench"}">${p.in ? "in" : "bench"}</span></label>`).join("")
+    || `<div class="help">${esc(L("No sign-up for this event."))}</div>`;
+}
+// mentions des joueurs cochés
+function postRowMentions() {
+  const text = [], uids = [];
+  for (const p of postPeople) {
+    if (!p.on) continue;
+    const m = p.uid ? `<@${p.uid}>` : (p.tag ? "@" + p.tag : null);
+    if (m && !text.includes(m)) { text.push(m); if (p.uid) uids.push(p.uid); }
   }
   return { text: text.join(" "), uids };
 }
+$("#postPplBtn").addEventListener("click", () => { $("#postPplList").hidden = !$("#postPplList").hidden; });
+document.addEventListener("mousedown", e => { if (!e.target.closest("#postPpl")) { const l = $("#postPplList"); if (l) l.hidden = true; } });
+document.addEventListener("change", e => {
+  const c = e.target.closest && e.target.closest("[data-ppl]");
+  if (!c || !postComp) return;
+  postPeople[+c.dataset.ppl].on = c.checked;
+  renderPostPeople();
+  $("#postPplList").hidden = false;
+  if ($("#postText").value === postGenText) $("#postText").value = postGenText = postMessage(false);
+});
 function postMessage(all) {
   const r = raidByKey(postComp.raid), ev = eventById(postComp.event);
   return `**${r ? r.name : ""}** · ${ev ? eventLabel(ev) : ""}\n${postRowMentions(all).text}`;
@@ -2743,6 +2794,7 @@ function postMessage(all) {
 // case « toutes les compos de la rangée » : message proposé mis à jour s'il n'a pas été modifié à la main
 document.addEventListener("change", e => {
   if (e.target.id !== "postRow" || !postComp) return;
+  postPeopleBuild(e.target.checked);
   if ($("#postText").value === postGenText) $("#postText").value = postGenText = postMessage(e.target.checked);
 });
 const inGuildPost = () => !!(ST.cloud && ST.cloud.logged && ST.cloud.guild);
@@ -2761,8 +2813,12 @@ function openPost(id) {
   $("#postHook").innerHTML = opts;
   // dernier salon choisi
   if (UI.postTarget && [...$("#postHook").options].some(o => o.value === UI.postTarget)) $("#postHook").value = UI.postTarget;
+  postPeopleBuild(!!postRowComps);
+  $("#postPplList").hidden = true;
   $("#postText").value = postGenText = postMessage(!!postRowComps);
-  $("#postAlpha").value = UI.postAlpha ?? 100;
+  // fond des compos : gris (0) -> image du raid en pleines couleurs (100) ; par défaut comme dans l'appli
+  const ca = +(getComputedStyle(document.documentElement).getPropertyValue("--comp-alpha") || 0.3);
+  $("#postAlpha").value = UI.postAlpha2 ?? Math.round(ca * 100);
   $("#postAlphaV").textContent = $("#postAlpha").value + "%";
   $("#postModal").hidden = false;
   postShot();
@@ -2771,10 +2827,9 @@ function openPost(id) {
 // fenêtre), titre = date de l'event (« Sun 13/12 - 21:00 », plus de 2e ligne de date), cadre rouge / vert des icônes
 // de buffs en bordure (html2canvas ne dessine pas les outline)
 function postClone(doc) {
+  // fond gris des compos (opaque), image du raid par-dessus : 0 = gris seul, 100 = image en pleines couleurs
   const k = ($("#postAlpha") ? +$("#postAlpha").value : 100) / 100;
-  const ca = +(getComputedStyle(document.documentElement).getPropertyValue("--comp-alpha") || 0.3);
-  doc.documentElement.style.setProperty("--comp-alpha", ca * k);
-  doc.querySelectorAll(".comp").forEach(c => { c.style.background = `rgba(var(--bg-rgb), ${k})`; });
+  doc.documentElement.style.setProperty("--comp-alpha", k);
   doc.querySelectorAll(".comp").forEach(c => {
     const d = c.querySelector(".evdate"), t = c.querySelector(".evtitle b"), tri = c.querySelector(".evtitle .tri");
     if (d && t && d.textContent.trim()) { t.textContent = d.textContent; d.style.display = "none"; }
@@ -2813,7 +2868,7 @@ let postAlphaT = 0;
 document.addEventListener("input", e => {
   if (e.target.id !== "postAlpha") return;
   $("#postAlphaV").textContent = e.target.value + "%";
-  UI.postAlpha = +e.target.value; saveUI();
+  UI.postAlpha2 = +e.target.value; saveUI();
   postCanvas = null;
   clearTimeout(postAlphaT);
   postAlphaT = setTimeout(() => { if (postComp && !$("#postModal").hidden) postShot(); }, 250);
@@ -2830,7 +2885,7 @@ $("#postSend").addEventListener("click", async () => {
     }
     const target = $("#postHook").value;
     UI.postTarget = target; saveUI();
-    const res = await api().post_discord(-1, $("#postText").value, postRowMentions(postRowComps && $("#postRow").checked).uids, image, target.slice(2), postComp.id);
+    const res = await api().post_discord(-1, $("#postText").value, postRowMentions().uids, image, target.slice(2), postComp.id);
     if (res.ok) { $("#postModal").hidden = true; toast(L("Posted to Discord.")); } else toast(res.error, true);
   } catch (err) { toast(String(err), true); }
   btn.disabled = false; btn.textContent = L("Post");

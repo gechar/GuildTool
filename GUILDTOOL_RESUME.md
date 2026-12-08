@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-08 : POST COMP (Discord) : liste déroulante « Players to ping » (`postPeople`, `postPeopleBuild`) = inscrits
+  aux events de la compo (ou de la rangée, case « une image ») + joueurs placés sans inscription ; nom Discord, case à
+  cocher à gauche (mentionné), « in » / « bench » à droite (pour info : un de ses persos est dans la compo / la rangée) ;
+  cochés par défaut : les « in ». Message et uids du post = les cochés (`postRowMentions`). Curseur « Comp background »
+  : fond gris opaque des compos + image du raid à k (0 = gris seul, 100 = image en pleines couleurs ; défaut = Comp
+  images de l'appli ; `UI.postAlpha2`).
 - 2026-12-07 (2) : rangées : toutes les compos sur UNE ligne si elles tiennent (largeur moins le tableau, 700 px appli /
   520 px addon) ; sinon lignes équilibrées : per = ceil(n / ceil(n / places)) (4 pour 3 places : 2 + 2, 5 : 3 + 2).
 - 2026-12-07 : RAID COMPS, rangées (appli et addon) : compos du même raid liées à un event du salon Main Raid (ou de son
