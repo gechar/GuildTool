@@ -1580,7 +1580,7 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   = retiré) ; `SetCharTagEdit` -> db.charTagEdits (appliqué tout de suite, prioritaire dans MembersUnits) +
   GuildToolDB.tagEditQueue ; exe `_tag_edits` prend les choix du jeu plus récents (tagEdits -> doc « tag_<perso> »,
   partagé comme ceux de l'appli) ; oubliés en jeu quand l'Import les renvoie. Test test_tagpick.lua. APP_VERSION
-  2.36.9 (pas encore publiée).
+  2.36.9. PUBLIÉE : v2.36.9 (release GitHub ; web pas republié).
 - 2026-12-10 : CPU EN JEU réduit.
   - /tlc `LootScan` (à chaque BAG_UPDATE_DELAYED) lisait l'infobulle de CHAQUE objet des sacs : maintenant seulement
     les objets qui peuvent porter la ligne d'échange (`mayTrade` : lié quand ramassé, pas empilable, peu commun ou
