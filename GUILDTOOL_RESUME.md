@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (4) : MÉMOIRE TROUVÉE (mesure /gtperf en jeu) : `RefreshMembers` appelé 298 fois en 138 s (Members
+  ouvert), 185 Mo de déchets ; /gt mem : 48,9 Mo -> 9,6 Mo après ramassage (pas de fuite). Cause : Comm.lua redessinait
+  Members à CHAQUE message de données reçu (équipement / talents par morceaux, toute la guilde) et après chaque
+  relevé de mes infos -> `RefreshSoon(2)` (un redessin toutes les 2 s au plus). Members : noms Discord et spés des
+  inscriptions mis en cache (`membersCacheKey` = `dataVer` (Invalidate) + table des events) au lieu de ResolveTag sur
+  toutes les inscriptions à chaque redessin.
 - 2026-12-10 (3) :
   - Pseudo Discord AJOUTÉ à un perso qui n'en a pas (officiers) : appli, case vide maintenant cliquable (« + Discord »
     au survol de la ligne, `.tagadd`) ; addon, « + Discord » au survol du bouton de la colonne.

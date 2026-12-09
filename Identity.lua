@@ -30,10 +30,10 @@ local function lower(s) return s and strlower(s) or nil end
 -- Copié d'un autre PC (dossier d'addon partagé) : rien de ce qu'il dit de l'appli ni du pseudo n'est pris.
 -- CPU : messages reçus en rafale (pseudos, spés, compos de toute la guilde) -> un seul rafraîchissement de la fenêtre
 -- par demi-seconde au plus (au lieu d'un par message)
-function ns:RefreshSoon()
+function ns:RefreshSoon(delay)
     if not self.Refresh or self.refreshSoon then return end
     self.refreshSoon = true
-    C_Timer.After(0.5, function()
+    C_Timer.After(delay or 0.5, function()
         self.refreshSoon = nil
         if self.frame and self.frame:IsShown() then self:Refresh() end
     end)

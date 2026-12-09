@@ -92,7 +92,13 @@ function ns:MemberDiscordColor(r)
 end
 
 function ns:MembersUnits()
-    local list, dn, fromSignups = {}, discordNames(), signupSpecs()
+    -- noms Discord et spés des inscriptions : recalculés seulement quand les données changent (Invalidate) ou à un
+    -- nouvel Import (events), pas à chaque redessin (ResolveTag sur toutes les inscriptions à chaque fois)
+    local key = tostring(self.dataVer or 0) .. tostring(self.db.events)
+    if self.membersCacheKey ~= key then
+        self.membersCacheKey, self.membersDN, self.membersSS = key, discordNames(), signupSpecs()
+    end
+    local list, dn, fromSignups = {}, self.membersDN, self.membersSS
     local main = self.db.mainSpecs or {}
     for name, r in pairs(self.db.roster) do
       -- persos cachés : les miens (menu du compte dans l'appli) et ceux retirés de la base partagée (charGone)

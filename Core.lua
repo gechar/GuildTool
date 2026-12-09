@@ -766,7 +766,8 @@ function ns:Link(uid, tag)
     self:Invalidate()
 end
 
-function ns:Invalidate() self.units = nil self.rindex = nil end
+-- (dataVer : version des données ; les caches de Members repartent à zéro quand elle change)
+function ns:Invalidate() self.units = nil self.rindex = nil self.dataVer = (self.dataVer or 0) + 1 end
 
 ---------------------------------------------------------------------------
 -- Unités de la semaine affichée
