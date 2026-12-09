@@ -1575,6 +1575,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-09 (6) : PUBLIÉE : v2.36.7 (release GitHub : exe, GuildToolSync, GuildTool_ADDON.zip, version.json). Web
+  pas republié (toujours 2.36.6 en ligne).
 - 2026-12-09 (5) : BUG MÉTIERS / ÉQUIPEMENT / TALENTS DE MES PERSOS PERDUS (exe) : `_merge_svs` fusionne GuildToolDB,
   GuildToolDataDB et GuildToolLCDB ; GuildToolLCDB.chars = {} est lu comme une LISTE vide (luaio) et, fichier le plus
   récent (même mtime que GuildToolDB), remplaçait tous les persos -> plus rien côté exe, et les persos renvoyés au
