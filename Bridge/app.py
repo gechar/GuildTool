@@ -29,7 +29,7 @@ import cloud
 import luaio
 import remote
 
-APP_VERSION = "2.36.8"
+APP_VERSION = "2.36.9"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/%s.zip"
 ADDON_ZIP = "GuildTool_ADDON"      # les 3 addons dans un seul zip de la release (depuis la 2.36.2)
@@ -3456,8 +3456,24 @@ class Bridge:
         return {"ok": True}
 
     def _tag_edits(self):
-        """Pseudos choisis par un officier : {perso: pseudo} ("" = retiré)."""
-        return {n: str(e.get("u") or "") for n, e in (self._data.get("tagEdits") or {}).items() if isinstance(e, dict)}
+        """Pseudos choisis par un officier : {perso: pseudo} ("" = retiré). Ceux choisis en jeu (Members de l'addon,
+        GuildToolDB.tagEditQueue) plus récents sont pris (partagés avec la guilde comme ceux de l'appli)."""
+        edits = self._data.setdefault("tagEdits", {})
+        q = self._sv.get("tagEditQueue")
+        q = list(q.values()) if isinstance(q, dict) else (q if isinstance(q, list) else [])
+        changed = False
+        for e in q:
+            if not isinstance(e, dict) or not e.get("n"):
+                continue
+            n, u, t = str(e["n"]), str(e.get("u") or "").strip().lower().lstrip("@"), int(e.get("t") or 0)
+            if u and not re.match(r"^[a-z0-9_.]{2,32}$", u):
+                continue
+            if t > int((edits.get(n) or {}).get("t") or 0):
+                edits[n] = {"u": u, "t": t}
+                changed = True
+        if changed:
+            _save(DATA_PATH, self._data)
+        return {n: str(e.get("u") or "") for n, e in edits.items() if isinstance(e, dict)}
 
     def _all_tags(self):
         """Pseudo Discord de chaque perso : annoncé en jeu < perso partagé par un joueur connecté < choisi par un officier."""

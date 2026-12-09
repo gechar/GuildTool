@@ -153,6 +153,13 @@ function ns:MergeImport()
     -- tags Discord trouvés par l'exe (perso partagé par un joueur connecté : prioritaires sur la note de guilde),
     -- persos des officiers (seuls à pouvoir modifier compos et assigns, et dont on accepte les envois en jeu)
     db.charTags = type(imp.charTags) == "table" and imp.charTags or {}
+    -- pseudos choisis en jeu par un officier : oubliés ici une fois revenus de l'exe (Import), la file aussi
+    for n, e in pairs(db.charTagEdits or {}) do
+        if type(e) ~= "table" or (db.charTags[n] or "") == (e.u or "") then
+            db.charTagEdits[n] = nil
+            for i = #(db.tagEditQueue or {}), 1, -1 do if db.tagEditQueue[i].n == n then table.remove(db.tagEditQueue, i) end end
+        end
+    end
     db.officers = type(imp.officers) == "table" and imp.officers or {}
     ns.MergeOfficerRanks(db, imp)
     db.slash = imp.slash

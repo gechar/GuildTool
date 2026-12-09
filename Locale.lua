@@ -3,6 +3,7 @@
 local _, ns = ...
 
 local FR = {
+    ["Click: choose the Discord account of this character"] = "Clic : choisir le compte Discord de ce perso", ["No Discord account"] = "Pas de compte Discord",
     -- Settings > Admin : grades d'officier
     ["Admin"] = "Admin", ["Officer ranks"] = "Grades d'officier",
     ["Guild ranks treated as officers / admins (Guild Tool and /tlc rights), for the whole guild (sent by Guild Tool after /reload). Click a rank to switch it. The first two ranks always are."] = "Grades de guilde traités comme officiers / admins (droits de Guild Tool et de /tlc), pour toute la guilde (envoyé par Guild Tool après /reload). Clic sur un grade pour le changer. Les deux premiers grades le sont toujours.",

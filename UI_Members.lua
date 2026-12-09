@@ -87,6 +87,10 @@ local function roleRank(e)
     return ROLE_RANK[roleKey(e.r)] or 9
 end
 
+function ns:MemberDiscordColor(r)
+    if r.unit and r.unit.discord then r.discord:SetTextColor(0.68, 0.7, 0.74) else r.discord:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) end
+end
+
 function ns:MembersUnits()
     local list, dn, fromSignups = {}, discordNames(), signupSpecs()
     local main = self.db.mainSpecs or {}
@@ -102,7 +106,10 @@ function ns:MembersUnits()
         local off = pick.o
         if not off then for _, s in ipairs(detected) do if s ~= raw and not off then off = s end end end
         local spec = ns.BaseSpec(raw)
-        local tag = r.tag or self:TagOf(name)
+        -- pseudo choisi à la main par un officier (« » = retiré), sinon roster / annoncé en jeu
+        local edit = self:CharTagEdit(name)
+        local tag
+        if edit then tag = edit ~= "" and edit or nil else tag = r.tag or self:TagOf(name) end
         local de = self:DirEntry(tag)
         local specs = {}
         if raw then specs[#specs + 1] = raw end
@@ -1198,6 +1205,18 @@ local function newRow(parent)
     r.discord:SetPoint("CENTER", r, "LEFT", colCenter(3), 0)
     r.discord:SetWidth(COL[3][3])
     r.discord:SetJustifyH("CENTER")
+    -- (officiers / admins) clic sur le nom Discord : liste des membres du serveur Discord
+    r.dcBtn = CreateFrame("Button", nil, r)
+    r.dcBtn:SetPoint("CENTER", r.discord, "CENTER")
+    r.dcBtn:SetSize(COL[3][3], 20)
+    r.dcBtn:SetScript("OnClick", function(b) if r.unit then ns:TagPickerOpen(b, r.unit.name) end end)
+    r.dcBtn:SetScript("OnEnter", function(b)
+        r.discord:SetTextColor(1, 1, 1)
+        ns.TipOwner(b)
+        GameTooltip:SetText(ns.L("Click: choose the Discord account of this character"), 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    r.dcBtn:SetScript("OnLeave", function() GameTooltip:Hide() if r.unit then ns:MemberDiscordColor(r) end end)
     r.level = ns.Text(r, 11.5, 600)
     -- niveau : centré sous « Level », nombres alignés à droite entre eux
     r.level:SetPoint("RIGHT", r, "LEFT", colCenter(4) + 9, 0)
@@ -1260,7 +1279,8 @@ local function fillRow(r, u, odd)
     end
     -- nom Discord plus discret
     r.discord:SetText(u.discord or (u.tag and ("@" .. u.tag)) or "")
-    if u.discord then r.discord:SetTextColor(0.68, 0.7, 0.74) else r.discord:SetTextColor(C.mute[1], C.mute[2], C.mute[3]) end
+    ns:MemberDiscordColor(r)
+    r.dcBtn:SetShown(ns:IsOfficerOrGM() and not u.notLinked)
     r.level:SetText(u.level)
     -- Main / Main² (badge doré / argenté) ; case vide au survol si modifiable
     local edit = ns:CanEditPicks(u.name)
@@ -1488,4 +1508,131 @@ function ns:RefreshMembers()
     if not shownDetail then detail:Hide() end
     child:SetHeight(math.max(y + 8, 1))
     self.membersArea:UpdateThumb()
+end
+
+---------------------------------------------------------------------------
+-- (officiers / admins) Pseudo Discord d'un perso choisi à la main : clic sur sa colonne Discord -> liste des membres
+-- du serveur Discord (annuaire), filtrée à la frappe ; « No Discord account » = retiré. Appliqué tout de suite ici
+-- (db.charTagEdits), envoyé à l'exe (GuildToolDB.tagEditQueue) qui le partage avec la guilde (= Members de l'appli)
+---------------------------------------------------------------------------
+-- pseudo choisi à la main pour ce perso : la chaîne (« » = retiré), nil = pas de choix
+function ns:CharTagEdit(name)
+    local e = (self.db.charTagEdits or {})[name]
+    return type(e) == "table" and e.u or nil
+end
+function ns:SetCharTagEdit(name, u)
+    if not self:IsOfficerOrGM() then return end
+    u = u and strlower(u) or ""
+    local t = time()
+    self.db.charTagEdits = self.db.charTagEdits or {}
+    self.db.charTagEdits[name] = { u = u, t = t }
+    local q = self.db.tagEditQueue or {}
+    self.db.tagEditQueue = q
+    for i = #q, 1, -1 do if q[i].n == name then table.remove(q, i) end end
+    q[#q + 1] = { n = name, u = u, t = t }
+    local r = (self.db.roster or {})[name]
+    if r then r.tag = u ~= "" and u or nil end
+    self:Invalidate()
+    if self.RefreshMembers then self:RefreshMembers() end
+end
+local PICK_ROW = 22
+function ns:TagPickerOpen(anchor, name)
+    local p = self.tagPicker
+    if not p then
+        p = CreateFrame("Frame", nil, UIParent)
+        p:SetFrameStrata("FULLSCREEN_DIALOG")
+        p:SetClampedToScreen(true)
+        p:SetSize(300, 320)
+        p:EnableMouse(true)
+        ns.Fill(p, { 0.09, 0.094, 0.11 }, 0.98)
+        ns.Border(p, C.hl)
+        local e = CreateFrame("EditBox", nil, p)
+        e:SetPoint("TOPLEFT", 6, -6) e:SetPoint("TOPRIGHT", -6, -6)
+        e:SetHeight(22)
+        e:SetAutoFocus(false)
+        e:SetFontObject(ChatFontNormal)
+        e:SetTextInsets(6, 6, 0, 0)
+        ns.Fill(e, C.input)
+        ns.Border(e, C.border)
+        e.ph = ns.Text(e, 11, 400, C.mute)
+        e.ph:SetPoint("LEFT", 7, 0)
+        e:SetScript("OnTextChanged", function(s) s.ph:SetShown(s:GetText() == "") ns:TagPickerFill() end)
+        e:SetScript("OnEscapePressed", function() p:Hide() end)
+        e:SetScript("OnEnterPressed", function()
+            local b = p.lines[1]
+            if b and b:IsShown() then b:Click() end
+        end)
+        p.edit = e
+        p.sf = ns.ScrollArea(p)
+        p.sf:SetPoint("TOPLEFT", 2, -32)
+        p.sf:SetPoint("BOTTOMRIGHT", -2, 3)
+        p.sf.child:SetWidth(290)
+        p.lines = {}
+        -- fermé dès qu'on clique ailleurs (vérifié au relâchement de la souris)
+        p:SetScript("OnUpdate", function(f)
+            if IsMouseButtonDown("LeftButton") and not f:IsMouseOver() and not (f.anchor and f.anchor:IsMouseOver()) then f:Hide() end
+        end)
+        self.tagPicker = p
+    end
+    p.name, p.anchor = name, anchor
+    p:SetScale(anchor:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    ns.SetFont(p.edit.ph, 11, 400)
+    p.edit.ph:SetText(ns.L("Type a name"))
+    p.edit:SetText("")
+    p:Show()
+    p.edit:SetFocus()
+    self:TagPickerFill()
+end
+function ns:TagPickerFill()
+    local p = self.tagPicker
+    if not (p and p:IsShown()) then return end
+    local q = strlower(strtrim(p.edit:GetText() or ""))
+    local list = {}
+    for tag, e in pairs(self.db.dir or {}) do
+        local n = type(e) == "table" and e.n or tag
+        if q == "" or strlower(n):find(q, 1, true) or tag:find(q, 1, true) then list[#list + 1] = { tag = tag, n = n } end
+    end
+    table.sort(list, function(a, b) return strlower(a.n) < strlower(b.n) end)
+    table.insert(list, 1, { tag = "", n = ns.L("No Discord account") })
+    local cur = self:CharTagEdit(p.name) or (((self.db.roster or {})[p.name] or {}).tag) or self:TagOf(p.name) or ""
+    local y = 0
+    for i, x in ipairs(list) do
+        if i > 200 then break end
+        local b = p.lines[i]
+        if not b then
+            b = CreateFrame("Button", nil, p.sf.child)
+            b:SetHeight(PICK_ROW)
+            b.hl = ns.Tex(b, C.hl, "BACKGROUND", 0)
+            b.hl:SetAllPoints()
+            b.n = ns.Text(b, 11.5, 600)
+            b.n:SetPoint("LEFT", 8, 0)
+            b.t = ns.Text(b, 10, 500, C.mute)
+            b.t:SetPoint("RIGHT", -8, 0)
+            b:SetScript("OnEnter", function(s) s.hl:SetAlpha(0.22) end)
+            b:SetScript("OnLeave", function(s) s.hl:SetAlpha(s.on and 0.12 or 0) end)
+            b:SetScript("OnClick", function(s)
+                p:Hide()
+                ns:SetCharTagEdit(p.name, s.tag)
+            end)
+            p.lines[i] = b
+        end
+        b.tag = x.tag
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 0, -y) b:SetPoint("TOPRIGHT", 0, -y)
+        ns.SetFont(b.n, 11.5, 600)
+        b.n:SetText(x.n)
+        local c = x.tag == "" and C.mute or C.text
+        b.n:SetTextColor(c[1], c[2], c[3])
+        ns.SetFont(b.t, 10, 500)
+        b.t:SetText(x.tag ~= "" and ("@" .. x.tag) or "")
+        b.on = x.tag == cur
+        b.hl:SetAlpha(b.on and 0.12 or 0)
+        b:Show()
+        y = y + PICK_ROW
+    end
+    for i = math.min(#list, 200) + 1, #p.lines do p.lines[i]:Hide() end
+    p.sf.child:SetHeight(math.max(y, 1))
+    p.sf:UpdateThumb()
 end
