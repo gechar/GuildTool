@@ -1211,12 +1211,18 @@ local function newRow(parent)
     r.dcBtn:SetSize(COL[3][3], 20)
     r.dcBtn:SetScript("OnClick", function(b) if r.unit then ns:TagPickerOpen(b, r.unit.name) end end)
     r.dcBtn:SetScript("OnEnter", function(b)
+        -- perso sans pseudo : « + Discord » le temps du survol
+        if (r.discord:GetText() or "") == "" then r.discord:SetText("+ Discord") r.dcAdd = true end
         r.discord:SetTextColor(1, 1, 1)
         ns.TipOwner(b)
         GameTooltip:SetText(ns.L("Click: choose the Discord account of this character"), 1, 1, 1)
         GameTooltip:Show()
     end)
-    r.dcBtn:SetScript("OnLeave", function() GameTooltip:Hide() if r.unit then ns:MemberDiscordColor(r) end end)
+    r.dcBtn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        if r.dcAdd then r.discord:SetText("") r.dcAdd = nil end
+        if r.unit then ns:MemberDiscordColor(r) end
+    end)
     r.level = ns.Text(r, 11.5, 600)
     -- niveau : centré sous « Level », nombres alignés à droite entre eux
     r.level:SetPoint("RIGHT", r, "LEFT", colCenter(4) + 9, 0)

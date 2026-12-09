@@ -272,6 +272,35 @@ end
 ---------------------------------------------------------------------------
 -- Roster de guilde
 ---------------------------------------------------------------------------
+-- /gt mem : mémoire Lua de Guild Tool (et de /tlc) ; « après » = ce qui est vraiment gardé (le reste : déchets
+-- temporaires que le jeu n'avait pas encore ramassés) ; taille approchée de chaque partie de la base
+function ns:MemReport()
+    local upd = (C_AddOns and C_AddOns.UpdateAddOnMemoryUsage) or UpdateAddOnMemoryUsage
+    local get = (C_AddOns and C_AddOns.GetAddOnMemoryUsage) or GetAddOnMemoryUsage
+    local function mem(a) if not (upd and get) then return 0 end upd() return (get(a) or 0) / 1024 end
+    local b, lb = mem(ADDON), mem("GuildTool_LC")
+    collectgarbage("collect")
+    local a, la = mem(ADDON), mem("GuildTool_LC")
+    print(("|cff6f7cffGuildTool|r: memory %.1f MB -> %.1f MB after a full garbage collection (/tlc: %.1f -> %.1f MB)."):format(b, a, lb, la))
+    local seen = {}
+    local function size(v, depth)
+        local t = type(v)
+        if t == "string" then return 24 + #v end
+        if t ~= "table" then return 16 end
+        if seen[v] or depth > 12 then return 0 end
+        seen[v] = true
+        local n = 56
+        for k, x in pairs(v) do n = n + 32 + size(k, depth + 1) + size(x, depth + 1) end
+        return n
+    end
+    local parts = {}
+    for k, v in pairs(self.db or {}) do parts[#parts + 1] = { k = k, n = size(v, 0) } end
+    table.sort(parts, function(x, y) return x.n > y.n end)
+    local out = {}
+    for i = 1, math.min(8, #parts) do out[#out + 1] = ("%s %.1f MB"):format(parts[i].k, parts[i].n / 1048576) end
+    print("|cff6f7cffGuildTool|r: largest data: " .. table.concat(out, ", "))
+end
+
 function ns:RequestRoster()
     if not IsInGuild() then return end
     -- sans « Show offline », le roster Classic ne contient que les membres connectés
@@ -1115,7 +1144,10 @@ f:SetScript("OnEvent", function(_, event, arg1)
         C_Timer.After(InCombatLockdown() and 15 or 5, function()
             scanPending = false
             ns:ScanRoster()
-            if ns.Refresh then ns:Refresh() end
+            -- fenêtre redessinée seulement sur les pages qui montrent le roster (mémoire / CPU : sinon toute la page
+            -- était refaite toutes les quelques secondes pour rien)
+            local pg = ns.db.ui and ns.db.ui.page
+            if ns.RefreshSoon and (pg == "members" or pg == "comps") then ns:RefreshSoon() end
         end)
     end
 end)
@@ -1145,6 +1177,8 @@ SlashCmdList.GUILDTOOL = function(msg)
     if msg == "talents" then ns:TalentDiag() return end
     -- fenêtre des données envoyées / reçues (messages de l'addon)
     if msg == "data debug" then ns:DataDebug() return end
+    -- mémoire de l'addon : avant / après un ramassage complet des déchets, et les plus grosses données gardées
+    if msg == "mem" then ns:MemReport() return end
     if msg == "scan" then ns:RequestRoster() print("|cff6f7cffGuildTool|r: guild roster refreshed.") return end
     if msg == "me" then
         -- relit tout de suite métiers, équipement, sets et talents du perso, les envoie à la guilde, et dit ce qui a été trouvé

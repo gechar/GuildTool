@@ -1575,6 +1575,18 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (3) :
+  - Pseudo Discord AJOUTÉ à un perso qui n'en a pas (officiers) : appli, case vide maintenant cliquable (« + Discord »
+    au survol de la ligne, `.tagadd`) ; addon, « + Discord » au survol du bouton de la colonne.
+  - MÉMOIRE (« 160 Mo » en jeu) : pas de fuite d'interface (test_leak.lua : 0 objet créé par rafraîchissement, toutes
+    les pages) ; données gardées ~1 Mo de texte (chars 335 Ko, recipeCats 82 Ko…). Probable : déchets temporaires
+    comptés tant que le jeu ne les a pas ramassés. Réduit : le relevé du roster (toutes les 5 s) ne redessine plus la
+    fenêtre que sur Members / Compos (`RefreshSoon`). `/gt mem` (`ns:MemReport`) : mémoire avant / après un
+    ramassage complet, plus grosses parties de la base.
+  - ADDON GuildTool_Perf (source : GuildTool/PerfAddon, installé dans AddOns/GuildTool_Perf ; pas dans les zips) :
+    `/gtperf` = fenêtre ; Start enveloppe toutes les fonctions de GuildToolNS / GuildToolLC (appels, ms total /
+    moyen / max, Ko créés, ms/s), Stop les remet ; mémoire de Guild Tool et de /tlc + croissance Ko/s toutes les 2 s ;
+    Sort (temps / mémoire / appels), Reset, GC. Test test_perf.lua (wow.lua : debugprofilestop).
 - 2026-12-10 (2) : ADDON, Members : (officiers / admins, `IsOfficerOrGM`) clic sur le nom Discord d'un perso ->
   `TagPickerOpen` : liste des membres du serveur Discord (annuaire db.dir, filtrée à la frappe, « No Discord account »
   = retiré) ; `SetCharTagEdit` -> db.charTagEdits (appliqué tout de suite, prioritaire dans MembersUnits) +

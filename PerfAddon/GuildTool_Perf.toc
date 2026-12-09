@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Guild Tool Perf
+## Notes: Measures the CPU time and the memory of Guild Tool (and /tlc) in game: /gtperf
+## Author: Badboi
+## Version: 1.0
+## Dependencies: GuildTool
+## OptionalDeps: GuildTool_LC
+
+Perf.lua

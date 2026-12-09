@@ -123,6 +123,7 @@ function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 tinsert, tremove = table.insert, table.remove
 function tContains(t, v) for _, x in ipairs(t) do if x == v then return true end end return false end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+function debugprofilestop() return os.clock() * 1000 end
 function CopyTable(t) local o = {} for k, v in pairs(t) do o[k] = type(v) == "table" and CopyTable(v) or v end return o end
 unpack = table.unpack or unpack
 function hooksecurefunc() end

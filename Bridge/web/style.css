@@ -1934,3 +1934,9 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 .pprow .ppst { font-size: 11px; font-weight: 700; }
 .pprow .ppst.in { color: #5fd37a; }
 .pprow .ppst.bench { color: var(--mute); }
+
+/* Members (officiers) : perso sans pseudo Discord : case cliquable, « + Discord » au survol de la ligne */
+.mrow .dc.tagedit { justify-self: stretch; min-height: 18px; display: flex; align-items: center; justify-content: center; }
+.mrow .dc .tagadd { font-style: normal; font-size: 11px; color: var(--mute); opacity: 0; }
+.mrow:hover .dc .tagadd { opacity: 1; }
+.mrow .dc.tagedit:hover .tagadd { color: #fff; }

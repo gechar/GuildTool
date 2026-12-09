@@ -2221,7 +2221,7 @@ function renderMembers() {
     html += `<div class="mrow${expanded === u.name ? " open" : ""}" data-detail="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">
       <span class="cn">${cls ? `<img src="icons/class_${cls}.jpg" alt="">` : ""}<b>${nameHtml(u.display)}</b></span>
       <span class="mn">${memberMainHtml(u)}</span>
-      <span class="dc${u.discord ? "" : " mute"}${off && !u.notLinked ? " tagedit" : ""}"${off && !u.notLinked ? ` data-tagedit="${esc(u.name)}" data-help="Click: change the Discord account of this character (officers)."` : ""}>${esc(u.discord || (u.tag ? "@" + u.tag : ""))}</span>
+      <span class="dc${u.discord ? "" : " mute"}${off && !u.notLinked ? " tagedit" : ""}"${off && !u.notLinked ? ` data-tagedit="${esc(u.name)}" data-help="Click: change the Discord account of this character (officers)."` : ""}>${esc(u.discord || (u.tag ? "@" + u.tag : "")) || (off && !u.notLinked ? `<i class="tagadd">+ Discord</i>` : "")}</span>
       <span class="lv">${u.level || ""}</span>
       <span class="sp">${memberSpecsHtml(u)}</span>
       <span class="at">${(() => { const a = attendanceOf(u); return a.total ? `${a.n} <em>(${a.total})</em>` : '<span class="mute">-</span>'; })()}</span>
