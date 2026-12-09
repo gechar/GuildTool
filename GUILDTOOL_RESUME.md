@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (8) : rappel « Raid in X » des officiers (Grouping.lua) : seulement pour un event Main qui a au moins
+  une compo (`compsOf`) ; bouton « Don't remind again » (FR « Ne plus rappeler ») -> `db.groupingMute[event] = t`
+  (gardé après /reload, oublié après 2 jours). Test test_remind.lua.
 - 2026-12-10 (7) : ADDON, bouton de la mini-carte réduit de 25 % (33 -> 25 px).
 - 2026-12-10 (6) : MISE À JOUR À LA DEMANDE (pas de lag) : fenêtre de l'addon redessinée et roster relu seulement à
   l'ouverture (`Toggle` : roster 60 s au plus souvent) puis toutes les 60 s fenêtre ouverte (`TimedRefresh`, hors

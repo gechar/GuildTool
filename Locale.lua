@@ -3,6 +3,7 @@
 local _, ns = ...
 
 local FR = {
+    ["Don't remind again"] = "Ne plus rappeler",
     ["Scan your bags for tradable loot. Loot Dealer: also asks every raid member to scan theirs."] = "Relève les objets échangeables de tes sacs. Loot Dealer : demande aussi à chaque joueur du raid de relever les siens.",
     ["Click: choose the Discord account of this character"] = "Clic : choisir le compte Discord de ce perso", ["No Discord account"] = "Pas de compte Discord",
     -- Settings > Admin : grades d'officier

@@ -1,5 +1,6 @@
 -- GuildTool : rappel et grouping des raids Main (officiers en ligne)
--- 1 h, puis 30 min, puis 15 min avant un raid Main dont le grouping n'a pas commencé : popup « Raid in X » + bouton
+-- 1 h, puis 30 min, puis 15 min avant un raid Main qui a une compo et dont le grouping n'a pas commencé (et pas « Don't
+-- remind again ») : popup « Raid in X » + bouton
 -- « Start Grouping » (plusieurs compos à venir : fenêtre qui les résume, clic sur la compo à grouper).
 -- Start Grouping : l'officier devient raid builder, invite une fois les persos prévus en ligne, annonce à la guilde
 -- (message « U ») : chacun voit « Guild Raid up - type "inv" in guild » en vert ; les officiers du groupe (chef ou
@@ -306,8 +307,19 @@ function ns:ShowGroupPopup(events)
         p.sub:SetPoint("TOP", p.title, "BOTTOM", 0, -6)
         p.sub:SetWidth(290)
         p.sub:SetJustifyH("CENTER")
-        p.start = ns.Button(p, L("Start Grouping"), 180, 30, true)
-        p.start:SetPoint("BOTTOM", 0, 16)
+        p.start = ns.Button(p, L("Start Grouping"), 160, 30, true)
+        p.start:SetPoint("BOTTOMLEFT", 16, 16)
+        -- « Don't remind again » : plus de rappel pour ces raids (gardé dans les SavedVariables, pas après 2 jours)
+        p.mute = ns.Button(p, L("Don't remind again"), 128, 30)
+        p.mute:SetPoint("BOTTOMRIGHT", -16, 16)
+        p.mute:SetScript("OnClick", function()
+            local m = ns.db.groupingMute or {}
+            ns.db.groupingMute = m
+            local old = time() - 2 * 86400
+            for id, t in pairs(m) do if t < old then m[id] = nil end end
+            for _, ev in ipairs(p.events or {}) do m[ev.id] = time() end
+            p:Hide()
+        end)
         p.start:SetScript("OnClick", function()
             local comps = {}
             for _, ev in ipairs(p.events or {}) do for _, c in ipairs(compsOf(ev.id)) do comps[#comps + 1] = c end end
@@ -328,6 +340,8 @@ function ns:ShowGroupPopup(events)
     p:SetHeight(110 + 14 * #events)
     ns.SetFont(p.start.label, 12, 700)
     p.start.label:SetText(L("Start Grouping"))
+    ns.SetFont(p.mute.label, 11, 600)
+    p.mute.label:SetText(L("Don't remind again"))
     p:Show()
     if PlaySound then PlaySound((SOUNDKIT and SOUNDKIT.READY_CHECK) or 8960) end
 end
@@ -429,8 +443,10 @@ end
 local function check()
     if not (ns.db and IsInGuild() and ns:IsOfficerOrGM()) then return end
     local due = {}
+    local mute = ns.db.groupingMute or {}
     for _, ev in ipairs(mainEventsSoon()) do
-        if not started(ev.id) then
+        -- seulement un raid qui a au moins une compo, et jamais un raid dont on a coupé les rappels
+        if not started(ev.id) and not mute[ev.id] and #compsOf(ev.id) > 0 then
             local left = (ev.start - time()) / 60
             local th
             for _, t in ipairs(REMIND) do if left <= t then th = t break end end
