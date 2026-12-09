@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-09 (10) : pseudo Discord d'officier / admin TAPÉ EN JEU accepté (fenêtre du pseudo : plus de refus « only a
+  character with an officer guild rank ») et gardé (plus effacé au démarrage, ni retiré de mes persos quand
+  `discordTagOwn`) ; exe `_game_tags` : accepté pour mes persos (myChars). Les messages des AUTRES joueurs qui
+  l'annoncent restent refusés sans grade d'officier (pas d'usurpation). test_datatag.lua 6/6.
 - 2026-12-09 (9) : ADDON (complet et Data), pseudo Discord redemandé à chaque connexion sans l'appli : un pseudo venu
   un jour de l'appli laissait `discordTagApp` ; retapé en jeu, le drapeau restait -> `MergeIdentity` le prenait pour un
   pseudo d'un autre PC et l'effaçait. `SetDiscordTag` : `discordTagOwn = true`, `discordTagApp = nil` ; l'effacement

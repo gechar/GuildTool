@@ -2672,9 +2672,11 @@ class Bridge:
             if isinstance(e, dict):
                 add(n, e.get("u"), e.get("t"))
         # pseudo d'officier / admin : seulement pour un perso au grade de guilde d'officier (roster de l'addon : rk)
+        # mes persos (comptes de ce PC) : toujours, mon pseudo tapé en jeu peut être celui d'un officier / admin
         boss = {u for u, e in self._discord_dir().items() if e.get("a") or e.get("o")}
         ro = self._sv.get("roster") if isinstance(self._sv.get("roster"), dict) else {}
-        return {n: u for n, u in out.items() if u not in boss or (ro.get(n) or {}).get("rk")}
+        mine = set(self._sv.get("myChars") or {}) if isinstance(self._sv.get("myChars"), dict) else set()
+        return {n: u for n, u in out.items() if u not in boss or n in mine or (ro.get(n) or {}).get("rk")}
 
     def _merge_game_picks(self):
         """Spés / Main choisies en jeu (Members de l'addon : les miennes, celles reçues des autres joueurs) plus

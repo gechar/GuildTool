@@ -23,4 +23,11 @@ SIM.fire("PLAYER_LOGIN")
 SIM.run(20)
 check(not asked, "pas redemandé")
 ns.AskDiscordTag = orig
+-- pseudo d'officier / admin tapé sur un perso sans grade d'officier : accepté et gardé
+ns.db.dir = { ["badboi."] = { n = "Badboi", a = true } }
+ns:SetDiscordTag("badboi.")
+GuildToolImport = nil
+ns:MergeIdentity()
+check(ns.db.discordTag == "badboi.", "pseudo d'admin gardé")
+check((ns.db.tags[ns:MyName()] or {}).u == "badboi.", "pseudo d'admin sur mon perso")
 SIM.print(("datatag : %d OK, %d échec(s)"):format(ok, fail))

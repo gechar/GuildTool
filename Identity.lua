@@ -135,7 +135,7 @@ function ns:MergeIdentity()
     -- pseudo d'officier / admin pris en jeu par un autre perso que les siens (partagés par l'appli) : retiré
     for name, e in pairs(db.tags) do
         if type(e) == "table" and e.u and self:ProtectedTag(e.u) and (db.charTags or {})[name] ~= e.u
-           and not (db.myChars[name] and self:AppOn()) and not self:RankOfficer(name) then
+           and not (db.myChars[name] and (self:AppOn() or db.discordTagOwn)) and not self:RankOfficer(name) then
             db.tags[name] = nil
             local r = (db.roster or {})[name]
             if r and r.tag == e.u then r.tag = nil end
@@ -344,7 +344,7 @@ function ns:OnDirectory(text, name, sender)
         if type(p) == "table" and (p.t or 0) > ((cur and cur.t) or 0) then db.specPicks[n] = p end
     end
     -- mon pseudo pris entre-temps par un officier : à redemander
-    if db.discordTag and self:ProtectedTag(db.discordTag) and not self:RankOfficer(self:MyName()) then db.discordTag = nil end
+    -- (pseudo d'officier / admin tapé en jeu : gardé, même sur un perso sans grade d'officier)
     self:ApplyCharTags()
     self:ApplyMyTag()
     if self.Refresh then self:Refresh() end
@@ -429,9 +429,9 @@ local function buildWindow()
             hint = ""
         elseif #u < 2 or #u > 32 or not u:match("^[a-z0-9_%.]+$") then
             hint, col = L("A Discord username has 2 to 32 characters: letters, numbers, _ and ."), C.red
-        elseif ns:ProtectedTag(u) and not ns:RankOfficer(ns:MyName()) then
-            hint, col = L("This Discord account is an officer / admin one: only a character with an officer guild rank can use it."), C.red
         else
+            -- pseudo d'officier / admin : permis ici (c'est mon compte, tapé par moi) ; les messages des AUTRES joueurs
+            -- qui l'annoncent restent refusés sans grade d'officier (pas d'usurpation)
             local d = ns:DirEntry(u)
             if d then
                 hint, col, f.valid = L("Discord: {0}", d.n or u) .. (d.r and ("  ·  " .. d.r) or ""), C.ok, true
