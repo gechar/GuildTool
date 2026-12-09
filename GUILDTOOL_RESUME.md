@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-09 : post comp, curseur « Comp background » sans effet sur l'image : html2canvas recopie le calque ::before
+  (image du raid) de la page AVANT onclone (élément `html2canvaspseudoelement`), changer --comp-alpha dans le clone
+  ne servait à rien -> `postClone` règle l'opacité de cet élément ; fond des compos = couleur de base des Settings.
 - 2026-12-08 : POST COMP (Discord) : liste déroulante « Players to ping » (`postPeople`, `postPeopleBuild`) = inscrits
   aux events de la compo (ou de la rangée, case « une image ») + joueurs placés sans inscription ; nom Discord, case à
   cocher à gauche (mentionné), « in » / « bench » à droite (pour info : un de ses persos est dans la compo / la rangée) ;

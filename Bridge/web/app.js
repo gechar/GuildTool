@@ -2827,9 +2827,15 @@ function openPost(id) {
 // fenêtre), titre = date de l'event (« Sun 13/12 - 21:00 », plus de 2e ligne de date), cadre rouge / vert des icônes
 // de buffs en bordure (html2canvas ne dessine pas les outline)
 function postClone(doc) {
-  // fond gris des compos (opaque), image du raid par-dessus : 0 = gris seul, 100 = image en pleines couleurs
+  // fond des compos = couleur de base des Settings (opaque), image du raid par-dessus à l'opacité du curseur
+  // (0 = couleur seule, 100 = image en pleines couleurs). html2canvas recopie le calque ::before de la page AVANT
+  // onclone (élément « html2canvaspseudoelement ») : son opacité est réglée directement
   const k = ($("#postAlpha") ? +$("#postAlpha").value : 100) / 100;
-  doc.documentElement.style.setProperty("--comp-alpha", k);
+  const base = /^#[0-9a-f]{6}$/i.test((ST.appearance || {}).base || "") ? ST.appearance.base : "#1e1f24";
+  doc.querySelectorAll(".comp").forEach(c => {
+    c.style.background = base;
+    c.querySelectorAll(":scope > html2canvaspseudoelement").forEach(p => { p.style.opacity = k; });
+  });
   doc.querySelectorAll(".comp").forEach(c => {
     const d = c.querySelector(".evdate"), t = c.querySelector(".evtitle b"), tri = c.querySelector(".evtitle .tri");
     if (d && t && d.textContent.trim()) { t.textContent = d.textContent; d.style.display = "none"; }
