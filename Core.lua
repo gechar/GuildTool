@@ -303,6 +303,9 @@ end
 
 function ns:RequestRoster()
     if not IsInGuild() then return end
+    -- roster relu seulement quand on le demande (ouverture de la fenêtre, toutes les 60 s fenêtre ouverte, Scan…) :
+    -- les GUILD_ROSTER_UPDATE que le jeu envoie de lui-même sont ignorés
+    self.rosterWanted = true
     -- sans « Show offline », le roster Classic ne contient que les membres connectés
     if SetGuildRosterShowOffline and GetGuildRosterShowOffline and not GetGuildRosterShowOffline() then
         SetGuildRosterShowOffline(true)
@@ -1138,17 +1141,14 @@ f:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         ns:RequestRoster()
         if ns.CreateMinimapButton then ns:CreateMinimapButton() end
-    elseif event == "GUILD_ROSTER_UPDATE" and ns.db and not scanPending then
-        -- GUILD_ROSTER_UPDATE arrive en rafale (et toutes les quelques secondes dans une grande guilde) : un relevé
-        -- au plus toutes les 15 s (CPU), 30 s en combat
+    elseif event == "GUILD_ROSTER_UPDATE" and ns.db and ns.rosterWanted and not scanPending then
+        -- réponse à une demande (RequestRoster) : un relevé, puis la fenêtre ouverte redessinée une fois
         scanPending = true
-        C_Timer.After(InCombatLockdown() and 30 or 15, function()
+        C_Timer.After(1, function()
             scanPending = false
+            ns.rosterWanted = nil
             ns:ScanRoster()
-            -- fenêtre redessinée seulement sur les pages qui montrent le roster (mémoire / CPU : sinon toute la page
-            -- était refaite toutes les quelques secondes pour rien)
-            local pg = ns.db.ui and ns.db.ui.page
-            if ns.RefreshSoon and (pg == "members" or pg == "comps") then ns:RefreshSoon() end
+            if ns.frame and ns.frame:IsShown() and not InCombatLockdown() and ns.Refresh then ns:Refresh() end
         end)
     end
 end)

@@ -1422,11 +1422,7 @@ function ns:CreateMembers(page)
             self.memberColHeads[#self.memberColHeads + 1] = { t = t, key = key }
         end
     end
-    -- connectés en jeu : roster relu toutes les 60 s tant que Members est affiché (hors combat)
-    C_Timer.NewTicker(60, function()
-        if InCombatLockdown() then return end
-        if ns.membersShown and ns.frame and ns.frame:IsShown() then ns:RequestRoster() end
-    end)
+    -- (connectés en jeu : roster relu toutes les 60 s fenêtre ouverte, UI_Frame : TimedRefresh)
 
     -- fond de la liste : image de fond floutée + voile
     local listBg = CreateFrame("Frame", nil, page)

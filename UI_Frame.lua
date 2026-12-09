@@ -773,8 +773,20 @@ function ns:Toggle()
     local created = not self.frame
     if created then self:CreateFrame() end
     if not created and self.frame:IsShown() then self.frame:Hide() return end
-    self:RequestRoster()
+    -- roster relu à l'ouverture, 60 s au plus souvent
+    if GetTime() - (self.rosterReadT or -1e9) >= 60 then self.rosterReadT = GetTime() self:RequestRoster() end
     self.membersShown = self.db.ui.page == "members"
     self.frame:Show()
+    self.dataDirty = nil
     self:Refresh()
+    -- puis toutes les 60 s tant que la fenêtre est ouverte (hors combat) : roster relu, page redessinée
+    if not self.timedRefresh then
+        self.timedRefresh = C_Timer.NewTicker(60, function() ns:TimedRefresh() end)
+    end
+end
+function ns:TimedRefresh()
+    if not (self.frame and self.frame:IsShown()) or InCombatLockdown() then return end
+    self.rosterReadT = GetTime()
+    self:RequestRoster()        -- son relevé redessine la page (Core.lua)
+    if not IsInGuild() or self.dataDirty then self.dataDirty = nil self:Refresh() end
 end

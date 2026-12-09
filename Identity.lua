@@ -28,29 +28,9 @@ local function lower(s) return s and strlower(s) or nil end
 ---------------------------------------------------------------------------
 -- Import.lua écrit par l'appli de CE PC : ses persos (imp.mine) contiennent le perso joué ou un autre de mes persos.
 -- Copié d'un autre PC (dossier d'addon partagé) : rien de ce qu'il dit de l'appli ni du pseudo n'est pris.
--- CPU : messages reçus en rafale (pseudos, spés, compos de toute la guilde) -> un seul rafraîchissement de la fenêtre
--- par fenêtre de temps (1,5 s par défaut) au lieu d'un par message ; jamais en combat (reporté à la fin du combat)
-local regen
-function ns:RefreshSoon(delay)
-    if not self.Refresh or self.refreshSoon then return end
-    self.refreshSoon = true
-    C_Timer.After(delay or 1.5, function()
-        self.refreshSoon = nil
-        if not (self.frame and self.frame:IsShown()) then return end
-        if InCombatLockdown() then
-            if not regen then
-                regen = CreateFrame("Frame")
-                regen:SetScript("OnEvent", function(f)
-                    f:UnregisterEvent("PLAYER_REGEN_ENABLED")
-                    if ns.frame and ns.frame:IsShown() then ns:RefreshSoon(1) end
-                end)
-            end
-            regen:RegisterEvent("PLAYER_REGEN_ENABLED")
-            return
-        end
-        self:Refresh()
-    end)
-end
+-- CPU : données reçues de la guilde (pseudos, spés, compos, équipement…) : la fenêtre n'est plus redessinée à leur
+-- arrivée ; elle l'est à son ouverture et toutes les 60 s tant qu'elle est ouverte (UI_Frame : ns:TimedRefresh)
+function ns:RefreshSoon() self.dataDirty = true end
 
 function ns:ImportMine()
     local imp = type(GuildToolImport) == "table" and GuildToolImport or nil

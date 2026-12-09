@@ -213,8 +213,14 @@ f:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         ns:RequestRoster()
     elseif event == "GUILD_ROSTER_UPDATE" and not scanPending then
+        -- CPU : roster relu au plus une fois par minute (le jeu envoie cet événement toutes les quelques secondes)
         scanPending = true
-        C_Timer.After(1, function() scanPending = false if ns.db then ns:ScanRoster() ns:ApplyCharTags() ns:ApplyMyTag() end end)
+        local wait = math.max(1, 60 - (GetTime() - (ns.rosterScanT or -1e9)))
+        C_Timer.After(wait, function()
+            scanPending = false
+            ns.rosterScanT = GetTime()
+            if ns.db then ns:ScanRoster() ns:ApplyCharTags() ns:ApplyMyTag() end
+        end)
     end
 end)
 

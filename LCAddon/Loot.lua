@@ -710,12 +710,19 @@ onData = function(kind, from, data, sender)
             ns:LootPushPopup(from)
             if sender then send("PA", { n = data.n }, sender) end
         end
+    elseif kind == "SCAN" then
+        -- demande de relevé des sacs envoyée par le Loot Dealer (bouton Scan) : une fois toutes les 10 s au plus
+        local dl = X.dealer()
+        if from ~= me() and dl and first(dl) == first(from) and GetTime() - (lc.scanReqT or -60) >= 10 then
+            lc.scanReqT = GetTime()
+            lastSig = nil
+            ns:LootScan(true)
+        end
     elseif kind == "PA" then
         if lc.pushAck then lc.pushAck.got[from] = data.n or 0 end
     elseif kind == "UP" then
         -- un joueur arrive (client prêt) : les officiers et les porteurs d'objets lui renvoient l'état connu
         if from ~= me() and sender and (iAmOfficer() or next(d.items)) then ns:LootSendState(sender) end
-        if from ~= me() then ns:LootScan(true) end
     elseif kind == "ST" then
         -- état envoyé par un officier : ajoute ce qui manque / plus récent, n'efface rien
         for key, x in pairs(data.items or {}) do
@@ -1193,7 +1200,9 @@ local function createWindow()
     sl:SetPoint("BOTTOMLEFT") sl:SetPoint("BOTTOMRIGHT") sl:SetHeight(1)
     f.scan = ns.Button(sub, L("Scan"), 80, 24)
     f.scan:SetPoint("LEFT", 10, 0)
-    f.scan:SetScript("OnClick", function() lastSig = nil ns:LootScan(true) end)
+    -- seul déclencheur du relevé des sacs (avec la demande du Loot Dealer) : plus aucun scan automatique (CPU)
+    f.scan:SetScript("OnClick", function() ns:LootScanButton() end)
+    f.scan.tipText = L("Scan your bags for tradable loot. Loot Dealer: also asks every raid member to scan theirs.")
     -- ajout à la main d'objets des sacs (même sans la ligne bleue) : liste triée, plusieurs choix, « Add N »
     f.add = CreateFrame("Button", nil, sub)
     f.add:SetSize(110, 24)
@@ -3046,6 +3055,12 @@ function ns:LootPushPopup(from)
     p.see.label:SetText(L("See"))
     p:Show()
 end
+-- bouton Scan : mes sacs ; Loot Dealer : demande aussi à chaque joueur du raid de relever les siens
+function ns:LootScanButton()
+    lastSig = nil
+    self:LootScan(true)
+    if X.iAmDealer() and channel() then send("SCAN", {}) end
+end
 function ns:LootPush()
     lastSig = nil
     self:LootScan(true)
@@ -3119,8 +3134,6 @@ function ns:ToggleLoot()
     local f = lc.win or createWindow()
     if f:IsShown() then f:Hide() return end
     f:Show()
-    lastSig = nil
-    self:LootScan(true)
     if channel() and time() - (lc.upT or 0) > 15 then lc.upT = time() send("UP", {}) end
     self:LootRefresh()
     C_Timer.After(0.05, function() ns:LootRefresh() end)   -- polices pas toujours prêtes au premier affichage
@@ -3161,8 +3174,6 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("CHAT_MSG_ADDON")
 ev:RegisterEvent("CHAT_MSG_SYSTEM")
-ev:RegisterEvent("BAG_UPDATE_DELAYED")
-ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("TRADE_SHOW")
 ev:RegisterEvent("TRADE_CLOSED")
 ev:RegisterEvent("MERCHANT_SHOW")
@@ -3185,8 +3196,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         end
         -- temps d'échange des objets (ligne bleue) relu au prochain scan : il s'écoule aussi hors ligne
         lc.rescanTrade = true
-        -- client prêt : signal « UP » au raid, les officiers renvoient l'état connu
-        C_Timer.After(4, function() if channel() then send("UP", {}) end ns:LootScan(true) end)
+        -- client prêt : signal « UP » au raid, les officiers renvoient l'état connu (sacs : bouton Scan seulement)
+        C_Timer.After(4, function() if channel() then send("UP", {}) end end)
     elseif event == "GROUP_ROSTER_UPDATE" then
         local g = IsInGroup()
         if g and not wasGrouped then C_Timer.After(2, function() send("UP", {}) end) end
@@ -3200,17 +3211,6 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     elseif event == "ENCOUNTER_END" then
         -- a5 : réussite (ENCOUNTER_END id, nom, difficulté, taille, réussite)
         if a5 == 1 then lastBoss = { name = a2, t = time() } end
-    elseif event == "BAG_UPDATE_DELAYED" then
-        -- CPU : jamais pendant un combat (munitions, potions… : sacs changés sans cesse), une fois le combat fini
-        if InCombatLockdown() then lc.scanAfterCombat = true return end
-        if scanTimer then scanTimer:Cancel() end
-        scanTimer = C_Timer.NewTimer(2, function() scanTimer = nil ns:LootScan() end)
-    elseif event == "PLAYER_REGEN_ENABLED" then
-        if lc.scanAfterCombat then
-            lc.scanAfterCombat = nil
-            if scanTimer then scanTimer:Cancel() end
-            scanTimer = C_Timer.NewTimer(2, function() scanTimer = nil ns:LootScan() end)
-        end
     elseif event == "TRADE_SHOW" then
         C_Timer.After(0.2, fillTrade)
     elseif event == "MERCHANT_SHOW" then
