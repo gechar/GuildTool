@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-09 (9) : ADDON (complet et Data), pseudo Discord redemandé à chaque connexion sans l'appli : un pseudo venu
+  un jour de l'appli laissait `discordTagApp` ; retapé en jeu, le drapeau restait -> `MergeIdentity` le prenait pour un
+  pseudo d'un autre PC et l'effaçait. `SetDiscordTag` : `discordTagOwn = true`, `discordTagApp = nil` ; l'effacement
+  « Import d'un autre PC » ne touche plus un pseudo tapé en jeu. Test test_datatag.lua (+ test_ident copy / own OK).
 - 2026-12-09 (8) : PUBLIÉE : v2.36.8 (release GitHub). Web pas republié (2.36.6 en ligne).
 - 2026-12-09 (7) : MEMBERS (appli et addon) : mes persos cachés (menu du compte, « Hide ») ne sont plus montrés (avant :
   « je les vois toujours ») ; addon : aussi ceux retirés de la base partagée (Import « charGone » = `_char_gone`,

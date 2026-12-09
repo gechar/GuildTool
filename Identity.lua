@@ -125,9 +125,10 @@ function ns:MergeIdentity()
         if type(p) == "table" and (not cur or (p.t or 0) > (cur.t or 0)) then db.specPicks[name] = CopyTable(p) end
     end
     if self:AppOn() and type(imp.myTag) == "string" and imp.myTag ~= "" then
-        db.discordTag, db.discordTagT, db.discordTagApp = lower(imp.myTag), db.discordTagT or time(), true
-    elseif not self:ImportMine() and db.discordTag and (db.discordTagApp or db.discordTag == lower(imp.myTag)) then
-        -- pseudo repris d'un Import.lua d'un autre PC : effacé (la fenêtre du pseudo le redemandera)
+        db.discordTag, db.discordTagT, db.discordTagApp, db.discordTagOwn = lower(imp.myTag), db.discordTagT or time(), true, nil
+    elseif not self:ImportMine() and db.discordTag and not db.discordTagOwn and (db.discordTagApp or db.discordTag == lower(imp.myTag)) then
+        -- pseudo repris d'un Import.lua d'un autre PC : effacé (la fenêtre du pseudo le redemandera). Jamais un pseudo
+        -- tapé en jeu (discordTagOwn) : sinon redemandé à chaque connexion sans l'appli
         db.discordTag, db.discordTagT, db.discordTagApp = nil, nil, nil
         for name in pairs(db.myChars or {}) do db.tags[name] = nil end
     end
@@ -475,7 +476,8 @@ function ns:AskDiscordTag()
 end
 
 function ns:SetDiscordTag(u)
-    self.db.discordTag, self.db.discordTagT = lower(u), time()
+    -- tapé en jeu : il appartient à ce compte (plus « venu de l'appli », jamais effacé au démarrage)
+    self.db.discordTag, self.db.discordTagT, self.db.discordTagApp, self.db.discordTagOwn = lower(u), time(), nil, true
     self:ApplyMyTag()
     self:SendIdentity()
     print("|cff6f7cffGuildTool|r: " .. L("Discord account saved: {0}", u))
