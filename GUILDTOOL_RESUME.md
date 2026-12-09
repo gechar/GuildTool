@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-09 (5) : BUG MÉTIERS / ÉQUIPEMENT / TALENTS DE MES PERSOS PERDUS (exe) : `_merge_svs` fusionne GuildToolDB,
+  GuildToolDataDB et GuildToolLCDB ; GuildToolLCDB.chars = {} est lu comme une LISTE vide (luaio) et, fichier le plus
+  récent (même mtime que GuildToolDB), remplaçait tous les persos -> plus rien côté exe, et les persos renvoyés au
+  serveur sans équipement / métiers / talents (doc cloud réduit à c, l, sp, wl). Correctif : table vide (liste vide)
+  n'efface plus rien ; « chars » fusionné par perso, la fiche aux dates (…T) les plus récentes gagne. Les persos
+  repartent complets au serveur à la synchro suivante (signature changée). Les autres joueurs : corrigé par la mise à
+  jour de leur exe.
 - 2026-12-09 (4) : ADDON, SETTINGS : contenu calé à gauche ; sous-onglets Appearance (réglages d'apparence, défaut,
   publication) / Admin (mises à jour en attente, grades d'officier, officiers temporaires) dans la barre indicateur
   (`SettingsTab`, `db.ui.setTab`). GRADES D'OFFICIER / ADMIN choisis en jeu (Admin : un bouton par grade, en ligne,

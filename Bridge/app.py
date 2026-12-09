@@ -226,12 +226,27 @@ def _merge_svs(dbs):
     out = {}
     for _, db in dbs:                       # du plus ancien au plus récent
         for k, v in db.items():
-            if k in ("roster", "weeks", "assigns", "appearance", "absences", "absT", "rosterT", "guild"):
+            if k in ("roster", "weeks", "assigns", "appearance", "absences", "absT", "rosterT", "guild", "chars"):
+                continue
+            # table vide du jeu (« {} », lue comme une liste vide) : n'efface pas celle d'un autre fichier
+            # (GuildToolLCDB.chars vide effaçait les persos de GuildToolDB : métiers, équipement, talents perdus)
+            if isinstance(v, list) and not v and k in out:
                 continue
             if isinstance(v, dict) and isinstance(out.get(k), dict):
                 out[k] = {**out[k], **v}
             else:
                 out[k] = v
+    # persos (équipement, talents, métiers…) : par perso, la fiche la plus récente (ses dates « …T ») gagne, quel que
+    # soit le fichier (GuildTool, GuildTool_Data, GuildTool_LC)
+    def _char_t(c):
+        return max([int(v or 0) for k, v in c.items() if k.endswith("T") and isinstance(v, (int, float))] or [0])
+    chars = {}
+    for _, db in dbs:
+        for n, c in (db.get("chars") or {}).items() if isinstance(db.get("chars"), dict) else []:
+            if isinstance(c, dict) and (n not in chars or _char_t(c) >= _char_t(chars[n])):
+                chars[n] = c
+    if chars or any("chars" in db for _, db in dbs):
+        out["chars"] = chars
     # roster : union, le scan le plus récent gagne pour un même perso
     for _, db in sorted(dbs, key=lambda x: int(x[1].get("rosterT") or 0)):
         if isinstance(db.get("roster"), dict):
