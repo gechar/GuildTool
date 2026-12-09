@@ -1464,6 +1464,8 @@ class Bridge:
                    # persos des officiers (droits temporaires compris) : seuls à pouvoir modifier en jeu
                    "slash": self._slash(), "charTags": self._all_tags(), "officers": self._officer_chars(),
                    "officerRanks": self._officer_ranks(),
+                   # persos retirés de la base partagée (cachés par leur joueur ou supprimés) : plus montrés dans Members
+                   "charGone": self._char_gone(),
                    # l'appli (ou GuildTool Sync) tourne : l'addon ne demande pas le pseudo Discord et l'annonce aux
                    # autres joueurs (pastille verte dans Members) ; « on » faux à sa fermeture
                    "app": {"on": not self._closing, "kind": self.HOST, "t": remote.now()},

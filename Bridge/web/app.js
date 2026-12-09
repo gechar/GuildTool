@@ -1736,7 +1736,9 @@ function memberRoster() {
   // roster scanné en jeu + persos partagés via l'appli qui n'y sont pas encore (nouveau membre, roster pas rescanné)
   const rows = Object.entries(ST.roster).filter(([name, r]) => r && r.c);
   for (const [name, o] of Object.entries(owners)) if (!ST.roster[name] && o && o.c) rows.push([name, { c: o.c, l: o.l, owner: o }]);
-  return rows.filter(([name]) => !charGone(name)).map(([name, r]) => {
+  // persos cachés : ceux retirés de la base partagée (charGone) et les miens cachés (menu du compte, « Hide »)
+  const myHidden = new Set((ST.myChars || []).filter(c => c.hidden).map(c => c.name));
+  return rows.filter(([name]) => !charGone(name) && !myHidden.has(name)).map(([name, r]) => {
     // spé de référence (tri, loot...) : Event Class (exe), sinon charSpec ; spés affichées : celles relevées dans les talents
     const info = ST.chars[name], detected = talentSpecs(r.c, info), pick = specPick(name);
     const raw = pick.m || (ST.mainSpecs || {})[name] || charSpec(name) || detected[0] || null, spec = baseSpec(raw);

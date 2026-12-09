@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-09 (7) : MEMBERS (appli et addon) : mes persos cachés (menu du compte, « Hide ») ne sont plus montrés (avant :
+  « je les vois toujours ») ; addon : aussi ceux retirés de la base partagée (Import « charGone » = `_char_gone`,
+  db.charGone) comme l'appli. Test test_memhidden.lua.
 - 2026-12-09 (6) : PUBLIÉE : v2.36.7 (release GitHub : exe, GuildToolSync, GuildTool_ADDON.zip, version.json). Web
   pas republié (toujours 2.36.6 en ligne).
 - 2026-12-09 (5) : BUG MÉTIERS / ÉQUIPEMENT / TALENTS DE MES PERSOS PERDUS (exe) : `_merge_svs` fusionne GuildToolDB,

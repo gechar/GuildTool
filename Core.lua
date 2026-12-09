@@ -149,6 +149,7 @@ function ns:MergeImport()
     db.guildTitle = imp.guildTitle
     db.readOnly = imp.readOnly and true or false
     db.hidden = type(imp.hidden) == "table" and imp.hidden or {}
+    db.charGone = type(imp.charGone) == "table" and imp.charGone or {}
     -- tags Discord trouvés par l'exe (perso partagé par un joueur connecté : prioritaires sur la note de guilde),
     -- persos des officiers (seuls à pouvoir modifier compos et assigns, et dont on accepte les envois en jeu)
     db.charTags = type(imp.charTags) == "table" and imp.charTags or {}

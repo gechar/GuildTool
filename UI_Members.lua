@@ -91,6 +91,8 @@ function ns:MembersUnits()
     local list, dn, fromSignups = {}, discordNames(), signupSpecs()
     local main = self.db.mainSpecs or {}
     for name, r in pairs(self.db.roster) do
+      -- persos cachés : les miens (menu du compte dans l'appli) et ceux retirés de la base partagée (charGone)
+      if not (self:IsHidden(name) or (self.db.charGone or {})[name]) then
         -- anciennes versions : infos rangées sous le prénom seul (« Sundance » pour « Sundance Pal »)
         local info = self.db.chars[name] or self.db.chars[name:match("^(%S+)") or name]
         -- spé de référence (tri, loot...) : choisie (Members), Event Class (exe), sinon spé connue ; spés montrées :
@@ -111,6 +113,7 @@ function ns:MembersUnits()
             dir = de, drank = roleRank(de), online = r.on and true or false, exe = r.on and self:ExeLive(name) or false,
             addon = r.on and self:AddonLive(name) or false,
         }
+      end
     end
     return list
 end
