@@ -546,6 +546,12 @@ function ns:CreateSettings(f)
     end
     w.rows, w.swatches = {}, {}
 
+    -- onglet Appearance : les réglages d'apparence dans leur cadre (en haut de la page) ; Admin : le reste
+    local child0 = child
+    local app = CreateFrame("Frame", nil, child0)
+    app:SetPoint("TOPLEFT") app:SetPoint("TOPRIGHT")
+    w.appTab = app
+    child, y = app, 0
     section("Appearance")
     -- Français : interrupteur on/off (l'interface se recharge pour changer de langue)
     local lr = row("Français", "Translate the interface (exe and addon) into French.")
@@ -739,6 +745,11 @@ function ns:CreateSettings(f)
     -- officiers / GM seulement (visible et cliquable)
     w:HookScript("OnShow", function() pub:SetShown(ns:IsOfficerOrGM()) end)
     y = y + 30
+    app:SetHeight(y)
+    child = child0
+    -- onglet Admin : mises à jour (en haut), grades d'officier, droits temporaires (sous les grades)
+    self:CreateOfficerRanks(w, child)
+    y = 58 + 70
     child:SetHeight(y + 40)
     -- droits d'officier temporaires (officiers) : sous les boutons, hauteur variable
     w.grantY = y
@@ -794,7 +805,176 @@ function ns:SettingsAsPage(page)
     w.undoInfo:SetJustifyH("RIGHT")
     ub:Hide()
     self.settingsUndoBar = ub
+    -- sous-onglets Appearance / Admin, à gauche de la barre indicateur (comme l'appli)
+    local tabs = CreateFrame("Frame", nil, self.sub)
+    tabs:SetSize(260, 26)
+    tabs:SetPoint("LEFT", 12, 0)
+    tabs.btns = {}
+    local prev
+    for _, key in ipairs({ "appearance", "admin" }) do
+        local b = CreateFrame("Button", nil, tabs)
+        b:SetHeight(26)
+        ns.Fill(b, C.hl, 0)
+        ns.Border(b, C.hl, 0)
+        b.label = ns.Text(b, 12.5, 600)
+        b.label:SetPoint("CENTER")
+        b.key = key
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 6, 0) else b:SetPoint("LEFT", 0, 0) end
+        b:SetScript("OnClick", function(s) ns:SettingsTab(s.key) end)
+        b:SetScript("OnEnter", function(s) if not s.on then s.label:SetTextColor(1, 1, 1) end end)
+        b:SetScript("OnLeave", function() ns:SettingsTab() end)
+        tabs.btns[key] = b
+        prev = b
+    end
+    tabs:Hide()
+    self.settingsTabs = tabs
     w:Show()
+    self:SettingsTab(self.db.ui.setTab or "appearance")
+end
+-- onglet des Settings : Appearance (réglages d'apparence) ou Admin (mises à jour, grades d'officier, droits
+-- temporaires) ; sans argument : redessine les boutons
+function ns:SettingsTab(key)
+    local w, tabs = self.settingsPage, self.settingsTabs
+    if not (w and tabs) then return end
+    if key then self.db.ui.setTab = key end
+    key = self.db.ui.setTab or "appearance"
+    w.tab = key
+    for k, b in pairs(tabs.btns) do
+        local on = k == key
+        b.on = on
+        ns.SetFont(b.label, 12.5, 600)
+        b.label:SetText(ns.L(k == "admin" and "Admin" or "Appearance"))
+        b:SetWidth(b.label:GetStringWidth() + 34)
+        local c = on and C.hl or C.mute
+        b.label:SetTextColor(on and c[1] or C.mute[1], on and c[2] or C.mute[2], on and c[3] or C.mute[3])
+        ns.SetBorderColor(b, C.hl, on and 1 or 0)
+        b.bg:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], on and 0.08 or 0)
+    end
+    local admin = key == "admin"
+    w.appTab:SetShown(not admin)
+    for _, b in ipairs(w.logButtons or {}) do b:SetShown(admin) end
+    if w.ranks then w.ranks:SetShown(admin) end
+    if w.grants then w.grants:SetShown(admin) end
+    if admin then
+        self:FillOfficerRanks()
+        self:RefreshGrants()
+    else
+        w.scroll.child:SetHeight(w.appTab:GetHeight() + 20)
+    end
+    w.scroll:ScrollTo(0)
+end
+
+-- Settings > Admin : grades de guilde d'officier / admin (un bouton par grade, en ligne ; allumé = officier) ;
+-- partagés avec la guilde par l'exe (/reload), le plus récent gagne. Les 2 premiers grades le sont toujours
+-- (allumés, un peu grisés, pas cliquables).
+function ns:CreateOfficerRanks(w, child)
+    local f = CreateFrame("Frame", nil, child)
+    f:SetPoint("TOPLEFT", 0, -58)
+    f:SetPoint("TOPRIGHT", 0, -58)
+    f:SetHeight(70)
+    f.title = ns.Text(f, 9.5, 700, C.mute)
+    f.title:SetPoint("TOPLEFT", 10, -8)
+    local l = ns.Tex(f, C.border, "ARTWORK")
+    l:SetPoint("TOPLEFT", 10, -22) l:SetPoint("TOPRIGHT", -10, -22) l:SetHeight(1)
+    f.help = ns.Text(f, 10.5, 400, C.mute)
+    f.help:SetPoint("TOPLEFT", 10, -30)
+    f.help:SetPoint("TOPRIGHT", -10, -30)
+    f.help:SetWordWrap(true)
+    f.help:SetJustifyH("LEFT")
+    f.btns = {}
+    w.ranks = f
+end
+function ns:FillOfficerRanks()
+    local w = self.settingsPage
+    local f = w and w.ranks
+    if not f then return end
+    local L = ns.L
+    ns.SetFont(f.title, 9.5, 700)
+    f.title:SetText(strupper(L("Officer ranks")))
+    ns.SetFont(f.help, 10.5, 400)
+    f.help:SetText(L("Guild ranks treated as officers / admins (Guild Tool and /tlc rights), for the whole guild (sent by Guild Tool after /reload). Click a rank to switch it. The first two ranks always are."))
+    local n = GuildControlGetNumRanks and GuildControlGetNumRanks() or 0
+    local maxW = math.max(200, (f:GetWidth() or 0) > 0 and f:GetWidth() - 20 or 680)
+    local x, yy = 10, 30 + math.ceil(f.help:GetStringHeight() or 14) + 10
+    local may = self:IsOfficerOrGM()
+    for i = 1, n do
+        local idx = i - 1
+        local b = f.btns[i]
+        if not b then
+            b = CreateFrame("Button", nil, f)
+            b:SetHeight(26)
+            ns.Fill(b, C.input)
+            ns.Border(b, C.border)
+            b.label = ns.Text(b, 11.5, 600)
+            b.label:SetPoint("CENTER")
+            b:SetScript("OnClick", function(s) ns:ToggleOfficerRank(s.idx) end)
+            b:SetScript("OnEnter", function(s)
+                if not s.on then ns.SetBorderColor(s, C.hl, 0.6) end
+                ns.TipOwner(s)
+                GameTooltip:SetText(s.label:GetText() or "", 1, 1, 1)
+                GameTooltip:AddLine(ns.L(s.idx <= 1 and "The first two ranks are always officers." or (s.on and "Officer / admin rank: click to remove it." or "Click: make this rank officer / admin.")), 0.8, 0.8, 0.8, true)
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function(s) ns.SetBorderColor(s, s.on and C.hl or C.border) GameTooltip:Hide() end)
+            f.btns[i] = b
+        end
+        b.idx = idx
+        ns.SetFont(b.label, 11.5, 600)
+        b.label:SetText(GuildControlGetRankName(i) or ("#" .. i))
+        local bw = math.ceil(b.label:GetStringWidth()) + 26
+        b:SetWidth(bw)
+        if x > 10 and x + bw > maxW + 10 then x, yy = 10, yy + 32 end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", x, -yy)
+        x = x + bw + 6
+        local on = ns.OfficerRank(b.label:GetText(), idx)
+        b.on = on
+        ns.SetBorderColor(b, on and C.hl or C.border)
+        b.bg:SetColorTexture(on and C.hl[1] * 0.35 or C.input[1], on and C.hl[2] * 0.35 or C.input[2], on and C.hl[3] * 0.35 or C.input[3])
+        local tc = on and C.white or C.mute
+        b.label:SetTextColor(tc[1], tc[2], tc[3])
+        b:SetAlpha((may and idx > 1) and 1 or 0.55)
+        b:SetEnabled(idx > 1)
+        b:Show()
+    end
+    for i = n + 1, #f.btns do f.btns[i]:Hide() end
+    if n == 0 then
+        f.empty = f.empty or ns.Text(f, 11, 400, C.mute)
+        f.empty:SetPoint("TOPLEFT", 10, -yy)
+        f.empty:SetText(L("Guild ranks not read yet: open the guild window once, then come back here."))
+        f.empty:Show()
+    elseif f.empty then
+        f.empty:Hide()
+    end
+    local h = yy + 26 + 10
+    f:SetHeight(h)
+    w.grantY = 58 + h
+    if w.grants then
+        w.grants:ClearAllPoints()
+        w.grants:SetPoint("TOPLEFT", 0, -w.grantY)
+        w.grants:SetPoint("TOPRIGHT", 0, -w.grantY)
+    end
+end
+-- (officier / GM) grade allumé / éteint ; la liste repart des grades en vigueur (3 plus hauts si jamais réglée)
+function ns:ToggleOfficerRank(idx)
+    if idx <= 1 then return end   -- 2 premiers grades : toujours officiers
+    if not self:IsOfficerOrGM() then
+        UIErrorsFrame:AddMessage(ns.L("Only the officers can change it."), 1, 0.42, 0.42)
+        return
+    end
+    local n = GuildControlGetNumRanks and GuildControlGetNumRanks() or 0
+    if n == 0 then return end
+    local set = {}
+    for i = 0, math.max(n - 1, 0) do if ns.OfficerRank(GuildControlGetRankName(i + 1), i) then set[i] = true end end
+    set[idx] = not set[idx] or nil
+    set[0], set[1] = true, true
+    local r = {}
+    for i in pairs(set) do r[#r + 1] = i end
+    table.sort(r)
+    self.db.officerRanks = { r = r, t = time() }
+    if self.ScanRoster then self:ScanRoster() end
+    self:FillOfficerRanks()
+    self:RefreshGrants()
 end
 function ns:PlaceSettings()
     local w, f = self.settingsPage, self.frame
@@ -802,8 +982,8 @@ function ns:PlaceSettings()
     if page then
         local cw = math.min(720, (page:GetWidth() or ns.W) - 20)
         w.scroll:ClearAllPoints()
-        w.scroll:SetPoint("TOP", page, "TOP", 0, -10)
-        w.scroll:SetPoint("BOTTOM", page, "BOTTOM", 0, 10)
+        w.scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -10)
+        w.scroll:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 14, 10)
         w.scroll:SetWidth(cw)
         w.scroll.child:SetWidth(cw - 8)
         w.scroll:UpdateThumb()
@@ -1275,7 +1455,7 @@ function ns:RefreshGrants()
     g.reload:SetPoint("TOPLEFT", 10, -y)
     if pendingAny then y = y + 28 end
     g:SetHeight(y)
-    w.scroll.child:SetHeight(w.grantY + y + 20)
+    if w.tab == "admin" then w.scroll.child:SetHeight(w.grantY + y + 20) end
     if w.scroll.UpdateThumb then w.scroll:UpdateThumb() end
 end
 

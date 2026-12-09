@@ -651,6 +651,7 @@ function ns:RefreshTop()
     local sub, page = self.sub, self.db.ui.page
     local nav = page ~= "members" and page ~= "craft" and page ~= "settings"
     if self.settingsUndoBar then self.settingsUndoBar:SetShown(page == "settings") end
+    if self.settingsTabs then self.settingsTabs:SetShown(page == "settings") end
     if self.lootsTabs then
         for _, x in ipairs({ self.lootsWheel, self.lootsTabs }) do x:SetShown(page == "loots") end
         self:LootSearchUpdate()
@@ -685,7 +686,7 @@ function ns:RefreshTop()
     elseif page == "settings" then
         sub.title:ClearAllPoints()
         sub.title:SetPoint("LEFT", 14, 0)
-        sub.title:SetText(L("Settings"))
+        sub.title:SetText("")   -- sous-onglets Appearance / Admin à la place
         sub.info:SetText("")
     elseif page == "craft" then
         sub.title:ClearAllPoints()

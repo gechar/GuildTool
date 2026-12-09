@@ -31,6 +31,7 @@ function ns:InitDB()
         db.hidden = type(imp.hidden) == "table" and imp.hidden or db.hidden
         if type(imp.charTags) == "table" then db.charTags = imp.charTags end
         if type(imp.officers) == "table" then db.officers = imp.officers end
+        ns.MergeOfficerRanks(db, imp)
         if type(imp.admins) == "table" then db.admins = imp.admins end
         if imp.lang then db.appearance.lang = imp.lang end
     end
@@ -69,12 +70,28 @@ function ns:RecordMyChar()
     if name then self.db.myChars[name] = { c = class, l = level, t = time() } end
 end
 function ns:IsHidden(name) return self.db.hidden[name] and true or false end
--- grade de guilde d'officier : un des 3 plus hauts (0 = GM, 1, 2) ou nom contenant officier / officer / guild master
+-- grade de guilde d'officier / admin : grades choisis dans Settings > Admin de l'addon (db.officerRanks.r = n° de
+-- grade, 0 = Guild Master ; partagés avec la guilde par l'exe) ; jamais réglés : les 3 plus hauts. Les 2 premiers
+-- grades (GM et le suivant) le sont toujours.
 function ns.OfficerRank(rankName, rankIndex)
-    if rankIndex and rankIndex <= 2 then return true end
-    local n = strlower(rankName or "")
-    return n:find("offici", 1, true) ~= nil or n:find("officer", 1, true) ~= nil or n:find("guild master", 1, true) ~= nil
-           or n:find("guildmaster", 1, true) ~= nil
+    if rankIndex == nil then return false end
+    if rankIndex <= 1 then return true end
+    local o = ns.db and ns.db.officerRanks
+    if type(o) == "table" and type(o.r) == "table" and next(o.r) then
+        for _, i in pairs(o.r) do if tonumber(i) == rankIndex then return true end end
+        return false
+    end
+    return rankIndex <= 2
+end
+-- grades reçus de l'exe (Import) : gardés s'ils sont plus récents que ceux de ce PC
+function ns.MergeOfficerRanks(db, imp)
+    local io = imp and imp.officerRanks
+    if type(io) == "table" and type(io.r) == "table" and (tonumber(io.t) or 0) > (tonumber((db.officerRanks or {}).t) or 0) then
+        local r = {}
+        for _, i in pairs(io.r) do if tonumber(i) then r[#r + 1] = tonumber(i) end end
+        table.sort(r)
+        db.officerRanks = { r = r, t = tonumber(io.t) }
+    end
 end
 -- officier : liste de l'appli, ou grade de guilde d'officier (roster : rk)
 function ns:IsOfficer(name)

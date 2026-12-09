@@ -1575,6 +1575,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-09 (4) : ADDON, SETTINGS : contenu calé à gauche ; sous-onglets Appearance (réglages d'apparence, défaut,
+  publication) / Admin (mises à jour en attente, grades d'officier, officiers temporaires) dans la barre indicateur
+  (`SettingsTab`, `db.ui.setTab`). GRADES D'OFFICIER / ADMIN choisis en jeu (Admin : un bouton par grade, en ligne,
+  allumé = officier ; `FillOfficerRanks`, `ToggleOfficerRank`, officiers / GM seulement) -> `db.officerRanks = {r =
+  [n° de grade], t}`. `ns.OfficerRank` (addon, Data, /tlc) = ces grades ; jamais réglés : 3 plus hauts ; les 2
+  PREMIERS grades toujours officiers (allumés, grisés, pas cliquables). Plus de détection par le nom du grade. Exe :
+  `_officer_ranks` (GuildToolDB.officerRanks plus récent -> guildSettings.officerRanks, partagé) -> Import
+  « officerRanks » (GuildTool, _LC, _Data) ; `ns.MergeOfficerRanks` garde le plus récent. Tests test_ranksui.lua,
+  test_rankoff.lua (wow.lua : GuildControlGetNumRanks / GetRankName).
 - 2026-12-09 (3) : ADDON /tlc : boutons de réaction (Bis, Up+, Up, Off Spec, PvP, Mog) de la couleur de leur colonne
   (KIND_COLOR : texte, bord à 50 %) ; un choix fait : lui seul reste coloré (fond teinté, bord plein), les autres gris.
   `flatButton` : bordure propre gardée au survol (bcol / balpha).

@@ -7,8 +7,12 @@ SIM.roster = { { "Badboi One-Realm", "PALADIN", 60, true }, { "Nasty One-Realm",
 SIM.fire("ADDON_LOADED", "GuildTool")
 SIM.fire("PLAYER_LOGIN")
 SIM.run(15)
+-- jamais réglés : 3 plus hauts grades (le nom ne compte plus)
+check(ns.OfficerRank("x", 0) and ns.OfficerRank("Raider", 2) and not ns.OfficerRank("Officer", 3) and not ns.OfficerRank("Officer", 5), "règle par défaut")
+-- grades choisis (Settings > Admin) : 0, 1, 3
+ns.db.officerRanks = { r = { 0, 3 }, t = 1 }
+check(ns.OfficerRank("x", 3) and not ns.OfficerRank("x", 2) and ns.OfficerRank("x", 0) and ns.OfficerRank("x", 1), "grades choisis (2 premiers toujours)")
 ns:ScanRoster()
-check(ns.OfficerRank("Officer", 5) and ns.OfficerRank("Guild Master", 7) and ns.OfficerRank("Raider", 2) and not ns.OfficerRank("Raider", 3), "règle des grades")
 ns.db.officers = { ["Zeph Lion"] = true }
 check(ns:IsOfficer("Nasty One"), "Nasty (grade Officier) officier")
 check(ns:IsOfficer("Gm Boss"), "GM officier")

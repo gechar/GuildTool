@@ -3,6 +3,12 @@
 local _, ns = ...
 
 local FR = {
+    -- Settings > Admin : grades d'officier
+    ["Admin"] = "Admin", ["Officer ranks"] = "Grades d'officier",
+    ["Guild ranks treated as officers / admins (Guild Tool and /tlc rights), for the whole guild (sent by Guild Tool after /reload). Click a rank to switch it. The first two ranks always are."] = "Grades de guilde traités comme officiers / admins (droits de Guild Tool et de /tlc), pour toute la guilde (envoyé par Guild Tool après /reload). Clic sur un grade pour le changer. Les deux premiers grades le sont toujours.",
+    ["The first two ranks are always officers."] = "Les deux premiers grades sont toujours officiers.", ["Officer / admin rank: click to remove it."] = "Grade officier / admin : clic pour le retirer.",
+    ["Click: make this rank officer / admin."] = "Clic : faire de ce grade un grade officier / admin.",
+    ["Guild ranks not read yet: open the guild window once, then come back here."] = "Grades de la guilde pas encore lus : ouvre une fois la fenêtre de guilde, puis reviens ici.",
     ["Item #{0}"] = "Objet n°{0}", ["Trash"] = "Trash", ["No item found."] = "Aucun objet trouvé.",
     -- Raid Comps en rangées (tableau des inscrits)
     ["Heal"] = "Heal", ["Reserve"] = "Réserve", ["No free slot in the comps of this row."] = "Plus de place dans les compos de cette rangée.",

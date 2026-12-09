@@ -136,6 +136,10 @@ function UnitClass() return "Paladin", SIM.class end
 function UnitLevel() return 60 end
 -- grade : SIM.rank = { nom, index } (par défaut « Member », 4)
 function GetGuildInfo() local r = SIM.rank or {} return "TWO", r[1] or "Member", r[2] or 4 end
+-- grades de la guilde (Settings > Admin : grades d'officier) : SIM.ranks = { noms }, 1 = Guild Master
+local RANKS = { "Guild Master", "Officier", "Veteran", "Raider", "Member", "Recrue" }
+function GuildControlGetNumRanks() return #(SIM.ranks or RANKS) end
+function GuildControlGetRankName(i) return (SIM.ranks or RANKS)[i] end
 SIM.roster = {}
 function GetNumGuildMembers() return #SIM.roster end
 function GetGuildRosterInfo(i)
