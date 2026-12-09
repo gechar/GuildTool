@@ -1102,9 +1102,10 @@ f:SetScript("OnEvent", function(_, event, arg1)
         ns:RequestRoster()
         if ns.CreateMinimapButton then ns:CreateMinimapButton() end
     elseif event == "GUILD_ROSTER_UPDATE" and ns.db and not scanPending then
-        -- GUILD_ROSTER_UPDATE arrive en rafale : on regroupe
+        -- GUILD_ROSTER_UPDATE arrive en rafale (et toutes les quelques secondes dans une grande guilde) : un relevé
+        -- au plus toutes les 5 s (CPU), jamais en combat
         scanPending = true
-        C_Timer.After(1, function()
+        C_Timer.After(InCombatLockdown() and 15 or 5, function()
             scanPending = false
             ns:ScanRoster()
             if ns.Refresh then ns:Refresh() end

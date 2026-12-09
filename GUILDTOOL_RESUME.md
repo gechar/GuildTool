@@ -1575,6 +1575,14 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 : CPU EN JEU réduit.
+  - /tlc `LootScan` (à chaque BAG_UPDATE_DELAYED) lisait l'infobulle de CHAQUE objet des sacs : maintenant seulement
+    les objets qui peuvent porter la ligne d'échange (`mayTrade` : lié quand ramassé, pas empilable, peu commun ou
+    mieux ; infos pas chargées = lu) ou déjà suivis ; un objet lu « pas échangeable » n'est plus relu (`noTrade`,
+    par GUID). Jamais en combat (`lc.scanAfterCombat`, relevé à PLAYER_REGEN_ENABLED) ; délai 0,5 -> 1 s.
+  - GUILD_ROSTER_UPDATE : relevé du roster regroupé sur 5 s (15 s en combat) au lieu de 1 s (addon et /tlc seul).
+  - Messages reçus (pseudos, spés, compos) : `ns:RefreshSoon` (un rafraîchissement de la fenêtre par 0,5 s) au lieu
+    d'un `Refresh` / `RefreshMembers` complet par message.
 - 2026-12-09 (10) : pseudo Discord d'officier / admin TAPÉ EN JEU accepté (fenêtre du pseudo : plus de refus « only a
   character with an officer guild rank ») et gardé (plus effacé au démarrage, ni retiré de mes persos quand
   `discordTagOwn`) ; exe `_game_tags` : accepté pour mes persos (myChars). Les messages des AUTRES joueurs qui

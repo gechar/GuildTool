@@ -956,7 +956,7 @@ local function applyShare(key, text, name, sender)
         ns:LogReceived(name, ns.L("Assigns") .. " · " .. (ev and ev.title or id))
     end
     ns:Invalidate()
-    if ns.Refresh and ns.frame and ns.frame:IsShown() then ns:Refresh() end
+    if ns.RefreshSoon then ns:RefreshSoon() end
     if ns.RefreshMap then ns:RefreshMap() end
 end
 

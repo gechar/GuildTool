@@ -351,6 +351,15 @@ local function sourceOf(id, q)
 end
 
 local lastSig
+-- CPU : infobulle lue seulement pour un objet qui peut porter la ligne bleue d'échange (lié quand ramassé, pas
+-- empilable, peu commun ou mieux ; infos pas encore chargées : lu) ; un objet lu « pas échangeable » ne l'est jamais
+-- devenu ensuite : plus relu (noTrade, par GUID d'objet)
+local noTrade = {}
+local function mayTrade(link)
+    local _, _, q, _, _, _, _, stack, _, _, _, _, _, bind = GetItemInfo(link)
+    if not q then return true end
+    return q >= 2 and (stack or 1) <= 1 and (bind == nil or bind == 1)
+end
 function ns:LootScan(announce)
     if not ns.db then return end
     local d, owner, seen, inBag = db(), me(), {}, {}
@@ -358,11 +367,12 @@ function ns:LootScan(announce)
     for bag = 0, NUM_BAG_SLOTS or 4 do
         for slot = 1, bagSlots(bag) do
             local link = bagLink(bag, slot)
-            if link then
+            local gk = link and itemGuid(bag, slot, link)
+            if link then inBag[gk] = true end
+            if link and (d.items[gk] or (not noTrade[gk] and mayTrade(link))) then
                 local tradable, lines, tline = scanTooltip(bag, slot)
-                local gk = itemGuid(bag, slot, link)
-                inBag[gk] = true
                 local it0 = d.items[gk]
+                if not tradable and not it0 then noTrade[gk] = true end
                 if it0 and it0.manual then it0.bag, it0.slot, it0.tt = bag, slot, lines seen[gk] = true end
                 if tradable and not d.removed[gk] then
                     local key = gk
@@ -3152,6 +3162,7 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("CHAT_MSG_ADDON")
 ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
+ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("TRADE_SHOW")
 ev:RegisterEvent("TRADE_CLOSED")
 ev:RegisterEvent("MERCHANT_SHOW")
@@ -3190,8 +3201,16 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         -- a5 : réussite (ENCOUNTER_END id, nom, difficulté, taille, réussite)
         if a5 == 1 then lastBoss = { name = a2, t = time() } end
     elseif event == "BAG_UPDATE_DELAYED" then
+        -- CPU : jamais pendant un combat (munitions, potions… : sacs changés sans cesse), une fois le combat fini
+        if InCombatLockdown() then lc.scanAfterCombat = true return end
         if scanTimer then scanTimer:Cancel() end
-        scanTimer = C_Timer.NewTimer(0.5, function() scanTimer = nil ns:LootScan() end)
+        scanTimer = C_Timer.NewTimer(1, function() scanTimer = nil ns:LootScan() end)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if lc.scanAfterCombat then
+            lc.scanAfterCombat = nil
+            if scanTimer then scanTimer:Cancel() end
+            scanTimer = C_Timer.NewTimer(1, function() scanTimer = nil ns:LootScan() end)
+        end
     elseif event == "TRADE_SHOW" then
         C_Timer.After(0.2, fillTrade)
     elseif event == "MERCHANT_SHOW" then

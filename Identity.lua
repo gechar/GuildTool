@@ -28,6 +28,17 @@ local function lower(s) return s and strlower(s) or nil end
 ---------------------------------------------------------------------------
 -- Import.lua écrit par l'appli de CE PC : ses persos (imp.mine) contiennent le perso joué ou un autre de mes persos.
 -- Copié d'un autre PC (dossier d'addon partagé) : rien de ce qu'il dit de l'appli ni du pseudo n'est pris.
+-- CPU : messages reçus en rafale (pseudos, spés, compos de toute la guilde) -> un seul rafraîchissement de la fenêtre
+-- par demi-seconde au plus (au lieu d'un par message)
+function ns:RefreshSoon()
+    if not self.Refresh or self.refreshSoon then return end
+    self.refreshSoon = true
+    C_Timer.After(0.5, function()
+        self.refreshSoon = nil
+        if self.frame and self.frame:IsShown() then self:Refresh() end
+    end)
+end
+
 function ns:ImportMine()
     local imp = type(GuildToolImport) == "table" and GuildToolImport or nil
     if not imp then return false end
@@ -302,7 +313,7 @@ local function onIdentity(name, rest, sender)
         end
     end
     if changed then ns:Invalidate() end
-    if ns.membersShown and ns.RefreshMembers then ns:RefreshMembers() end
+    if ns.membersShown and ns.RefreshMembers then ns:RefreshSoon() end
 end
 
 -- spés / Main : un officier, ou le joueur du perso (même pseudo)
@@ -319,7 +330,7 @@ local function onPick(name, rest, sender)
     ns.db.specPicks[name] = p
     uniqueMain(name, p.mn, t, false)
     ns:Invalidate()
-    if ns.frame and ns.frame:IsShown() and ns.Refresh then ns:Refresh() end
+    ns:RefreshSoon()
 end
 
 -- un autre joueur envoie déjà l'annuaire : ma réponse prévue est annulée

@@ -256,6 +256,6 @@ f:SetScript("OnEvent", function(_, event, arg1)
         if not G then ns:RequestRoster() end
     elseif event == "GUILD_ROSTER_UPDATE" and not G and ns.db and not scanPending then
         scanPending = true
-        C_Timer.After(1, function() scanPending = false ns:ScanRoster() end)
+        C_Timer.After(5, function() scanPending = false ns:ScanRoster() end)
     end
 end)
