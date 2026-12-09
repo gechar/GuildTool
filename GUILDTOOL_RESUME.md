@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (5) : fenêtres de mise à jour élargies (pas de lag) : `RefreshSoon` 1,5 s par défaut, 5 s pour les
+  messages de données reçus, JAMAIS en combat (reporté à PLAYER_REGEN_ENABLED) ; relevé du roster 15 s (30 s en
+  combat ; /tlc seul 15 s) ; Members relit le roster toutes les 60 s (hors combat) ; /tlc LootScan 2 s après le
+  dernier changement de sac (jamais en combat).
 - 2026-12-10 (4) : MÉMOIRE TROUVÉE (mesure /gtperf en jeu) : `RefreshMembers` appelé 298 fois en 138 s (Members
   ouvert), 185 Mo de déchets ; /gt mem : 48,9 Mo -> 9,6 Mo après ramassage (pas de fuite). Cause : Comm.lua redessinait
   Members à CHAQUE message de données reçu (équipement / talents par morceaux, toute la guilde) et après chaque

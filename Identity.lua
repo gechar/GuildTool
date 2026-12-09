@@ -29,13 +29,26 @@ local function lower(s) return s and strlower(s) or nil end
 -- Import.lua écrit par l'appli de CE PC : ses persos (imp.mine) contiennent le perso joué ou un autre de mes persos.
 -- Copié d'un autre PC (dossier d'addon partagé) : rien de ce qu'il dit de l'appli ni du pseudo n'est pris.
 -- CPU : messages reçus en rafale (pseudos, spés, compos de toute la guilde) -> un seul rafraîchissement de la fenêtre
--- par demi-seconde au plus (au lieu d'un par message)
+-- par fenêtre de temps (1,5 s par défaut) au lieu d'un par message ; jamais en combat (reporté à la fin du combat)
+local regen
 function ns:RefreshSoon(delay)
     if not self.Refresh or self.refreshSoon then return end
     self.refreshSoon = true
-    C_Timer.After(delay or 0.5, function()
+    C_Timer.After(delay or 1.5, function()
         self.refreshSoon = nil
-        if self.frame and self.frame:IsShown() then self:Refresh() end
+        if not (self.frame and self.frame:IsShown()) then return end
+        if InCombatLockdown() then
+            if not regen then
+                regen = CreateFrame("Frame")
+                regen:SetScript("OnEvent", function(f)
+                    f:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                    if ns.frame and ns.frame:IsShown() then ns:RefreshSoon(1) end
+                end)
+            end
+            regen:RegisterEvent("PLAYER_REGEN_ENABLED")
+            return
+        end
+        self:Refresh()
     end)
 end
 

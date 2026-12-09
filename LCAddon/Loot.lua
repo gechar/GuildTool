@@ -3204,12 +3204,12 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         -- CPU : jamais pendant un combat (munitions, potions… : sacs changés sans cesse), une fois le combat fini
         if InCombatLockdown() then lc.scanAfterCombat = true return end
         if scanTimer then scanTimer:Cancel() end
-        scanTimer = C_Timer.NewTimer(1, function() scanTimer = nil ns:LootScan() end)
+        scanTimer = C_Timer.NewTimer(2, function() scanTimer = nil ns:LootScan() end)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if lc.scanAfterCombat then
             lc.scanAfterCombat = nil
             if scanTimer then scanTimer:Cancel() end
-            scanTimer = C_Timer.NewTimer(1, function() scanTimer = nil ns:LootScan() end)
+            scanTimer = C_Timer.NewTimer(2, function() scanTimer = nil ns:LootScan() end)
         end
     elseif event == "TRADE_SHOW" then
         C_Timer.After(0.2, fillTrade)

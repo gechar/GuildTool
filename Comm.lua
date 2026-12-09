@@ -707,7 +707,7 @@ function ns:UpdateMyInfo()
     store(me, "sets", info.sets)
     info.talents = collect("talents", myTalents)
     if info.talents then store(me, "talents", info.talents) else info.talents = {} end
-    if ns.membersShown and ns.RefreshSoon then ns:RefreshSoon(2) end
+    if ns.membersShown and ns.RefreshSoon then ns:RefreshSoon(5) end
     return me, info
 end
 
@@ -1098,8 +1098,8 @@ local function onMessage(msg, sender)
         onChunk(name, rest, sender)
     end
     -- CPU / mémoire : un message reçu (équipement, talents… par morceaux, de toute la guilde) ne redessine plus
-    -- Members à chaque fois (300 redessins en 2 min = 185 Mo de déchets) : un seul toutes les 2 s au plus
-    if ns.membersShown and ns.RefreshSoon then ns:RefreshSoon(2) end
+    -- Members à chaque fois (300 redessins en 2 min = 185 Mo de déchets) : un seul toutes les 5 s au plus
+    if ns.membersShown and ns.RefreshSoon then ns:RefreshSoon(5) end
 end
 
 ---------------------------------------------------------------------------
