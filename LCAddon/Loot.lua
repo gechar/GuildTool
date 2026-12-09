@@ -1487,7 +1487,8 @@ local function flatButton(parent, w, h)
     b.label:SetPoint("CENTER")
     b:SetScript("OnEnter", function(self) if self:IsEnabled() then ns.SetBorderColor(self, C.hl) end
         if self.tipText then ns.TipOwner(self) GameTooltip:SetText(self.tipText, 1, 1, 1, 1, true) GameTooltip:Show() end end)
-    b:SetScript("OnLeave", function(self) ns.SetBorderColor(self, self.on and C.hl or C.border) GameTooltip:Hide() end)
+    -- bcol / balpha : bordure propre au bouton (réactions : couleur de leur colonne)
+    b:SetScript("OnLeave", function(self) ns.SetBorderColor(self, self.bcol or (self.on and C.hl or C.border), self.balpha) GameTooltip:Hide() end)
     return b
 end
 
@@ -1914,12 +1915,23 @@ function ns:LootRefresh()
         else
             r.winner:SetText("") r.state:SetText("")
             local mine = d.reactions[it.key] and d.reactions[it.key][me()]
+            -- couleur de leur colonne ; un choix fait : lui seul reste coloré (les autres grisés)
+            local anySel = mine ~= nil and mine.k ~= nil and KIND_COLOR[mine.k] ~= nil
             for k, b in pairs(r.kinds) do
                 ns.SetFont(b.label, 11, 600)
                 b.label:SetText(KIND_LABEL[k])
                 b.on = mine and mine.k == k
-                ns.SetBorderColor(b, b.on and C.hl or C.border)
-                b.bg:SetColorTexture(b.on and C.hl[1] * 0.35 or C.input[1], b.on and C.hl[2] * 0.35 or C.input[2], b.on and C.hl[3] * 0.35 or C.input[3])
+                local c = KIND_COLOR[k] or C.text
+                if b.on or not anySel then
+                    b.label:SetTextColor(c[1], c[2], c[3])
+                    b.bcol, b.balpha = c, b.on and 1 or 0.5
+                    b.bg:SetColorTexture(b.on and c[1] * 0.35 or C.input[1], b.on and c[2] * 0.35 or C.input[2], b.on and c[3] * 0.35 or C.input[3])
+                else
+                    b.label:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
+                    b.bcol, b.balpha = C.border, 1
+                    b.bg:SetColorTexture(C.input[1], C.input[2], C.input[3])
+                end
+                ns.SetBorderColor(b, b.bcol, b.balpha)
                 b:SetEnabled(d.open)
                 b:SetAlpha(d.open and 1 or 0.4)
             end

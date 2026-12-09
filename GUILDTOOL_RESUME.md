@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-09 (3) : ADDON /tlc : boutons de réaction (Bis, Up+, Up, Off Spec, PvP, Mog) de la couleur de leur colonne
+  (KIND_COLOR : texte, bord à 50 %) ; un choix fait : lui seul reste coloré (fond teinté, bord plein), les autres gris.
+  `flatButton` : bordure propre gardée au survol (bcol / balpha).
 - 2026-12-09 (2) : PUBLIÉE : v2.36.6 (gechar/GuildTool-releases : exe, GuildToolSync, GuildTool_ADDON.zip,
   version.json) ; web publié en 2.36.6 (deploy_web). APP_VERSION 2.36.6.
 - 2026-12-09 : post comp, curseur « Comp background » sans effet sur l'image : html2canvas recopie le calque ::before
