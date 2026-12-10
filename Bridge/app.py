@@ -30,7 +30,7 @@ import luaio
 import ed25519
 import remote
 
-APP_VERSION = "2.37.0"
+APP_VERSION = "2.37.1"
 # clé publique Ed25519 des versions (sign_release.py, clé privée hors du dépôt) : l'exe et l'addon téléchargés ne
 # sont installés que si leur signature est valide
 RELEASE_PUBKEY = "6349a8d9c536c7959818fc6837dd64cfe8b1bdb53dce491cccce34be95d56909"

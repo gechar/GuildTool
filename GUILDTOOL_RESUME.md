@@ -1575,6 +1575,8 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (11) : RELEASE 2.37.1 (sécurité + release signée, rappel raid si compo, icône mini-carte 25 px,
+  liste des pseudos Discord défilante). Première release dont version.json contient les signatures Ed25519.
 - 2026-12-10 (10) : APPLI, onglet Members, sélecteur de pseudo Discord (`openTagEdit`) : liste limitée à 8 noms
   -> tous les membres du serveur (500 max), liste qui défile (`.tagsugg` max-height 300 px, overflow auto), le choix
   au clavier reste visible (scrollIntoView). Exe recompilé + signé (pas de redéploiement Edge pour ce point).
