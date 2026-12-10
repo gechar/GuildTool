@@ -121,7 +121,7 @@ do
             return 0
         end
         local d = LC.db.loot
-        d.items, d.reactions, d.dealer = {}, {}, nil
+        d.items, d.reactions, d.dealer, d.dealerT = {}, {}, "Other Guy", time()
         local t0 = time()
         for i = 1, 20 do
             local key = "Item-4000-0-40000000ABCD" .. i
@@ -133,6 +133,8 @@ do
         end
         -- vieil objet échangé : plus envoyé
         d.items.old = { key = "old", owner = "Other Guy", link = LINK, id = 19019, t = t0 - 9000, traded = true }
+        -- objet d'un autre joueur que le Loot Dealer : pas dans le PUSH
+        d.items.notdl = { key = "notdl", owner = "Badboi One", link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000, attrib = "X" }
         local start = GetTime()
         LC:LootPush()
         SIM.run(20)
@@ -160,6 +162,7 @@ do
         assert(n == 20, "PUSH : 20 objets (" .. n .. ")")
         assert(kinds.ST and kinds.ST.v.d.reactions["Item-4000-0-40000000ABCD1"], "état complet (réactions) arrivé ensuite")
         assert(not kinds.ST.v.d.items.old, "objet échangé pas renvoyé")
+        assert(not kinds.PUSH.v.d.items.notdl and not kinds.ST.v.d.items.notdl, "seulement les objets du Loot Dealer")
         say(("  PUSH arrivé en %.1f s, état complet en %.0f s (%d morceaux)"):format(kinds.PUSH.t, kinds.ST.t, #got))
         C_ChatInfo.SendAddonMessage = orig
         -- réception d'un PUSH d'un autre joueur : objets ajoutés, popup
@@ -169,7 +172,12 @@ do
         SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "9\t1/1\t" .. text, "RAID", "Other Guy-Realm")
         assert(d.items["k-p"] and d.items["k-p"].owner == "Other Guy" and d.items["k-p"].tradeEnd, "objets du PUSH ajoutés")
         assert(d.open == true, "état d'ouverture du PUSH")
-        assert(LC.lc.pushPop and LC.lc.pushPop:IsShown(), "popup du PUSH")
+        assert(not (LC.lc.pushPop and LC.lc.pushPop:IsShown()), "PUSH discret : pas de popup")
+        -- PUSH d'un Loot Dealer : seuls ses objets ; ses objets disparus de ses sacs retirés
+        d.items["k-gone"] = { key = "k-gone", owner = "Other Guy", link = LINK, t = t0 }
+        text = LC.Serialize({ k = "PUSH", n = "Other Guy", d = { n = 1, src = "Other Guy", items = { ["k-p"] = { key = "k-p", owner = "Other Guy", link = LINK, t = t0, left = 600 }, ["k-x"] = { key = "k-x", owner = "Third", link = LINK, t = t0 } } } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "10\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        assert(d.items["k-p"] and not d.items["k-x"] and not d.items["k-gone"], "seulement les objets des sacs du Loot Dealer")
     end)
     check(okk, "PUSH sous la limite d'envoi" .. (okk and "" or (" : " .. tostring(err))))
 end

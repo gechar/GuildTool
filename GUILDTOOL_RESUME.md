@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (13) : RELEASE 2.37.2. /tlc PUSH discret : plus de popup chez les joueurs (`LootPushPopup` n'est plus
+  appelé ; accusé « PA » gardé pour l'infobulle du bouton). Seuls les objets des sacs du Loot Dealer comptent : le PUSH
+  (et son ST) ne porte que ses objets (`X.liveItems(owner)`, `src` = Loot Dealer du groupe, sinon l'expéditeur) ; à la
+  réception, seuls les objets de `src` sont pris, et ses objets absents de la liste (non attribués) sont retirés.
 - 2026-12-10 (12) : /tlc, bouton PUSH qui n'arrivait pas aux joueurs. Cause : le PUSH envoyait TOUT l'état (objets,
   réactions avec l'équipement de chacun, jets…) : des centaines de morceaux à 0,25 s d'écart, alors que le jeu limite
   les messages d'addon par préfixe (~10 d'un coup, puis 1/s) ; chaque morceau était abandonné après 6 essais -> message

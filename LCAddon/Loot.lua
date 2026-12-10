@@ -733,12 +733,21 @@ onData = function(kind, from, data, sender)
         end
     elseif kind == "PUSH" then
         if from ~= me() then
-            -- le PUSH porte lui-même la liste des objets et l'état (ouverture, Loot Dealer) : affiché dès l'arrivée
-            X.mergeItems(data.items)
+            -- PUSH discret (plus de popup) : il porte la liste des objets des sacs du Loot Dealer (sans Loot Dealer : ceux
+            -- de l'expéditeur) et l'état (ouverture, Loot Dealer) ; la fenêtre se met à jour si elle est ouverte
             if (data.openT or 0) > (d.openT or 0) then d.open, d.openT = data.open, data.openT end
             if (data.showAllT or 0) > (d.showAllT or 0) then d.showAll, d.showAllT = data.showAll, data.showAllT end
             if (data.dealerT or 0) > (d.dealerT or 0) then d.dealer, d.dealerT = data.dealer, data.dealerT end
-            ns:LootPushPopup(from)
+            local src = data.src or from
+            local list = {}
+            for key, x in pairs(data.items or {}) do if x.owner and first(x.owner) == first(src) then list[key] = x end end
+            if data.src then
+                -- liste complète de ses sacs : ses objets partis (non attribués) retirés, comme pour « L »
+                for key, it in pairs(d.items) do
+                    if it.owner and first(it.owner) == first(src) and not list[key] and not it.attrib then d.items[key] = nil end
+                end
+            end
+            X.mergeItems(list)
             if sender then send("PA", { n = data.n }, sender) end
         end
     elseif kind == "SCAN" then
@@ -778,10 +787,12 @@ end
 
 -- objets encore utiles aux autres : pas échangés, et attribués ou encore dans leur fenêtre d'échange (les vieux
 -- objets restent jusqu'à 12 h dans la base : ne plus les envoyer allège beaucoup l'état)
-function X.liveItems()
+-- owner : seulement les objets de ce joueur (PUSH : sacs du Loot Dealer)
+function X.liveItems(owner)
     local d, now, items = db(), time(), {}
     for key, it in pairs(d.items) do
-        if not it.traded and (it.attrib or not it.tradeEnd or it.tradeEnd > now) then
+        if not it.traded and (it.attrib or not it.tradeEnd or it.tradeEnd > now)
+           and (not owner or (it.owner and first(it.owner) == first(owner))) then
             -- name / q / icon : relus par GetItemInfo à la réception ; left : durée (horloges différentes)
             items[key] = { key = key, owner = it.owner, link = it.link, id = it.id, t = it.t, attrib = it.attrib, boss = it.boss,
                            zone = it.zone, left = it.tradeEnd and (it.tradeEnd - now) or nil }
@@ -805,9 +816,9 @@ function X.mergeItems(list)
         it.name, it.q, it.icon = name or it.name, q or it.q, icon or it.icon
     end
 end
-function ns:LootSendState(target)
+function ns:LootSendState(target, owner)
     local d = db()
-    local items = X.liveItems()
+    local items = X.liveItems(owner)
     -- réactions / suggestions / jets : seulement ceux des objets envoyés
     local rx, sg, ro = {}, {}, {}
     for key in pairs(items) do rx[key], sg[key], ro[key] = d.reactions[key], d.sugg[key], d.rolls[key] end
@@ -3119,19 +3130,22 @@ function ns:LootPush()
     if not channel() then return end
     self:LootScan()
     local d = db()
+    -- seuls comptent les objets des sacs du Loot Dealer (sans Loot Dealer dans le groupe : les miens)
+    local src = X.dealer() or me()
+    local items = X.liveItems(src)
     local n = 0
-    for _, it in pairs(d.items) do if it.owner == me() and not it.traded then n = n + 1 end end
+    for _ in pairs(items) do n = n + 1 end
     lc.pushAck = { t = time(), n = n, got = {} }
-    -- 1) PUSH compact (objets en cours + état) en priorité : la liste arrive avec la popup ; « Sending… » sur le bouton
-    -- jusqu'au dernier morceau. 2) réactions / suggestions / jets ensuite, en tâche de fond (ST, file basse)
+    -- 1) PUSH compact (objets + état) en priorité, discret chez les autres (pas de popup) ; « Sending… » sur le bouton
+    -- jusqu'au dernier morceau. 2) réactions / suggestions / jets de ces objets ensuite, en tâche de fond (ST, file basse)
     lc.pushSending = true
     local function label()
         if lc.win and lc.win.push then lc.win.push.label:SetText(lc.pushSending and L("Sending…") or "PUSH") end
     end
     label()
-    send("PUSH", { n = n, items = X.liveItems(), open = d.open, openT = d.openT, showAll = d.showAll, showAllT = d.showAllT,
+    send("PUSH", { n = n, src = src, items = items, open = d.open, openT = d.openT, showAll = d.showAll, showAllT = d.showAllT,
                    dealer = d.dealer, dealerT = d.dealerT }, nil, function() lc.pushSending = nil label() end)
-    self:LootSendState()
+    self:LootSendState(nil, src)
 end
 -- survol de PUSH : joueurs du groupe qui n'ont pas répondu au dernier envoi
 local function pushTooltip(b)
