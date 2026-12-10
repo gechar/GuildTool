@@ -4,6 +4,9 @@
 //   join      choix du serveur de guilde : vérifie l'appartenance (jeton Discord), lit les rôles, calcule admin / officier
 //   roles     (admin) rôles du serveur, pour choisir le rôle « officier »
 //   settings  (officier) nom affiché de la guilde ; (admin) rôle officier
+//   gsettings réglages de la guilde (doc « settings ») : seule voie d'écriture (la base refuse l'écriture directe) ;
+//             chaque clé vérifiée : officier (vues de Loots, aide, grades, archives de wishlist), admin (le reste :
+//             salons, rôles Discord automatiques, phase, commande, page Warcraft Logs…)
 //   grant     (officier) donne / retire les droits d'officier à un membre
 //   rhkey     (officier) clé Raid-Helper de la guilde, gardée côté serveur
 //   rhevents  (membre) events et inscriptions Raid-Helper, lus avec cette clé
@@ -65,21 +68,79 @@ const botPost = (path: string, body: unknown) => {
 };
 const isAdmin = (g: { owner?: boolean; permissions?: string }) =>
   !!g.owner || (BigInt(g.permissions || "0") & ADMIN_BITS) !== 0n;
-const discordIdOf = (user: any) =>
-  user.user_metadata?.provider_id || user.identities?.find((i: any) => i.provider === "discord")?.id;
+// id Discord de l'utilisateur : celui de son identité Discord (écrite par Supabase à la connexion OAuth), JAMAIS
+// user_metadata, que l'utilisateur peut modifier lui-même (usurpation)
+const discordIdOf = (user: any) => {
+  const i = (user.identities || []).find((x: any) => x.provider === "discord");
+  const id = String(i?.identity_data?.provider_id || i?.identity_data?.sub || i?.id || "");
+  return /^\d{5,25}$/.test(id) ? id : "";
+};
 
 async function caller(req: Request) {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
   const { data, error } = await db.auth.getUser(jwt);
   if (error || !data.user) throw new Fail(401, "Not signed in");
-  return { id: data.user.id, discordId: discordIdOf(data.user) as string };
+  const discordId = discordIdOf(data.user);
+  if (!discordId) throw new Fail(401, "No Discord account on this session: log in with Discord again.");
+  return { id: data.user.id, discordId };
 }
 
+// 3. membre de la guilde, revérifié chez Discord par le bot au plus toutes les 6 h : parti / exclu du serveur =
+// supprimé (avec ses droits donnés) ; rôles, admin et officier recalculés. Bot indisponible : le statut d'officier
+// non revérifié depuis 7 jours expire.
+const RECHECK_MS = 6 * 3600 * 1000, OFFICER_TTL_MS = 7 * 86400 * 1000;
 async function member(userId: string, guildId: string) {
   const { data } = await db.from("members").select("*").eq("guild_id", guildId).eq("user_id", userId).maybeSingle();
   if (!data) throw new Fail(403, "Not a member of this guild in Guild Tool: choose the server again.");
-  return data;
+  if (Date.now() - Number(data.t || 0) < RECHECK_MS) return data;
+  return await recheck(data);
 }
+async function dropMember(m: any) {
+  await db.from("members").delete().eq("guild_id", m.guild_id).eq("user_id", m.user_id);
+  await db.from("grants").delete().eq("guild_id", m.guild_id).eq("discord_id", m.discord_id);
+}
+async function recheck(m: any) {
+  let dm: any, g: any;
+  try {
+    dm = await asBot(`/guilds/${m.guild_id}/members/${m.discord_id}`);
+    g = await asBot(`/guilds/${m.guild_id}`);
+  } catch (e) {
+    const msg = String((e as Error).message);
+    if (/HTTP 404/.test(msg)) {
+      await dropMember(m);
+      throw new Fail(403, "You are no longer on this Discord server.");
+    }
+    // bot absent / Discord indisponible : le statut d'officier non revérifié depuis 7 jours expire
+    if (m.officer && !m.admin && Date.now() - Number(m.t || 0) > OFFICER_TTL_MS) {
+      await db.from("members").update({ officer: false }).eq("guild_id", m.guild_id).eq("user_id", m.user_id);
+      return { ...m, officer: false };
+    }
+    return m;
+  }
+  const byId = Object.fromEntries(((g?.roles || []) as any[]).map(r => [r.id, r]));
+  const roles = ((dm?.roles || []) as string[]).map(id => byId[id] ? { id, name: byId[id].name, color: byId[id].color, position: byId[id].position } : { id })
+    .sort((a: any, b: any) => (b.position || 0) - (a.position || 0));
+  const perms = [m.guild_id, ...(dm?.roles || [])].reduce((a: bigint, id: string) => a | BigInt(byId[id]?.permissions || "0"), 0n);
+  const admin = String(g?.owner_id || "") === String(m.discord_id) || (perms & ADMIN_BITS) !== 0n;
+  const officer = await officerFlag(m.guild_id, m.discord_id, admin, roles);
+  const upd = { roles, admin, officer, nick: dm?.nick ?? m.nick, t: Date.now() };
+  await db.from("members").update(upd).eq("guild_id", m.guild_id).eq("user_id", m.user_id);
+  return { ...m, ...upd };
+}
+
+// officier « permanent » : admin du serveur ou rôle officier (pas un droit temporaire donné par un officier) :
+// seul à pouvoir donner / retirer des droits et changer la clé Raid-Helper
+async function permOfficer(guildId: string, mem: any) {
+  if (mem.admin) return true;
+  const { data: g } = await db.from("guilds").select("officer_role").eq("id", guildId).maybeSingle();
+  return !!g?.officer_role && (mem.roles || []).some((r: any) => r.id === g.officer_role);
+}
+
+// réglages de la guilde (doc « settings ») : clés qu'un officier peut changer ; toutes les autres : admin
+const SETTINGS_OFFICER = new Set(["lootHideCompare", "lootHideHistory", "lootHideOrder", "wishArchHide", "help", "officerRanks"]);
+// permissions Discord sensibles : un rôle qui en porte une n'est jamais attribué automatiquement par le bot
+const DANGER_BITS = 0x2n | 0x4n | 0x8n | 0x10n | 0x20n | 0x2000n | 0x20000n | 0x8000000n | 0x10000000n | 0x20000000n
+  | 0x40000000n | 0x200000000n | 0x400000000n | 0x10000000000n;
 
 // officier = admin du serveur, rôle officier, ou droits donnés par un officier
 async function officerFlag(guildId: string, discordId: string, admin: boolean, roles: { id: string }[]) {
@@ -367,7 +428,8 @@ async function dcContext(guildId: string, s: any) {
   const keys = DC_KEYS.map(([key, names]) => {
     const pick = String(cfg.map?.[key] || "");
     const role = pick === "-" ? null : pick ? roles.find(r => r.id === pick) : names.map(n => byName[dcNorm(n)]).find(Boolean);
-    const bad = !role ? null : role.managed || role.id === guildId ? "managed" : role.position >= top ? "above" : null;
+    const bad = !role ? null : role.managed || role.id === guildId ? "managed" : role.position >= top ? "above"
+      : (BigInt(role.permissions || "0") & DANGER_BITS) !== 0n ? "dangerous" : null;
     if (role && !bad) map[key] = role.id;
     return { key, role: role?.id || null, auto: !pick && !!role, off: pick === "-", missing: !!pick && pick !== "-" && !role, bad };
   });
@@ -431,6 +493,17 @@ async function dcSync(guildId: string, s: any, players: any[], max: number) {
   return { t: Date.now(), ...(await dcApply(guildId, changes, players, max)) };
 }
 
+// données relayées (persos) : objets / listes / nombres / booléens / chaînes sans « < > " ` », profondeur 8 au plus
+function cleanValue(v: unknown, depth: number): boolean {
+  if (depth > 8) return false;
+  if (v === null || typeof v === "number" || typeof v === "boolean") return true;
+  if (typeof v === "string") return v.length <= 4000 && !/[<>"`]/.test(v);
+  if (Array.isArray(v)) return v.length <= 500 && v.every(x => cleanValue(x, depth + 1));
+  if (typeof v === "object") return Object.entries(v as object).length <= 500
+    && Object.entries(v as object).every(([k, x]) => k.length <= 80 && !/[<>"`]/.test(k) && cleanValue(x, depth + 1));
+  return false;
+}
+
 const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
   async join(req, { guildId, discordToken }) {
     const me = await caller(req);
@@ -479,11 +552,34 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     return { guild: await guildInfo(guildId) };
   },
 
+  // réglages de la guilde : data = réglages voulus (tous) ; seules les clés que l'appelant a le droit de changer
+  // sont prises (les autres gardent la valeur du serveur) ; t = date (s) des réglages, jamais plus ancienne que le serveur
+  async gsettings(req, { guildId, data, t }) {
+    const me = await caller(req);
+    const mem = await member(me.id, guildId);
+    if (!mem.officer) throw new Fail(403, "Officers only.");
+    const want = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
+    if (JSON.stringify(want).length > 100000) throw new Fail(400, "Settings too big.");
+    const { data: doc } = await db.from("docs").select("t, data").eq("guild_id", guildId).eq("id", "settings").maybeSingle();
+    const cur = { ...((doc?.data || {}) as Record<string, unknown>) };
+    const refused: string[] = [];
+    for (const [k, v] of Object.entries(want)) {
+      if (k === "t" || JSON.stringify(cur[k]) === JSON.stringify(v)) continue;
+      if (!mem.admin && !SETTINGS_OFFICER.has(k)) { refused.push(k); continue; }
+      cur[k] = v;
+    }
+    const nt = Math.max(Number(doc?.t || 0) + 1, Math.floor(Date.now() / 1000));
+    await db.from("docs").upsert({ guild_id: guildId, id: "settings", t: nt, data: cur });
+    return { ok: true, t: nt, refused };
+  },
+
   // t = date de la demande (ms) : la plus récente gagne ; un retrait est gardé (revoked) pour qu'une demande plus
   // ancienne arrivée en retard (faite en jeu, envoyée au /reload suivant) ne redonne pas les droits
   async grant(req, { guildId, discordId, on, t }) {
     const me = await caller(req);
-    if (!(await member(me.id, guildId)).officer) throw new Fail(403, "Officers only.");
+    const mem = await member(me.id, guildId);
+    if (!mem.officer || !(await permOfficer(guildId, mem))) throw new Fail(403, "Only the permanent officers (officer role or admins) can give or remove officer rights.");
+    if (!/^\d{5,25}$/.test(String(discordId || ""))) throw new Fail(400, "Bad member.");
     const now = Date.now();
     const at = Math.min(Number(t) > 0 ? Number(t) : now, now);
     const { data: cur } = await db.from("grants").select("t").eq("guild_id", guildId).eq("discord_id", discordId).maybeSingle();
@@ -499,7 +595,8 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
 
   async rhkey(req, { guildId, apiKey }) {
     const me = await caller(req);
-    if (!(await member(me.id, guildId)).officer) throw new Fail(403, "Officers only.");
+    const mem = await member(me.id, guildId);
+    if (!mem.officer || !(await permOfficer(guildId, mem))) throw new Fail(403, "Only the permanent officers (officer role or admins) can change the Raid-Helper key.");
     if (!apiKey) {
       await db.from("guild_secrets").delete().eq("guild_id", guildId);
     } else {
@@ -830,7 +927,7 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
     const skip = new Set((owned || []).map((r: { name: string }) => r.name));
     const now = Math.floor(Date.now() / 1000), saved: string[] = [];
     for (const [n, v] of list) {
-      if (skip.has(n) || JSON.stringify(v).length > 60000) continue;
+      if (skip.has(n) || JSON.stringify(v).length > 60000 || /[<>"`]/.test(n) || !cleanValue(v, 0)) continue;
       const id = "rc_" + n;
       const { data: cur } = await db.from("docs").select("data").eq("guild_id", guildId).eq("id", id).maybeSingle();
       if (cur?.data && Number(cur.data.t || 0) >= Number((v as any).t || 0)) continue;
@@ -955,7 +1052,7 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
       for (const k of (await dcContext(guildId, s)).keys) {
         const name = String(names?.[k.key] || "").trim().slice(0, 100);
         if (!name || k.role || k.off) continue;
-        await botPost(`/guilds/${guildId}/roles`, { name, color: color[k.key], mentionable: false, hoist: false });
+        await botPost(`/guilds/${guildId}/roles`, { name, color: color[k.key], mentionable: false, hoist: false, permissions: "0" });
         created++;
       }
     }
@@ -1051,6 +1148,9 @@ const routes: Record<string, (req: Request, body: any) => Promise<unknown>> = {
       for (const r of rows || []) for (const [to, s] of Object.entries(r.data || {})) {
         const w = W[Number(s)] || 0;
         if (!w || to === r.discord_id) continue;
+        // paires où figure l'officier qui demande : jamais renvoyées (en retirant sa propre note de la somme, il en
+        // déduirait celle qu'un joueur lui a donnée)
+        if (r.discord_id === me.discordId || to === me.discordId) continue;
         const k = r.discord_id < to ? `${r.discord_id}|${to}` : `${to}|${r.discord_id}`;
         pairs[k] = (pairs[k] || 0) + w;
       }

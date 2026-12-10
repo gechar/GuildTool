@@ -18,7 +18,11 @@ const IMG = {};            // images d'assigns chargées à la demande (id -> da
 let APRE = null;           // presets (seul l'exe les modifie : chargés une fois)
 let curPh = null, curTab = null, curComp = null, curRes = {};
 
-const spellIcon = icon => `https://wow.zamimg.com/images/wow/icons/medium/${icon}.jpg`;
+const spellIcon = icon => `https://wow.zamimg.com/images/wow/icons/medium/${/^[\w.-]{1,80}$/.test(String(icon || "")) ? icon : "inv_misc_questionmark"}.jpg`;
+// élément d'une carte d'assigns (docs écrits par les officiers) : valeurs contrôlées avant d'entrer dans la page
+const aSafe = it => ({ ...it, id: String(it.id ?? "").replace(/[^\w:-]/g, ""), x: +it.x || 0, y: +it.y || 0,
+  size: +it.size || undefined, mark: Math.min(8, Math.max(1, Math.round(+it.mark) || 8)),
+  color: /^#[0-9a-f]{3,8}$/i.test(String(it.color || "")) ? it.color : undefined });
 const BUST_SVG = '<svg viewBox="0 0 24 24"><path d="M12 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM3.5 21c0-4.4 3.8-7.5 8.5-7.5s8.5 3.1 8.5 7.5z"/></svg>';
 const DRAW_SVG = '<svg viewBox="0 0 24 24"><path d="M3 17.2V21h3.8L17.9 9.9l-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg>';
 const TOOLS = [["select", "Select", "➤"], ["name", "Player name", BUST_SVG], ["text", "Text", "Aa"], ["draw", "Draw", DRAW_SVG],
@@ -443,8 +447,9 @@ function itemsHtml(comp, ph) {
   const members = compMembers(comp), ovr = (ST.assigns[comp.id] || {}).n || {};
   const res = curRes = resolveTab(curTab, members, ovr), idx = nameIndex(ph);
   let h = "";
-  for (const it of ph.items) {
-    if (PATHS.includes(it.type)) continue;
+  for (const it0 of ph.items) {
+    if (PATHS.includes(it0.type)) continue;
+    const it = aSafe(it0);
     const sel = aCfg && aSels.includes(it.id) ? " sel" : "", pos = `left:${pctX(it.x)};top:${pctY(it.y)}`;
     const size = it.size || DEF_SIZE[it.type];
     if (it.type === "name") {
@@ -606,7 +611,7 @@ function toolsHtml(p, tab, ph) {
   else if (!it && PATHS.includes(aTool)) h += `<label class="afield row">${L("Thickness")}<input type="range" min="1" max="20" data-atplw="1" value="${aTpl.w}"></label>`;
   if (it && !PATHS.includes(it.type)) {
     const max = it.type === "name" ? 60 : it.type === "text" ? 80 : 200;
-    h += `<label class="afield row">${L("Size")}<input type="range" min="8" max="${max}" data-anum="size" value="${it.size || DEF_SIZE[it.type]}"></label>`;
+    h += `<label class="afield row">${L("Size")}<input type="range" min="8" max="${max}" data-anum="size" value="${+it.size || DEF_SIZE[it.type]}"></label>`;
   }
   // Exclude : les persos retenus par ces autres noms ne sont pas candidats pour celui-ci
   if (it && it.type === "name") {

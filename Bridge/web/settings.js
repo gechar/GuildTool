@@ -124,9 +124,13 @@ function syncSettingsPage() {
 function fillSettings() {
   const c = ST.config, a = ST.appearance || {};
   const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
-  set("#cfgApiKey", c.apiKey || "");
+  // clé Raid-Helper et token du bot : jamais renvoyés par l'exe (seulement « enregistré ») ; champ vide, à retaper
+  // pour les remplacer
+  set("#cfgApiKey", "");
+  $("#cfgApiKey").placeholder = c.apiKeySet ? L("Saved · type a new key to replace it") : "";
   set("#cfgServerId", c.serverId || "");
-  set("#cfgBotToken", c.botToken || "");
+  set("#cfgBotToken", "");
+  $("#cfgBotToken").placeholder = c.botTokenSet ? L("Saved · type a new token to replace it") : "";
   set("#cfgAuto", c.autoSyncMinutes ?? 10);
   showSetTab(UI.setTab || "appearance");
   renderGuildKey();
@@ -750,6 +754,13 @@ document.querySelectorAll("#settingsWin [data-cfg]").forEach(el => {
   });
 });
 async function saveCfg(k, v, undoable) {
+  // secrets : envoyés à l'exe seulement (jamais gardés dans l'interface, pas d'annulation)
+  if (k === "apiKey" || k === "botToken") {
+    if (!v) return;
+    await api().save_config({ [k]: v });
+    await reload();
+    return;
+  }
   const prev = ST.config[k];
   if (prev === v) return;
   if (undoable) pushUndo("Connection settings", () => saveCfg(k, prev, false));

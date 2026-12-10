@@ -1575,6 +1575,27 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (9) : SÉCURITÉ (rapport du 10/12/2026, points 1 à 5 et suivants). Déploiement : Cloud/SETUP.md
+  « Mise à jour de sécurité » (fonction, puis exe, puis SQL).
+  - Serveur (index.ts) : `discordIdOf` = identité Discord (identities), jamais user_metadata ; `member()` revérifie
+    chez Discord (bot) toutes les 6 h (`recheck` : parti = supprimé avec ses grants ; rôles / admin / officier
+    recalculés ; bot indisponible : officier non revérifié depuis 7 j expiré) ; route `gsettings` (doc settings,
+    chaque clé vérifiée : officier = lootHide*, wishArchHide, help, officerRanks ; le reste admin) ; rôles Discord
+    automatiques : rôle avec une permission sensible refusé (« dangerous »), rôles créés sans permission ; `grant` et
+    `rhkey` : officiers permanents seulement (`permOfficer` : admin ou rôle officier) ; Social « pairs » : jamais les
+    paires de l'officier qui demande ; `relay` : valeurs contrôlées (`cleanValue`).
+  - SQL 20261210000000_security.sql : `doc_writable` (settings, discordmembers, wcllogs, hk_lock, rhev_, online_, abs_,
+    ccomp_, rc_, note_ : plus d'écriture directe), taille des docs 500 Ko ; chars : discord_id = `my_discord_id`,
+    is_member aussi en modification, 200 Ko ; fichiers 8 Mo (guild) / 20 Mo (personal).
+  - Exe : réglages de la guilde par `_push_settings` (route) ; `RELEASE_PUBKEY` + ed25519.py (RFC 8032, Python pur) :
+    exe (`self_update`) et zip de l'addon (`_install_addon`, version.json de la release) installés seulement si signés
+    (`_signed`) ; plus de repli Supabase pour les mises à jour ; `sign_release.py` (clé privée
+    %USERPROFILE%\.guildtool\release_signing.key) ; clé Raid-Helper / token du bot chiffrés DPAPI dans config.json
+    (`apiKeyDpapi`), jamais envoyés à l'interface (`apiKeySet`) ; données de persos nettoyées (`_clean_char` : pas de
+    < > " `, objets = nombres) ; nom de texture `tex` = nom simple.
+  - Interface : CSP stricte (index.html, script-src 'self') ; `itemNum` / icônes contrôlées (fiche d'un perso, sets) ;
+    Assigns `aSafe` (id, couleurs, tailles) ; synchro directe 3 s (au lieu de 1 s) sur Compos / Assigns ; dégradé
+    4 pas / s (au lieu de 16), arrêté fenêtre cachée.
 - 2026-12-10 (8) : rappel « Raid in X » des officiers (Grouping.lua) : seulement pour un event Main qui a au moins
   une compo (`compsOf`) ; bouton « Don't remind again » (FR « Ne plus rappeler ») -> `db.groupingMute[event] = t`
   (gardé après /reload, oublié après 2 jours). Test test_remind.lua.

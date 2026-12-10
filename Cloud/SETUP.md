@@ -63,6 +63,27 @@ puis recompile l'exe (le fichier est intégré dedans) et le remet dans `public/
 
 ---
 
+## Mise à jour de sécurité (décembre 2026)
+
+Correctifs du rapport de sécurité du 10/12/2026. **Dans cet ordre** (sinon les officiers pas encore à jour ne
+pourraient plus envoyer leurs compos) :
+
+1. **Fonction serveur** : Edge Functions > `api` > remplace le code par `supabase/functions/api/index.ts`, **Deploy**.
+   (Compatible avec les anciens exe : identité lue chez Discord, membres revérifiés par le bot toutes les 6 h,
+   réglages de la guilde par la route `gsettings`, rôles dangereux jamais attribués, droits et clé Raid-Helper
+   réservés aux officiers permanents, notes Social sans fuite.)
+2. **Publier la nouvelle version** de l'exe (signée : voir plus bas) et attendre que les officiers l'aient installée.
+3. **SQL Editor** : exécute `supabase/migrations/20261210000000_security.sql` (plus d'écriture directe du doc
+   `settings` ni des docs gérés par le serveur, id Discord des persos imposé, tailles limitées).
+
+**Signature des versions** : chaque release doit être signée par `python Bridge/sign_release.py` (après la compilation
+et `package_addon.py`) : il écrit `Cloud/public/version.json` avec les signatures, à joindre à la release. Les exe
+refusent une mise à jour (exe ou addon) non signée. La clé privée est dans `%USERPROFILE%\.guildtool\release_signing.key` :
+**à sauvegarder hors ligne** (clé USB…) ; perdue, plus aucune mise à jour ne serait acceptée par les exe installés.
+
+**Jeton Discord** : à la connexion, l'exe envoie le jeton Discord du joueur à la route `join` pour vérifier son
+appartenance au serveur et lire ses rôles ; il n'est ni enregistré ni journalisé par le serveur.
+
 ## Utilisation
 
 1. **Login** (à droite de Settings) > **Se connecter avec Discord** : Discord s'ouvre dans le navigateur, tu acceptes.

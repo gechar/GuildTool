@@ -27,9 +27,13 @@ import webview
 
 import cloud
 import luaio
+import ed25519
 import remote
 
 APP_VERSION = "2.37.0"
+# clé publique Ed25519 des versions (sign_release.py, clé privée hors du dépôt) : l'exe et l'addon téléchargés ne
+# sont installés que si leur signature est valide
+RELEASE_PUBKEY = "6349a8d9c536c7959818fc6837dd64cfe8b1bdb53dce491cccce34be95d56909"
 # addon du même numéro, joint à chaque release GitHub (package_addon.py) : installé par l'exe (update_addon)
 ADDON_ZIP_URL = "https://github.com/gechar/GuildTool-releases/releases/download/v%s/%s.zip"
 ADDON_ZIP = "GuildTool_ADDON"      # les 3 addons dans un seul zip de la release (depuis la 2.36.2)
@@ -114,12 +118,34 @@ WEEK = 7 * 86400
 FALLBACK_ANCHOR = int(time.mktime((2026, 1, 7, 5, 0, 0, 0, 0, -1)))
 
 
+SECRET_KEYS = ("apiKey", "botToken")    # config.json : chiffrés par Windows (DPAPI), lisibles par ce compte Windows seulement
+
+
+def _protect(text):
+    try:
+        return base64.b64encode(cloud._dpapi(text.encode("utf-8"), True)).decode()
+    except Exception:
+        return None                    # pas de DPAPI (version web) : gardé tel quel
+
+
+def _unprotect(blob):
+    try:
+        return cloud._dpapi(base64.b64decode(blob), False).decode("utf-8")
+    except Exception:
+        return ""
+
+
 def _load(path, default):
     try:
         with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except (OSError, ValueError):
         data = {}
+    if path == CONFIG_PATH:
+        for k in SECRET_KEYS:
+            blob = data.pop(k + "Dpapi", None)
+            if blob and not data.get(k):
+                data[k] = _unprotect(blob)
     out = json.loads(json.dumps(default))
     out.update(data)
     return out
@@ -138,10 +164,65 @@ BUFF_PX = (("buffBorder", 1, 4), ("buffSizeR", 10, 32), ("buffSizeG", 8, 28))
 
 def _save(path, data):
     os.makedirs(APP_DIR, exist_ok=True)
+    if path == CONFIG_PATH:
+        data = dict(data)
+        for k in SECRET_KEYS:
+            blob = _protect(data[k]) if data.get(k) else None
+            if blob:
+                data[k], data[k + "Dpapi"] = "", blob
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     os.replace(tmp, path)
+
+
+# ---- données de perso reçues des autres joueurs : jamais de balise ni de guillemet (injection de code dans l'appli) ;
+# objets d'équipement / de sets / de wishlist = nombres
+_BAD_CHARS = re.compile(r'[<>"`]')
+
+
+def _clean_value(v, depth=0):
+    if depth > 8:
+        return None
+    if isinstance(v, bool) or v is None:
+        return v
+    if isinstance(v, (int, float)):
+        return v
+    if isinstance(v, str):
+        return _BAD_CHARS.sub("", v)[:4000]
+    if isinstance(v, list):
+        return [_clean_value(x, depth + 1) for x in v[:500]]
+    if isinstance(v, dict):
+        return {_BAD_CHARS.sub("", str(k))[:80]: _clean_value(x, depth + 1) for k, x in list(v.items())[:500]}
+    return None
+
+
+def _item_id(v):
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return 0
+    return n if 0 < n < 10_000_000 else 0
+
+
+def _clean_gear(g):
+    if isinstance(g, list):
+        return [_item_id(x) for x in g[:40]]
+    if isinstance(g, dict):
+        return {str(_item_id(k) or k)[:4]: _item_id(x) for k, x in list(g.items())[:40] if str(k).isdigit()}
+    return {}
+
+
+def _clean_char(c):
+    c = _clean_value(c) or {}
+    if "gear" in c:
+        c["gear"] = _clean_gear(c["gear"])
+    if isinstance(c.get("sets"), (list, dict)):
+        sets = c["sets"].values() if isinstance(c["sets"], dict) else c["sets"]
+        c["sets"] = [{**s, "g": _clean_gear(s.get("g"))} for s in sets if isinstance(s, dict)]
+    if isinstance(c.get("wl"), list):
+        c["wl"] = [{**w, "id": _item_id(w.get("id"))} for w in c["wl"] if isinstance(w, dict) and _item_id(w.get("id"))]
+    return c
 
 
 def _guess_wow_path():
@@ -430,6 +511,14 @@ class Bridge:
         # exe unique (sync.py) : l'hôte (icône près de l'horloge) et la fenêtre de l'appli ; sinon fenêtre 0
         self._host, self._window = None, None
         self._config = _load(CONFIG_PATH, DEFAULT_CONFIG)
+        # anciens config.json : clé Raid-Helper / token du bot encore en clair -> réécrits chiffrés (DPAPI) tout de suite
+        try:
+            with open(CONFIG_PATH, encoding="utf-8-sig") as f:
+                raw = json.load(f)
+            if any(raw.get(k) for k in SECRET_KEYS):
+                _save(CONFIG_PATH, self._config)
+        except (OSError, ValueError):
+            pass
         if not self._config["wowPath"]:
             self._config["wowPath"] = _guess_wow_path()
         self._migrate_saved_variables()
@@ -861,6 +950,15 @@ class Bridge:
             self._data["guildSettings"] = {**gs, "officerRanks": cur, "t": remote.now()}
             _save(DATA_PATH, self._data)
         return {"r": ranks(cur), "t": int(cur.get("t") or 0)} if cur else None
+
+    def _push_settings(self, gs):
+        """Réglages de la guilde envoyés par la fonction serveur (route « gsettings » : vérifie chaque clé, admin /
+        officier) ; la base refuse l'écriture directe du doc « settings »."""
+        cl = self._cloud
+        r = cl.api("gsettings", guildId=cl.guild_id, data={k: v for k, v in gs.items() if k != "t"}, t=int(gs.get("t") or 0))
+        if r.get("refused"):
+            host_log("settings refused (admins only):", ", ".join(r["refused"]))
+        return r
 
     def _wish_arch_hide(self):
         """Archives de wishlist retirées par un officier {« perso|objet »: 1} (réglages de la guilde) ; les retraits faits
@@ -1567,7 +1665,9 @@ class Bridge:
             self._read_sv()
             ui = self._sv.get("ui") or {}
             return {
-                "config": self._config,
+                # clé Raid-Helper et token du bot jamais envoyés à l'interface : seulement « enregistré ou non »
+                "config": {**{k: v for k, v in self._config.items() if k not in SECRET_KEYS},
+                           **{k + "Set": bool(self._config.get(k)) for k in SECRET_KEYS}},
                 "accounts": self._accounts(),
                 "events": self._data["events"],
                 "weeks": self._data["weeks"],
@@ -1701,7 +1801,8 @@ class Bridge:
                 # les deux existent : une seule fiche (l'ancienne complète seulement ce qui manque)
                 old = out.pop(n)
                 out[full[0]] = {**old, **(out.get(full[0]) or {})}
-        return out
+        # données venues d'autres joueurs (serveur, relais, jeu) : nettoyées avant l'interface
+        return {str(n)[:60]: _clean_char(c) for n, c in out.items() if isinstance(c, dict) and not _BAD_CHARS.search(str(n))}
 
     def poll(self):
         """Appelé toutes les quelques secondes : True si le jeu a réécrit les SavedVariables."""
@@ -2125,7 +2226,7 @@ class Bridge:
             cl = self._cloud
             try:
                 if cl.logged and cl.guild_id and cl.officer:   # tout de suite sur le serveur (la fonction les lit)
-                    cl.push_docs({"settings": (gs["t"], {k: v for k, v in gs.items() if k != "t"})})
+                    self._push_settings(gs)
             except Exception as e:
                 return {"ok": False, "error": str(e)}
         if self._rh_settings()["wclUrl"] != old_wcl:            # page des logs changée : liste relue
@@ -2153,7 +2254,7 @@ class Bridge:
             cl = self._cloud
             try:
                 if cl.logged and cl.guild_id and cl.officer:   # tout de suite sur le serveur (la fonction le lit)
-                    cl.push_docs({"settings": (gs["t"], {k: v for k, v in gs.items() if k != "t"})})
+                    self._push_settings(gs)
             except Exception as e:
                 return {"ok": False, "error": str(e)}
         return {"ok": True, "dcRoles": out}
@@ -3039,6 +3140,15 @@ class Bridge:
             marks["docs"] = max(marks["docs"], max(t for t, _ in remote_docs.values()))
         if cl.officer:
             out = {k: v for k, v in local.items() if v[0] > marks["pushed"] and v[0] > remote_docs.get(k, (0, None))[0]}
+            # réglages de la guilde : par la fonction serveur (droits vérifiés clé par clé)
+            if "settings" in out:
+                st, sv = out.pop("settings")
+                try:
+                    self._push_settings({**sv, "t": st})
+                except cloud.CloudError as e:
+                    host_log("settings:", e)
+                stats["sent"] += 1
+                marks["pushed"] = max(marks["pushed"], st)
             if out:
                 cl.push_docs(out)
                 stats["sent"] += len(out)
@@ -3225,6 +3335,9 @@ class Bridge:
             key = stem[:-5] if full else stem
             blur(img).save(path[:-4] + "_blur.jpg", quality=86)
             tex = next((r.get("tex") for ph in self._phases() for r in ph["raids"] if r["key"] == key and r.get("tex")), None)
+            # nom de texture venu du doc « phases » : nom simple seulement (jamais un chemin)
+            if tex and not re.fullmatch(r"[A-Za-z0-9_]{1,64}", str(tex)):
+                tex = None
             if tex and os.path.isdir(self._media()):
                 if full:
                     img.resize((1024, 512), Image.LANCZOS).save(self._media(tex + "_full.tga"))
@@ -4429,7 +4542,14 @@ class Bridge:
             if "zip" not in blob:
                 req = urllib.request.Request(ADDON_ZIP_URL % (APP_VERSION, ADDON_ZIP), headers={"User-Agent": "GuildTool/" + APP_VERSION})
                 with urllib.request.urlopen(req, timeout=180) as r:
-                    blob["zip"] = r.read()
+                    data = r.read()
+                # signature du zip (version.json de la même release) : jamais un addon non signé par Guild Tool
+                vurl = ADDON_ZIP_URL.replace("%s.zip", "%s") % (APP_VERSION, "version.json")
+                with urllib.request.urlopen(urllib.request.Request(vurl, headers={"User-Agent": "GuildTool/" + APP_VERSION}), timeout=30) as r:
+                    sigs = (json.loads(r.read().decode("utf-8")) or {}).get("sig") or {}
+                if not self._signed(ADDON_ZIP + ".zip", APP_VERSION, data, sigs):
+                    raise RuntimeError("the addon archive is not signed by Guild Tool")
+                blob["zip"] = data
             z = zipfile.ZipFile(io.BytesIO(blob["zip"]))
             root = os.path.realpath(folder)
             files, toc = [], None
@@ -4462,8 +4582,18 @@ class Bridge:
         cl = self._cloud
         latest = cl.latest_version()
         if latest and _version_tuple(latest.get("version")) > _version_tuple(APP_VERSION):
-            return {"version": latest["version"], "url": latest["_url"]}
+            return {"version": latest["version"], "url": latest["_url"], "file": latest.get("file") or "GuildTool.exe",
+                    "sig": latest.get("sig") if isinstance(latest.get("sig"), dict) else {}}
         return None
+
+    @staticmethod
+    def _signed(name, version, data, sigs):
+        """Fichier d'une version signé par Guild Tool (clé publique intégrée, sign_release.py) ?"""
+        try:
+            sig = base64.b64decode((sigs or {}).get(name) or "")
+            return ed25519.verify(bytes.fromhex(RELEASE_PUBKEY), ed25519.release_message(name, version, data), sig)
+        except Exception:
+            return False
 
     def self_update(self):
         """Télécharge la nouvelle version à côté de l'exe, puis un petit script remplace l'exe une fois l'appli fermée
@@ -4492,6 +4622,11 @@ class Bridge:
                 shutil.copyfileobj(r, f)
             if os.path.getsize(new) < 1_000_000:
                 raise RuntimeError("download incomplete")
+            # signature : jamais un exe non signé par Guild Tool (dépôt GitHub compromis, fichier altéré)
+            with open(new, "rb") as f:
+                if not self._signed(up["file"], up["version"], f.read(), up["sig"]):
+                    os.remove(new)
+                    return {"ok": False, "error": "This update is not signed by Guild Tool: refused."}
             bat = os.path.join(folder, stem + "_update.bat")
             # Chemins passés par variables d'environnement (Unicode) : écrits dans le .bat en ASCII, un accent du
             # chemin devenait « ? » et le move échouait (l'ancien exe relancé redemandait la mise à jour).

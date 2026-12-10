@@ -729,10 +729,12 @@ function applyAppearance() {
   HL.a = hex(a.hl, "#6f7cff"); HL.b = hex(a.hl2, "#3fc7eb"); HL.grad = !!a.hlGrad;
   setHighlight(HL.a);
   clearInterval(HL.timer);
+  // dégradé lent (6 s) : 4 pas par seconde suffisent, rien quand la fenêtre est cachée
   if (HL.grad) HL.timer = setInterval(() => {
+    if (document.hidden) return;
     const k = (1 - Math.cos(Date.now() / 6000 * 2 * Math.PI)) / 2;
     setHighlight(mixHex(HL.a, HL.b, k));
-  }, 60);
+  }, 250);
   applyPalette(a.base || "#1e1f24");
   $("#winBg").style.backgroundImage = ST.bgUrl ? `url('${ST.bgUrl}')` : "none";
 }
@@ -1816,7 +1818,9 @@ function nameHtml(display, short) {
 }
 function itemInfo(id) {
   const k = String(id), sv = ST.svItems[k] || ST.svItems[id], wh = ST.items[k];
-  return { name: (sv && sv.n) || (wh && wh.n) || `Item ${id}`, q: (sv && sv.q) ?? (wh && wh.q), icon: wh && wh.icon,
+  // icône : nom simple seulement (inséré dans une adresse d'image) ; qualité : un nombre
+  const icon = wh && /^[\w.-]{1,80}$/.test(String(wh.icon || "")) ? wh.icon : undefined, q = (sv && sv.q) ?? (wh && wh.q);
+  return { name: (sv && sv.n) || (wh && wh.n) || `Item ${itemNum(id)}`, q: Number.isInteger(+q) ? +q : undefined, icon,
            ilvl: (sv && sv.l) || (wh && wh.l), tt: wh && wh.tt };
 }
 // Charge depuis Wowhead (Forever, sinon Classic) les objets / sorts inconnus ou de l'ancien cache sans infobulle,
@@ -1855,7 +1859,9 @@ const PROF_ICON = { Alchemy: "trade_alchemy", Blacksmithing: "trade_blacksmithin
 const ICON_URL = (name, size) => `https://wow.zamimg.com/images/wow/icons/${size || "small"}/${name}.jpg`;
 // Objet d'un emplacement : un tableau Lua qui commence au slot 1 est écrit sans clés ({nil, nil, nil, 45, …})
 // et arrive ici en liste indexée à partir de 0 ; sinon objet {slot: id}
-const slotItem = (g, slot) => !g ? null : Array.isArray(g) ? g[slot - 1] : (g[slot] || g[String(slot)]);
+// identifiant d'objet : toujours un nombre (jamais du texte inséré dans la page)
+const itemNum = v => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0; };
+const slotItem = (g, slot) => !g ? null : itemNum(Array.isArray(g) ? g[slot - 1] : (g[slot] || g[String(slot)])) || null;
 function detailHtml(u) {
   const gear = u.info && u.info.gear, ids = [];
   // disposition de la fenêtre de personnage : colonne gauche, colonne droite, armes en bas
@@ -1873,12 +1879,13 @@ function detailHtml(u) {
   for (const e of loot || []) {
     if (e.itemID) ids.push(e.itemID);
     const it = e.itemID ? itemInfo(e.itemID) : { name: e.name };
-    l += `<div class="lrow"><span class="mute">${esc(e.date || "")}</span><span class="it" data-item="${e.itemID || ""}" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${it.icon ? `<img src="https://wow.zamimg.com/images/wow/icons/small/${it.icon}.jpg" alt="">` : ""}${esc(e.name || it.name)}</span><span>${esc(e.response || "")}</span><span class="mute">${esc((e.boss || "") + (e.instance ? " · " + e.instance : ""))}</span></div>`;
+    l += `<div class="lrow"><span class="mute">${esc(e.date || "")}</span><span class="it" data-item="${itemNum(e.itemID) || ""}" style="color:${QUALITY_COLOR[it.q] || "#fff"}">${it.icon ? `<img src="https://wow.zamimg.com/images/wow/icons/small/${it.icon}.jpg" alt="">` : ""}${esc(e.name || it.name)}</span><span>${esc(e.response || "")}</span><span class="mute">${esc((e.boss || "") + (e.instance ? " · " + e.instance : ""))}</span></div>`;
   }
   if (!l) l = `<div class="mute">${L(loot ? "No loot recorded for this character." : "RCLootCouncil is not installed or has no history yet.")}</div>`;
   // sets du gestionnaire d'équipement
   const sets = asList(u.info && u.info.sets);
   const smallIcon = id => {
+    id = itemNum(id);
     ids.push(id);
     const it = itemInfo(id);
     return `<span class="sit" data-item="${id}" style="--q:${QUALITY_COLOR[it.q] || "#383a43"};${it.icon ? `background-image:url('https://wow.zamimg.com/images/wow/icons/small/${it.icon}.jpg')` : ""}"></span>`;
@@ -3020,7 +3027,7 @@ window.addEventListener("pywebviewready", async () => {
   // échelle enregistrée, remise à l'ouverture de la fenêtre
   { const a = window.pywebview && window.pywebview.api; if (a && a.win_zoom && !window.GT_WEB) a.win_zoom(null).then(s => { appScale = +s || 1; }).catch(() => {}); }
   await reload();
-  if (now() - (ST.lastSync || 0) > 120 && ST.config.apiKey) doSync();
+  if (now() - (ST.lastSync || 0) > 120 && ST.config.apiKeySet) doSync();
   setInterval(async () => { if (!dragging && await api().poll()) reload(); }, 3000);
   // direct : changements de la guilde (compos, assigns, notes, persos…) toutes les 8 s quand la fenêtre est active,
   // toutes les 30 s sinon, sans attendre un Sync (une petite requête quand rien n'a changé)
@@ -3029,7 +3036,7 @@ window.addEventListener("pywebviewready", async () => {
   setInterval(async () => {
     if (liveBusy || dragging || syncing || !(ST && ST.cloud && ST.cloud.logged)) return;
     const focus = document.hasFocus(), hot = focus && (UI.page === "comps" || UI.page === "assigns");
-    const gap = hot ? 1000 : focus ? 8000 : 30000, full = Date.now() - lastFull >= 30000;
+    const gap = hot ? 3000 : focus ? 8000 : 30000, full = Date.now() - lastFull >= 30000;
     if (!full && Date.now() - lastLive < gap) return;
     lastLive = Date.now();
     if (full) lastFull = lastLive;

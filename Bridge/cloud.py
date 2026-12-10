@@ -448,10 +448,11 @@ class Cloud:
         return "%s/%s" % (base.rstrip("/"), name)
 
     def latest_version(self):
-        """version.json de la dernière version (GitHub, sinon Supabase) ; « _url » = lien de l'exe au même endroit."""
+        """version.json de la dernière version (releases GitHub seulement : plus de repli sur le stockage Supabase) ;
+        « _url » = lien de l'exe au même endroit ; « sig » = signatures des fichiers (vérifiées avant installation)."""
         if not self.configured:
             return None
-        for base in (None, "supabase"):
+        for base in (None,):
             try:
                 v = _http(self.releases_url("version.json", base), timeout=10)
             except CloudError:
