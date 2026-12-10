@@ -1940,3 +1940,5 @@ body.pg-settings .sub .subinfo, body.pg-settings .sub .subtitle { display: none;
 .mrow .dc .tagadd { font-style: normal; font-size: 11px; color: var(--mute); opacity: 0; }
 .mrow:hover .dc .tagadd { opacity: 1; }
 .mrow .dc.tagedit:hover .tagadd { color: #fff; }
+/* Members : liste des pseudos Discord (tous les membres du serveur) : défile, la molette ne fait pas défiler la page */
+.mrow .dc .tagsugg { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }

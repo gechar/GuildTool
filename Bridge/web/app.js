@@ -1690,10 +1690,13 @@ function openTagEdit(cell) {
     shown = players.filter(p => !q || p.username.toLowerCase().includes(q) || String(p.name || "").toLowerCase().includes(q))
       .sort((a, b) => (b.username.toLowerCase().startsWith(q) || String(b.name || "").toLowerCase().startsWith(q)) - (a.username.toLowerCase().startsWith(q) || String(a.name || "").toLowerCase().startsWith(q))
         || String(a.name || a.username).localeCompare(String(b.name || b.username)))
-      .slice(0, 8);
+      .slice(0, 500);      // tous les membres du serveur (liste qui défile), pas seulement les 8 premiers
     pick = Math.min(pick, shown.length - 1);
     box.innerHTML = shown.map((p, i) => `<div class="ts${i === pick ? " on" : ""}" data-u="${esc(p.username)}"><b>${esc(p.name || p.username)}</b><em>@${esc(p.username)}</em></div>`).join("");
     box.style.display = shown.length ? "" : "none";
+    // choix au clavier : gardé visible dans la liste
+    const on = box.querySelector(".ts.on");
+    if (on) on.scrollIntoView({ block: "nearest" });
   };
   inp.addEventListener("input", () => { pick = -1; draw(); });
   inp.addEventListener("keydown", e => {

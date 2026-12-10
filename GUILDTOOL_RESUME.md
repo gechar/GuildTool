@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (10) : APPLI, onglet Members, sélecteur de pseudo Discord (`openTagEdit`) : liste limitée à 8 noms
+  -> tous les membres du serveur (500 max), liste qui défile (`.tagsugg` max-height 300 px, overflow auto), le choix
+  au clavier reste visible (scrollIntoView). Exe recompilé + signé (pas de redéploiement Edge pour ce point).
 - 2026-12-10 (9) : SÉCURITÉ (rapport du 10/12/2026, points 1 à 5 et suivants). Déploiement : Cloud/SETUP.md
   « Mise à jour de sécurité » (fonction, puis exe, puis SQL).
   - Serveur (index.ts) : `discordIdOf` = identité Discord (identities), jamais user_metadata ; `member()` revérifie
