@@ -1575,6 +1575,20 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-10 (12) : /tlc, bouton PUSH qui n'arrivait pas aux joueurs. Cause : le PUSH envoyait TOUT l'état (objets,
+  réactions avec l'équipement de chacun, jets…) : des centaines de morceaux à 0,25 s d'écart, alors que le jeu limite
+  les messages d'addon par préfixe (~10 d'un coup, puis 1/s) ; chaque morceau était abandonné après 6 essais -> message
+  incomplet, jamais reçu. Correctif (Loot.lua) :
+  - file d'envoi (`SQ`, `pump`) : seau de jetons calqué sur la limite (9, +1 / 1,05 s), petits messages d'abord (file
+    haute), état complet ST en file basse, morceau refusé remis en tête et réessayé (40 fois ; pas « pas en groupe »),
+    morceaux de 230 caractères ;
+  - PUSH compact : porte lui-même la liste des objets en cours (`X.liveItems` : pas échangés, attribués ou encore
+    échangeables) + ouverture / Loot Dealer ; reçu = objets ajoutés (`X.mergeItems`) puis popup ; bouton « Sending… »
+    jusqu'au dernier morceau ; réactions / suggestions / jets suivent en tâche de fond (ST) ;
+  - ST (PUSH et réponse à « UP ») limité aux objets en cours et à leurs réactions (les vieux objets restaient 12 h) ;
+  - équipement des réactions : « : » de fin retirés.
+  Test (test_lc, limite du jeu simulée, 20 objets × 25 réactions) : PUSH en ~11 s, état complet en ~5 min, rien perdu.
+  Addon seulement (exe inchangé), pas de redéploiement Edge.
 - 2026-12-10 (11) : RELEASE 2.37.1 (sécurité + release signée, rappel raid si compo, icône mini-carte 25 px,
   liste des pseudos Discord défilante). Première release dont version.json contient les signatures Ed25519.
 - 2026-12-10 (10) : APPLI, onglet Members, sélecteur de pseudo Discord (`openTagEdit`) : liste limitée à 8 noms

@@ -204,23 +204,49 @@ end
 ---------------------------------------------------------------------------
 local function channel() return IsInRaid() and "RAID" or IsInGroup() and "PARTY" or nil end
 local msgId = 0
-local function post(part, ch, target, tries)
-    local r = C_ChatInfo.SendAddonMessage(PREFIX, part, ch, target)
-    -- ancien client : rien / true ; client récent : Enum.SendAddonMessageResult (0 = envoyé)
-    if r == nil or r == true or r == 0 then lc.sent = (lc.sent or 0) + 1 return end
-    lc.sendErr, lc.sendErrLast = (lc.sendErr or 0) + 1, tostring(r)
-    if (tries or 0) < 6 then C_Timer.After(1.5, function() post(part, ch, target, (tries or 0) + 1) end) end
+-- file d'envoi : le jeu limite les messages d'addon par préfixe (~10 d'un coup puis 1 par seconde). Avant, chaque
+-- morceau partait à 0,25 s d'écart et était abandonné après 6 essais : un gros envoi (PUSH = tout l'état) perdait des
+-- morceaux et n'arrivait jamais. Ici : seau de jetons calqué sur la limite du jeu, petits messages d'abord (hi),
+-- état complet (ST) ensuite (lo), morceau refusé remis en tête et réessayé (jusqu'à 40 fois)
+local SQ = { hi = {}, lo = {}, tokens = 9, last = 0, wait = 0 }
+local function pump()
+    local now = GetTime()
+    SQ.tokens = math.min(9, SQ.tokens + (now - SQ.last) / 1.05)
+    SQ.last = now
+    while SQ.tokens >= 1 and now >= SQ.wait do
+        local q = SQ.hi[1] and SQ.hi or SQ.lo
+        local m = table.remove(q, 1)
+        if not m then break end
+        local r = C_ChatInfo.SendAddonMessage(PREFIX, m.part, m.ch, m.target)
+        -- ancien client : rien / true ; client récent : Enum.SendAddonMessageResult (0 = envoyé, 5 = pas en groupe)
+        if r == nil or r == true or r == 0 then
+            lc.sent = (lc.sent or 0) + 1
+            SQ.tokens = SQ.tokens - 1
+            if m.done then m.done() end
+        else
+            lc.sendErr, lc.sendErrLast = (lc.sendErr or 0) + 1, tostring(r)
+            m.tries = (m.tries or 0) + 1
+            if r ~= 5 and m.tries < 40 then table.insert(q, 1, m) end
+            SQ.tokens, SQ.wait = 0, now + 1
+            break
+        end
+    end
+    if not SQ.hi[1] and not SQ.lo[1] and SQ.ticker then SQ.ticker:Cancel() SQ.ticker = nil end
 end
-local function send(kind, data, target)
+-- done : appelé quand le dernier morceau est parti
+local function send(kind, data, target, done)
     local ch = target and "WHISPER" or channel()
     if not ch then return end
     local text = ns.Serialize({ k = kind, n = me(), d = data })
     msgId = msgId + 1
-    local total = math.max(1, math.ceil(#text / 220))
+    local total = math.max(1, math.ceil(#text / 230))
+    local q = kind == "ST" and SQ.lo or SQ.hi
     for i = 1, total do
-        local part = ("%d\t%d/%d\t%s"):format(msgId, i, total, text:sub((i - 1) * 220 + 1, i * 220))
-        C_Timer.After(0.25 * (i - 1), function() post(part, ch, target) end)
+        q[#q + 1] = { part = ("%d\t%d/%d\t%s"):format(msgId, i, total, text:sub((i - 1) * 230 + 1, i * 230)), ch = ch, target = target,
+                      done = i == total and done or nil }
     end
+    pump()
+    if (SQ.hi[1] or SQ.lo[1]) and not SQ.ticker then SQ.ticker = C_Timer.NewTicker(0.2, pump) end
 end
 local onData
 local pendingParts = {}
@@ -485,7 +511,7 @@ function X.myEquipped(link)
     local out = {}
     for i, s in ipairs(slots) do
         local l = GetInventoryItemLink("player", s)
-        out[i] = l and l:match("item:[%-%d:]+") or ""
+        out[i] = l and ((l:match("item:[%-%d:]+") or ""):gsub(":+$", "")) or ""      -- « : » de fin retirés : envois plus courts
     end
     -- arme à deux mains : la main gauche ne compte que si elle est occupée
     if X.equipLoc(link) == "INVTYPE_2HWEAPON" and out[2] == "" then out[2] = nil end
@@ -707,6 +733,11 @@ onData = function(kind, from, data, sender)
         end
     elseif kind == "PUSH" then
         if from ~= me() then
+            -- le PUSH porte lui-même la liste des objets et l'état (ouverture, Loot Dealer) : affiché dès l'arrivée
+            X.mergeItems(data.items)
+            if (data.openT or 0) > (d.openT or 0) then d.open, d.openT = data.open, data.openT end
+            if (data.showAllT or 0) > (d.showAllT or 0) then d.showAll, d.showAllT = data.showAll, data.showAllT end
+            if (data.dealerT or 0) > (d.dealerT or 0) then d.dealer, d.dealerT = data.dealer, data.dealerT end
             ns:LootPushPopup(from)
             if sender then send("PA", { n = data.n }, sender) end
         end
@@ -725,12 +756,7 @@ onData = function(kind, from, data, sender)
         if from ~= me() and sender and (iAmOfficer() or next(d.items)) then ns:LootSendState(sender) end
     elseif kind == "ST" then
         -- état envoyé par un officier : ajoute ce qui manque / plus récent, n'efface rien
-        for key, x in pairs(data.items or {}) do
-            if not d.items[key] then d.items[key] = x end
-            local it = d.items[key]
-            if x.attrib then it.attrib = x.attrib end
-            if x.traded then it.traded = true end
-        end
+        X.mergeItems(data.items)
         for key, list in pairs(data.reactions or {}) do for n, r in pairs(list) do setReaction(key, n, r) end end
         for key, list in pairs(data.sugg or {}) do
             d.sugg[key] = d.sugg[key] or {}
@@ -750,14 +776,42 @@ onData = function(kind, from, data, sender)
     if lc.win and lc.win:IsShown() then ns:LootRefresh() end
 end
 
+-- objets encore utiles aux autres : pas échangés, et attribués ou encore dans leur fenêtre d'échange (les vieux
+-- objets restent jusqu'à 12 h dans la base : ne plus les envoyer allège beaucoup l'état)
+function X.liveItems()
+    local d, now, items = db(), time(), {}
+    for key, it in pairs(d.items) do
+        if not it.traded and (it.attrib or not it.tradeEnd or it.tradeEnd > now) then
+            -- name / q / icon : relus par GetItemInfo à la réception ; left : durée (horloges différentes)
+            items[key] = { key = key, owner = it.owner, link = it.link, id = it.id, t = it.t, attrib = it.attrib, boss = it.boss,
+                           zone = it.zone, left = it.tradeEnd and (it.tradeEnd - now) or nil }
+        end
+    end
+    return items
+end
+-- liste reçue (PUSH / ST) : ajoute ce qui manque, met à jour attribution et fenêtre d'échange, n'efface rien
+function X.mergeItems(list)
+    local d = db()
+    for key, x in pairs(list or {}) do
+        local it = d.items[key]
+        if not it then
+            it = { key = key, owner = x.owner, link = x.link, id = x.id, t = x.t, boss = x.boss, zone = x.zone, name = x.name, q = x.q, icon = x.icon }
+            d.items[key] = it
+        end
+        if x.left then it.tradeEnd = time() + x.left elseif x.tradeEnd and not it.tradeEnd then it.tradeEnd = x.tradeEnd end
+        if x.attrib then it.attrib = x.attrib end
+        if x.traded then it.traded = true end
+        local name, _, q, _, _, _, _, _, _, icon = GetItemInfo(it.link or "")
+        it.name, it.q, it.icon = name or it.name, q or it.q, icon or it.icon
+    end
+end
 function ns:LootSendState(target)
     local d = db()
-    local items = {}
-    for key, it in pairs(d.items) do
-        items[key] = { key = key, owner = it.owner, link = it.link, id = it.id, t = it.t, attrib = it.attrib, traded = it.traded,
-                       name = it.name, q = it.q, icon = it.icon, boss = it.boss, tradeEnd = it.tradeEnd }
-    end
-    send("ST", { items = items, reactions = d.reactions, sugg = d.sugg, rolls = d.rolls, open = d.open, openT = d.openT, colors = d.colors,
+    local items = X.liveItems()
+    -- réactions / suggestions / jets : seulement ceux des objets envoyés
+    local rx, sg, ro = {}, {}, {}
+    for key in pairs(items) do rx[key], sg[key], ro[key] = d.reactions[key], d.sugg[key], d.rolls[key] end
+    send("ST", { items = items, reactions = rx, sugg = sg, rolls = ro, open = d.open, openT = d.openT, colors = d.colors,
                 showAll = d.showAll, showAllT = d.showAllT, dealer = d.dealer, dealerT = d.dealerT }, target)
 end
 
@@ -1815,7 +1869,7 @@ function ns:LootRefresh()
     ns.SetFont(f.title, 15, 700)
     f.title:SetText((ns.db.guildTitle or "TWO") .. " Loot Council")
     ns.SetFont(f.scan.label, 11.5, 600) f.scan.label:SetText(L("Scan"))
-    ns.SetFont(f.push.label, 11.5, 700) f.push.label:SetText("PUSH")
+    ns.SetFont(f.push.label, 11.5, 700) f.push.label:SetText(lc.pushSending and L("Sending…") or "PUSH")
     local ap = lootAp()
     local sc, tone = ap.itemScale, self:LootItemColor()
     local list = sortedItems()
@@ -3062,13 +3116,22 @@ function ns:LootScanButton()
     if X.iAmDealer() and channel() then send("SCAN", {}) end
 end
 function ns:LootPush()
-    lastSig = nil
-    self:LootScan(true)
-    self:LootSendState()
+    if not channel() then return end
+    self:LootScan()
+    local d = db()
     local n = 0
-    for _, it in pairs(db().items) do if it.owner == me() and not it.traded then n = n + 1 end end
+    for _, it in pairs(d.items) do if it.owner == me() and not it.traded then n = n + 1 end end
     lc.pushAck = { t = time(), n = n, got = {} }
-    send("PUSH", { n = n })
+    -- 1) PUSH compact (objets en cours + état) en priorité : la liste arrive avec la popup ; « Sending… » sur le bouton
+    -- jusqu'au dernier morceau. 2) réactions / suggestions / jets ensuite, en tâche de fond (ST, file basse)
+    lc.pushSending = true
+    local function label()
+        if lc.win and lc.win.push then lc.win.push.label:SetText(lc.pushSending and L("Sending…") or "PUSH") end
+    end
+    label()
+    send("PUSH", { n = n, items = X.liveItems(), open = d.open, openT = d.openT, showAll = d.showAll, showAllT = d.showAllT,
+                   dealer = d.dealer, dealerT = d.dealerT }, nil, function() lc.pushSending = nil label() end)
+    self:LootSendState()
 end
 -- survol de PUSH : joueurs du groupe qui n'ont pas répondu au dernier envoi
 local function pushTooltip(b)

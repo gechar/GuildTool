@@ -107,6 +107,72 @@ do
     end)
     check(okk, "partage avec le groupe" .. (okk and "" or (" : " .. tostring(err))))
 end
+-- PUSH sous la limite d'envoi du jeu (10 messages d'un coup, puis 1 par seconde ; 3 = refusé) : gros état (20 objets,
+-- 25 réactions chacun avec l'équipement) ; le PUSH (liste des objets) passe en premier et en entier, puis tout l'état
+do
+    local okk, err = pcall(function()
+        local orig = C_ChatInfo.SendAddonMessage
+        local tokens, last, got = 10, GetTime(), {}
+        C_ChatInfo.SendAddonMessage = function(prefix, msg)
+            tokens = math.min(10, tokens + (GetTime() - last)) last = GetTime()
+            if tokens < 1 then return 3 end
+            tokens = tokens - 1
+            got[#got + 1] = { msg = msg, t = GetTime() }
+            return 0
+        end
+        local d = LC.db.loot
+        d.items, d.reactions, d.dealer = {}, {}, nil
+        local t0 = time()
+        for i = 1, 20 do
+            local key = "Item-4000-0-40000000ABCD" .. i
+            d.items[key] = { key = key, owner = "Other Guy", link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000 }
+            d.reactions[key] = {}
+            for p = 1, 25 do
+                d.reactions[key]["Player" .. p] = { k = "ms", t = t0, c = "WARRIOR", eq = { "item:19019::::::::60:::::::::", "item:17182::::::::60:::::::::" } }
+            end
+        end
+        -- vieil objet échangé : plus envoyé
+        d.items.old = { key = "old", owner = "Other Guy", link = LINK, id = 19019, t = t0 - 9000, traded = true }
+        local start = GetTime()
+        LC:LootPush()
+        SIM.run(20)
+        assert(not LC.lc.pushSending, "PUSH parti en moins de 20 s")
+        SIM.run(900)
+        -- réassemblage de chaque message (tous les morceaux arrivés)
+        local msgs, kinds = {}, {}
+        for _, g in ipairs(got) do
+            local id, n, total, part = g.msg:match("^(%d+)\t(%d+)/(%d+)\t(.*)$")
+            assert(#g.msg <= 255, "morceau trop long : " .. #g.msg)
+            local m = msgs[id] or { parts = {}, total = tonumber(total) }
+            msgs[id] = m
+            m.parts[tonumber(n)] = part
+            m.lastT = g.t
+        end
+        for _, m in pairs(msgs) do
+            for i = 1, m.total do assert(m.parts[i], "morceau perdu") end
+            local v = LC.Deserialize(table.concat(m.parts))
+            assert(v, "message illisible")
+            kinds[v.k] = { v = v, t = m.lastT - start }
+        end
+        assert(kinds.PUSH, "PUSH reçu")
+        local n = 0
+        for _ in pairs(kinds.PUSH.v.d.items) do n = n + 1 end
+        assert(n == 20, "PUSH : 20 objets (" .. n .. ")")
+        assert(kinds.ST and kinds.ST.v.d.reactions["Item-4000-0-40000000ABCD1"], "état complet (réactions) arrivé ensuite")
+        assert(not kinds.ST.v.d.items.old, "objet échangé pas renvoyé")
+        say(("  PUSH arrivé en %.1f s, état complet en %.0f s (%d morceaux)"):format(kinds.PUSH.t, kinds.ST.t, #got))
+        C_ChatInfo.SendAddonMessage = orig
+        -- réception d'un PUSH d'un autre joueur : objets ajoutés, popup
+        d.items, d.reactions = {}, {}
+        local text = LC.Serialize({ k = "PUSH", n = "Other Guy", d = { n = 1, items = { ["k-p"] = { key = "k-p", owner = "Other Guy", link = LINK, id = 19019, t = t0, left = 600 } },
+                                    open = true, openT = t0 + 5 } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "9\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        assert(d.items["k-p"] and d.items["k-p"].owner == "Other Guy" and d.items["k-p"].tradeEnd, "objets du PUSH ajoutés")
+        assert(d.open == true, "état d'ouverture du PUSH")
+        assert(LC.lc.pushPop and LC.lc.pushPop:IsShown(), "popup du PUSH")
+    end)
+    check(okk, "PUSH sous la limite d'envoi" .. (okk and "" or (" : " .. tostring(err))))
+end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
     local okk, err = pcall(function() NS.GuildTool:CreateMinimapButton() end)
