@@ -497,6 +497,63 @@ function X.isPublic(owner)
 end
 -- je suis le Loot Dealer : seul à relever ses sacs et à ajouter des objets
 function X.iAmDealer() local dl = X.dealerName() return dl ~= nil and first(dl) == first(me()) end
+-- en combat : aucune action (réaction, note, PUSH, scan, jets…) ; « Combat » en rouge en haut de la fenêtre
+function X.inCombat()
+    return ((InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player"))) and true or false
+end
+function X.combatBlock()
+    if not X.inCombat() then return false end
+    UIErrorsFrame:AddMessage(L("Not during combat."), 1, 0.42, 0.42)
+    return true
+end
+-- seuls le chef du raid (du groupe) et le maître du butin du jeu choisissent le Loot Dealer
+function X.canSetDealer(name)
+    if not (name and IsInGroup()) then return false end
+    local ml = X.gameML()
+    if ml and first(ml) == first(name) then return true end
+    local _, unit = classOf(name)
+    return unit ~= nil and UnitIsGroupLeader ~= nil and UnitIsGroupLeader(unit) and true or false
+end
+-- Loot Dealer reçu dans un PUSH / état : seulement d'un joueur qui peut le choisir, ou du Loot Dealer lui-même
+function X.dealerFrom(from, data)
+    local d = db()
+    if (data.dealerT or 0) <= (d.dealerT or 0) then return end
+    if X.canSetDealer(from) or (data.dealer and first(data.dealer) == first(from)) or (d.dealer and first(d.dealer) == first(from)) then
+        d.dealer, d.dealerT = data.dealer, data.dealerT
+    end
+end
+-- joueurs du groupe ayant l'addon (déjà entendus) qui n'ont pas confirmé le Loot Dealer envoyé
+function X.ldMissing()
+    local p, out = lc.ldPend, {}
+    if not p then return out end
+    for i = 1, GetNumGroupMembers() do
+        local n = UnitName(IsInRaid() and ("raid" .. i) or ("party" .. i))
+        local f = n and first(n)
+        if f and f ~= first(me()) and lc.heard and lc.heard[f] and not p.got[f] then out[#out + 1] = n end
+    end
+    return out
+end
+-- Loot Dealer partagé avec accusé de réception (LDK) : renvoyé au groupe toutes les 5 s (8 fois au plus) tant qu'un
+-- joueur ayant l'addon ne l'a pas confirmé
+function X.sendLD()
+    local d = db()
+    if not channel() then lc.ldPend = nil return end
+    send("LD", { name = d.dealer, t = d.dealerT })
+    lc.ldPend = { t = d.dealerT, got = {}, tries = 0, at = GetTime() }
+    if lc.ldTicker then return end
+    lc.ldTicker = C_Timer.NewTicker(1, function()
+        local p = lc.ldPend
+        if not p or p.tries >= 8 or #X.ldMissing() == 0 then
+            lc.ldTicker:Cancel() lc.ldTicker = nil
+            if lc.win and lc.win:IsShown() then ns:LootRefresh() end
+            return
+        end
+        if GetTime() - p.at >= 5 and channel() then
+            p.tries, p.at = p.tries + 1, GetTime()
+            send("LD", { name = db().dealer, t = p.t })
+        end
+    end)
+end
 -- emplacements d'équipement d'un objet (bague, bijou, arme à une main : deux)
 local INV_SLOTS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CLOAK = { 15 },
     INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_WAIST = { 6 },
@@ -664,8 +721,8 @@ onData = function(kind, from, data, sender)
         -- un joueur annonce pour quel objet était son jet (popup) : le demandeur le range au bon objet
         X.gotRoll(first(from), tonumber(data.roll), data.key)
     elseif kind == "O" then
-        -- ouverture des réactions : officiers et Loot Dealer
-        if (isOfficer(from) or (d.dealer and first(d.dealer) == first(from))) and (data.t or 0) >= (d.openT or 0) then
+        -- ouverture des réactions : Loot Dealer seulement
+        if X.isPublic(from) and (data.t or 0) >= (d.openT or 0) then
             d.open, d.openT = data.open and true or false, data.t or time()
         end
     elseif kind == "WR" then
@@ -738,8 +795,14 @@ onData = function(kind, from, data, sender)
     elseif kind == "V" then
         if isOfficer(from) and (data.t or 0) >= (d.showAllT or 0) then d.showAll, d.showAllT = data.on and true or false, data.t or time() end
     elseif kind == "LD" then
-        -- Loot Dealer choisi par un officier
-        if isOfficer(from) and (data.t or 0) >= (d.dealerT or 0) then d.dealer, d.dealerT = data.name, data.t or time() end
+        -- Loot Dealer choisi par le chef du raid ou le maître du butin ; accusé de réception (LDK) à l'expéditeur
+        if X.canSetDealer(from) then
+            if (data.t or 0) >= (d.dealerT or 0) then d.dealer, d.dealerT = data.name, data.t or time() end
+            if sender and from ~= me() then send("LDK", { t = data.t }, sender) end
+        end
+    elseif kind == "LDK" then
+        local p = lc.ldPend
+        if p and data.t == p.t then p.got[first(from)] = true end
     elseif kind == "G" then
         -- le Loot Dealer demande un de mes objets : à lui donner (/tlc trade, déposé tout seul à l'échange)
         local it = d.items[data.key]
@@ -754,7 +817,7 @@ onData = function(kind, from, data, sender)
             -- de l'expéditeur) et l'état (ouverture, Loot Dealer) ; la fenêtre se met à jour si elle est ouverte
             if (data.openT or 0) > (d.openT or 0) then d.open, d.openT = data.open, data.openT end
             if (data.showAllT or 0) > (d.showAllT or 0) then d.showAll, d.showAllT = data.showAll, data.showAllT end
-            if (data.dealerT or 0) > (d.dealerT or 0) then d.dealer, d.dealerT = data.dealer, data.dealerT end
+            X.dealerFrom(from, data)
             local src = data.src or from
             local list = {}
             for key, x in pairs(data.items or {}) do if x.owner and first(x.owner) == first(src) then list[key] = x end end
@@ -775,7 +838,7 @@ onData = function(kind, from, data, sender)
     elseif kind == "ST" then
         -- état envoyé par un officier : ajoute ce qui manque / plus récent, n'efface rien (Loot Dealer d'abord : seuls
         -- ses objets sont gardés)
-        if (data.dealerT or 0) > (d.dealerT or 0) then d.dealer, d.dealerT = data.dealer, data.dealerT end
+        X.dealerFrom(from, data)
         X.mergeItems(data.items)
         for key, list in pairs(data.reactions or {}) do for n, r in pairs(list) do setReaction(key, n, r) end end
         for key, list in pairs(data.sugg or {}) do
@@ -788,7 +851,6 @@ onData = function(kind, from, data, sender)
         end
         if (data.openT or 0) > (d.openT or 0) then d.open, d.openT = data.open, data.openT end
         if (data.showAllT or 0) > (d.showAllT or 0) then d.showAll, d.showAllT = data.showAll, data.showAllT end
-        if (data.dealerT or 0) > (d.dealerT or 0) then d.dealer, d.dealerT = data.dealer, data.dealerT end
         for n, c in pairs(data.colors or {}) do d.colors[n] = d.colors[n] or c end
     end
     -- réactions ouvertes / posées depuis les wishlists : mon roll de wishlist envoyé (fenêtre ouverte ou non)
@@ -843,7 +905,7 @@ function X.sendR(key, r)
         for k, p in pairs(lc.pend) do
             if p.tries < 8 then
                 active = true
-                if now - p.at >= 6 and channel() then
+                if now - p.at >= 6 and channel() and not X.inCombat() then
                     p.tries, p.at = p.tries + 1, now
                     send("R", { key = k, r = p.r })
                 end
@@ -952,7 +1014,8 @@ end
 local wishDone = {}
 local function autoWishReact()
     local d = db()
-    if not d.open then return end
+    -- en combat : rien n'est envoyé (repris à la sortie du combat)
+    if not d.open or X.inCombat() then return end
     X.dealerWishFill()
     for key, it in pairs(d.items or {}) do
         local cur = d.reactions[key] and d.reactions[key][me()]
@@ -971,7 +1034,7 @@ end
 X.autoWish = autoWishReact
 function ns:LootReact(key, kind, spec)
     local d = db()
-    if not d.open then return end
+    if not d.open or X.combatBlock() then return end
     local cur = d.reactions[key] and d.reactions[key][me()]
     if cur and cur.k == kind and (kind ~= "os" or cur.spec == spec) then kind, spec = "none", nil end
     local r = { k = kind, spec = spec, note = myNote[key] or (d.reactions[key] and d.reactions[key][me()] and d.reactions[key][me()].note), t = time(),
@@ -981,6 +1044,7 @@ function ns:LootReact(key, kind, spec)
     self:LootRefresh()
 end
 function ns:LootSetNote(key, note)
+    if X.inCombat() then return end
     myNote[key] = note
     local r = db().reactions[key] and db().reactions[key][me()]
     if r and r.note ~= note then
@@ -991,8 +1055,9 @@ function ns:LootSetNote(key, note)
         X.sendR(key, copy)
     end
 end
+-- réactions ouvertes / fermées : Loot Dealer seulement
 function ns:LootSetOpen(on)
-    if not (iAmOfficer() or X.iAmDealer()) then return end
+    if not X.iAmDealer() or X.combatBlock() then return end
     local d = db()
     d.open, d.openT = on, time()
     send("O", { open = on, t = d.openT })
@@ -1010,12 +1075,13 @@ local function myColor()
     d.colors[me()] = #free > 0 and free[math.random(#free)] or math.random(#OFF_COLORS)
     return d.colors[me()]
 end
--- (officiers) Loot Dealer : joueur du raid tenu pour maître du butin (nil = aucun)
+-- (chef du raid / maître du butin) Loot Dealer : joueur du raid tenu pour maître du butin (nil = aucun) ; partagé
+-- avec accusé de réception
 function ns:LootSetDealer(name)
-    if not iAmOfficer() then return end
+    if not X.canSetDealer(me()) or X.combatBlock() then return end
     local d = db()
     d.dealer, d.dealerT = name, time()
-    send("LD", { name = name, t = d.dealerT })
+    X.sendLD()
     self:LootRefresh()
 end
 -- menu du Loot Dealer : joueurs du groupe (couleur de classe), « None » en tête
@@ -1042,7 +1108,7 @@ function ns:LootTradeWith(name)
     elseif unit then UIErrorsFrame:AddMessage(L("{0} is too far to trade.", name), 1, 0.42, 0.42) end
 end
 function ns:LootSuggest(key, player)
-    if not iAmOfficer() then return end
+    if not iAmOfficer() or X.combatBlock() then return end
     local d = db()
     d.sugg[key] = d.sugg[key] or {}
     local s = d.sugg[key][player] or {}
@@ -1053,6 +1119,7 @@ function ns:LootSuggest(key, player)
     self:LootRefresh()
 end
 function ns:LootRoll(key, players)
+    if X.combatBlock() then return end
     local d = db()
     d.rolls[key] = d.rolls[key] or {}
     d.rollAll = d.rollAll or {}
@@ -1074,6 +1141,7 @@ end
 -- Add rolls : jets 1-100 tirés ici à la place des joueurs (un par réservation SoftRes), envoyés au raid comme des jets
 -- normaux et annoncés dans le chat du raid (transparence)
 function ns:LootAddRolls(key, players)
+    if X.combatBlock() then return end
     local d = db()
     local it = d.items[key]
     d.rolls[key] = d.rolls[key] or {}
@@ -1096,11 +1164,13 @@ function ns:LootAddRolls(key, players)
     self:LootRefresh()
 end
 function ns:LootRemove(key, players)
+    if X.combatBlock() then return end
     onData("RM", me(), { key = key, players = players })
     send("RM", { key = key, players = players })
 end
 -- attribution : annonce au raid, base des attributions, échange tenté tout de suite
 function ns:LootAttrib(key, player, kind)
+    if X.combatBlock() then return end
     local d = db()
     local it
     local re
@@ -1202,6 +1272,7 @@ function ns:LootRollPopup(key, n)
         p.roll = ns.Button(p, L("Roll"), 140, 26, true)
         p.roll:SetPoint("BOTTOMLEFT", 12, 10)
         p.roll:SetScript("OnClick", function()
+            if X.combatBlock() then return end
             lc.myRoll = { key = p.key, at = GetTime() }
             RandomRoll(1, 100)
             p.left = (p.left or 1) - 1
@@ -1364,20 +1435,36 @@ local function createWindow()
     f.add:SetScript("OnEnter", function(self) if lc.pick and next(lc.pick) then self.bg:SetColorTexture(0.2, 0.55, 0.3) end ns.SetBorderColor(self, C.hl) end)
     f.add:SetScript("OnLeave", function() ns:LootAddButton() end)
     f.add:SetScript("OnClick", function()
+        if f.add.locked then return end
         if lc.pick and next(lc.pick) then ns:LootAddPicked() else ns:LootBagList() end
     end)
-    -- Loot Dealer (officiers / admins / GM) : joueur du raid tenu pour maître du butin ; les autres le voient seulement
+    -- Loot Dealer (chef du raid / maître du butin) : joueur du raid tenu pour maître du butin ; les autres le voient
+    -- seulement ; sablier tant que des joueurs ayant l'addon ne l'ont pas confirmé
     f.dealer = ns.Dropdown(sub, L("Loot Dealer"), 170, function() return ns:LootDealerItems() end)
     f.dealer:SetHeight(24)
     f.dealer:SetPoint("LEFT", f.add, "RIGHT", 8, 0)
-    f.dealer:SetScript("OnClick", function(self) if iAmOfficer() then ns:OpenMenu(self, ns:LootDealerItems()) end end)
+    f.dealer:SetScript("OnClick", function(self)
+        if X.canSetDealer(me()) and not X.combatBlock() then ns:OpenMenu(self, ns:LootDealerItems()) end
+    end)
     f.dealer:HookScript("OnEnter", function(self)
         ns.TipOwner(self)
         GameTooltip:SetText(L("Loot Dealer"), 1, 1, 1)
         GameTooltip:AddLine(L("Counts as the master looter: holds the loot and attributes it. Only the items in his bags (and the ones he adds) are listed."), 0.8, 0.8, 0.8, true)
-        if not iAmOfficer() then GameTooltip:AddLine(L("Only the officers can change it."), 1, 0.42, 0.42, true) end
+        if not X.canSetDealer(me()) then GameTooltip:AddLine(L("Only the raid leader or the master looter can change it."), 1, 0.42, 0.42, true) end
+        local miss = lc.ldPend and X.ldMissing() or {}
+        if #miss > 0 then
+            GameTooltip:AddLine(L("Not confirmed yet by: {0}", table.concat(miss, ", ")), 1, 0.78, 0.25, true)
+        elseif lc.ldPend then
+            GameTooltip:AddLine(L("Confirmed by every player with the addon."), 0.3, 0.85, 0.4, true)
+        end
         GameTooltip:Show()
     end)
+    f.dealerPend = f.dealer:CreateTexture(nil, "OVERLAY")
+    f.dealerPend:SetSize(14, 14)
+    f.dealerPend:SetPoint("LEFT", f.dealer, "RIGHT", 4, 0)
+    f.dealerPend:SetTexture(MEDIA .. "hourglass")
+    f.dealerPend:SetVertexColor(1, 0.78, 0.25)
+    f.dealerPend:Hide()
     f.dealer:HookScript("OnLeave", function() GameTooltip:Hide() end)
     -- nombre d'objets : dans la barre du titre, à droite du titre (la barre d'indicateur est pleine)
     f.info = ns.Text(top, 11, 500, C.mute)
@@ -1423,6 +1510,7 @@ local function createWindow()
     f.srBox:SetScript("OnTextChanged", function(self, user)
         self.ph:SetShown(self:GetText() == "")
         if not user then return end
+        if self.locked then self:SetText("") self:ClearFocus() return end
         -- collage : lu une fois tout le texte arrivé
         self.pasteT = GetTime()
         C_Timer.After(0.2, function()
@@ -1456,7 +1544,10 @@ local function createWindow()
     f.sr.knob:SetSize(12, 12)
     f.sr.label = ns.Text(f.sr, 11, 600)
     f.sr.label:SetPoint("LEFT", f.sr.track, "RIGHT", 8, 0)
-    f.sr:SetScript("OnClick", function() ns:SRToggle() ns:LootRefresh() end)
+    f.sr:SetScript("OnClick", function()
+        if not X.iAmDealer() or X.combatBlock() then return end
+        ns:SRToggle() ns:LootRefresh()
+    end)
     f.srTime = ns.Text(sub, 9.5, 500, C.mute)
     f.srTime:SetPoint("BOTTOM", f.sr, "TOP", 0, 1)
     f.srTime:SetPoint("LEFT", f.sr, "LEFT", 0, 0)
@@ -1483,6 +1574,23 @@ local function createWindow()
     end
     f.push:HookScript("OnEnter", function(self) if ns.LootPushTooltip then ns.LootPushTooltip(self) end end)
     f.push:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    -- boutons du Loot Dealer (grisés pour les autres et en combat) : la raison au survol
+    f.dealerOnly = { f.scan, f.push, f.add, f.sw, f.sr, f.srBox }
+    for _, b in ipairs(f.dealerOnly) do
+        b:HookScript("OnEnter", function(self)
+            if not self.locked then return end
+            ns.TipOwner(self)
+            GameTooltip:SetText(L(self.locked == "combat" and "Not during combat." or "Loot Dealer only."), 1, 0.42, 0.42, 1, true)
+            GameTooltip:Show()
+        end)
+        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    f.srBox:HookScript("OnEditFocusGained", function(self) if self.locked then self:ClearFocus() end end)
+    -- en combat : avertissement rouge au milieu de la barre du titre
+    f.combat = ns.Text(top, 14, 800)
+    f.combat:SetPoint("CENTER", top, "CENTER", 0, 0)
+    f.combat:SetTextColor(1, 0.25, 0.25)
+    f.combat:Hide()
 
     -- échelle : Ctrl + molette sur le fond de la fenêtre (coin haut-droit fixe)
     ns.WheelScale(f, function() return ns.db.ui.lootScale or ns.db.ui.scale or 1 end, function(v, pt)
@@ -1523,11 +1631,19 @@ local function createWindow()
     hd:SetPoint("TOPRIGHT", sub, "BOTTOMRIGHT", 0, 0)
     hd:SetHeight(HEAD_H)
     f.hdFill = ns.Fill(hd, C.head, 0)
+    -- bouton « Detail » (flèche devant) : déplie / replie les réactions de tous les objets
     f.allTri = CreateFrame("Button", nil, hd)
-    f.allTri:SetSize(20, 20)
+    f.allTri:SetSize(78, 20)
     f.allTri:SetPoint("LEFT", 8, 0)
-    f.allTri.t = ns.Triangle(f.allTri, "down", 12)
-    f.allTri.t:SetPoint("CENTER")
+    ns.Fill(f.allTri, C.input)
+    ns.Border(f.allTri, C.border)
+    f.allTri.t = ns.Triangle(f.allTri, "down", 10)
+    f.allTri.t:SetPoint("LEFT", 7, 0)
+    f.allTri.label = ns.Text(f.allTri, 11, 600)
+    f.allTri.label:SetPoint("LEFT", 22, 0)
+    f.allTri.label:SetText(L("Detail"))
+    f.allTri:HookScript("OnEnter", function(self) ns.SetBorderColor(self, C.hl) end)
+    f.allTri:HookScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) end)
     f.allTri:SetScript("OnClick", function()
         lc.collapsed = lc.collapsed or {}
         local any = false
@@ -1994,7 +2110,6 @@ function ns:LootRefresh()
     ns.SetFont(f.info, 11, 500)
     f.info:SetText(L("{0} item(s)", #list) .. (channel() and "" or ("  ·  " .. L("not in a group: nothing is sent"))))
     -- interrupteur : réactions ouvertes (vert) / fermées
-    f.sw:SetShown(officer or X.iAmDealer())
     f.sw.knob:ClearAllPoints()
     f.sw.knob:SetPoint(d.open and "RIGHT" or "LEFT", f.sw.track, d.open and "RIGHT" or "LEFT", d.open and -2 or 2, 0)
     local tc, kc = d.open and C.accent or C.border, d.open and C.white or C.mute
@@ -2003,13 +2118,22 @@ function ns:LootRefresh()
     ns.SetFont(f.sw.label, 11, 600)
     f.sw.label:SetText(L(d.open and "Reactions open" or "Reactions closed"))
     f.pal:SetShown(officer)
-    -- seul le Loot Dealer relève ses sacs et ajoute des objets ; PUSH : lui et les officiers
-    local dealerMe = X.iAmDealer()
-    f.scan:SetShown(dealerMe)
-    f.add:SetShown(dealerMe)
-    f.push:SetShown(dealerMe or officer)
-    if not dealerMe and lc.bagList then lc.bagList:Hide() end
+    -- Scan, PUSH, Add item, SoftRes (interrupteur + CSV), Reactions open : Loot Dealer seulement, hors combat ; grisés
+    -- sinon (la raison au survol)
+    local fight = X.inCombat()
+    local lock = fight and "combat" or (not X.iAmDealer() and "dealer") or nil
     self:LootAddButton()
+    for _, b in ipairs(f.dealerOnly) do b.locked = lock b:SetAlpha(lock and 0.35 or 1) end
+    if lock then
+        f.srBox:ClearFocus()
+        if lc.bagList then lc.bagList:Hide() end
+    end
+    ns.SetFont(f.combat, 14, 800)
+    f.combat:SetText(L("Combat"))
+    f.combat:SetShown(fight)
+    f.dealerPend:SetShown(lc.ldPend ~= nil and #X.ldMissing() > 0)
+    ns.SetFont(f.allTri.label, 11, 600)
+    f.allTri.label:SetText(L("Detail"))
     ns.SetFont(f.pal.label, 11, 600) f.pal.label:SetText(L("Off"))
     self:LootApplyAppearance()
     local COLS = columns()
@@ -2129,11 +2253,11 @@ function ns:LootRefresh()
                     b.bg:SetColorTexture(C.input[1], C.input[2], C.input[3])
                 end
                 ns.SetBorderColor(b, b.bcol, b.balpha)
-                b:SetEnabled(d.open)
-                b:SetAlpha(d.open and 1 or 0.4)
+                b:SetEnabled(d.open and not fight)
+                b:SetAlpha((d.open and not fight) and 1 or 0.4)
             end
             -- Off Spec : boutons de spé de ma classe à la place du bouton
-            if r.osOpen and d.open then
+            if r.osOpen and d.open and not fight then
                 r.kinds.os:Hide()
                 local specs = ns.SPECS[myClass] or {}
                 local w = OS_W * sc / math.max(1, #specs)
@@ -2149,6 +2273,9 @@ function ns:LootRefresh()
                     b:Show()
                 end
             end
+            -- en combat : note fermée
+            if fight and r.note:HasFocus() then r.note:ClearFocus() end
+            r.note:EnableMouse(not fight)
             if not r.note:HasFocus() then r.note:SetText(myNote[it.key] or (mine and mine.note) or "") end
             ns.SetFont(r.note.ph, 11, 400)
             r.note.ph:SetText(L("note"))
@@ -2281,7 +2408,7 @@ function ns:LootRefresh()
             tri:SetShown(#names > 0 and ownsGroup(it.key))
             -- « + » sous le dernier nom (montré au survol de la colonne)
             local pb = r.plus[ci]
-            pb.kind, pb.ok = k[1], canAdd and not isSR
+            pb.kind, pb.ok = k[1], canAdd and not isSR and not fight
             pb:SetSize(CW - 6, lineH - 2)
             pb:ClearAllPoints()
             pb:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 14 - #names * lineH)
@@ -2439,7 +2566,7 @@ local function bagItems()
     return out
 end
 function ns:LootBagList()
-    if not X.iAmDealer() then return end
+    if not X.iAmDealer() or X.combatBlock() then return end
     local w = lc.bagList
     if w and w:IsShown() then w:Hide() return end
     if not w then
@@ -2502,7 +2629,7 @@ function ns:LootBagList()
     w:Show()
 end
 function ns:LootAddPicked()
-    if not X.iAmDealer() then return end
+    if not X.iAmDealer() or X.combatBlock() then return end
     local d = db()
     for key, it in pairs(lc.pick or {}) do
         d.items[key] = { key = key, owner = me(), link = it.link, id = tonumber(it.link:match("item:(%d+)")), t = time(),
@@ -3170,11 +3297,13 @@ function ns:LootPushPopup(from)
 end
 -- bouton Scan : mes sacs ; Loot Dealer : demande aussi à chaque joueur du raid de relever les siens
 function ns:LootScanButton()
+    if not X.iAmDealer() or X.combatBlock() then return end
     lastSig = nil
     self:LootScan(true)
 end
+-- PUSH : Loot Dealer seulement, hors combat
 function ns:LootPush()
-    if not channel() then return end
+    if not channel() or not X.iAmDealer() or X.combatBlock() then return end
     self:LootScan()
     local d = db()
     -- seuls comptent les objets des sacs du Loot Dealer (sans Loot Dealer dans le groupe : les miens)
@@ -3265,7 +3394,7 @@ function X.fullName(n)
 end
 -- (Loot Dealer / officiers) joueur ajouté à la main dans une colonne (réaction posée pour lui, envoyée au raid)
 function ns:LootAddReactionFor(key, kind, player, class)
-    if not (key and kind and player and (X.iAmDealer() or iAmOfficer())) then return end
+    if not (key and kind and player and (X.iAmDealer() or iAmOfficer())) or X.combatBlock() then return end
     local r = { k = kind, t = time(), c = class, by = me() }
     setReaction(key, player, r)
     send("WR", { key = key, player = player, r = r })
@@ -3275,6 +3404,7 @@ end
 -- nom, puis début du 2e nom, puis le reste), 8 lignes visibles, molette / flèches, Entrée, Échap
 local PICK_N, PICK_H = 8, 20
 function ns:LootPlayerPicker(anchor, key, kind)
+    if X.combatBlock() then return end
     local w = lc.picker
     if not w then
         w = CreateFrame("Frame", nil, lc.win)
@@ -3426,6 +3556,8 @@ ev:RegisterEvent("MERCHANT_SHOW")
 ev:RegisterEvent("GROUP_ROSTER_UPDATE")
 ev:RegisterEvent("LOOT_OPENED")
 ev:RegisterEvent("ENCOUNTER_END")
+ev:RegisterEvent("PLAYER_REGEN_DISABLED")
+ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 local scanTimer, wasGrouped
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     if not ns.db then return end
@@ -3454,6 +3586,11 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         local g = IsInGroup()
         if g and not wasGrouped then C_Timer.After(2, function() send("UP", {}) end) end
         wasGrouped = g
+    elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+        -- combat : fenêtre grisée / rendue ; à la sortie, mon roll de wishlist retenu pendant le combat part
+        if lc.picker and event == "PLAYER_REGEN_DISABLED" then lc.picker:Hide() end
+        if event == "PLAYER_REGEN_ENABLED" then C_Timer.After(0.5, function() if not X.inCombat() then X.autoWish() end end) end
+        if lc.win and lc.win:IsShown() then ns:LootRefresh() end
     elseif event == "CHAT_MSG_ADDON" then
         if a1 == PREFIX then onChunk(a2, a4) end
     elseif event == "CHAT_MSG_SYSTEM" then

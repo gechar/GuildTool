@@ -1575,6 +1575,21 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-11 : RELEASE 2.37.4, /tlc (Loot.lua) :
+  - Loot Dealer : choisi SEULEMENT par le chef du raid / groupe ou le maître du butin du jeu (`X.canSetDealer`, aussi
+    vérifié à la réception de « LD »). Accusé de réception : chaque joueur répond « LDK » {t} en chuchotement ;
+    `X.sendLD` renvoie LD au groupe toutes les 5 s (8 fois au plus) tant qu'un joueur ayant l'addon (`lc.heard`) n'a
+    pas confirmé (`X.ldMissing`) ; sablier à droite du menu Loot Dealer, joueurs manquants dans l'infobulle. Le
+    Loot Dealer d'un PUSH / ST n'est repris que de quelqu'un qui peut le choisir ou du Loot Dealer lui-même
+    (`X.dealerFrom`).
+  - Scan, PUSH, Add item, SoftRes (interrupteur + CSV), Reactions open : Loot Dealer seulement ; visibles pour tous
+    mais grisés (`f.dealerOnly`, `b.locked` = "dealer" / "combat", raison au survol). « O » accepté du Loot Dealer
+    seulement (plus des officiers).
+  - Combat (`X.inCombat` / `X.combatBlock`) : plus aucune action (réaction, note, « + », PUSH, scan, ajout, jets,
+    attribution, retrait, suggestion, choix du Loot Dealer, bouton Roll du popup) ; wishlist auto et renvois des
+    réactions en pause (repris à PLAYER_REGEN_ENABLED) ; « Combat » en rouge au milieu de la barre du titre.
+  - Triangle du haut de la liste remplacé par un bouton « Detail » (flèche gardée devant).
+  - Tests wowsim (test_lc) : 21 OK (chef / LD / LDK / renvoi, combat, boutons grisés, Detail).
 - 2026-12-11 : RELEASE 2.37.3, /tlc (Loot.lua) :
   - Objets : UNIQUEMENT ceux du Loot Dealer (`X.dealerName()` = Loot Dealer choisi, même hors groupe, sinon maître du
     butin du jeu ; `X.isPublic(owner)` = c'est lui). Scan des sacs et « Add item » : Loot Dealer seulement (boutons

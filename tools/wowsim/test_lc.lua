@@ -71,7 +71,10 @@ for _, dealer in ipairs({ true, false }) do
         local d = LC.db.loot
         d.items, d.removed, d.dealer = {}, {}, dealer and LC:MyName() or "Other Guy"
         LC:LootRefresh()
-        assert(LC.lc.win.add:IsShown() == dealer and LC.lc.win.scan:IsShown() == dealer, "boutons Scan / Add item : Loot Dealer seulement")
+        local w = LC.lc.win
+        for _, b in ipairs({ w.add, w.scan, w.push, w.sw, w.sr, w.srBox }) do
+            assert(b:IsShown() and (b.locked == nil) == dealer, "boutons du Loot Dealer : grisés pour les autres")
+        end
         local key = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r@0:1"
         LC.lc.pick = { [key] = { key = key, link = LINK, name = "Thunderfury", q = 4, icon = 1, bag = 0, slot = 1 } }
         LC:LootAddPicked()
@@ -127,22 +130,25 @@ do
             return 0
         end
         local d = LC.db.loot
-        d.items, d.reactions, d.dealer, d.dealerT = {}, {}, "Other Guy", time()
+        d.items, d.reactions, d.dealer, d.dealerT = {}, {}, LC:MyName(), time()
         local t0 = time()
         for i = 1, 20 do
             local key = "Item-4000-0-40000000ABCD" .. i
-            d.items[key] = { key = key, owner = "Other Guy", link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000 }
+            d.items[key] = { key = key, owner = LC:MyName(), link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000 }
             d.reactions[key] = {}
             for p = 1, 25 do
                 d.reactions[key]["Player" .. p] = { k = "ms", t = t0, c = "WARRIOR", eq = { "item:19019::::::::60:::::::::", "item:17182::::::::60:::::::::" } }
             end
         end
         -- vieil objet échangé : plus envoyé
-        d.items.old = { key = "old", owner = "Other Guy", link = LINK, id = 19019, t = t0 - 9000, traded = true }
+        d.items.old = { key = "old", owner = LC:MyName(), link = LINK, id = 19019, t = t0 - 9000, traded = true }
         -- objet d'un autre joueur que le Loot Dealer : pas dans le PUSH
-        d.items.notdl = { key = "notdl", owner = "Badboi One", link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000, attrib = "X" }
+        d.items.notdl = { key = "notdl", owner = "Third", link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000, attrib = "X" }
         local start = GetTime()
+        local scan = LC.LootScan
+        LC.LootScan = function() end   -- sacs vides du simulateur : les objets du test restent
         LC:LootPush()
+        LC.LootScan = scan
         SIM.run(20)
         assert(not LC.lc.pushSending, "PUSH parti en moins de 20 s")
         SIM.run(900)
@@ -172,7 +178,7 @@ do
         say(("  PUSH arrivé en %.1f s, état complet en %.0f s (%d morceaux)"):format(kinds.PUSH.t, kinds.ST.t, #got))
         C_ChatInfo.SendAddonMessage = orig
         -- réception d'un PUSH d'un autre joueur : objets ajoutés, popup
-        d.items, d.reactions = {}, {}
+        d.items, d.reactions, d.dealer = {}, {}, "Other Guy"
         local text = LC.Serialize({ k = "PUSH", n = "Other Guy", d = { n = 1, items = { ["k-p"] = { key = "k-p", owner = "Other Guy", link = LINK, id = 19019, t = t0, left = 600 } },
                                     open = true, openT = t0 + 5 } })
         SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "9\t1/1\t" .. text, "RAID", "Other Guy-Realm")
@@ -259,6 +265,84 @@ do
         C_ChatInfo.SendAddonMessage = orig
     end)
     check(okk, "accusés, « + », jets" .. (okk and "" or (" : " .. tostring(err))))
+end
+-- Loot Dealer : choisi seulement par le chef du raid / le maître du butin, accusé de réception (LDK) ; combat : rien
+do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        local sent = {}
+        local orig = C_ChatInfo.SendAddonMessage
+        C_ChatInfo.SendAddonMessage = function(_, msg, _, target) local v = LC.Deserialize(msg:match("^%d+\t%d+/%d+\t(.*)$") or "") if v then v.to = target sent[#sent + 1] = v end return 0 end
+        local leader = "Third"
+        UnitIsGroupLeader = function(u) local n = UnitName(u) return n == leader end
+        d.dealer, d.dealerT = "Other Guy", 1
+        -- pas chef : menu refusé, rien envoyé
+        LC:LootSetDealer("Badboi")
+        assert(d.dealer == "Other Guy", "pas chef du raid : Loot Dealer inchangé")
+        -- LD d'un joueur qui n'est pas chef : ignoré
+        local text = LC.Serialize({ k = "LD", n = "Other Guy", d = { name = "Other Guy", t = 50 } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "30\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        assert(d.dealerT == 1, "LD d'un joueur non chef ignoré")
+        -- LD du chef : appliqué, accusé (LDK) chuchoté
+        sent = {}
+        text = LC.Serialize({ k = "LD", n = "Third", d = { name = "Third", t = 60 } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "31\t1/1\t" .. text, "RAID", "Third-Realm")
+        SIM.run(1)
+        assert(d.dealer == "Third" and d.dealerT == 60, "LD du chef appliqué")
+        local ack = false
+        for _, v in ipairs(sent) do if v.k == "LDK" and v.d.t == 60 and v.to == "Third-Realm" then ack = true end end
+        assert(ack, "accusé LDK envoyé au chef")
+        -- PUSH d'un joueur quelconque : ne change pas le Loot Dealer
+        text = LC.Serialize({ k = "PUSH", n = "Other Guy", d = { n = 0, items = {}, dealer = "Badboi", dealerT = 99 } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "32\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        assert(d.dealer == "Third", "PUSH d'un autre joueur : Loot Dealer inchangé")
+        -- je deviens chef : je choisis, renvoyé tant que les joueurs ayant l'addon n'ont pas confirmé
+        leader = "Badboi"
+        LC.lc.heard = { ["Other"] = { t = time() }, ["Third"] = { t = time() } }
+        sent = {}
+        LC:LootSetDealer("Other Guy")
+        assert(d.dealer == "Other Guy" and LC.lc.ldPend, "Loot Dealer choisi par le chef")
+        LC:LootRefresh()
+        assert(LC.lc.win.dealerPend:IsShown(), "sablier du Loot Dealer")
+        local t = d.dealerT
+        text = LC.Serialize({ k = "LDK", n = "Third", d = { t = t } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "33\t1/1\t" .. text, "WHISPER", "Third-Realm")
+        sent = {}
+        SIM.run(7)
+        local again = false
+        for _, v in ipairs(sent) do if v.k == "LD" then again = true end end
+        assert(again, "LD renvoyé (Other Guy n'a pas confirmé)")
+        text = LC.Serialize({ k = "LDK", n = "Other Guy", d = { t = t } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "34\t1/1\t" .. text, "WHISPER", "Other Guy-Realm")
+        SIM.run(2)
+        assert(not LC.lc.ldTicker, "tous ont confirmé : plus de renvoi")
+        LC:LootRefresh()
+        assert(not LC.lc.win.dealerPend:IsShown(), "sablier retiré")
+        -- combat : aucune réaction, aucun PUSH ; « Combat » en rouge ; boutons grisés
+        d.dealer, d.open = LC:MyName(), true
+        d.items.c1 = { key = "c1", owner = LC:MyName(), link = LINK, id = 19019, t = time(), tradeEnd = time() + 3000 }
+        d.reactions.c1 = nil
+        local inCombat = InCombatLockdown
+        InCombatLockdown = function() return true end
+        SIM.fire("PLAYER_REGEN_DISABLED")
+        sent = {}
+        LC:LootReact("c1", "bis")
+        LC:LootPush()
+        LC:LootSetOpen(false)
+        SIM.run(1)
+        assert(#sent == 0 and not (d.reactions.c1 and d.reactions.c1[LC:MyName()]) and d.open, "rien envoyé en combat")
+        assert(LC.lc.win.combat:IsShown() and LC.lc.win.combat:GetText() == "Combat", "avertissement Combat")
+        assert(LC.lc.win.push.locked == "combat", "boutons grisés en combat")
+        InCombatLockdown = inCombat
+        SIM.fire("PLAYER_REGEN_ENABLED")
+        assert(not LC.lc.win.combat:IsShown() and LC.lc.win.push.locked == nil, "hors combat : rendu")
+        LC:LootReact("c1", "bis")
+        assert(d.reactions.c1 and d.reactions.c1[LC:MyName()], "réaction hors combat")
+        -- bouton « Detail » en haut de la liste
+        assert(LC.lc.win.allTri.label:GetText() == "Detail" or LC.lc.win.allTri.label:GetText() == "Détail", "bouton Detail")
+        C_ChatInfo.SendAddonMessage = orig
+    end)
+    check(okk, "Loot Dealer (chef), combat, Detail" .. (okk and "" or (" : " .. tostring(err))))
 end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc

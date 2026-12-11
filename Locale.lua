@@ -5,7 +5,10 @@ local _, ns = ...
 local FR = {
     ["Don't remind again"] = "Ne plus rappeler",
     ["Scan your bags for tradable loot (Loot Dealer only)."] = "Relève les objets échangeables de tes sacs (Loot Dealer seulement).", ["Pending"] = "En attente", ["Not confirmed by the Loot Dealer yet: sent again automatically."] = "Pas encore confirmée par le Loot Dealer : renvoyée automatiquement.", ["Add a player"] = "Ajouter un joueur",
-    ["Click: choose the Discord account of this character"] = "Clic : choisir le compte Discord de ce perso", ["No Discord account"] = "Pas de compte Discord",
+    ["Not during combat."] = "Pas en combat.", ["Loot Dealer only."] = "Loot Dealer seulement.", ["Combat"] = "Combat", ["Detail"] = "Détail",
+    ["Only the raid leader or the master looter can change it."] = "Seuls le chef du raid et le maître du butin peuvent le changer.",
+    ["Not confirmed yet by: {0}"] = "Pas encore confirmé par : {0}", ["Confirmed by every player with the addon."] = "Confirmé par tous les joueurs ayant l'addon.",
+    ["Click: choose the Discord account of this character"] ="Clic : choisir le compte Discord de ce perso", ["No Discord account"] = "Pas de compte Discord",
     -- Settings > Admin : grades d'officier
     ["Admin"] = "Admin", ["Officer ranks"] = "Grades d'officier",
     ["Guild ranks treated as officers / admins (Guild Tool and /tlc rights), for the whole guild (sent by Guild Tool after /reload). Click a rank to switch it. The first two ranks always are."] = "Grades de guilde traités comme officiers / admins (droits de Guild Tool et de /tlc), pour toute la guilde (envoyé par Guild Tool après /reload). Clic sur un grade pour le changer. Les deux premiers grades le sont toujours.",
