@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-11 : RELEASE 2.37.7, addon Loots > Tables : objet ajouté par son ID resté « ? » (icône point
+  d'interrogation). Cause : objet pas en cache du jeu, `itemLook` (UI_Loots.lua) ne le demandait pas au serveur et la
+  page n'était jamais redessinée. Corrigé : `askItem` (C_Item.RequestLoadItemDataByID, une fois par objet) + cadre
+  `itemWait` (GET_ITEM_INFO_RECEIVED / ITEM_DATA_LOAD_RESULT, 0,3 s) qui redessine la page Loots si elle est visible ;
+  sans infos : « Item #ID » au lieu de « ? ». Test wowsim test_tables (6 OK).
 - 2026-12-11 : RELEASE 2.37.6 :
   - /tlc : spam « No player named 'X' is currently playing. » chez les officiers / Loot Dealer. Cause : chaque « UP »
     (envoyé à CHAQUE écran de chargement) faisait chuchoter tout l'état (ST, des centaines de morceaux, file lente) par

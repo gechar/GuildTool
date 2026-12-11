@@ -634,10 +634,30 @@ local KIND_ORDER = { "bis", "upp", "up", "os", "pvp", "mog", "other" }
 local KIND_NAME = { bis = "Bis", upp = "Up+", up = "Up", os = "Off Spec", pvp = "PvP", mog = "Mog", other = "Other" }
 local KIND_COL = { bis = { 1, 0.62, 0.2 }, upp = { 0.3, 0.85, 0.45 }, up = { 0.35, 0.65, 1 }, os = { 0.72, 0.5, 1 },
                    pvp = { 1, 0.38, 0.38 }, mog = { 1, 0.5, 0.8 }, other = { 0.6, 0.62, 0.68 } }
+-- objet pas encore connu du jeu (pas en cache : objet ajouté par son ID, jamais vu) : demandé au serveur une fois ;
+-- la page est redessinée à l'arrivée des infos (avant : restait « ? » avec l'icône point d'interrogation)
+local askedItems, itemWait = {}, CreateFrame("Frame")
+itemWait:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+if C_Item and C_Item.RequestLoadItemDataByID then pcall(itemWait.RegisterEvent, itemWait, "ITEM_DATA_LOAD_RESULT") end
+itemWait:SetScript("OnEvent", function(self, _, id)
+    if not (id and askedItems[tonumber(id)]) or self.pending then return end
+    self.pending = true
+    C_Timer.After(0.3, function()
+        self.pending = nil
+        if ns.RefreshLootsPage and ns.lootsArea and ns.lootsArea:IsVisible() then ns:RefreshLootsPage() end
+    end)
+end)
+local function askItem(id)
+    id = tonumber(id)
+    if not id or askedItems[id] then return end
+    askedItems[id] = true
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
 local function itemLook(rec)
     local name, _, q, _, _, _, _, _, _, ic = GetItemInfo(rec.link or rec.id or 0)
+    if not name and rec.id then askItem(rec.id) end
     local qc = ITEM_QUALITY_COLORS and q and ITEM_QUALITY_COLORS[q] or { r = 1, g = 1, b = 1 }
-    return name or rec.name or "?", ic or (rec.id and GetItemIcon and GetItemIcon(rec.id)) or 134400, qc
+    return name or rec.name or (rec.id and ns.L("Item #{0}", rec.id)) or "?", ic or (rec.id and GetItemIcon and GetItemIcon(rec.id)) or 134400, qc
 end
 
 function ns:RefreshLootsRoles(list)

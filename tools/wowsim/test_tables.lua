@@ -30,6 +30,29 @@ check(p >= 1, "officier : « + » sous les objets (" .. p .. ")")
 check(d == 1, "officier : « × » sur l'objet jamais looté seulement (" .. d .. ")")
 ns:BossAddOpen({ raid.key, "Trash" })
 check(ns.bossAddRowF and ns.bossAddRowF:IsShown(), "case d'ajout à la place du « + »")
+-- objet ajouté par son ID, pas encore connu du jeu : demandé au serveur, page redessinée à l'arrivée de ses infos
+do
+    local asked, known = {}, false
+    local gi, req = C_Item.GetItemInfo, C_Item.RequestLoadItemDataByID
+    C_Item.RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end
+    C_Item.GetItemInfo = function(x) if known and (x == 23577 or x == "23577") then return "The Hungering Cold", nil, 4, nil, nil, nil, nil, nil, nil, 135273 end return gi(x) end
+    GetItemInfo = C_Item.GetItemInfo
+    ns:BossAddItem(23577)
+    local function label()
+        for _, l in ipairs(ns.lootsItems or {}) do if l:IsShown() and l.itemId == 23577 then return l end end
+    end
+    local found = false
+    for _, id in ipairs(asked) do if id == 23577 then found = true end end
+    check(found, "objet inconnu demandé au serveur")
+    local refreshed = 0
+    local rf = ns.RefreshLootsPage
+    ns.RefreshLootsPage = function(...) refreshed = refreshed + 1 return rf(...) end
+    known = true
+    SIM.fire("GET_ITEM_INFO_RECEIVED", 23577, true)
+    SIM.run(1)
+    check(refreshed >= 1, "page redessinée à l'arrivée des infos (" .. refreshed .. ")")
+    ns.RefreshLootsPage, C_Item.GetItemInfo, C_Item.RequestLoadItemDataByID = rf, gi, req
+end
 ns.bossAdd = nil
 ns.frame:Hide()
 p, d = show(false)
