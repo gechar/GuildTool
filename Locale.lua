@@ -5,6 +5,7 @@ local _, ns = ...
 local FR = {
     ["Don't remind again"] = "Ne plus rappeler",
     ["Scan your bags for tradable loot (Loot Dealer only)."] = "Relève les objets échangeables de tes sacs (Loot Dealer seulement).", ["Pending"] = "En attente", ["Not confirmed by the Loot Dealer yet: sent again automatically."] = "Pas encore confirmée par le Loot Dealer : renvoyée automatiquement.", ["Add a player"] = "Ajouter un joueur",
+    ["Shift + click an item (or IDs: id, id, … + Enter)"] = "Maj + clic sur un objet (ou des ID : id, id, … + Entrée)",
     ["Not during combat."] = "Pas en combat.", ["Loot Dealer only."] = "Loot Dealer seulement.", ["Combat"] = "Combat", ["Detail"] = "Détail",
     ["Only the raid leader or the master looter can change it."] = "Seuls le chef du raid et le maître du butin peuvent le changer.",
     ["Not confirmed yet by: {0}"] = "Pas encore confirmé par : {0}", ["Confirmed by every player with the addon."] = "Confirmé par tous les joueurs ayant l'addon.",

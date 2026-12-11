@@ -1158,11 +1158,23 @@ function ns:BossAddOpen(bk)
     self:RefreshLootsPage()
     if self.bossAdd and self.bossAddRowF then self.bossAddRowF.edit:SetFocus() end
 end
-function ns:BossAddItem(id)
+function ns:BossAddItem(id, noRefresh)
     local raid, boss = (self.bossAdd or ""):match("^(.-)|(.+)$")
     if not (raid and tonumber(id)) then return end
     self:BossLootEdit(raid, boss, id, "add")
-    self:RefreshLootsPage()
+    if not noRefresh then self:RefreshLootsPage() end
+end
+-- texte de la case d'ajout : liens d'objets et / ou n° séparés par des virgules, espaces… (« 123, 456, 789 ») ;
+-- chaque objet une fois, dans l'ordre
+function ns.BossParseIds(t)
+    local ids, seen = {}, {}
+    local function add(id) id = tonumber(id) if id and id > 0 and not seen[id] then seen[id] = true ids[#ids + 1] = id end end
+    t = tostring(t or "")
+    for id in t:gmatch("item:(%d+)") do add(id) end
+    -- n° seuls (hors liens : leur texte retiré d'abord)
+    local rest = t:gsub("|H.-|h.-|h", " "):gsub("|c%x%x%x%x%x%x%x%x", " "):gsub("|r", " ")
+    for id in rest:gmatch("%d+") do add(id) end
+    return ids
 end
 -- objets de mes sacs (vert et mieux), triés par nom : menu « Bags »
 function ns:BossBagItems()
@@ -1202,11 +1214,13 @@ function ns:BossAddRow()
     e.ph = ns.Text(e, 11, 400, C.mute)
     e.ph:SetPoint("LEFT", 7, 0)
     e:SetScript("OnTextChanged", function(s) s.ph:SetShown(s:GetText() == "") end)
+    e:SetMaxLetters(0)
     e:SetScript("OnEnterPressed", function(s)
-        local t = s:GetText()
-        local id = tonumber(t:match("item:(%d+)") or t:match("^%s*(%d+)%s*$"))
+        -- un ou plusieurs objets : « 123, 456, 789 » (liens acceptés aussi)
+        local ids = ns.BossParseIds(s:GetText())
         s:SetText("")
-        if id then ns:BossAddItem(id) end
+        for _, id in ipairs(ids) do ns:BossAddItem(id, true) end
+        if #ids > 0 then ns:RefreshLootsPage() end
     end)
     e:SetScript("OnEscapePressed", function(s) s:SetText("") s:ClearFocus() ns.bossAdd = nil ns:RefreshLootsPage() end)
     r.edit = e
@@ -1540,7 +1554,7 @@ function ns:LootBossItems(ids, receivers, st, raidKey, bossName, x0)
         if self.bossAdd == raidKey .. "|" .. bossName then
             local r = self:BossAddRow()
             ns.SetFont(r.edit.ph, 11, 400)
-            r.edit.ph:SetText(ns.L("Shift + click an item (or its ID + Enter)"))
+            r.edit.ph:SetText(ns.L("Shift + click an item (or IDs: id, id, … + Enter)"))
             r.edit.ph:SetShown(r.edit:GetText() == "")
             ns.SetFont(r.bags.label, 11, 600)
             r:ClearAllPoints()

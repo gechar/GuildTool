@@ -516,7 +516,7 @@ function renderLootBoss() {
     if (isOfficerUser()) {
       const pad = `<span class="wstar lbpad"></span><span class="lcic lbpad"></span>`;
       h += lootAddKey === bkey
-        ? `<div class="lbitem lbnew">${pad}<input class="lbidin" data-lbid="${esc(bkey)}" placeholder="${esc(L("Item ID or Wowhead link"))}" autocomplete="off" spellcheck="false"><small class="mute">${L("Enter")}</small><button class="lbdel" data-lbaddx="1" data-help="${esc(L("Cancel"))}">×</button></div>`
+        ? `<div class="lbitem lbnew">${pad}<input class="lbidin" data-lbid="${esc(bkey)}" placeholder="${esc(L("Item IDs (id, id, …) or Wowhead links"))}" autocomplete="off" spellcheck="false"><small class="mute">${L("Enter")}</small><button class="lbdel" data-lbaddx="1" data-help="${esc(L("Cancel"))}">×</button></div>`
         : `<div class="lbitem lbplus">${pad}<button class="lbadd" data-lbadd="${esc(bkey)}" data-help="${esc(L("Add an item to this boss (its ID or Wowhead link)"))}">+</button></div>`;
     }
     return h;
@@ -734,14 +734,32 @@ document.addEventListener("keydown", e => {
   if (e.target.classList && e.target.classList.contains("lbidin")) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lootAddKey = null; render(); }
     else if (e.key === "Enter" && e.target.value.trim() && !e.target.disabled) {
-      const inp = e.target, [raid, boss] = bossKeyParts(inp.dataset.lbid);
+      // un ou plusieurs objets : « 123, 456, 789 » (liens Wowhead acceptés aussi), ajoutés l'un après l'autre ;
+      // ceux refusés restent dans la case
+      const inp = e.target, [raid, boss] = bossKeyParts(inp.dataset.lbid), v = inp.value;
+      const links = [...v.matchAll(/item[=/](\d+)/g)].map(m => m[1]);
+      const ids = [...new Set(links.length ? links.concat([...v.replace(/\S*item[=/]\d+\S*/g, " ").matchAll(/\d+/g)].map(m => m[0])) : [...v.matchAll(/\d+/g)].map(m => m[0]))];
+      if (!ids.length) { toast(L("Type the item ID (or its Wowhead link)."), true); return; }
       inp.disabled = true;
-      api().boss_loot_edit(raid, boss, inp.value.trim(), "add").then(r => {
-        if (!r || r.ok === false) { toast((r && r.error) || "Error", true); inp.disabled = false; inp.select(); return; }
-        if (r.item) { ST.items = ST.items || {}; ST.items[String(r.id)] = r.item; }
+      (async () => {
+        const failed = [], errors = [];
+        for (const id of ids) {
+          const r = await api().boss_loot_edit(raid, boss, id, "add");
+          if (!r || r.ok === false) { failed.push(id); errors.push((r && r.error) || "Error"); continue; }
+          if (r.item) { ST.items = ST.items || {}; ST.items[String(r.id)] = r.item; }
+        }
+        if (failed.length) {
+          toast(errors.length === 1 ? errors[0] : `${errors[0]} (+${errors.length - 1})`, true);
+          const keep = failed.join(", ");
+          if (failed.length < ids.length) await reload();
+          // case redessinée (ou la même) : les n° refusés y restent
+          const box = document.querySelector(`.lbidin[data-lbid="${CSS.escape(inp.dataset.lbid)}"]`) || inp;
+          box.disabled = false; box.value = keep; box.select();
+          return;
+        }
         lootAddKey = null;
         reload();
-      });
+      })();
     }
     return;
   }

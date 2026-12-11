@@ -53,6 +53,17 @@ do
     check(refreshed >= 1, "page redessinée à l'arrivée des infos (" .. refreshed .. ")")
     ns.RefreshLootsPage, C_Item.GetItemInfo, C_Item.RequestLoadItemDataByID = rf, gi, req
 end
+-- plusieurs objets d'un coup : « id, id, id » (liens aussi)
+do
+    local ids = ns.BossParseIds("19019, 18832,  23577 19019 |cffa335ee|Hitem:17182::::::::60:::::|h[Sulfuras 2]|h|r")
+    check(#ids == 4 and ids[1] == 17182 and ids[2] == 19019 and ids[3] == 18832 and ids[4] == 23577, "liste d'ID : " .. table.concat(ids, ","))
+    ns.db.bossLootEdits = {}
+    ns.bossAddRowF.edit:SetText("30001, 30002 30003")
+    ns.bossAddRowF.edit:GetScript("OnEnterPressed")(ns.bossAddRowF.edit)
+    local n = 0
+    for k in pairs(ns.db.bossLootEdits) do if k:find("|3000%d$") then n = n + 1 end end
+    check(n == 3, "3 objets ajoutés d'un coup (" .. n .. ")")
+end
 ns.bossAdd = nil
 ns.frame:Hide()
 p, d = show(false)

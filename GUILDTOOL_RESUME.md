@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-11 : RELEASE 2.37.8, Loots > Tables : plusieurs objets d'un coup (« id, id, id », séparateurs libres, liens
+  acceptés). Addon : `ns.BossParseIds` (liens puis n° seuls, sans doublon), case d'ajout sans limite de longueur, page
+  redessinée une fois. Appli (loots.js) : n° / liens Wowhead ajoutés l'un après l'autre (`boss_loot_edit` inchangé) ;
+  ceux refusés restent dans la case. Test wowsim test_tables (8 OK).
 - 2026-12-11 : RELEASE 2.37.7, addon Loots > Tables : objet ajouté par son ID resté « ? » (icône point
   d'interrogation). Cause : objet pas en cache du jeu, `itemLook` (UI_Loots.lua) ne le demandait pas au serveur et la
   page n'était jamais redessinée. Corrigé : `askItem` (C_Item.RequestLoadItemDataByID, une fois par objet) + cadre

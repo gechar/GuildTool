@@ -88,6 +88,7 @@ const FR = {
   "Add an item to this boss (its ID or Wowhead link)": "Ajouter un objet à ce boss (son n° ou son lien Wowhead)",
   "Item ID or Wowhead link": "N° de l'objet ou lien Wowhead", "Enter": "Entrée",
   "Never looted: remove it from this boss": "Jamais looté : le retirer de ce boss",
+  "Item IDs (id, id, …) or Wowhead links": "N° d'objets (id, id, …) ou liens Wowhead",
   "Type the item ID (or its Wowhead link).": "Tape le n° de l'objet (ou son lien Wowhead).",
   "Item {0} not found on Wowhead.": "Objet {0} introuvable sur Wowhead.",
   "Discord session expired: log in again.": "Session Discord expirée : reconnecte-toi.",
