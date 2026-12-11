@@ -220,21 +220,58 @@ local function pump()
         local q = SQ.hi[1] and SQ.hi or SQ.lo
         local m = table.remove(q, 1)
         if not m then break end
-        local r = C_ChatInfo.SendAddonMessage(PREFIX, m.part, m.ch, m.target)
-        -- ancien client : rien / true ; client récent : Enum.SendAddonMessageResult (0 = envoyé, 5 = pas en groupe)
-        if r == nil or r == true or r == 0 then
-            lc.sent = (lc.sent or 0) + 1
-            SQ.tokens = SQ.tokens - 1
-            if m.done then m.done() end
+        if m.target and not X.whisperOk(m.target) then
+            -- destinataire déconnecté / sorti du groupe : tous ses morceaux abandonnés (sinon un « No player named … is
+            -- currently playing » dans le chat à chaque morceau, pendant des minutes pour un gros état)
+            X.dropTarget(m.target)
         else
-            lc.sendErr, lc.sendErrLast = (lc.sendErr or 0) + 1, tostring(r)
-            m.tries = (m.tries or 0) + 1
-            if r ~= 5 and m.tries < 40 then table.insert(q, 1, m) end
-            SQ.tokens, SQ.wait = 0, now + 1
-            break
+            local r = C_ChatInfo.SendAddonMessage(PREFIX, m.part, m.ch, m.target)
+            -- ancien client : rien / true ; client récent : Enum.SendAddonMessageResult (0 = envoyé, 5 = pas en groupe)
+            if r == nil or r == true or r == 0 then
+                lc.sent = (lc.sent or 0) + 1
+                SQ.tokens = SQ.tokens - 1
+                if m.target then lc.wto = lc.wto or {} lc.wto[X.bareName(m.target)] = GetTime() end
+                if m.done then m.done() end
+            else
+                lc.sendErr, lc.sendErrLast = (lc.sendErr or 0) + 1, tostring(r)
+                m.tries = (m.tries or 0) + 1
+                if r ~= 5 and m.tries < 40 then table.insert(q, 1, m) end
+                SQ.tokens, SQ.wait = 0, now + 1
+                break
+            end
         end
     end
     if not SQ.hi[1] and not SQ.lo[1] and SQ.ticker then SQ.ticker:Cancel() SQ.ticker = nil end
+end
+-- chuchotements : nom sans royaume (« Kazza One-Realm » -> « Kazza One »)
+function X.bareName(n) return (tostring(n or ""):gsub("%-[^%s%-]*$", "")) end
+-- destinataire d'un chuchotement encore là : dans mon groupe et connecté (nom complet : deux persos d'un même joueur
+-- partagent le prénom)
+function X.whisperOk(target)
+    local n = X.bareName(target)
+    for i = 1, GetNumGroupMembers() do
+        local unit = IsInRaid() and ("raid" .. i) or ("party" .. i)
+        if UnitName(unit) == n then return UnitIsConnected == nil or UnitIsConnected(unit) and true or false end
+    end
+    return false
+end
+-- morceaux en attente pour ce destinataire : retirés
+function X.dropTarget(target)
+    local n = X.bareName(target)
+    for _, q in ipairs({ SQ.hi, SQ.lo }) do
+        for i = #q, 1, -1 do if q[i].target and X.bareName(q[i].target) == n then table.remove(q, i) end end
+    end
+end
+-- « No player named '…' is currently playing. » pour un joueur que /tlc vient de chuchoter : message caché, envois
+-- restants abandonnés (les erreurs des chuchotements tapés par le joueur restent affichées)
+local NOTFOUND = ERR_CHAT_PLAYER_NOT_FOUND_S and ("^" .. ERR_CHAT_PLAYER_NOT_FOUND_S:gsub("([%(%)%.%-%+%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$")
+if NOTFOUND and ChatFrame_AddMessageEventFilter then
+    ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, msg)
+        local n = type(msg) == "string" and msg:match(NOTFOUND)
+        local t = n and lc.wto and lc.wto[X.bareName(n)]
+        if t and GetTime() - t < 60 then X.dropTarget(n) return true end
+        return false
+    end)
 end
 -- done : appelé quand le dernier morceau est parti
 local function send(kind, data, target, done)
@@ -834,7 +871,12 @@ onData = function(kind, from, data, sender)
         if lc.pushAck then lc.pushAck.got[from] = data.n or 0 end
     elseif kind == "UP" then
         -- un joueur arrive (client prêt) : les officiers et les porteurs d'objets lui renvoient l'état connu
-        if from ~= me() and sender and ((X.iAmDealer() and X.dealer()) or (not X.dealer() and iAmOfficer())) then ns:LootSendState(sender) end
+        -- seul le Loot Dealer du groupe répond (les objets sont les siens), au plus une fois par 2 min et par joueur
+        if from ~= me() and sender and X.iAmDealer() and IsInGroup() then
+            lc.stTo = lc.stTo or {}
+            local k = X.bareName(sender)
+            if time() - (lc.stTo[k] or 0) >= 120 then lc.stTo[k] = time() ns:LootSendState(sender) end
+        end
     elseif kind == "ST" then
         -- état envoyé par un officier : ajoute ce qui manque / plus récent, n'efface rien (Loot Dealer d'abord : seuls
         -- ses objets sont gardés)
@@ -3580,8 +3622,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         end
         -- temps d'échange des objets (ligne bleue) relu au prochain scan : il s'écoule aussi hors ligne
         lc.rescanTrade = true
-        -- client prêt : signal « UP » au raid, les officiers renvoient l'état connu (sacs : bouton Scan seulement)
-        C_Timer.After(4, function() if channel() then send("UP", {}) end end)
+        -- client prêt (connexion / /reload seulement, plus à chaque écran de chargement) : signal « UP » au raid, le Loot
+        -- Dealer renvoie l'état connu
+        if a1 or a2 then C_Timer.After(4, function() if channel() then send("UP", {}) end end) end
     elseif event == "GROUP_ROSTER_UPDATE" then
         local g = IsInGroup()
         if g and not wasGrouped then C_Timer.After(2, function() send("UP", {}) end) end

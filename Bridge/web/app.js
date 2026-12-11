@@ -2903,6 +2903,8 @@ function postClone(doc) {
 // image envoyée, montrée en aperçu dans la fenêtre : la compo, ou toutes celles de la rangée (case cochée) ; refaite à
 // chaque changement des cases (la dernière demande gagne)
 let postCanvas = null, postShotN = 0;
+// image du post : sans boutons ni icônes d'avertissement (pas inscrit, doublon, cadenas, absent / incertain / en retard)
+const POST_HIDE = ["ib", "csoc", "warnsig", "warndup", "lockbtn", "pres"];
 async function postShot() {
   const n = ++postShotN, box = $("#postPreview");
   postCanvas = null;
@@ -2913,7 +2915,7 @@ async function postShot() {
   if (!one) { box.innerHTML = ""; return; }
   const el = postRowComps && $("#postRow").checked ? one.closest(".crow-comps") : one;
   try {
-    const canvas = await html2canvas(el, { backgroundColor: null, scale: 2, logging: false, onclone: postClone, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc") || x.classList.contains("warnsig") || x.classList.contains("warndup")) });
+    const canvas = await html2canvas(el, { backgroundColor: null, scale: 2, logging: false, onclone: postClone, ignoreElements: x => x.classList && POST_HIDE.some(c => x.classList.contains(c)) });
     if (n !== postShotN) return;
     postCanvas = canvas;
     box.innerHTML = `<img src="${canvas.toDataURL("image/png")}" alt="">`;

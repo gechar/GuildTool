@@ -344,6 +344,40 @@ do
     end)
     check(okk, "Loot Dealer (chef), combat, Detail" .. (okk and "" or (" : " .. tostring(err))))
 end
+-- chuchotements : joueur parti (déconnecté / sorti du groupe) -> morceaux restants abandonnés ; UP : une réponse par
+-- 2 min, du Loot Dealer seulement
+do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        local to = {}
+        local orig = C_ChatInfo.SendAddonMessage
+        C_ChatInfo.SendAddonMessage = function(_, msg, ch, target) if target then to[#to + 1] = target end return 0 end
+        d.dealer, d.dealerT, d.items, d.reactions = LC:MyName(), time(), {}, {}
+        for i = 1, 30 do
+            local key = "big" .. i
+            d.items[key] = { key = key, owner = LC:MyName(), link = LINK, id = 19019, t = time(), tradeEnd = time() + 3000 }
+            d.reactions[key] = {}
+            for p = 1, 20 do d.reactions[key]["Player" .. p] = { k = "ms", t = time(), c = "WARRIOR", eq = { "item:19019::::::::60:::::::::" } } end
+        end
+        local text = LC.Serialize({ k = "UP", n = "Third", d = {} })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "40\t1/1\t" .. text, "RAID", "Third-Realm")
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "41\t1/1\t" .. text, "RAID", "Third-Realm")
+        SIM.run(3)
+        local n1 = #to
+        assert(n1 > 0, "état chuchoté au joueur arrivé")
+        -- Third se déconnecte : plus rien ne lui part
+        local un = UnitName
+        UnitName = function(u) if u == "raid3" then return nil end return un(u) end
+        SIM.run(400)
+        assert(#to == n1, "morceaux abandonnés après son départ (" .. n1 .. " -> " .. #to .. ")")
+        UnitName = un
+        local total = 0
+        for _ in pairs(to) do total = total + 1 end
+        assert(n1 < 40, "une seule réponse à deux UP (" .. n1 .. " morceaux envoyés)")
+        C_ChatInfo.SendAddonMessage = orig
+    end)
+    check(okk, "chuchotements vers un joueur parti" .. (okk and "" or (" : " .. tostring(err))))
+end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
     local okk, err = pcall(function() NS.GuildTool:CreateMinimapButton() end)

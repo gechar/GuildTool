@@ -1575,6 +1575,16 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-11 : RELEASE 2.37.6 :
+  - /tlc : spam « No player named 'X' is currently playing. » chez les officiers / Loot Dealer. Cause : chaque « UP »
+    (envoyé à CHAQUE écran de chargement) faisait chuchoter tout l'état (ST, des centaines de morceaux, file lente) par
+    chaque officier ; le joueur déconnecté (passé sur son reroll), chaque morceau restant donnait ce message. Corrigé :
+    `pump` abandonne les morceaux d'un destinataire plus dans le groupe / déconnecté (`X.whisperOk`, nom complet sans
+    royaume `X.bareName`, `X.dropTarget`) ; filtre CHAT_MSG_SYSTEM (ERR_CHAT_PLAYER_NOT_FOUND_S) : message caché et
+    envois abandonnés si /tlc a chuchoté ce joueur dans la minute ; UP seulement à la connexion / au /reload ; seul le
+    Loot Dealer répond à UP, une fois par 2 min et par joueur (`lc.stTo`). Test wowsim ajouté (22 OK).
+  - Appli, post Discord d'une compo : l'image n'a plus aucune icône d'avertissement (`POST_HIDE` : warnsig, warndup,
+    lockbtn, pres = absent / incertain / en retard, en plus des boutons).
 - 2026-12-11 : RELEASE 2.37.5, appli (web/app.js, onglet compos) :
   - Bouton « Duplicate this comp » (icône copie `DUP_SVG`, `data-dupcomp`, éditeurs seulement) : `duplicateComp`
     copie joueurs, spés, cases réservées ; copie cachée, insérée juste après l'originale (communautaire : ST.ccomps).
