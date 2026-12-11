@@ -4,7 +4,7 @@ local _, ns = ...
 
 local FR = {
     ["Don't remind again"] = "Ne plus rappeler",
-    ["Scan your bags for tradable loot. Loot Dealer: also asks every raid member to scan theirs."] = "Relève les objets échangeables de tes sacs. Loot Dealer : demande aussi à chaque joueur du raid de relever les siens.",
+    ["Scan your bags for tradable loot (Loot Dealer only)."] = "Relève les objets échangeables de tes sacs (Loot Dealer seulement).", ["Pending"] = "En attente", ["Not confirmed by the Loot Dealer yet: sent again automatically."] = "Pas encore confirmée par le Loot Dealer : renvoyée automatiquement.", ["Add a player"] = "Ajouter un joueur",
     ["Click: choose the Discord account of this character"] = "Clic : choisir le compte Discord de ce perso", ["No Discord account"] = "Pas de compte Discord",
     -- Settings > Admin : grades d'officier
     ["Admin"] = "Admin", ["Officer ranks"] = "Grades d'officier",
@@ -95,7 +95,7 @@ local FR = {
     ["Shift + click an item (or its ID + Enter)"] = "Maj + clic sur un objet (ou son ID + Entrée)",
     -- /tlc : Loot Dealer, objets équipés et EP des réactions
     ["All Raids"] = "Tous les raids", ["None"] = "Aucun", ["Loot Dealer"] = "Loot Dealer", ["Only the officers can change it."] = "Seuls les officiers peuvent le changer.",
-    ["Counts as the master looter: holds the loot and attributes it. The tradeable loot of the other players is only listed for him."] = "Compte comme le maître du butin : il détient les loots et les attribue. Les loots échangeables des autres joueurs ne sont listés que pour lui.",
+    ["Counts as the master looter: holds the loot and attributes it. Only the items in his bags (and the ones he adds) are listed."] = "Tenu pour maître du butin : garde les loots et les attribue. Seuls les objets de ses sacs (et ceux qu'il ajoute) sont listés.",
     ["{0} (Loot Dealer) asks for {1}: trade it to them (/tlc trade)."] = "{0} (Loot Dealer) demande {1} : échange-le-lui (/tlc trade).",
     ["Tradeable loot held by the raid (only you see this list) · click: ask for it"] = "Loots échangeables détenus par le raid (toi seul vois cette liste) · clic : le demander",
     ["Remove from this list"] = "Retirer de cette liste", ["Click: ask {0} to trade it to you (/tlc trade)."] = "Clic : demander à {0} de te l'échanger (/tlc trade).",
@@ -121,7 +121,7 @@ local FR = {
     ["Off"] = "Off", ["{0} item(s)"] = "{0} objet(s)", ["not in a group: nothing is sent"] = "pas en groupe : rien n'est envoyé", ["note"] = "note",
     ["Attrib"] = "Attribuer", ["Roll"] = "Roll", ["Remove"] = "Retirer", ["Pass"] = "Passer", ["traded"] = "échangé", ["click to trade"] = "clic pour échanger",
     ["not traded yet"] = "pas encore échangé", ["Officer colors"] = "Couleurs des officiers", ["{0} is too far to trade."] = "{0} est trop loin pour échanger.",
-    ["No tradeable raid loot yet. Items with the blue « You may trade this item… » line appear here."] = "Aucun loot échangeable pour l'instant. Les objets avec la ligne bleue « Vous pouvez échanger cet objet… » apparaissent ici.",
+    ["No loot yet. Only the Loot Dealer's items appear here: tradeable loot in his bags (blue « You may trade this item… » line) and the items he adds."] = "Aucun loot pour l'instant. Seuls les objets du Loot Dealer apparaissent ici : les loots échangeables de ses sacs (ligne bleue « Vous pouvez échanger cet objet… ») et ceux qu'il ajoute.",
     ["Pending"] = "En attente", ["Updates"] = "Modifs", ["Addon"] = "Addon", ["Pending Updates"] = "Modifications en attente",
     ["Add rolls"] = "Ajouter les jets", ["Hold and drag: window height"] = "Maintenir et glisser : hauteur de la fenêtre",
     ["Not a softres.it CSV export."] = "Ce n'est pas un export CSV de softres.it.", ["Paste CSV"] = "Coller le CSV", ["{0} reserves"] = "{0} réservations",

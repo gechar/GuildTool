@@ -862,7 +862,8 @@ function ns:SpecIcon(u, spec)
     spec = spec or u.spec
     if not (u.class and spec) then return nil end
     local key = u.class .. ":" .. spec
-    if self.db.specIcons and self.db.specIcons[key] then
+    -- images de l'appli (Import), sinon celles livrées avec l'addon (joueurs sans l'appli)
+    if (self.db.specIcons and self.db.specIcons[key]) or (ns.SPEC_FILES and ns.SPEC_FILES[u.class .. "_" .. spec]) then
         return "Interface\\AddOns\\GuildTool\\media\\specs\\" .. u.class .. "_" .. spec
     end
 end

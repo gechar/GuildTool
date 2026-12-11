@@ -28,6 +28,7 @@ Cloud/supabase/.branches/
 media/*
 !media/specs/
 !media/transfer.tga
+!media/hourglass.tga
 !media/assign_icon.tga
 !media/disc.tga
 !media/fade_right.tga

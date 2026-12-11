@@ -134,6 +134,7 @@ SIM.me = "Badboi"
 SIM.class = "PALADIN"
 function UnitName() return SIM.me end
 function UnitClass() return "Paladin", SIM.class end
+RANDOM_ROLL_RESULT = "%s rolls %d (%d-%d)"
 function UnitLevel() return 60 end
 -- grade : SIM.rank = { nom, index } (par défaut « Member », 4)
 function GetGuildInfo() local r = SIM.rank or {} return "TWO", r[1] or "Member", r[2] or 4 end

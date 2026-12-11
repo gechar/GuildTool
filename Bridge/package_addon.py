@@ -14,7 +14,7 @@ OUT = os.path.join(ADDON, "Cloud", "public", "GuildTool.zip")
 # images fournies avec l'addon (référencées par le code), tout le reste de media/ vient de l'exe
 MEDIA = {
     "assign_icon.tga", "disc.tga", "fade_right.tga", "tri.tga", "history.tga", "eye.tga", "eye_off.tga", "palette.tga", "helmet.tga", "gear.tga", "broom.tga", "bench.tga", "sync.tga", "bg_tlc.tga", "bg_tlc_blur.tga", "checkall.tga", "menu_dice.tga", "menu_noentry.tga", "menu_trophy.tga", "menu_disenchant.tga", "menu_coin.tga", "fullscreen_in.tga", "fullscreen_out.tga", "tab_calendar.tga", "tab_comps.tga", "tab_members.tga", "tab_craft.tga", "minimap.tga",
-    "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga", "transfer.tga",
+    "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga", "transfer.tga", "hourglass.tga",
     "Figtree-Regular.ttf", "Figtree-SemiBold.ttf", "Figtree-Bold.ttf",
     "bg_barrow.tga", "bg_barrow_blur.tga", "bg_hyjal.tga", "bg_hyjal_blur.tga", "bg_hyjal_fade.tga",
     "bg_ony.tga", "bg_ony_blur.tga", "bg_ony_fade.tga",
@@ -67,7 +67,7 @@ LC_SRC = os.path.join(ADDON, "LCAddon")              # /tlc : Loot.lua, SoftRes.
 LC_SHARED = ("Data.lua", "Locale.lua", "UI.lua")     # copiés de l'addon complet
 LC_MEDIA = ("Figtree-Regular.ttf", "Figtree-SemiBold.ttf", "Figtree-Bold.ttf", "tri.tga", "history.tga", "bg_tlc.tga",
             "bg_tlc_blur.tga", "gear.tga", "palette.tga", "menu_coin.tga", "menu_dice.tga", "menu_disenchant.tga",
-            "menu_noentry.tga", "menu_trophy.tga", "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga")
+            "menu_noentry.tga", "menu_trophy.tga", "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga", "hourglass.tga")
 LC_EMPTY_IMPORT = "-- Written by Guild Tool (.exe) on each Sync. Do not edit.\nGuildToolLCImport = nil\n"
 
 
@@ -96,6 +96,11 @@ def build_lc():
     media = os.path.join(ADDON, "media")
     for name in LC_MEDIA:
         shutil.copyfile(os.path.join(media, name), os.path.join(dev, "media", name))
+    # images de spé (icônes des réactions) : aussi dans /tlc seul
+    specs = os.path.join(media, "specs")
+    os.makedirs(os.path.join(dev, "media", "specs"), exist_ok=True)
+    for name in os.listdir(specs):
+        shutil.copyfile(os.path.join(specs, name), os.path.join(dev, "media", "specs", name))
     if not os.path.exists(os.path.join(dev, "Import.lua")):
         with open(os.path.join(dev, "Import.lua"), "w", encoding="utf-8") as f:
             f.write(LC_EMPTY_IMPORT)
@@ -106,6 +111,8 @@ def build_lc():
         z.writestr(LC + "/Import.lua", LC_EMPTY_IMPORT)
         for name in LC_MEDIA:
             z.write(os.path.join(media, name), LC + "/media/" + name)
+        for name in sorted(os.listdir(os.path.join(media, "specs"))):
+            z.write(os.path.join(media, "specs", name), LC + "/media/specs/" + name)
     print("%s  (%.1f KB)" % (out, os.path.getsize(out) / 1024))
 
 

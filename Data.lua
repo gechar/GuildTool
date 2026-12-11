@@ -38,6 +38,9 @@ ns.ROLE_ICON = {
 }
 
 -- Spés jouables par classe (pour choisir la spé d'un perso non inscrit)
+-- images de spé livrées avec l'addon (media/specs, aussi dans GuildTool_LC) : icônes même sans Import de l'appli
+ns.SPEC_FILES = {}
+for _, n in ipairs({ "DRUID_Balance", "DRUID_Dreamstate", "DRUID_Feral", "DRUID_Guardian", "DRUID_Restoration", "HUNTER_Beastmastery", "HUNTER_Marksmanship", "HUNTER_Survival", "MAGE_Arcane", "MAGE_Fire", "MAGE_Frost", "PALADIN_Holy", "PALADIN_Protection", "PALADIN_Retribution", "PRIEST_Discipline", "PRIEST_Holy", "PRIEST_Shadow", "PRIEST_Smite", "ROGUE_Assassination", "ROGUE_Combat", "ROGUE_Subtlety", "SHAMAN_Elemental", "SHAMAN_Enhancement", "SHAMAN_Restoration", "WARLOCK_Affliction", "WARLOCK_Demonology", "WARLOCK_Destruction", "WARRIOR_Arms", "WARRIOR_Fury", "WARRIOR_Protection" }) do ns.SPEC_FILES[n] = true end
 ns.SPECS = {
     WARRIOR = { { "Protection", "Tank" }, { "Arms", "Melee" }, { "Fury", "Melee" } },
     PALADIN = { { "Holy", "Healer" }, { "Protection", "Tank" }, { "Retribution", "Melee" } },

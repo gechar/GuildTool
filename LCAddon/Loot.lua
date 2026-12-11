@@ -33,6 +33,8 @@ local W, H, ROW_H, NAME_H, COL_W = 1000, 640, 36, 18, 150
 
 local lc = {}          -- fenêtre
 ns.lc = lc
+-- X : fonctions partagées (Loot Dealer, envois, jets…) ; une seule table : moins d'upvalues dans les grosses fonctions
+local X = {}
 -- placement des colonnes : x du bord gauche de la 1re (dans la liste), largeur, échelle de la police des noms.
 -- Colonnes de 150 tant qu'elles tiennent ; sinon marges gauche / droite réduites (5 px au moins) puis colonnes
 -- plus étroites, la police des noms baissant d'autant (le contenu des colonnes reste le même)
@@ -135,7 +137,8 @@ local function groupOf(key)
     local rep = d.items[key]
     if not rep then return nil end
     local gk, out = groupKey(rep), {}
-    for _, x in pairs(d.items) do if groupKey(x) == gk then out[#out + 1] = x end end
+    -- objets du Loot Dealer seulement (jamais mêlés à un exemplaire d'un autre joueur)
+    for _, x in pairs(d.items) do if groupKey(x) == gk and X.isPublic(x.owner) then out[#out + 1] = x end end
     table.sort(out, function(a, b) if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) < (b.t or 0) end return a.key < b.key end)
     return out
 end
@@ -388,6 +391,8 @@ local function mayTrade(link)
 end
 function ns:LootScan(announce)
     if not ns.db then return end
+    -- seul le Loot Dealer relève ses sacs (objets à ligne bleue + ajoutés à la main) ; les autres ne listent rien
+    if not X.iAmDealer() then return end
     local d, owner, seen, inBag = db(), me(), {}, {}
     d.removed = d.removed or {}
     for bag = 0, NUM_BAG_SLOTS or 4 do
@@ -452,8 +457,7 @@ end
 -- Réception
 ---------------------------------------------------------------------------
 
--- X : Loot Dealer, objets équipés des réactions, EP (une seule table : moins d'upvalues dans les grosses fonctions)
-local X = {}
+-- X (déclarée plus haut) : Loot Dealer, objets équipés des réactions, EP (une seule table : moins d'upvalues)
 -- maître du butin du jeu (mode « Master Loot »), sinon nil
 function X.gameML()
     if not IsInGroup() then return nil end
@@ -484,13 +488,15 @@ function X.dealer()
     if n and IsInGroup() and X.inGroup(n) then return n end
     return nil
 end
+-- source UNIQUE des objets de la liste : le Loot Dealer choisi (même hors groupe : liste gardée), sinon le maître
+-- du butin du jeu ; aucun objet d'un autre joueur n'est gardé ni affiché
+function X.dealerName() local d = ns.db.loot return (d and d.dealer) or X.gameML() end
 function X.isPublic(owner)
-    local dl, ml = X.dealer(), X.gameML()
-    if not dl and not ml then return true end
-    local f = first(owner)
-    return (dl ~= nil and first(dl) == f) or (ml ~= nil and first(ml) == f)
+    local dl = X.dealerName()
+    return dl ~= nil and owner ~= nil and first(dl) == first(owner)
 end
-function X.iAmDealer() local dl = X.dealer() return dl ~= nil and first(dl) == first(me()) end
+-- je suis le Loot Dealer : seul à relever ses sacs et à ajouter des objets
+function X.iAmDealer() local dl = X.dealerName() return dl ~= nil and first(dl) == first(me()) end
 -- emplacements d'équipement d'un objet (bague, bijou, arme à une main : deux)
 local INV_SLOTS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CLOAK = { 15 },
     INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_WAIST = { 6 },
@@ -629,7 +635,8 @@ end
 onData = function(kind, from, data, sender)
     local d = db()
     if kind == "L" then
-        -- liste d'objets du maître du butin : il fait foi pour ses propres sacs
+        -- liste d'objets : seulement celle du Loot Dealer (il fait foi pour ses sacs) ; les autres sont ignorées
+        if not X.isPublic(from) then return end
         for key, it in pairs(d.items) do
             if it.owner == from and not data.items[key] and not it.attrib then d.items[key] = nil end
         end
@@ -645,7 +652,17 @@ onData = function(kind, from, data, sender)
             d.items[key] = it
         end
     elseif kind == "R" then
-        if d.open or isOfficer(from) then setReaction(data.key, from, data.r) end
+        if d.open or isOfficer(from) then
+            setReaction(data.key, from, data.r)
+            -- accusé de réception à l'auteur (Loot Dealer ; sans lui dans le groupe : les officiers) : son sablier part
+            if sender and from ~= me() and data.r and X.iAck() then send("RK", { key = data.key, t = data.r.t }, sender) end
+        end
+    elseif kind == "RK" then
+        local p = lc.pend and lc.pend[data.key]
+        if p and (data.t or 0) >= (p.r.t or 0) then lc.pend[data.key] = nil end
+    elseif kind == "RY" then
+        -- un joueur annonce pour quel objet était son jet (popup) : le demandeur le range au bon objet
+        X.gotRoll(first(from), tonumber(data.roll), data.key)
     elseif kind == "O" then
         -- ouverture des réactions : officiers et Loot Dealer
         if (isOfficer(from) or (d.dealer and first(d.dealer) == first(from))) and (data.t or 0) >= (d.openT or 0) then
@@ -750,21 +767,15 @@ onData = function(kind, from, data, sender)
             X.mergeItems(list)
             if sender then send("PA", { n = data.n }, sender) end
         end
-    elseif kind == "SCAN" then
-        -- demande de relevé des sacs envoyée par le Loot Dealer (bouton Scan) : une fois toutes les 10 s au plus
-        local dl = X.dealer()
-        if from ~= me() and dl and first(dl) == first(from) and GetTime() - (lc.scanReqT or -60) >= 10 then
-            lc.scanReqT = GetTime()
-            lastSig = nil
-            ns:LootScan(true)
-        end
     elseif kind == "PA" then
         if lc.pushAck then lc.pushAck.got[from] = data.n or 0 end
     elseif kind == "UP" then
         -- un joueur arrive (client prêt) : les officiers et les porteurs d'objets lui renvoient l'état connu
-        if from ~= me() and sender and (iAmOfficer() or next(d.items)) then ns:LootSendState(sender) end
+        if from ~= me() and sender and ((X.iAmDealer() and X.dealer()) or (not X.dealer() and iAmOfficer())) then ns:LootSendState(sender) end
     elseif kind == "ST" then
-        -- état envoyé par un officier : ajoute ce qui manque / plus récent, n'efface rien
+        -- état envoyé par un officier : ajoute ce qui manque / plus récent, n'efface rien (Loot Dealer d'abord : seuls
+        -- ses objets sont gardés)
+        if (data.dealerT or 0) > (d.dealerT or 0) then d.dealer, d.dealerT = data.dealer, data.dealerT end
         X.mergeItems(data.items)
         for key, list in pairs(data.reactions or {}) do for n, r in pairs(list) do setReaction(key, n, r) end end
         for key, list in pairs(data.sugg or {}) do
@@ -804,6 +815,7 @@ end
 function X.mergeItems(list)
     local d = db()
     for key, x in pairs(list or {}) do
+      if X.isPublic(x.owner) then
         local it = d.items[key]
         if not it then
             it = { key = key, owner = x.owner, link = x.link, id = x.id, t = x.t, boss = x.boss, zone = x.zone, name = x.name, q = x.q, icon = x.icon }
@@ -814,7 +826,75 @@ function X.mergeItems(list)
         if x.traded then it.traded = true end
         local name, _, q, _, _, _, _, _, _, icon = GetItemInfo(it.link or "")
         it.name, it.q, it.icon = name or it.name, q or it.q, icon or it.icon
+      end
     end
+end
+-- celui qui confirme les réactions : le Loot Dealer du groupe, sinon (pas de Loot Dealer dans le groupe) les officiers
+function X.iAck() return (X.iAmDealer() and X.dealer() ~= nil) or (not X.dealer() and iAmOfficer()) end
+-- ma réaction envoyée ; tant que l'accusé n'est pas revenu : sablier à côté de mon nom, renvoyée toutes les 6 s (8 fois)
+function X.sendR(key, r)
+    send("R", { key = key, r = r })
+    lc.pend = lc.pend or {}
+    if X.iAck() or not channel() then lc.pend[key] = nil return end
+    lc.pend[key] = { r = r, at = GetTime(), tries = 0 }
+    if lc.pendTicker then return end
+    lc.pendTicker = C_Timer.NewTicker(1, function()
+        local now, active = GetTime(), false
+        for k, p in pairs(lc.pend) do
+            if p.tries < 8 then
+                active = true
+                if now - p.at >= 6 and channel() then
+                    p.tries, p.at = p.tries + 1, now
+                    send("R", { key = k, r = p.r })
+                end
+            end
+        end
+        if not active then lc.pendTicker:Cancel() lc.pendTicker = nil end
+    end)
+end
+-- jets : rangés à l'objet demandé. lc.rollWait[key] = { at, who = { [prénom] = { p = nom complet, left = jets } } }
+-- (plusieurs demandes en même temps possibles). Jet du chat système : un seul objet attendu -> rangé ; plusieurs ->
+-- rangé à l'objet annoncé par le joueur (RY), sinon au bout de 4 s au dernier demandé
+function X.recordRoll(key, who, roll)
+    local w = lc.rollWait and lc.rollWait[key] and lc.rollWait[key].who[who]
+    if not w then return end
+    w.left = (w.left or 1) - 1
+    if w.left <= 0 then lc.rollWait[key].who[who] = nil end
+    local d, full = db(), w.p
+    d.rolls[key] = d.rolls[key] or {}
+    d.rolls[key][full] = math.max(roll, d.rolls[key][full] or 0)
+    d.rollAll = d.rollAll or {}
+    d.rollAll[key] = d.rollAll[key] or {}
+    local l = d.rollAll[key][full] or {}
+    l[#l + 1] = roll
+    d.rollAll[key][full] = l
+    send("RR", { key = key, player = full, roll = roll })
+    if lc.win and lc.win:IsShown() then ns:LootRefresh() end
+end
+function X.gotRoll(who, roll, key)
+    local W = lc.rollWait
+    if not (W and who and roll) then return end
+    lc.sysRolls = lc.sysRolls or {}
+    if key then
+        for _, e in ipairs(lc.sysRolls) do
+            if not e.done and e.who == who and e.roll == roll then e.done = true X.recordRoll(key, who, roll) return end
+        end
+        return
+    end
+    local cands = {}
+    for k, w in pairs(W) do if w.who[who] and GetTime() - w.at < 900 then cands[#cands + 1] = k end end
+    if #cands == 1 then X.recordRoll(cands[1], who, roll) return end
+    if #cands == 0 then return end
+    local e = { who = who, roll = roll }
+    lc.sysRolls[#lc.sysRolls + 1] = e
+    while #lc.sysRolls > 40 do table.remove(lc.sysRolls, 1) end
+    C_Timer.After(4, function()
+        if e.done then return end
+        e.done = true
+        local best, bt
+        for _, k in ipairs(cands) do if W[k] and W[k].who[who] and (not bt or W[k].at > bt) then best, bt = k, W[k].at end end
+        if best then X.recordRoll(best, who, roll) end
+    end)
 end
 function ns:LootSendState(target, owner)
     local d = db()
@@ -883,7 +963,7 @@ local function autoWishReact()
                 local r = { k = k or "none", note = myNote[key], t = math.max(time(), (cur and cur.t or 0) + 1),
                             c = select(2, UnitClass("player")), eq = X.myEquipped(it.link) }
                 setReaction(key, me(), r)
-                send("R", { key = key, r = r })
+                X.sendR(key, r)
             end
         end
     end
@@ -897,7 +977,7 @@ function ns:LootReact(key, kind, spec)
     local r = { k = kind, spec = spec, note = myNote[key] or (d.reactions[key] and d.reactions[key][me()] and d.reactions[key][me()].note), t = time(),
                 c = select(2, UnitClass("player")), eq = X.myEquipped(d.items[key] and d.items[key].link) }
     setReaction(key, me(), r)
-    send("R", { key = key, r = r })
+    X.sendR(key, r)
     self:LootRefresh()
 end
 function ns:LootSetNote(key, note)
@@ -908,7 +988,7 @@ function ns:LootSetNote(key, note)
         for k, v in pairs(r) do copy[k] = v end
         copy.note, copy.t = note, time()
         setReaction(key, me(), copy)
-        send("R", { key = key, r = copy })
+        X.sendR(key, copy)
     end
 end
 function ns:LootSetOpen(on)
@@ -955,15 +1035,6 @@ function ns:LootDealerItems()
     end
     return items
 end
--- (Loot Dealer) demande au porteur de lui donner l'objet : ajouté à /tlc trade (à recevoir), retiré de sa liste
-function ns:LootAskGive(key)
-    local it = db().items[key]
-    if not (it and X.iAmDealer()) then return end
-    it.ask = true
-    send("G", { key = key }, first(it.owner))
-    self:LootTradeShow()
-    self:LootRefresh()
-end
 -- échange avec un joueur du groupe (à portée)
 function ns:LootTradeWith(name)
     local _, unit = classOf(name)
@@ -989,11 +1060,12 @@ function ns:LootRoll(key, players)
     for _, p in ipairs(players) do d.rolls[key][p] = -1 end
     -- SoftRes : un jet par réservation de l'objet (réservé 3 fois = 3 jets, le meilleur compte)
     local it, sr = d.items[key], {}
-    lc.rollKey, lc.rollWait = key, {}
+    lc.rollWait = lc.rollWait or {}
+    lc.rollWait[key] = { at = GetTime(), who = {} }
     for _, p in ipairs(players) do
         local n = ns:SRCount(it and it.id, p)
         if n > 1 then sr[p] = n end
-        lc.rollWait[first(p)] = { p = p, left = n }
+        lc.rollWait[key].who[first(p)] = { p = p, left = n }
     end
     send("RQ", { key = key, players = players, sr = next(sr) and sr or nil })
     for _, p in ipairs(players) do if p == me() then self:LootRollPopup(key, sr[p]) end end
@@ -1018,7 +1090,7 @@ function ns:LootAddRolls(key, players)
         d.rollAll[key][p] = list
         parts[#parts + 1] = p .. " " .. table.concat(list, "/")
     end
-    if lc.rollKey == key and lc.rollWait then for _, p in ipairs(players) do lc.rollWait[first(p)] = nil end end
+    if lc.rollWait and lc.rollWait[key] then for _, p in ipairs(players) do lc.rollWait[key].who[first(p)] = nil end end
     local ch = channel()
     if ch and #parts > 0 then SendChatMessage(("%s rolls (1-100): %s"):format(it and (it.link or it.name) or "?", table.concat(parts, ", ")), ch) end
     self:LootRefresh()
@@ -1130,6 +1202,7 @@ function ns:LootRollPopup(key, n)
         p.roll = ns.Button(p, L("Roll"), 140, 26, true)
         p.roll:SetPoint("BOTTOMLEFT", 12, 10)
         p.roll:SetScript("OnClick", function()
+            lc.myRoll = { key = p.key, at = GetTime() }
             RandomRoll(1, 100)
             p.left = (p.left or 1) - 1
             if p.left <= 0 then p:Hide() else p.roll.label:SetText(L("Roll") .. " (" .. p.left .. ")") end
@@ -1147,33 +1220,24 @@ function ns:LootRollPopup(key, n)
     p.icon:SetTexture(it and it.icon or 134400)
     ns.SetFont(p.name, 13, 700)
     p.name:SetText(it and (it.link or it.name) or "?")
+    p.key = key
     p.left = math.max(1, tonumber(n) or 1)
     p.roll.label:SetText(L("Roll") .. (p.left > 1 and (" (" .. p.left .. ")") or ""))
     p:Show()
 end
 local ROLL_PAT = RANDOM_ROLL_RESULT and ("^" .. RANDOM_ROLL_RESULT:gsub("([%(%)%.%-])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)") .. "$")
 local function onSystem(msg)
-    if not (ROLL_PAT and lc.rollKey and lc.rollWait) then return end
+    if not ROLL_PAT then return end
     local who, roll, lo, hi = msg:match(ROLL_PAT)
     roll, lo, hi = tonumber(roll), tonumber(lo), tonumber(hi)
     if not who or lo ~= 1 or hi ~= 100 then return end
-    local w = lc.rollWait[first(who)]
-    if not w then return end
-    -- jets attendus de ce joueur (un par réservation SoftRes)
-    w.left = (w.left or 1) - 1
-    if w.left <= 0 then lc.rollWait[first(who)] = nil end
-    local full = w.p
-    local d = db()
-    d.rolls[lc.rollKey] = d.rolls[lc.rollKey] or {}
-    local cur = d.rolls[lc.rollKey][full] or 0
-    d.rolls[lc.rollKey][full] = math.max(roll, cur)
-    d.rollAll = d.rollAll or {}
-    d.rollAll[lc.rollKey] = d.rollAll[lc.rollKey] or {}
-    local l = d.rollAll[lc.rollKey][full] or {}
-    l[#l + 1] = roll
-    d.rollAll[lc.rollKey][full] = l
-    send("RR", { key = lc.rollKey, player = full, roll = roll })
-    if lc.win and lc.win:IsShown() then ns:LootRefresh() end
+    who = short(who)
+    -- mon jet juste après le bouton Roll de la popup : annoncé avec son objet (le demandeur le range au bon objet)
+    if lc.myRoll and who == first(me()) and GetTime() - lc.myRoll.at < 15 then
+        send("RY", { key = lc.myRoll.key, roll = roll })
+        lc.myRoll = nil
+    end
+    X.gotRoll(who, roll, nil)
 end
 
 ---------------------------------------------------------------------------
@@ -1214,6 +1278,23 @@ local function createWindow()
     end
     f.bgImg = bg
     f.cropBg()
+    f:HookScript("OnUpdate", function(self, el)
+        self.plusT = (self.plusT or 0) + el
+        if self.plusT < 0.05 then return end
+        self.plusT = 0
+        local want
+        for _, r in ipairs(self.rows or {}) do
+            if r:IsShown() and r.plus and r:IsMouseOver() then
+                for ci, a in ipairs(r.area) do
+                    if r.plus[ci].ok and a:IsMouseOver() then want = r.plus[ci] break end
+                end
+                break
+            end
+        end
+        if lc.plusShown and lc.plusShown ~= want then lc.plusShown:Hide() end
+        if want then want:Show() end
+        lc.plusShown = want
+    end)
 
     -- barre du haut : titre, croix (déplacement)
     local top = CreateFrame("Frame", nil, f)
@@ -1267,7 +1348,7 @@ local function createWindow()
     f.scan:SetPoint("LEFT", 10, 0)
     -- seul déclencheur du relevé des sacs (avec la demande du Loot Dealer) : plus aucun scan automatique (CPU)
     f.scan:SetScript("OnClick", function() ns:LootScanButton() end)
-    f.scan.tipText = L("Scan your bags for tradable loot. Loot Dealer: also asks every raid member to scan theirs.")
+    f.scan.tipText = L("Scan your bags for tradable loot (Loot Dealer only).")
     -- ajout à la main d'objets des sacs (même sans la ligne bleue) : liste triée, plusieurs choix, « Add N »
     f.add = CreateFrame("Button", nil, sub)
     f.add:SetSize(110, 24)
@@ -1293,7 +1374,7 @@ local function createWindow()
     f.dealer:HookScript("OnEnter", function(self)
         ns.TipOwner(self)
         GameTooltip:SetText(L("Loot Dealer"), 1, 1, 1)
-        GameTooltip:AddLine(L("Counts as the master looter: holds the loot and attributes it. The tradeable loot of the other players is only listed for him."), 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L("Counts as the master looter: holds the loot and attributes it. Only the items in his bags (and the ones he adds) are listed."), 0.8, 0.8, 0.8, true)
         if not iAmOfficer() then GameTooltip:AddLine(L("Only the officers can change it."), 1, 0.42, 0.42, true) end
         GameTooltip:Show()
     end)
@@ -1616,6 +1697,23 @@ local function nameButton(parent)
         e:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b.eqIcons[i] = e
     end
+    -- ma réaction pas encore confirmée par le Loot Dealer : sablier (« Pending » au survol)
+    b.pend = CreateFrame("Frame", nil, b)
+    b.pend:SetSize(12, 12)
+    b.pend.tex = b.pend:CreateTexture(nil, "OVERLAY")
+    b.pend.tex:SetAllPoints()
+    b.pend.tex:SetTexture(MEDIA .. "hourglass")
+    b.pend.tex:SetVertexColor(1, 0.78, 0.25)
+    if b.pend.EnableMouseMotion then b.pend:EnableMouseMotion(true) else b.pend:EnableMouse(true) end
+    if b.pend.SetPropagateMouseClicks then b.pend:SetPropagateMouseClicks(true) end
+    b.pend:SetScript("OnEnter", function(self)
+        ns.TipOwner(self)
+        GameTooltip:SetText(L("Pending"), 1, 0.78, 0.25)
+        GameTooltip:AddLine(L("Not confirmed by the Loot Dealer yet: sent again automatically."), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    b.pend:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b.pend:Hide()
     b.dots = {}
     for i = 1, 4 do
         local t = b:CreateTexture(nil, "OVERLAY")
@@ -1821,6 +1919,18 @@ local function lootRow(parent)
         t:Hide()
         r.colTri[ci] = t
     end
+    -- « + » (Loot Dealer / officiers) : sous le dernier nom de la colonne survolée ; zone = repère de survol (sans souris)
+    r.plus, r.area = {}, {}
+    for ci in ipairs(SR_COLS) do
+        local a = CreateFrame("Frame", nil, r)
+        r.area[ci] = a
+        local b = flatButton(r, COL_W - 6, NAME_H - 2)
+        b.label:SetText("+")
+        b.tipText = L("Add a player")
+        b:SetScript("OnClick", function(self) ns:LootPlayerPicker(self, r.key, self.kind) end)
+        b:Hide()
+        r.plus[ci] = b
+    end
     -- clic : échange (objet attribué) ; clic droit sur l'objet : Désenchanter / Vendre (maître du butin)
     -- clic sur la barre : replier / déplier (objet attribué : échange) ; clic droit : Désenchanter / Vendre
     r:SetScript("OnClick", function(self, btn)
@@ -1840,7 +1950,7 @@ local function sortedItems()
     local by, list = {}, {}
     for _, it in pairs(db().items) do
         local gk = groupKey(it)
-        if not by[gk] then by[gk] = true list[#list + 1] = groupOf(it.key) end
+        if not by[gk] and X.isPublic(it.owner) then by[gk] = true list[#list + 1] = groupOf(it.key) end
     end
     local out = {}
     for _, g in ipairs(list) do
@@ -1854,11 +1964,8 @@ local function sortedItems()
                 if x.tradeEnd and (not e.tradeEnd or x.tradeEnd < e.tradeEnd) then e.tradeEnd = x.tradeEnd end
             end
         end
-        -- Loot Dealer ou maître du butin du jeu : leurs objets seulement (sauf déjà attribués) ; mes propres objets
-        -- restent toujours dans ma liste (sinon un objet ajouté de mes sacs disparaissait)
-        local mineG = false
-        for _, x in ipairs(g) do if first(x.owner) == first(me()) then mineG = true break end end
-        if e.live and (X.isPublic(rep.owner) or #e.winners > 0 or mineG) then out[#out + 1] = e end
+        -- objets du Loot Dealer seulement (ses sacs + ajoutés à la main par lui)
+        if e.live and X.isPublic(rep.owner) then out[#out + 1] = e end
     end
     table.sort(out, function(a, b)
         -- objets de ma wishlist (perso joué) en haut de la liste
@@ -1896,6 +2003,12 @@ function ns:LootRefresh()
     ns.SetFont(f.sw.label, 11, 600)
     f.sw.label:SetText(L(d.open and "Reactions open" or "Reactions closed"))
     f.pal:SetShown(officer)
+    -- seul le Loot Dealer relève ses sacs et ajoute des objets ; PUSH : lui et les officiers
+    local dealerMe = X.iAmDealer()
+    f.scan:SetShown(dealerMe)
+    f.add:SetShown(dealerMe)
+    f.push:SetShown(dealerMe or officer)
+    if not dealerMe and lc.bagList then lc.bagList:Hide() end
     self:LootAddButton()
     ns.SetFont(f.pal.label, 11, 600) f.pal.label:SetText(L("Off"))
     self:LootApplyAppearance()
@@ -1916,7 +2029,7 @@ function ns:LootRefresh()
     self:LootSoftResBar()
     local myClass = select(2, UnitClass("player"))
     local seeAll = officer or d.showAll
-    local y = self:LootHeldList(6)
+    local y = 6
     ns.SetFont(f.dealer.value, 12, 600)
     local dl = X.dealer()
     local dc = dl and ns.ClassColor((classOf(dl))) or C.mute
@@ -2043,6 +2156,8 @@ function ns:LootRefresh()
         end
         -- colonnes de réactions (repliées une fois l'objet attribué)
         local maxN = 0
+        local canAdd = not collapsed and not attributed and (X.iAmDealer() or officer)
+        local lineH = math.max(NAME_H, ap.nameSize * FK + 7)
         local rolls, sugg, sel = d.rolls[it.key] or {}, officer and d.sugg[it.key] or {}, (lc.sel or {})[it.key] or {}
         local best = 0
         for _, v in pairs(rolls) do if v > best then best = v end end
@@ -2116,6 +2231,14 @@ function ns:LootRefresh()
                 b.ospec:SetShown(oicon ~= nil and oicon ~= false)
                 if oicon then b.ospec:SetTexture(oicon) end
                 local rx0 = oicon and 18 or 4
+                local pending = p == me() and lc.pend and lc.pend[it.key] ~= nil
+                b.pend:SetShown(pending)
+                if pending then
+                    b.pend:SetSize(12 * FK, 12 * FK)
+                    b.pend:ClearAllPoints()
+                    b.pend:SetPoint("RIGHT", -rx0, 0)
+                    rx0 = rx0 + math.floor(14 * FK)
+                end
                 b.note:ClearAllPoints() b.note:SetPoint("RIGHT", -rx0, 0)
                 b.noteIcon:ClearAllPoints() b.noteIcon:SetPoint("RIGHT", -rx0, 0)
                 ns.SetFont(b.name, ap.nameSize * FK, 600)
@@ -2156,11 +2279,25 @@ function ns:LootRefresh()
             tri:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 1)
             tri.t:SetVertexColor(C.mute[1], C.mute[2], C.mute[3])
             tri:SetShown(#names > 0 and ownsGroup(it.key))
+            -- « + » sous le dernier nom (montré au survol de la colonne)
+            local pb = r.plus[ci]
+            pb.kind, pb.ok = k[1], canAdd and not isSR
+            pb:SetSize(CW - 6, lineH - 2)
+            pb:ClearAllPoints()
+            pb:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 14 - #names * lineH)
+            ns.SetFont(pb.label, 12 * FK, 700)
+            pb:Hide()
+            local ar = r.area[ci]
+            ar:ClearAllPoints()
+            ar:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh)
+            ar:SetPoint("BOTTOM", r, "BOTTOM")
+            ar:SetWidth(CW - 6)
         end
+        for ci = #COLS + 1, #r.plus do r.plus[ci].ok = false r.plus[ci]:Hide() end
         -- SoftRes éteint : colonne SR cachée
         for ci = #COLS + 1, #r.colTri do r.colTri[ci]:Hide() end
         if #COLS == #KINDS then for _, b in ipairs(r.cols.sr) do b:Hide() end end
-        local hgt = rh + (collapsed and 0 or (14 + math.max(1, maxN) * math.max(NAME_H, ap.nameSize * FK + 7) + 6))
+        local hgt = rh + (collapsed and 0 or (14 + math.max(1, maxN + (canAdd and 1 or 0)) * lineH + 6))
         r:SetHeight(hgt)
         r:Show()
         -- barres repliées : plus serrées
@@ -2169,101 +2306,10 @@ function ns:LootRefresh()
     for i = #list + 1, #f.rows do f.rows[i]:Hide() end
     C_Timer.After(0, function() ns:LootUpdateBlur() end)
     ns.SetFont(f.empty, 12, 500)
-    f.empty:SetText(#list == 0 and L("No tradeable raid loot yet. Items with the blue « You may trade this item… » line appear here.") or "")
+    f.empty:SetText(#list == 0 and L("No loot yet. Only the Loot Dealer's items appear here: tradeable loot in his bags (blue « You may trade this item… » line) and the items he adds.") or "")
     f.scroll.child:SetHeight(y + 10)
     -- bandes des colonnes : jusqu'au dernier nom, puis fondu
     self:LootPlaceStripes(#list > 0 and y or 0)
-end
-
--- (Loot Dealer) objets échangeables des autres joueurs du raid (hors liste de tous), en tête de liste, pour lui seul :
--- ligne fine (temps restant, icône, objet, porteur, ×) ; clic = demande au porteur (/tlc trade), retirée de la liste
-local HELD_H = 14
-function ns:LootHeldList(y)
-    local f, d = lc.win, db()
-    f.held = f.held or {}
-    d.heldHidden = d.heldHidden or {}
-    local list = {}
-    if X.iAmDealer() then
-        for key, it in pairs(d.items) do
-            if it.owner ~= me() and not X.isPublic(it.owner) and not it.attrib and not it.traded and not it.ask
-               and not stale(it) and not d.heldHidden[key] then list[#list + 1] = it end
-        end
-        table.sort(list, function(a, b) return tradeEndOf(a) < tradeEndOf(b) end)
-    end
-    if not f.heldHead then
-        f.heldHead = ns.Text(f.scroll.child, 10, 600, C.mute)
-        f.heldHead:SetJustifyH("LEFT")
-    end
-    f.heldHead:SetShown(#list > 0)
-    if #list == 0 then for _, r in ipairs(f.held) do r:Hide() end return y end
-    ns.SetFont(f.heldHead, 10, 600)
-    f.heldHead:SetText(L("Tradeable loot held by the raid (only you see this list) · click: ask for it"))
-    f.heldHead:ClearAllPoints()
-    f.heldHead:SetPoint("TOPLEFT", 10, -y)
-    y = y + 14
-    for i, it in ipairs(list) do
-        local r = f.held[i]
-        if not r then
-            r = CreateFrame("Button", nil, f.scroll.child)
-            r:SetSize(470, HELD_H)
-            r.fill = ns.Fill(r, C.panel, 0.75)
-            r.hl = r:CreateTexture(nil, "BACKGROUND", nil, 2)
-            r.hl:SetAllPoints()
-            r.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.25)
-            r.hl:Hide()
-            r.timer = ns.Text(r, 10, 700, BLUE)
-            r.timer:SetPoint("LEFT", 2, 0)
-            r.timer:SetWidth(28)
-            r.timer:SetJustifyH("RIGHT")
-            r.icon = r:CreateTexture(nil, "ARTWORK")
-            r.icon:SetSize(HELD_H - 2, HELD_H - 2)
-            r.icon:SetPoint("LEFT", 34, 0)
-            r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-            r.name = ns.Text(r, 11, 600)
-            r.name:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
-            r.name:SetWidth(230)
-            r.name:SetJustifyH("LEFT")
-            r.name:SetWordWrap(false)
-            r.who = ns.Text(r, 11, 600)
-            r.who:SetPoint("LEFT", r.name, "RIGHT", 6, 0)
-            r.who:SetPoint("RIGHT", -20, 0)
-            r.who:SetJustifyH("LEFT")
-            r.who:SetWordWrap(false)
-            r.x = ns.IconButton(r, "×", HELD_H + 2, L("Remove from this list"))
-            r.x:SetPoint("RIGHT", 0, 0)
-            r.x:SetScript("OnClick", function() local dd = db() dd.heldHidden = dd.heldHidden or {} dd.heldHidden[r.key] = true ns:LootRefresh() end)
-            r:SetScript("OnClick", function(self) ns:LootAskGive(self.key) end)
-            r:SetScript("OnEnter", function(self)
-                self.hl:Show()
-                if self.link then
-                    ns.TipOwner(self)
-                    itemTip(self.link)
-                    GameTooltip:AddLine(L("Click: ask {0} to trade it to you (/tlc trade).", self.ownerName or "?"), 0.44, 0.78, 1, true)
-                    GameTooltip:Show()
-                end
-            end)
-            r:SetScript("OnLeave", function(self) self.hl:Hide() GameTooltip:Hide() end)
-            f.held[i] = r
-        end
-        r.key, r.link, r.ownerName, r.tradeEnd = it.key, it.link, first(it.owner), tradeEndOf(it)
-        ns.SetFont(r.timer, 10, 700)
-        r.timer:SetText(fmtLeft(r.tradeEnd - time()))
-        r.icon:SetTexture(it.icon or (it.id and GetItemIcon and GetItemIcon(it.id)) or 134400)
-        local qc = ITEM_QUALITY_COLORS and it.q and ITEM_QUALITY_COLORS[it.q] or { r = 1, g = 1, b = 1 }
-        ns.SetFont(r.name, 11, 600)
-        r.name:SetText(it.name or it.link or "?")
-        r.name:SetTextColor(qc.r, qc.g, qc.b)
-        local cc = ns.ClassColor((classOf(it.owner)))
-        ns.SetFont(r.who, 11, 600)
-        r.who:SetText(shortName(it.owner))
-        r.who:SetTextColor(cc[1], cc[2], cc[3])
-        r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 6, -y)
-        r:Show()
-        y = y + HELD_H + 1
-    end
-    for i = #list + 1, #f.held do f.held[i]:Hide() end
-    return y + 6
 end
 
 -- cadre refermé 1 s après que la souris l'a quitté (couleurs des officiers, « Received by »)
@@ -2393,6 +2439,7 @@ local function bagItems()
     return out
 end
 function ns:LootBagList()
+    if not X.iAmDealer() then return end
     local w = lc.bagList
     if w and w:IsShown() then w:Hide() return end
     if not w then
@@ -2455,6 +2502,7 @@ function ns:LootBagList()
     w:Show()
 end
 function ns:LootAddPicked()
+    if not X.iAmDealer() then return end
     local d = db()
     for key, it in pairs(lc.pick or {}) do
         d.items[key] = { key = key, owner = me(), link = it.link, id = tonumber(it.link:match("item:(%d+)")), t = time(),
@@ -3124,14 +3172,13 @@ end
 function ns:LootScanButton()
     lastSig = nil
     self:LootScan(true)
-    if X.iAmDealer() and channel() then send("SCAN", {}) end
 end
 function ns:LootPush()
     if not channel() then return end
     self:LootScan()
     local d = db()
     -- seuls comptent les objets des sacs du Loot Dealer (sans Loot Dealer dans le groupe : les miens)
-    local src = X.dealer() or me()
+    local src = X.dealerName() or me()
     local items = X.liveItems(src)
     local n = 0
     for _ in pairs(items) do n = n + 1 end
@@ -3176,7 +3223,7 @@ ns.LootPushTooltip = pushTooltip
 
 -- listes ouvertes (objets des sacs, couleurs, réglages) : refermées par un clic ailleurs dans la fenêtre
 function ns:LootCloseLists()
-    for _, w in ipairs({ lc.bagList, lc.colWin, lc.setWin, lc.histWin }) do if w then w:Hide() end end
+    for _, w in ipairs({ lc.bagList, lc.colWin, lc.setWin, lc.histWin, lc.picker }) do if w then w:Hide() end end
     if lc.win then lc.win.catcher:Hide() end
     if lc.out then lc.out:Hide() end
 end
@@ -3200,11 +3247,133 @@ local function watchList(w)
     w:HookScript("OnShow", function() lc.win.catcher:Show() outCatcher():Show() end)
     w:HookScript("OnHide", function()
         local open = false
-        for _, x in ipairs({ lc.bagList, lc.colWin, lc.setWin, lc.histWin }) do if x and x:IsShown() then open = true end end
+        for _, x in ipairs({ lc.bagList, lc.colWin, lc.setWin, lc.histWin, lc.picker }) do if x and x:IsShown() then open = true end end
         if not open then lc.win.catcher:Hide() outCatcher():Hide() end
     end)
 end
 ns.LootWatchList = watchList
+
+-- nom complet d'un joueur du groupe (« Pexing Two ») : celui de la guilde, sinon le nom du jeu
+function X.fullName(n)
+    local f = first(n)
+    for i = 1, (IsInGuild() and GetNumGuildMembers() or 0) do
+        local name = GetGuildRosterInfo(i)
+        name = name and (name:match("^([^%-]+)") or name)
+        if name and first(name) == f then return name end
+    end
+    return n
+end
+-- (Loot Dealer / officiers) joueur ajouté à la main dans une colonne (réaction posée pour lui, envoyée au raid)
+function ns:LootAddReactionFor(key, kind, player, class)
+    if not (key and kind and player and (X.iAmDealer() or iAmOfficer())) then return end
+    local r = { k = kind, t = time(), c = class, by = me() }
+    setReaction(key, player, r)
+    send("WR", { key = key, player = player, r = r })
+    self:LootRefresh()
+end
+-- « + » sous une colonne : champ de saisie et liste des joueurs du raid (couleur de classe), tri intelligent (début du
+-- nom, puis début du 2e nom, puis le reste), 8 lignes visibles, molette / flèches, Entrée, Échap
+local PICK_N, PICK_H = 8, 20
+function ns:LootPlayerPicker(anchor, key, kind)
+    local w = lc.picker
+    if not w then
+        w = CreateFrame("Frame", nil, lc.win)
+        w:SetFrameStrata("DIALOG")
+        w:SetSize(210, 30 + PICK_N * PICK_H)
+        w:EnableMouse(true)
+        ns.Fill(w, { 0.09, 0.094, 0.11 }, 0.98)
+        ns.Border(w, C.hl)
+        local e = CreateFrame("EditBox", nil, w)
+        e:SetPoint("TOPLEFT", 3, -3)
+        e:SetPoint("TOPRIGHT", -3, -3)
+        e:SetHeight(22)
+        e:SetAutoFocus(false)
+        e:SetFontObject(ChatFontNormal)
+        e:SetTextInsets(6, 6, 0, 0)
+        ns.Fill(e, C.input)
+        ns.Border(e, C.border)
+        w.edit = e
+        w.rows, w.list, w.all, w.off = {}, {}, {}, 0
+        for i = 1, PICK_N do
+            local b = CreateFrame("Button", nil, w)
+            b:SetSize(204, PICK_H)
+            b:SetPoint("TOPLEFT", 3, -27 - (i - 1) * PICK_H)
+            b.hl = ns.Fill(b, C.hl, 0)
+            b.text = ns.Text(b, 11.5, 600)
+            b.text:SetPoint("LEFT", 6, 0)
+            b:SetScript("OnEnter", function(self) self.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.25) end)
+            b:SetScript("OnLeave", function(self) self.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], w.sel == self.idx and 0.35 or 0) end)
+            b:SetScript("OnClick", function(self) w.choose(self.idx) end)
+            w.rows[i] = b
+        end
+        w:EnableMouseWheel(true)
+        w:SetScript("OnMouseWheel", function(_, delta)
+            w.off = math.max(0, math.min(#w.list - PICK_N, w.off - delta))
+            w.draw()
+        end)
+        function w.draw()
+            for i, b in ipairs(w.rows) do
+                local idx = w.off + i
+                local x = w.list[idx]
+                b.idx = idx
+                b:SetShown(x ~= nil)
+                if x then
+                    local cc = ns.ClassColor(x.c)
+                    ns.SetFont(b.text, 11.5, 600)
+                    b.text:SetText(x.n)
+                    b.text:SetTextColor(cc[1], cc[2], cc[3])
+                    b.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], w.sel == idx and 0.35 or 0)
+                end
+            end
+            w:SetHeight(30 + math.max(1, math.min(PICK_N, #w.list)) * PICK_H)
+        end
+        function w.filter()
+            local q = strlower(strtrim(w.edit:GetText() or ""))
+            local out = {}
+            for _, x in ipairs(w.all) do
+                local n = strlower(x.n)
+                local pos = q == "" and 1 or n:find(q, 1, true)
+                if pos then out[#out + 1] = { n = x.n, c = x.c, r = (pos == 1 and 0) or (n:sub(pos - 1, pos - 1) == " " and 1) or 2 } end
+            end
+            table.sort(out, function(a, b) if a.r ~= b.r then return a.r < b.r end return a.n < b.n end)
+            w.list, w.off, w.sel = out, 0, (q ~= "" and #out > 0) and 1 or nil
+            w.draw()
+        end
+        function w.choose(idx)
+            local x = idx and w.list[idx]
+            if x then ns:LootAddReactionFor(w.key, w.kind, x.n, x.c) end
+            w:Hide()
+        end
+        e:SetScript("OnTextChanged", function() w.filter() end)
+        e:SetScript("OnEscapePressed", function() w:Hide() end)
+        e:SetScript("OnEnterPressed", function() w.choose(w.sel or (#w.list == 1 and 1) or nil) end)
+        e:SetScript("OnArrowPressed", function(_, k)
+            local n = #w.list
+            if n == 0 or (k ~= "UP" and k ~= "DOWN") then return end
+            w.sel = math.max(1, math.min(n, (w.sel or 0) + (k == "DOWN" and 1 or -1)))
+            if w.sel <= w.off then w.off = w.sel - 1 elseif w.sel > w.off + PICK_N then w.off = w.sel - PICK_N end
+            w.draw()
+        end)
+        w:SetScript("OnHide", function() w.edit:ClearFocus() end)
+        lc.picker = w
+        watchList(w)
+    end
+    -- joueurs du groupe, sauf ceux déjà dans cette colonne
+    local d, have, all = db(), {}, {}
+    for p, rx in pairs(d.reactions[key] or {}) do if rx.k == kind then have[first(p)] = true end end
+    for i = 1, math.max(1, GetNumGroupMembers()) do
+        local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
+        local n = UnitName(unit)
+        if n and not have[first(n)] then all[#all + 1] = { n = X.fullName(n), c = select(2, UnitClass(unit)) } end
+    end
+    w.key, w.kind, w.all = key, kind, all
+    w:ClearAllPoints()
+    w:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
+    w.edit:SetText("")
+    w.filter()
+    w:Show()
+    w.edit:SetFocus()
+end
 
 function ns:ToggleLoot()
     if not ns.db then return end
@@ -3269,6 +3438,12 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
             local keep = it.owner == me() and it.attrib and not it.traded and not it.vendor
             if not keep and ((it.traded and now - (it.tradedT or it.t or 0) > 6 * 3600) or now - (it.t or 0) > 12 * 3600) then
                 d.items[key], d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil, nil
+            end
+        end
+        -- seuls les objets du Loot Dealer restent (anciennes versions : objets de tout le raid)
+        if X.dealerName() then
+            for key, it in pairs(d.items) do
+                if not X.isPublic(it.owner) then d.items[key], d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil, nil end
             end
         end
         -- temps d'échange des objets (ligne bleue) relu au prochain scan : il s'écoule aussi hors ligne

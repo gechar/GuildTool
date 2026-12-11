@@ -1575,6 +1575,28 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-11 : RELEASE 2.37.3, /tlc (Loot.lua) :
+  - Objets : UNIQUEMENT ceux du Loot Dealer (`X.dealerName()` = Loot Dealer choisi, même hors groupe, sinon maître du
+    butin du jeu ; `X.isPublic(owner)` = c'est lui). Scan des sacs et « Add item » : Loot Dealer seulement (boutons
+    cachés aux autres) ; « L » / PUSH / ST : objets des autres joueurs ignorés ; liste et regroupement (`groupOf`) :
+    ses objets seulement ; à la connexion, objets d'autres joueurs effacés (bug : loots distribués listés chez leurs
+    receveurs). Retirés : demande « SCAN » au raid, liste « détenus par le raid » (LootHeldList / LootAskGive).
+    UP : réponse du Loot Dealer (sans lui dans le groupe : officiers).
+  - « + » sous la colonne survolée (Loot Dealer / officiers, objet pas attribué ; une ligne de plus) : `LootPlayerPicker`
+    (saisie, joueurs du groupe en couleur de classe, tri début du nom > début du 2e nom > reste, 8 lignes, molette /
+    flèches / Entrée / Échap) -> `LootAddReactionFor` (réaction posée, « WR » au raid). Survol : OnUpdate de la
+    fenêtre (20/s, zones `r.area` testées par IsMouseOver).
+  - Accusé de réception : `X.sendR` (toutes les réactions) ; le Loot Dealer (sinon les officiers, `X.iAck`) répond
+    « RK » en chuchotement ; sans accusé : sablier (media/hourglass.tga, « Pending » au survol) et renvoi toutes les
+    6 s (8 fois).
+  - Jets (raid 20 : résultats manquants) : une seule demande retenue (`lc.rollKey`) -> une nouvelle demande effaçait les
+    jets attendus de la précédente. Maintenant `lc.rollWait[key]` (plusieurs demandes), le joueur annonce l'objet de son
+    jet (« RY », popup) ; jet système avec un seul objet attendu : rangé tout de suite, sinon objet annoncé, sinon au
+    bout de 4 s le dernier demandé (`X.gotRoll` / `X.recordRoll`) ; nom du chat système sans royaume (`short`).
+  - Icônes de spé absentes chez les joueurs : /tlc seul renvoyait nil, et Guild Tool ne montrait que les images listées
+    par l'Import de l'appli. Liste `ns.SPEC_FILES` (Data.lua) + images media/specs copiées dans GuildTool_LC
+    (package_addon) ; SpecIcon de LCCore et de Core.lua s'en servent.
+  - Tests : test_lc (Loot Dealer seul, partage, accusés, « + », jets) ; wow.lua : RANDOM_ROLL_RESULT.
 - 2026-12-10 (13) : RELEASE 2.37.2. /tlc PUSH discret : plus de popup chez les joueurs (`LootPushPopup` n'est plus
   appelé ; accusé « PA » gardé pour l'infobulle du bouton). Seuls les objets des sacs du Loot Dealer comptent : le PUSH
   (et son ST) ne porte que ses objets (`X.liveItems(owner)`, `src` = Loot Dealer du groupe, sinon l'expéditeur) ; à la

@@ -136,7 +136,13 @@ else
         local spec = (comp and comp.sp and comp.sp[name]) or self.db.mainSpecs[name] or self.db.specs[name]
         return { name = name, display = name, class = r.c, spec = spec, role = ns.RoleOf and ns.RoleOf(r.c, spec) }
     end
-    function ns:SpecIcon() return nil end            -- icônes de spé : celles de Guild Tool (pas installé)
+    -- icônes de spé : images livrées dans GuildTool_LC/media/specs (liste ns.SPEC_FILES de Data.lua)
+    function ns:SpecIcon(u, spec)
+        spec = spec or (u and u.spec)
+        if not (u and u.class and spec) then return nil end
+        local n = u.class .. "_" .. tostring(spec):gsub("%d+$", "")
+        if ns.SPEC_FILES and ns.SPEC_FILES[n] then return "Interface\\AddOns\\GuildTool\\media\\specs\\" .. n end
+    end
     function ns:Refresh() end
     -- attributions : celles de l'appli, puis celles faites ici depuis (Guild Tool : UI_Loots.lua)
     function ns:LootRecords()

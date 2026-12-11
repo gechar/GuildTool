@@ -65,44 +65,50 @@ C_Container = { GetContainerNumSlots = function(b) return b == 0 and 1 or 0 end,
                 GetContainerItemInfo = function(b, s) if b == 0 and s == 1 then return { hyperlink = LINK, iconFileID = 1 } end end }
 local tip = _G.GuildToolLootTip
 if tip then tip.NumLines = function() return 0 end tip.SetBagItem = function() end end
-for _, dealer in ipairs({ false, true }) do
+-- ajout à la main : seulement le Loot Dealer (moi) ; un autre joueur ne peut rien ajouter
+for _, dealer in ipairs({ true, false }) do
     local okk, err = pcall(function()
         local d = LC.db.loot
-        d.items, d.removed, d.dealer = {}, {}, dealer and "Other Guy" or nil
+        d.items, d.removed, d.dealer = {}, {}, dealer and LC:MyName() or "Other Guy"
         LC:LootRefresh()
+        assert(LC.lc.win.add:IsShown() == dealer and LC.lc.win.scan:IsShown() == dealer, "boutons Scan / Add item : Loot Dealer seulement")
         local key = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r@0:1"
         LC.lc.pick = { [key] = { key = key, link = LINK, name = "Thunderfury", q = 4, icon = 1, bag = 0, slot = 1 } }
         LC:LootAddPicked()
-        assert(d.items[key], "objet gardé dans la liste")
+        assert((d.items[key] ~= nil) == dealer, "objet ajouté seulement par le Loot Dealer")
         local shown = 0
         for _, r in ipairs(LC.lc.win.rows or {}) do if r:IsShown() then shown = shown + 1 end end
-        assert(shown == 1, "lignes affichées : " .. shown)
+        assert(shown == (dealer and 1 or 0), "lignes affichées : " .. shown)
+        -- scan des sacs : rien pour un joueur qui n'est pas le Loot Dealer
+        d.items = {}
+        LC:LootScan(true)
+        assert((next(d.items) == nil) == not dealer or dealer, "scan : rien hors Loot Dealer")
     end)
-    check(okk, "ajout des sacs" .. (dealer and " (Loot Dealer = autre joueur)" or "") .. (okk and "" or (" : " .. tostring(err))))
+    check(okk, "ajout des sacs" .. (dealer and " (je suis le Loot Dealer)" or " (Loot Dealer = autre joueur)") .. (okk and "" or (" : " .. tostring(err))))
 end
--- partage : liste d'un autre joueur du raid reçue et affichée, même avec un Loot Dealer d'un ancien raid (absent)
+-- partage : seule la liste du Loot Dealer est reçue et affichée
 do
     local okk, err = pcall(function()
         IsInRaid, IsInGroup = function() return true end, function() return true end
-        GetNumGroupMembers = function() return 2 end
-        local names = { "Badboi", "Other Guy" }
+        GetNumGroupMembers = function() return 3 end
+        local names = { "Badboi", "Other Guy", "Third" }
+        local classes = { "PALADIN", "MAGE", "ROGUE" }
         UnitName = function(u) if u == "player" then return "Badboi" end local i = tonumber((u or ""):match("%d+")) return names[i] end
+        local origClass = UnitClass
+        UnitClass = function(u) local i = tonumber((u or ""):match("%d+")) if i then return classes[i], classes[i] end return origClass(u) end
         local d = LC.db.loot
-        d.items, d.removed, d.dealer, d.dealerT = {}, {}, "Old Dealer", 1
-        local text = LC.Serialize({ k = "L", n = "Other Guy", d = { items = { ["k-other"] = { link = LINK, id = 19019, t = time() } } } })
-        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "7\t1/1\t" .. text, "RAID", "Other Guy-Realm")
-        assert(d.items["k-other"] and d.items["k-other"].owner == "Other Guy", "liste reçue")
+        d.items, d.removed, d.dealer, d.dealerT = {}, {}, "Other Guy", 1
+        local text = LC.Serialize({ k = "L", n = "Third", d = { items = { ["k-third"] = { link = LINK, id = 19019, t = time() } } } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "7\t1/1\t" .. text, "RAID", "Third-Realm")
+        assert(not d.items["k-third"], "liste d'un joueur (pas Loot Dealer) ignorée")
+        text = LC.Serialize({ k = "L", n = "Other Guy", d = { items = { ["k-other"] = { link = LINK, id = 19019, t = time() } } } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "8\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        assert(d.items["k-other"] and d.items["k-other"].owner == "Other Guy", "liste du Loot Dealer reçue")
+        d.items["k-old"] = { key = "k-old", owner = "Third", link = LINK, t = time() }   -- ancienne version : objet d'un joueur
         LC:LootRefresh()
         local shown = 0
         for _, r in ipairs(LC.lc.win.rows or {}) do if r:IsShown() then shown = shown + 1 end end
-        assert(shown == 1, "objet de l'autre joueur affiché : " .. shown)
-        -- Loot Dealer présent dans le groupe : seuls ses objets (règle gardée)
-        d.dealer = "Badboi"
-        LC:LootRefresh()
-        shown = 0
-        for _, r in ipairs(LC.lc.win.rows or {}) do if r:IsShown() then shown = shown + 1 end end
-        assert(shown == 0, "Loot Dealer du groupe : objet d'un autre caché (" .. shown .. ")")
-        d.dealer = nil
+        assert(shown == 1, "seul l'objet du Loot Dealer affiché : " .. shown .. " " .. tostring(LC.lc.win.info:GetText()) .. " " .. tostring(LC.lc.win.rows[1] and LC.lc.win.rows[1].key))
         LC:LootStatus()
     end)
     check(okk, "partage avec le groupe" .. (okk and "" or (" : " .. tostring(err))))
@@ -180,6 +186,79 @@ do
         assert(d.items["k-p"] and not d.items["k-x"] and not d.items["k-gone"], "seulement les objets des sacs du Loot Dealer")
     end)
     check(okk, "PUSH sous la limite d'envoi" .. (okk and "" or (" : " .. tostring(err))))
+end
+-- réaction : sablier tant que le Loot Dealer n'a pas confirmé ; renvoyée ; confirmée (RK) -> sablier retiré.
+-- « + » : joueur ajouté à la main (liste du raid, tri). Jets : deux demandes en même temps, chaque jet au bon objet
+do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        local sent = {}
+        local orig = C_ChatInfo.SendAddonMessage
+        C_ChatInfo.SendAddonMessage = function(_, msg) local v = LC.Deserialize(msg:match("^%d+\t%d+/%d+\t(.*)$") or "") if v then sent[#sent + 1] = v end return 0 end
+        d.items, d.reactions, d.dealer, d.dealerT, d.open = {}, {}, "Other Guy", time(), true
+        d.items.k1 = { key = "k1", owner = "Other Guy", link = LINK, id = 19019, t = time(), tradeEnd = time() + 3000 }
+        d.items.k2 = { key = "k2", owner = "Other Guy", link = "|cffa335ee|Hitem:17182::::::::60:::::|h[Sulfuras]|h|r", id = 17182, t = time(), tradeEnd = time() + 3000 }
+        LC:LootReact("k1", "bis")
+        assert(LC.lc.pend and LC.lc.pend.k1, "réaction en attente d'accusé")
+        LC:LootRefresh()
+        local function myBtn()
+            for _, r in ipairs(LC.lc.win.rows) do
+                if r:IsShown() and r.key == "k1" then for _, b in ipairs(r.cols.bis) do if b:IsShown() and b.player == LC:MyName() then return b end end end
+            end
+        end
+        assert(myBtn() and myBtn().pend:IsShown(), "sablier affiché")
+        local n0 = #sent
+        SIM.run(7)
+        local again = false
+        for i = n0 + 1, #sent do if sent[i].k == "R" then again = true end end
+        assert(again, "réaction renvoyée sans accusé")
+        local t = LC.lc.pend.k1.r.t
+        local text = LC.Serialize({ k = "RK", n = "Other Guy", d = { key = "k1", t = t } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "20\t1/1\t" .. text, "WHISPER", "Other Guy-Realm")
+        assert(not LC.lc.pend.k1, "accusé reçu")
+        assert(not myBtn().pend:IsShown(), "sablier retiré")
+        -- Loot Dealer : confirme les réactions reçues
+        d.dealer = LC:MyName()
+        d.items.k1.owner, d.items.k2.owner = LC:MyName(), LC:MyName()
+        sent = {}
+        text = LC.Serialize({ k = "R", n = "Third", d = { key = "k1", r = { k = "up", t = time(), c = "ROGUE" } } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "21\t1/1\t" .. text, "RAID", "Third-Realm")
+        SIM.run(1)
+        local acked = false
+        for _, v in ipairs(sent) do if v.k == "RK" and v.d.key == "k1" then acked = true end end
+        assert(acked, "Loot Dealer : accusé envoyé")
+        -- « + » : choix d'un joueur du raid (tri : début du nom)
+        LC:LootRefresh()
+        local row
+        for _, r in ipairs(LC.lc.win.rows) do if r:IsShown() and r.key == "k2" then row = r end end
+        assert(row and row.plus[1].ok, "« + » permis au Loot Dealer " .. tostring(row) .. " " .. tostring(row and row.attributed) .. " " .. tostring(LC.lc.collapsed and LC.lc.collapsed.k2))
+        LC:LootPlayerPicker(row.plus[1], "k2", "bis")
+        local w = LC.lc.picker
+        assert(w:IsShown() and #w.list == 3, "liste du raid : " .. #w.list)
+        w.edit:SetText("th")
+        w.edit:GetScript("OnTextChanged")(w.edit)
+        assert(w.list[1].n == "Third", "tri : " .. tostring(w.list[1] and w.list[1].n))
+        w.edit:GetScript("OnEnterPressed")(w.edit)
+        assert(d.reactions.k2 and d.reactions.k2.Third and d.reactions.k2.Third.k == "bis", "joueur ajouté à la main")
+        -- jets : deux objets demandés au même joueur ; son annonce (RY) range le jet au bon objet
+        d.rolls = {}
+        LC:LootRoll("k1", { "Third" })
+        LC:LootRoll("k2", { "Third", "Other Guy" })
+        local onSys = function(m) SIM.fire("CHAT_MSG_SYSTEM", m) end
+        local pat = RANDOM_ROLL_RESULT or "%s rolls %d (%d-%d)"
+        onSys(pat:format("Third", 42, 1, 100))
+        text = LC.Serialize({ k = "RY", n = "Third", d = { key = "k1", roll = 42 } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "22\t1/1\t" .. text, "RAID", "Third-Realm")
+        assert(d.rolls.k1 and d.rolls.k1.Third == 42, "jet rangé à l'objet annoncé")
+        assert(d.rolls.k2.Third == -1, "pas à l'autre objet")
+        onSys(pat:format("Other Guy", 77, 1, 100))
+        assert(d.rolls.k2["Other Guy"] == 77, "un seul objet attendu : rangé tout de suite")
+        onSys(pat:format("Third", 15, 1, 100))
+        SIM.run(5)
+        assert(d.rolls.k2.Third == 15, "sans annonce : au dernier objet demandé")
+        C_ChatInfo.SendAddonMessage = orig
+    end)
+    check(okk, "accusés, « + », jets" .. (okk and "" or (" : " .. tostring(err))))
 end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
