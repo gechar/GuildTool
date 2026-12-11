@@ -41,6 +41,7 @@ const FR = {
   "Autofill": "Remplir", "Clear": "Vider", "Replace?": "Remplacer ?", "Confirm?": "Confirmer ?",
   "Fill the selected comp (or every comp of the week linked to an event) with its sign-ups": "Remplit la compo sélectionnée (ou toutes celles de la semaine liées à un event) avec ses inscrits",
   "Empty the selected comp, or every comp of the week": "Vide la compo sélectionnée, ou toutes celles de la semaine",
+  "Duplicate this comp": "Dupliquer cette compo", "Already picked in {0}": "Déjà pris dans {0}", "in {0}": "dans {0}",
   "Already in {0} with {1}": "Déjà dans {0} avec {1}", "already in {0}": "déjà dans {0}",
   "Selected: {0} · {1}": "Sélection : {0} · {1}", "All events of the week": "Tous les events de la semaine",
   "locked": "verrouillé", "Unlinked": "Non lié", "Tentative": "Peut-être", "Late": "En retard", "Bench": "Banc", "no spec": "sans spé",

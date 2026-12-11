@@ -1575,6 +1575,14 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-11 : RELEASE 2.37.5, appli (web/app.js, onglet compos) :
+  - Bouton « Duplicate this comp » (icône copie `DUP_SVG`, `data-dupcomp`, éditeurs seulement) : `duplicateComp`
+    copie joueurs, spés, cases réservées ; copie cachée, insérée juste après l'originale (communautaire : ST.ccomps).
+  - Doublons permis : les persos placés restent dans la liste des inscrits de la rangée (grisés, « in MR #1 ») ; dans
+    une compo, triangle orange `.warndup` (« Already picked in X » au survol) si le perso est aussi dans une autre compo
+    visible du même raid et du même event (`dupOf`). `lockoutOf` ignore désormais les compos du même event (cadenas
+    réservé aux autres events de la semaine). Glisser depuis la liste un perso déjà dans cette compo = déplacement.
+  - Image du post Discord : sans les triangles (`warnsig`, `warndup` dans ignoreElements de html2canvas).
 - 2026-12-11 : RELEASE 2.37.4, /tlc (Loot.lua) :
   - Loot Dealer : choisi SEULEMENT par le chef du raid / groupe ou le maître du butin du jeu (`X.canSetDealer`, aussi
     vérifié à la réception de « LD »). Accusé de réception : chaque joueur répond « LDK » {t} en chuchotement ;

@@ -218,6 +218,7 @@ small { color: var(--mute); text-transform: uppercase; font-size: 9.5px; letter-
 .row .dt { color: var(--mute); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .row .rt { font-size: 10px; font-weight: 600; white-space: nowrap; }
 .rt.already, .rt.locked { color: var(--red); } .rt.unlinked { color: #ff9a4d; } .rt.tentative { color: #e8c160; } .rt.late { color: #94b8ff; } .rt.bench { color: #b9b9b9; } .rt.nospec { color: var(--mute); font-weight: 400; }
+.rt.picked { color: var(--mute); font-weight: 500; } .crow-list .row.picked { opacity: .72; }
 .rt.locked { cursor: pointer; } .rt.locked:hover { text-decoration: underline; }
 .empty-list { color: var(--mute); padding: 12px 6px; }
 .foot { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
@@ -1125,6 +1126,9 @@ body.mcoldrag, body.mcoldrag * { cursor: col-resize !important; user-select: non
 .comp.narrow .roles { gap: 3px; } .comp.narrow .roles img { width: 15px; height: 15px; } .comp.narrow .evdate { padding-left: 2px; }
 .warnsig { width: 15px; height: 15px; display: grid; place-items: center; color: var(--red); flex: none; cursor: help; }
 .warnsig svg { width: 13px; height: 13px; fill: currentColor; }
+/* doublon (même perso dans une autre compo du même event) : orange, pas sur l'image du post */
+.warndup { width: 15px; height: 15px; display: grid; place-items: center; color: #ffb347; flex: none; cursor: help; }
+.warndup svg { width: 13px; height: 13px; fill: currentColor; }
 /* équipement disposé comme la fenêtre de personnage */
 .paper { display: grid; grid-template-columns: 32px 1fr 32px; gap: 2px 10px; width: 230px; }
 .paper .pcol { display: flex; flex-direction: column; gap: 2px; }

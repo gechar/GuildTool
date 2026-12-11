@@ -10,6 +10,7 @@ const STATUS_TEXT = { primary: "Signed", tentative: "Tentative", late: "Late", b
 const SORT_LABEL = { spec: "Spec", class: "Class", player: "Player", alpha: "A-Z", level: "Level", raids: "Raids", loots: "Loots", discord: "Discord", attendance: "Attendance", drole: "Role", main: "Main" };
 const ASSIGN_SVG = '<svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v6.5l-2 2V7h-3V4H5v16h6l-.4 2H3V2zm2 6h8v1.6H7zm0 3.5h8v1.6H7zm0 3.5h5v1.6H7zm13.3-2.6 1.8 1.8-6.9 6.9-2.5.7.7-2.5z"/></svg>';
 const LOCK_SVG = '<svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9h-2zm-8 0V7a3 3 0 0 1 6 0v2H9z"/></svg>';
+const DUP_SVG = '<svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>';
 const POST_SVG = '<svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>';
 const RESET_SVG = '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>';
 const WARN_SVG = '<svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>';
@@ -291,14 +292,39 @@ function compUnit(comp, name) {
 const findInComp = (comp, name) => { for (const [s, n] of Object.entries(comp.c)) if (n === name) return +s; return null; };
 const rerollIn = (comp, tag, except) => { if (!tag) return null; for (const n of Object.values(comp.c)) if (n !== except && unitFor(n).tag === tag) return n; return null; };
 const isPlaced = name => weekComps().some(c => findInComp(c, name));
+// compo du même raid, même semaine de lockout, autre event (compo du même event : doublon permis, voir dupOf)
 function lockoutOf(name, raidKey, except) {
   if (!name || name.startsWith("~")) return null;
   for (const comp of weekComps()) {
     if (comp === except || comp.raid !== raidKey) continue;
+    if (except && except.event && comp.event === except.event) continue;
     const slot = findInComp(comp, name);
     if (slot) return { comp, slot };
   }
   return null;
+}
+// doublon : le même perso dans une autre compo (visible) du même raid et du même event (compo dupliquée…)
+function dupOf(name, comp) {
+  if (!name || !comp.event) return null;
+  for (const c of weekComps()) {
+    if (c === comp || c.raid !== comp.raid || c.event !== comp.event || !canSeeComp(c)) continue;
+    if (findInComp(c, name)) return c;
+  }
+  return null;
+}
+// copie d'une compo (joueurs, spés, cases réservées), cachée, placée juste après l'originale
+function duplicateComp(comp) {
+  if (!canEditComp(comp)) { denyEdit(); return; }
+  const copy = { ...newComp(comp.raid, comp.event), c: { ...comp.c }, sp: { ...(comp.sp || {}) }, ph: { ...(comp.ph || {}) } };
+  if (comp.commu) {
+    Object.assign(copy, { commu: true, owner: comp.owner });
+    (ST.ccomps = ST.ccomps || {})[copy.id] = copy;
+  } else {
+    const w = getWeek(), i = w.comps.indexOf(comp);
+    w.comps.splice(i < 0 ? w.comps.length : i + 1, 0, copy);
+  }
+  UI.selected = copy.id;
+  commit(); render();
 }
 // « already in » : un autre perso du joueur est dans une compo du même raid et du même event
 function alreadyIn(u) {
@@ -371,6 +397,8 @@ function presOf(evId, name, tag) {
 }
 function dropOnSlot(name, from, comp, slot) {
   if (!canEditComp(comp) || (from && !canEditComp(from.comp))) { denyEdit(); return; }
+  // venu de la liste alors qu'il est déjà dans cette compo : déplacé (jamais deux fois dans la même compo)
+  if (!from) { const at = findInComp(comp, name); if (at) { if (at === +slot) return; from = { comp, slot: at }; } }
   const displaced = comp.c[slot];
   if (from) delete from.comp.c[from.slot];
   comp.c[slot] = name;
@@ -908,8 +936,11 @@ function compHtml(comp) {
       const lockBtn = lock ? `<button class="lockbtn" data-lock="${lockAttr(lock)}">${LOCK_SVG}</button>` : "";
       // joueur non inscrit à l'event de la compo : avertissement rouge
       const warn = comp.event && !signedFor(comp.event, name, u.tag) ? `<span class="warnsig" data-warn="1">${WARN_SVG}</span>` : "";
+      // doublon (même event, autre compo) : permis, signalé (pas sur l'image du post)
+      const dup = dupOf(name, comp);
+      const dupW = dup ? `<span class="warndup" data-dup="${esc(compLabel(dup))}">${WARN_SVG}</span>` : "";
       const pres = comp.event ? presOf(comp.event, name, u.tag) : null;
-      slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display, true)}</span>${pres ? presIcon(pres) : ""}${warn}${lockBtn}</div>`;
+      slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display, true)}</span>${pres ? presIcon(pres) : ""}${warn}${dupW}${lockBtn}</div>`;
     }
     const gb = groupBuffs(members, wfG === g + 1);
     // titre à gauche, buffs du groupe à droite sur la même ligne (plus de « x/5 »)
@@ -933,6 +964,7 @@ function compHtml(comp) {
       <div class="evwrap${comp.event ? "" : " none"}"><span class="evtitle"><i class="tri"></i><b>${esc(eventTitle(comp.event))}</b></span><button class="evhit" data-evmenu="${comp.id}" title="${L("Link this comp to another event of the week")}"></button></div>
       ${comp.commu ? `<span class="cbadge" data-help="Community event comp: made by the creator of the event (or an officer).">${L("Commu")}</span>` : ""}${socialBadge(comp)}<button class="ib" data-assign="${comp.id}" data-help="${L("Assigns of this comp")}">${ASSIGN_SVG}</button>
       <button class="ib valid${comp.valid ? " on" : ""}" data-valid="${comp.id}" data-help="${comp.valid ? "Validated: visible to everyone, the event is green in the calendar. Click to hide it again." : comp.commu ? "Hidden: only the creator of the event and the officers see this comp. Click to validate it and show it to everyone." : "Hidden: only the officers see this comp. Click to validate it and show it to everyone."}">${comp.valid ? EYE : EYE_OFF}</button>
+      ${canEditComp(comp) ? `<button class="ib" data-dupcomp="${comp.id}" data-help="Duplicate this comp">${DUP_SVG}</button>` : ""}
       <button class="ib" data-post="${comp.id}" title="${L("Post to Discord")}">${POST_SVG}</button>
       <button class="ib del" data-del="${comp.id}" title="${L("Remove this comp")}"><span>×</span></button>
     </div>
@@ -1196,8 +1228,8 @@ function chipsHtml(order) {
 
 // Liste des inscrits de chaque rangée, en tableau : Tank | Heal | Melee | Ranged (inscrits aux events de la rangée) |
 // Reserve (inscrits sans spé, puis le reste de la guilde, en-têtes comme l'ancienne liste) ; chaque colonne défile seule.
-// Un perso placé dans une compo de la rangée disparaît de sa liste ; placé dans une autre rangée du même raid : montré,
-// marqué « locked » (doublon permis, signalé). LISTU = persos des listes (data-row = index)
+// Un perso placé dans une compo de la rangée reste dans sa liste (« dans MR #1 », grisé : doublons permis, signalés
+// par un triangle orange dans la compo) ; placé dans une autre rangée du même raid : montré, marqué « locked ». LISTU = persos des listes (data-row = index)
 let LISTU = [];
 const LIST_COLS = [["Tank", "Tank"], ["Healer", "Heal"], ["Melee", "Melee"], ["Ranged", "Ranged"]];
 // compo du même raid, hors de cette rangée, où est le perso
@@ -1213,6 +1245,7 @@ function lockOutside(name, raid, comps) {
 function listRowHtml(u) {
   let rt = "";
   if (u.lock) rt = `<span class="rt locked" data-lock="${lockAttr(u.lock)}">${L("locked")}</span>`;
+  else if (u.picked) rt = `<span class="rt picked">${esc(L("in {0}", u.picked))}</span>`;
   else if (u.already) rt = `<span class="rt already">${esc(u.alreadyShort)}</span>`;
   else if (u.unlinked) rt = `<span class="rt unlinked">${L("Unlinked")}</span>`;
   else if (u.status && u.status !== "primary" && !PRES_SVG[u.status]) rt = `<span class="rt ${u.status}">${L(STATUS_TEXT[u.status] || u.status)}</span>`;
@@ -1220,7 +1253,7 @@ function listRowHtml(u) {
   if (u.pres) rt = presIcon(u.pres) + rt;
   else if (!u.signed && !u.spec) rt = `<span class="rt nospec">${L("no spec")}</span>`;
   const i = LISTU.push(u) - 1;
-  return `<div class="row" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${esc(discordName(u))}</span>${rt}</div>`;
+  return `<div class="row${u.picked ? " picked" : ""}" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${esc(discordName(u))}</span>${rt}</div>`;
 }
 // tableau des inscrits de chaque rangée = sa partie visible (rangée plus haute que l'écran : en-têtes et noms toujours
 // en vue en faisant défiler ses compos), 140 px au moins
@@ -1246,17 +1279,20 @@ function renderList() {
     const box = document.querySelector(`.crow-list[data-crow="${ri}"] .clgrid`);
     if (!box) return;
     const evs = new Set(row.comps.map(c => c.event).filter(Boolean));
-    const placed = n => row.comps.some(c => findInComp(c, n));
+    // persos placés : restent dans la liste (doublons permis), marqués « picked »
+    const placed = n => row.comps.find(c => findInComp(c, n));
     const mark = u => {
       const v = { ...u, lock: lockOutside(u.name, row.raid, row.comps) };
+      const pc = placed(u.name);
+      v.picked = pc ? compLabel(pc) : null;
       let a = null;
       if (u.tag) for (const c of row.comps) { const n = rerollIn(c, u.tag, u.name); if (n) { a = { comp: c, name: n }; break; } }
       v.already = a ? L("Already in {0} with {1}", compLabel(a.comp), unitFor(a.name).display) : null;
       v.alreadyShort = a ? L("already in {0}", compLabel(a.comp)) : null;
       return v;
     };
-    const signed = U.signed.filter(u => [...u.events].some(e => evs.has(e)) && !placed(u.name)).map(mark);
-    const reserve = signed.filter(u => !ROLE_ORDER.includes(u.role)).concat(U.rest.filter(u => !placed(u.name)).map(mark));
+    const signed = U.signed.filter(u => [...u.events].some(e => evs.has(e))).map(mark);
+    const reserve = signed.filter(u => !ROLE_ORDER.includes(u.role)).concat(U.rest.map(mark));
     let html = "";
     for (const [role, label] of LIST_COLS) {
       const list = signed.filter(u => u.role === role);
@@ -2642,6 +2678,7 @@ document.addEventListener("click", async e => {
     if (UI.selected === el.dataset.del) UI.selected = null;
     commit(); render(); return;
   }
+  if ((el = t.closest("[data-dupcomp]"))) { duplicateComp(compById(el.dataset.dupcomp)); return; }
   if ((el = t.closest("[data-post]"))) { openPost(el.dataset.post); return; }
   // case de compo : perso = choix de sa spé dans cette compo ; case réservée = choix de la spé ; case vide = réserver
   if ((el = t.closest(".slot[data-slot]"))) {
@@ -2710,6 +2747,8 @@ document.addEventListener("mouseover", e => {
   if (th) return showTip(th.dataset.tiphtml, th);
   const hp = e.target.closest("[data-help]");
   if (hp) return showTip(`<div>${esc(L(hp.dataset.help))}</div>`, hp);
+  const dw = e.target.closest("[data-dup]");
+  if (dw) return showTip(`<b style="color:#ffb347">${esc(L("Already picked in {0}", dw.dataset.dup))}</b>`, dw);
   const wn = e.target.closest("[data-warn]");
   if (wn) return showTip(`<b style="color:#ff6b6b">${L("Not signed for that event")}</b><div class="p">${L("This player has no Raid-Helper sign-up for the event of this comp.")}</div>`, wn);
   const lk = e.target.closest("[data-lock]");
@@ -2874,7 +2913,7 @@ async function postShot() {
   if (!one) { box.innerHTML = ""; return; }
   const el = postRowComps && $("#postRow").checked ? one.closest(".crow-comps") : one;
   try {
-    const canvas = await html2canvas(el, { backgroundColor: null, scale: 2, logging: false, onclone: postClone, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc")) });
+    const canvas = await html2canvas(el, { backgroundColor: null, scale: 2, logging: false, onclone: postClone, ignoreElements: x => x.classList && (x.classList.contains("ib") || x.classList.contains("csoc") || x.classList.contains("warnsig") || x.classList.contains("warndup")) });
     if (n !== postShotN) return;
     postCanvas = canvas;
     box.innerHTML = `<img src="${canvas.toDataURL("image/png")}" alt="">`;
