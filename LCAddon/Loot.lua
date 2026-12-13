@@ -35,6 +35,10 @@ local lc = {}          -- fenêtre
 ns.lc = lc
 -- X : fonctions partagées (Loot Dealer, envois, jets…) ; une seule table : moins d'upvalues dans les grosses fonctions
 local X = {}
+-- valeur lisible par l'addon : le jeu rend « secrets » certains textes du chat (instance, combat…) ; les lire
+-- (match, find…) déclenche une erreur. Pas de canaccessvalue (ancien client) : tout est lisible
+function X.readable(v) return v ~= nil and (not canaccessvalue or canaccessvalue(v)) and true or false end
+
 -- placement des colonnes : x du bord gauche de la 1re (dans la liste), largeur, échelle de la police des noms.
 -- Colonnes de 150 tant qu'elles tiennent ; sinon marges gauche / droite réduites (5 px au moins) puis colonnes
 -- plus étroites, la police des noms baissant d'autant (le contenu des colonnes reste le même)
@@ -267,7 +271,7 @@ end
 local NOTFOUND = ERR_CHAT_PLAYER_NOT_FOUND_S and ("^" .. ERR_CHAT_PLAYER_NOT_FOUND_S:gsub("([%(%)%.%-%+%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$")
 if NOTFOUND and ChatFrame_AddMessageEventFilter then
     ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, msg)
-        local n = type(msg) == "string" and msg:match(NOTFOUND)
+        local n = type(msg) == "string" and X.readable(msg) and msg:match(NOTFOUND)
         local t = n and lc.wto and lc.wto[X.bareName(n)]
         if t and GetTime() - t < 60 then X.dropTarget(n) return true end
         return false
@@ -1340,7 +1344,7 @@ function ns:LootRollPopup(key, n)
 end
 local ROLL_PAT = RANDOM_ROLL_RESULT and ("^" .. RANDOM_ROLL_RESULT:gsub("([%(%)%.%-])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)") .. "$")
 local function onSystem(msg)
-    if not ROLL_PAT then return end
+    if not ROLL_PAT or type(msg) ~= "string" or not X.readable(msg) then return end
     local who, roll, lo, hi = msg:match(ROLL_PAT)
     roll, lo, hi = tonumber(roll), tonumber(lo), tonumber(hi)
     if not who or lo ~= 1 or hi ~= 100 then return end
@@ -3635,7 +3639,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         if event == "PLAYER_REGEN_ENABLED" then C_Timer.After(0.5, function() if not X.inCombat() then X.autoWish() end end) end
         if lc.win and lc.win:IsShown() then ns:LootRefresh() end
     elseif event == "CHAT_MSG_ADDON" then
-        if a1 == PREFIX then onChunk(a2, a4) end
+        if a1 == PREFIX and X.readable(a2) and X.readable(a4) then onChunk(a2, a4) end
     elseif event == "CHAT_MSG_SYSTEM" then
         onSystem(a1)
     elseif event == "LOOT_OPENED" then

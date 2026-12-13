@@ -467,6 +467,8 @@ ev:RegisterEvent("CHAT_MSG_GUILD")
 ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:RegisterEvent("GROUP_ROSTER_UPDATE")
 ev:SetScript("OnEvent", function(_, event, msg, author)
+    -- textes du chat « secrets » (illisibles par l'addon : instance, combat…) : ignorés
+    if canaccessvalue and ((msg ~= nil and not canaccessvalue(msg)) or (author ~= nil and not canaccessvalue(author))) then return end
     if event == "PLAYER_LOGIN" then
         C_Timer.After(20, check)
         C_Timer.NewTicker(30, check)

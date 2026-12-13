@@ -1575,7 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
-- 2026-12-11 : RELEASE 2.37.8, Loots > Tables : plusieurs objets d'un coup (« id, id, id », séparateurs libres, liens
+- 2026-12-13 : RELEASE 2.37.9 : erreur Lua « attempt to index local 'msg' (a secret string value) » (LC Loot.lua,
+  onSystem : jet lu dans CHAT_MSG_SYSTEM). Le jeu rend « secrets » certains textes du chat (instance / combat) :
+  `X.readable` (canaccessvalue) avant toute lecture dans /tlc (onSystem, filtre « No player named », CHAT_MSG_ADDON) ;
+  même garde dans Comm.lua (CHAT_MSG_ADDON) et Grouping.lua (CHAT_MSG_GUILD / SYSTEM). Test wowsim (23 OK).
+- 2026-12-11 : RELEASE 2.37.8 (publiée le 2026-12-13), Loots > Tables : plusieurs objets d'un coup (« id, id, id », séparateurs libres, liens
   acceptés). Addon : `ns.BossParseIds` (liens puis n° seuls, sans doublon), case d'ajout sans limite de longueur, page
   redessinée une fois. Appli (loots.js) : n° / liens Wowhead ajoutés l'un après l'autre (`boss_loot_edit` inchangé) ;
   ceux refusés restent dans la case. Test wowsim test_tables (8 OK).

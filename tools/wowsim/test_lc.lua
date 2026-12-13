@@ -378,6 +378,22 @@ do
     end)
     check(okk, "chuchotements vers un joueur parti" .. (okk and "" or (" : " .. tostring(err))))
 end
+-- texte « secret » du chat (instance, combat) : ignoré sans erreur (jets, « No player named », messages d'addon)
+do
+    local okk, err = pcall(function()
+        local SECRET = "Secret obtient un 42 (1-100)."
+        canaccessvalue = function(v) return v ~= SECRET end
+        local meta = getmetatable("")
+        local idx = meta.__index
+        meta.__index = function(str, k) if str == SECRET then error("attempt to index a secret string value") end return idx[k] end
+        SIM.fire("CHAT_MSG_SYSTEM", SECRET)
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", SECRET, "RAID", "Third-Realm")
+        SIM.fire("CHAT_MSG_ADDON", "GuildTool", SECRET, "GUILD", "Third-Realm")
+        meta.__index = idx
+        canaccessvalue = nil
+    end)
+    check(okk, "texte secret ignoré" .. (okk and "" or (" : " .. tostring(err))))
+end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
     local okk, err = pcall(function() NS.GuildTool:CreateMinimapButton() end)

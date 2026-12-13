@@ -1241,6 +1241,8 @@ f:SetScript("OnEvent", function(_, event, prefix, msg, _, sender)
             if IsInGuild() then enqueue("ALERT", "R") end
         end)
     elseif event == "CHAT_MSG_ADDON" then
+        -- message / expéditeur « secrets » (illisibles par l'addon) : ignorés
+        if canaccessvalue and not (canaccessvalue(prefix) and canaccessvalue(msg) and canaccessvalue(sender)) then return end
         if prefix == PREFIX and ns.db then
             DBG.recv = DBG.recv + 1
             dbgLog("<", ((sender or ""):gsub("%-.*$", "")), msg)
