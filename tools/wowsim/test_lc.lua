@@ -416,6 +416,12 @@ do
         LC:LootReact("p1", "pass")
         assert(d.reactions.p1[LC:MyName()].k == "pass", "réaction Pass")
         assert(LC.lc.win.rows[1].noReact.label:GetText():match("^2 "), "2 no react")
+        local pcol = LC.lc.win.rows[1].cols.pass
+        assert(pcol and pcol[1] and pcol[1]:IsShown() and pcol[1].player == LC:MyName(), "colonne Pass")
+        local hd = LC.lc.win.heads
+        local last
+        for _, t in ipairs(hd) do if t:IsShown() then last = t:GetText() end end
+        assert(last == "PASS" or last == "PASSER", "colonne Pass tout à droite (" .. tostring(last) .. ")")
         -- liste : clic sur le 1er joueur -> liste des réactions à droite, clic sur Up -> réaction posée pour lui
         r.noReact:GetScript("OnClick")(r.noReact)
         local nw = LC.lc.nrWin

@@ -13,16 +13,15 @@ local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local PREFIX = "GuildToolLC"
 -- préfixe enregistré dès le chargement (messages du groupe reçus même avant l'entrée dans le monde)
 if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
-local KINDS = { { "bis", "Bis" }, { "upp", "Up+" }, { "up", "Up" }, { "os", "Off Spec" }, { "pvp", "PvP" }, { "mog", "Mog" } }
+local KINDS = { { "bis", "Bis" }, { "upp", "Up+" }, { "up", "Up" }, { "os", "Off Spec" }, { "pvp", "PvP" }, { "mog", "Mog" }, { "pass", "Pass" } }
 -- couleur de chaque réponse : en-tête et bande de sa colonne
 local KIND_COLOR = { bis = { 1, 0.62, 0.2 }, upp = { 0.3, 0.85, 0.45 }, up = { 0.35, 0.65, 1 }, os = { 0.72, 0.5, 1 },
                      pvp = { 1, 0.38, 0.38 }, mog = { 1, 0.5, 0.8 } }
 local OS_W, KIND_W, HEAD_H = 84, 50, 22
--- Pass (rouge) : bouton de réaction sans colonne (le joueur a vu l'objet et n'en veut pas ; il n'est plus compté
--- dans « X no react »)
+-- Pass (rouge) : le joueur a vu l'objet et n'en veut pas ; sa colonne tout à droite, il n'est plus compté dans
+-- « X no react »
 KIND_COLOR.pass = { 0.95, 0.22, 0.22 }
-local BTN_KINDS = { { "pass", "Pass" } }
-for i = #KINDS, 1, -1 do table.insert(BTN_KINDS, 1, KINDS[i]) end
+local BTN_KINDS = KINDS
 local KIND_LABEL = { de = "Disenchant", vendor = "Vendor" }
 for _, k in ipairs(BTN_KINDS) do KIND_LABEL[k[1]] = k[2] end
 -- listes de noms sous un objet : 8 lignes au plus, molette au-delà
