@@ -1,10 +1,10 @@
 {
- "version": "2.37.11",
+ "version": "2.37.12",
  "date": "2026-12-14",
  "file": "GuildTool.exe",
  "sig": {
-  "GuildTool.exe": "DY5MS/fEmzNj5fgpgSpiPcnhWAKzsIdNhMtDQato/zwTAUW4+jQ3ipRAHi5pMt0hlvUTG+w4KQc4dgUrurVHAQ==",
-  "GuildToolSync.exe": "CoNVp3JY8D6ylUppvSV8ofvKPtvU1BWIlxoWWtUcTYSdPSw2aTuW/amqYg91A20B0xvtexjZKM4KDBGK7zobBQ==",
-  "GuildTool_ADDON.zip": "RwikuZJxxZCFmGFzs/bK6KWz4kZioLWtqSFthT67PMzu7p43j0tmSAfWIN2G/wibHD6ZCD8dwYM3XYFDxwW/CQ=="
+  "GuildTool.exe": "7bbmPN99f6bnQeKL4ow+gznU2pXypvk2WxkL2jFLh22Se6uiHXNNxyWO2/W+1bQlerzY8Ov1vNyv1SzYKIbpBw==",
+  "GuildToolSync.exe": "mRCwgl48I05f3nnEg2mjyBxUTeiGvw5zXKGlOeY0uvyyEXp6zj5ItnoaUCRioMaqg5N3JF7Gsu7W/9JJz+Q4Cg==",
+  "GuildTool_ADDON.zip": "FEgyz5LXTgQjzHxrEJDCssaWAxUh3vrjYd/zB4eoZPwMhrt0VvONnYrPpuIlioZTuzhWr+kZWMePXqMJDEvMDw=="
  }
 }

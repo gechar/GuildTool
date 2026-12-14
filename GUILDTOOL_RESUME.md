@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-14 : RELEASE 2.37.12, /tlc : listes « X no react » et réactions sans capteur de clics (la fenêtre reste
+  utilisable) ; refermées au prochain clic ailleurs (`X.closeOnClickAway`, GLOBAL_MOUSE_DOWN, le clic fait son effet) ;
+  liste des joueurs fermée = liste des réactions fermée. Menu clic droit d'un nom : « Change » en dernière ligne, icône
+  menu_swap.tga ; « Compare looting » : icône menu_scale.tga (balance) ; deux images ajoutées à MEDIA / LC_MEDIA de
+  package_addon. Test wowsim (24 OK).
 - 2026-12-14 : RELEASE 2.37.11, /tlc : « Pass » a sa colonne (dernière de KINDS, tout à droite, bande rouge) ; boutons
   de réaction = colonnes (BTN_KINDS = KINDS). Test wowsim (24 OK).
 - 2026-12-14 : RELEASE 2.37.10, /tlc : bouton de réaction « Pass » (rouge, sans colonne ; compte comme une réaction).

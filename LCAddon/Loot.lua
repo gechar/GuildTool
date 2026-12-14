@@ -1931,20 +1931,20 @@ function ns:LootPlayersMenu(anchor, key, sel, player)
     player = player or (#sel == 1 and sel[1])
     if player then
         items[#items + 1] = { text = L("Attrib") .. " · " .. player, atlas = "plunderstorm-icon-trophy", iconSize = 24, icon = MEDIA .. "menu_trophy", func = function() ns:LootAttrib(key, player) end }
-        -- changer la réaction du joueur : même liste que « X no react », à droite de son nom
-        if X.iAmDealer() or iAmOfficer() then
-            items[#items + 1] = { text = L("Change") .. " · " .. player, func = function()
-                if lc.nrWin then lc.nrWin:Hide() end
-                X.reactList("TOPLEFT", anchor, "TOPRIGHT", 2, 0, key, player)
-            end }
-        end
     end
     items[#items + 1] = { text = L("Roll") .. n, atlas = "lootroll-rollicon-yourolled-need", iconSize = 24, icon = MEDIA .. "menu_dice", func = function() ns:LootRoll(key, sel) done() end }
     items[#items + 1] = { text = L("Add rolls") .. n, icon = MEDIA .. "menu_dice", func = function() ns:LootAddRolls(key, sel) done() end }
     items[#items + 1] = { text = L("Remove") .. n, atlas = "lootroll-toast-icon-pass-up", icon = MEDIA .. "menu_noentry", func = function() ns:LootRemove(key, sel) done() end }
     -- loots de ces persos côte à côte : fenêtre principale, onglet Loots, vue Player
     -- onglet Loots de l'addon complet : seulement s'il est chargé
-    if ns.LootCompare then items[#items + 1] = { text = L("Compare looting") .. n, func = function() ns:LootCompare(sel) end } end
+    if ns.LootCompare then items[#items + 1] = { text = L("Compare looting") .. n, icon = MEDIA .. "menu_scale", func = function() ns:LootCompare(sel) end } end
+    -- changer la réaction du joueur (dernière ligne) : même liste que « X no react », à droite de son nom
+    if player and (X.iAmDealer() or iAmOfficer()) then
+        items[#items + 1] = { text = L("Change") .. " · " .. player, icon = MEDIA .. "menu_swap", func = function()
+            if lc.nrWin then lc.nrWin:Hide() end
+            X.reactList("TOPLEFT", anchor, "TOPRIGHT", 2, 0, key, player)
+        end }
+    end
     ns:OpenMenu(anchor, items, 200)
 end
 
@@ -3642,6 +3642,30 @@ function X.noReactButton(r, key, show, sc, fight)
     local w = lc.nrWin
     if w and w:IsShown() and w.key == key then w.fill() end
 end
+-- « X no react » et liste des réactions : pas de capteur de clics (la fenêtre reste utilisable) ; un clic ailleurs
+-- (n'importe quel bouton de la souris) les referme et fait son effet normal. Le bouton qui a ouvert la liste des
+-- joueurs est laissé à son OnClick (ouvrir / fermer)
+function X.closeOnClickAway()
+    if lc.awayFrame then return end
+    local f = CreateFrame("Frame")
+    lc.awayFrame = f
+    local function away()
+        local nw, rw = lc.nrWin, lc.rxWin
+        if rw and rw:IsShown() and not rw:IsMouseOver() and not (nw and nw:IsShown() and nw:IsMouseOver()) then rw:Hide() end
+        if nw and nw:IsShown() and not nw:IsMouseOver() and not (nw.anchor and nw.anchor:IsMouseOver())
+           and not (rw and rw:IsShown() and rw:IsMouseOver()) then nw:Hide() end
+    end
+    -- GLOBAL_MOUSE_DOWN (client récent) ; sinon : boutons de la souris surveillés tant qu'une liste est ouverte
+    if not pcall(f.RegisterEvent, f, "GLOBAL_MOUSE_DOWN") then
+        local was = false
+        f:SetScript("OnUpdate", function()
+            local down = IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")
+            if down and not was then away() end
+            was = down
+        end)
+    end
+    f:SetScript("OnEvent", away)
+end
 -- liste verticale des réactions (Bis … Mog, Pass) pour un joueur ; clic = réaction posée pour lui (envoyée au raid) ;
 -- la liste « X no react » reste ouverte (le joueur en disparaît) pour enchaîner
 function X.reactList(pt, rel, relPt, x, y, key, player, class)
@@ -3672,7 +3696,7 @@ function X.reactList(pt, rel, relPt, x, y, key, player, class)
         end
         w:SetSize(110, 6 + #BTN_KINDS * 20)
         lc.rxWin = w
-        watchList(w)
+        X.closeOnClickAway()
     end
     if X.combatBlock() then return end
     local cur = (db().reactions[key] or {})[player]
@@ -3774,11 +3798,13 @@ function X.noReactList(anchor, key)
             if not w.pick and lc.rxWin then lc.rxWin:Hide() end
             w.draw()
         end
+        -- liste des joueurs refermée : sa liste des réactions aussi
+        w:SetScript("OnHide", function() if lc.rxWin then lc.rxWin:Hide() end end)
         lc.nrWin = w
-        watchList(w)
+        X.closeOnClickAway()
     end
     if lc.rxWin then lc.rxWin:Hide() end
-    w.key, w.off, w.pick = key, 0, nil
+    w.key, w.off, w.pick, w.anchor = key, 0, nil, anchor
     w:SetFrameLevel(lc.win:GetFrameLevel() + 50)
     w:ClearAllPoints()
     w:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)

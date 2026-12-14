@@ -434,6 +434,17 @@ do
         up:GetScript("OnClick")(up)
         assert(d.reactions.p1["Other Guy"] and d.reactions.p1["Other Guy"].k == "up", "Up posé pour Other Guy")
         assert(nw:IsShown() and #nw.list == 1 and nw.list[1].n == "Third", "liste tenue à jour")
+        -- clic ailleurs : les deux listes refermées, sans capteur de clics (le reste de la fenêtre reste utilisable)
+        nw.rows[1]:GetScript("OnClick")(nw.rows[1])
+        assert(rw:IsShown() and not LC.lc.win.catcher:IsShown(), "pas de capteur de clics")
+        SIM.fire("GLOBAL_MOUSE_DOWN", "RightButton")
+        assert(not nw:IsShown() and not rw:IsShown(), "clic ailleurs : listes refermées")
+        -- liste des joueurs refermée (bouton) : liste des réactions aussi
+        r = LC.lc.win.rows[1]
+        r.noReact:GetScript("OnClick")(r.noReact)
+        nw.rows[1]:GetScript("OnClick")(nw.rows[1])
+        r.noReact:GetScript("OnClick")(r.noReact)
+        assert(not nw:IsShown() and not rw:IsShown(), "liste des joueurs fermée : réactions aussi")
         -- colonne Bis de 12 noms : 8 lignes, molette -> décalée
         d.showAll = true
         for i = 1, 12 do d.reactions.p1[("Raider%02d"):format(i)] = { k = "bis", t = time(), c = "WARRIOR" } end
@@ -453,11 +464,12 @@ do
         local b = LC.lc.win.rows[1].cols.bis[1]
         local who = b.player
         LC:LootPlayersMenu(b, "p1", { who }, who)
-        local change
+        local change, last
         for _, mb in ipairs(NS.GuildTool and NS.GuildTool.menu and NS.GuildTool.menu.buttons or LC.menu.buttons) do
+            if mb:IsShown() and mb.item then last = mb.item end
             if mb:IsShown() and mb.item and mb.item.text and mb.item.text:match("^Change") then change = mb.item end
         end
-        assert(change, "ligne Change dans le menu")
+        assert(change and change == last and change.icon:match("menu_swap$"), "ligne Change (dernière, icône)")
         change.func()
         assert(LC.lc.rxWin:IsShown() and LC.lc.rxWin.player == who, "Change : liste des réactions")
         local mog
