@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-14 : RELEASE 2.37.14, /tlc : barre des boutons resserrée (le menu Loot Dealer chevauchait SoftRes depuis
+  l'ajout de Warning) : Scan 60, PUSH 60, Warning 70, Add item 92, Loot Dealer 150, écarts 6 ; à droite SoftRes 90,
+  CSV 90, Reactions open 140, couleurs 70. Gauche ≈ 484 px, droite ≈ 418 px sur 1000.
 - 2026-12-14 : RELEASE 2.37.13, /tlc : accusé du PUSH (PA) aussi envoyé à la réception de l'état (ST) du Loot Dealer
   (une fois / 20 s) : un PUSH dont un morceau s'est perdu (objets arrivés par l'état) ne compte plus comme « pas reçu » ;
   infobulle de PUSH : « (pas de réponse de TLC) » pour les joueurs jamais entendus (addon absent / pas chargé).
