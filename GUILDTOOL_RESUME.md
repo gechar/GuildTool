@@ -1575,6 +1575,14 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-14 : RELEASE 2.37.13, /tlc : accusé du PUSH (PA) aussi envoyé à la réception de l'état (ST) du Loot Dealer
+  (une fois / 20 s) : un PUSH dont un morceau s'est perdu (objets arrivés par l'état) ne compte plus comme « pas reçu » ;
+  infobulle de PUSH : « (pas de réponse de TLC) » pour les joueurs jamais entendus (addon absent / pas chargé).
+  Bouton « Warning » à droite de PUSH (Loot Dealer, hors combat, 1 / 5 s) : message WN, popup (ancien LootPushPopup,
+  titre / texte / bouton paramétrables, clic sur le cadre = ouvrir, croix, Échap) chez ceux qui n'ont pas /tlc ouvert.
+  Bouton « Version : X » à gauche de Settings : liste des joueurs du groupe et version de l'addon (VQ au groupe, réponses
+  V chuchotées ; versions notées aussi depuis PA / WN ; plus ancienne en orange, sans réponse en gris), molette au-delà
+  de 16. Test wowsim (25 OK).
 - 2026-12-14 : RELEASE 2.37.12, /tlc : listes « X no react » et réactions sans capteur de clics (la fenêtre reste
   utilisable) ; refermées au prochain clic ailleurs (`X.closeOnClickAway`, GLOBAL_MOUSE_DOWN, le clic fait son effet) ;
   liste des joueurs fermée = liste des réactions fermée. Menu clic droit d'un nom : « Change » en dernière ligne, icône

@@ -480,6 +480,62 @@ do
     end)
     check(okk, "Pass, no react, colonnes 8 lignes, Change" .. (okk and "" or (" : " .. tostring(err))))
 end
+-- Warning (popup « ouvrir /tlc »), versions (VQ / V, liste), accusé du PUSH aussi à l'état (ST) reçu du Loot Dealer
+do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        local orig = C_ChatInfo.SendAddonMessage
+        local sent = {}
+        C_ChatInfo.SendAddonMessage = function(_, msg, _, target) local v = LC.Deserialize(msg:match("^%d+\t%d+/%d+\t(.*)$") or "") if v then v.to = target sent[#sent + 1] = v end return 0 end
+        local meta = C_AddOns and C_AddOns.GetAddOnMetadata
+        C_AddOns = C_AddOns or {}
+        C_AddOns.GetAddOnMetadata = function(_, f) if f == "Version" then return "2.37.13" end end
+        d.dealer, d.dealerT = "Third", time() + 1000
+        LC.lc.win:Hide()
+        local function recv(id, kind, from, data)
+            local text = LC.Serialize({ k = kind, n = from, d = data })
+            SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", id .. "\t1/1\t" .. text, "RAID", from .. "-Realm")
+            SIM.run(1)
+        end
+        recv(60, "WN", "Third", { v = "2.37.13" })
+        local p = LC.lc.pushPop
+        assert(p and p:IsShown() and p.title:GetText():match("Loot Council"), "popup Warning")
+        p:GetScript("OnMouseUp")(p, "LeftButton")
+        assert(not p:IsShown() and LC.lc.win:IsShown(), "clic sur le popup : /tlc ouvert")
+        -- /tlc ouvert : plus de popup
+        recv(61, "WN", "Third", {})
+        assert(not p:IsShown(), "fenêtre ouverte : pas de popup")
+        -- un joueur quelconque : ignoré
+        LC.lc.win:Hide()
+        recv(62, "WN", "Other Guy", {})
+        assert(not p:IsShown(), "Warning d'un autre joueur ignoré")
+        -- demande de version : réponse chuchotée
+        sent = {}
+        recv(63, "VQ", "Other Guy", { v = "2.37.9" })
+        local rep
+        for _, v in ipairs(sent) do if v.k == "V" and v.to == "Other Guy-Realm" then rep = v end end
+        assert(rep and rep.d.v == "2.37.13", "version renvoyée")
+        LC:ToggleLoot()
+        LC.lc.win.ver:GetScript("OnClick")(LC.lc.win.ver)
+        local w = LC.lc.verWin
+        assert(w and w:IsShown(), "liste des versions")
+        local got = {}
+        for _, x in ipairs(w.list) do got[x.n] = x.v or "-" end
+        assert(got["Other Guy"] == "2.37.9" and got["Third"] == "2.37.13" and got["Badboi"] == "2.37.13", "versions : " .. tostring(got["Other Guy"]) .. " " .. tostring(got["Third"]))
+        assert(LC.lc.win.ver.label:GetText():match("2%.37%.13"), "bouton Version")
+        SIM.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        assert(not w:IsShown(), "liste des versions refermée au clic ailleurs")
+        -- état du Loot Dealer reçu : accusé PA
+        sent = {}
+        recv(64, "ST", "Third", { items = {} })
+        local pa
+        for _, v in ipairs(sent) do if v.k == "PA" and v.to == "Third-Realm" then pa = v end end
+        assert(pa, "accusé à l'état du Loot Dealer")
+        C_AddOns.GetAddOnMetadata = meta
+        C_ChatInfo.SendAddonMessage = orig
+    end)
+    check(okk, "Warning, versions, accusé du PUSH" .. (okk and "" or (" : " .. tostring(err))))
+end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
     local okk, err = pcall(function() NS.GuildTool:CreateMinimapButton() end)

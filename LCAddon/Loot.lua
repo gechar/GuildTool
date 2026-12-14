@@ -3,7 +3,7 @@
 -- raid par le chat addon ; chaque joueur annonce son intention (Bis, Up+, Up, O-Spec, PvP, Mog) + note ; les
 -- officiers suggèrent un joueur (cadre de leur couleur), le maître du butin fait rouler / retire / attribue,
 -- l'objet est échangé tout seul au trade et rangé dans la base des attributions (lue par l'exe).
-local _, ns = ...
+local ADDON_NAME, ns = ...
 local C = ns.C
 local L = function(...) return ns.L(...) end
 
@@ -44,6 +44,11 @@ local X = {}
 -- valeur lisible par l'addon : le jeu rend « secrets » certains textes du chat (instance, combat…) ; les lire
 -- (match, find…) déclenche une erreur. Pas de canaccessvalue (ancien client) : tout est lisible
 function X.readable(v) return v ~= nil and (not canaccessvalue or canaccessvalue(v)) and true or false end
+-- version de cet addon (écrite dans le .toc par l'exe : APP_VERSION)
+function X.myVersion()
+    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    return (get and get(ADDON_NAME or "GuildTool_LC", "Version")) or "?"
+end
 
 -- placement des colonnes : x du bord gauche de la 1re (dans la liste), largeur, échelle de la police des noms.
 -- Colonnes de 150 tant qu'elles tiennent ; sinon marges gauche / droite réduites (5 px au moins) puis colonnes
@@ -157,6 +162,14 @@ local function ownsGroup(key)
     return false
 end
 local function first(n) return n and (n:match("^(%S+)") or n) or "" end
+-- versions des autres joueurs (prénom -> { v, n, t }) : réponses à VQ, accusés de PUSH, avertissements
+function X.noteVersion(from, v)
+    if not (from and v) then return end
+    lc.vers = lc.vers or {}
+    lc.vers[first(from)] = { v = tostring(v), n = from, t = time() }
+    local w = lc.verWin
+    if w and w:IsShown() then w.fill() end
+end
 local function short(sender) return first(((sender or ""):gsub("%-.*$", ""))) end
 -- nom affiché dans /tlc : prénom + initiale du 2e nom (« Pexing T. »)
 local function shortName(n)
@@ -875,10 +888,23 @@ onData = function(kind, from, data, sender)
                 end
             end
             X.mergeItems(list)
-            if sender then send("PA", { n = data.n }, sender) end
+            if sender then send("PA", { n = data.n, v = X.myVersion() }, sender) lc.paT = lc.paT or {} lc.paT[from] = time() end
         end
     elseif kind == "PA" then
+        X.noteVersion(from, data.v)
         if lc.pushAck then lc.pushAck.got[from] = data.n or 0 end
+    elseif kind == "VQ" then
+        -- liste des versions demandée : ma version chuchotée au demandeur
+        X.noteVersion(from, data.v)
+        if from ~= me() and sender then send("V", { v = X.myVersion() }, sender) end
+    elseif kind == "V" then
+        X.noteVersion(from, data.v)
+    elseif kind == "WN" then
+        -- avertissement du Loot Dealer : popup pour ouvrir /tlc (fenêtre pas déjà ouverte)
+        X.noteVersion(from, data.v)
+        if from ~= me() and X.isPublic(from) and not (lc.win and lc.win:IsShown()) then
+            ns:LootPushPopup(L("{0} asks you to open the Loot Council.", from), L("Open the Loot Council"), L("Open"))
+        end
     elseif kind == "UP" then
         -- un joueur arrive (client prêt) : les officiers et les porteurs d'objets lui renvoient l'état connu
         -- seul le Loot Dealer du groupe répond (les objets sont les siens), au plus une fois par 2 min et par joueur
@@ -892,6 +918,13 @@ onData = function(kind, from, data, sender)
         -- ses objets sont gardés)
         X.dealerFrom(from, data)
         X.mergeItems(data.items)
+        -- état du Loot Dealer reçu (il suit chaque PUSH) : accusé aussi (un morceau du PUSH perdu ne compte plus comme
+        -- « pas reçu » : les objets sont arrivés par l'état) ; une fois par 20 s
+        lc.paT = lc.paT or {}
+        if sender and from ~= me() and X.isPublic(from) and time() - (lc.paT[from] or 0) >= 20 then
+            lc.paT[from] = time()
+            send("PA", { v = X.myVersion() }, sender)
+        end
         for key, list in pairs(data.reactions or {}) do for n, r in pairs(list) do setReaction(key, n, r) end end
         for key, list in pairs(data.sugg or {}) do
             d.sugg[key] = d.sugg[key] or {}
@@ -1479,7 +1512,12 @@ local function createWindow()
     f.push = ns.Button(sub, "PUSH", 70, 24)
     f.push:SetPoint("LEFT", f.scan, "RIGHT", 8, 0)
     f.push:SetScript("OnClick", function() ns:LootPush() end)
-    f.add:SetPoint("LEFT", f.push, "RIGHT", 8, 0)
+    -- Warning : popup chez les joueurs qui n'ont pas /tlc ouvert (clic = ouvrir) ; Loot Dealer seulement
+    f.warn = ns.Button(sub, "Warning", 80, 24)
+    f.warn:SetPoint("LEFT", f.push, "RIGHT", 8, 0)
+    f.warn:SetScript("OnClick", function() ns:LootWarn() end)
+    f.warn.tipText = L("Show a popup to the players who don't have the Loot Council open (click = open it).")
+    f.add:SetPoint("LEFT", f.warn, "RIGHT", 8, 0)
     ns.Fill(f.add, C.input)
     ns.Border(f.add, C.border)
     f.add.label = ns.Text(f.add, 11.5, 600)
@@ -1620,14 +1658,19 @@ local function createWindow()
     f.pal.label:SetPoint("LEFT", f.pal.icon, "RIGHT", 6, 0)
     f.pal:SetScript("OnClick", function() ns:LootColorsWindow() end)
     -- survol : bordure de la couleur Highlight (comme « Add item »)
-    for _, b in ipairs({ f.scan, f.push, f.sw, f.pal, f.sr }) do
+    for _, b in ipairs({ f.scan, f.push, f.warn, f.sw, f.pal, f.sr }) do
         b:HookScript("OnEnter", function(self) ns.SetBorderColor(self, C.hl) end)
         b:HookScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) end)
     end
     f.push:HookScript("OnEnter", function(self) if ns.LootPushTooltip then ns.LootPushTooltip(self) end end)
     f.push:HookScript("OnLeave", function() GameTooltip:Hide() end)
     -- boutons du Loot Dealer (grisés pour les autres et en combat) : la raison au survol
-    f.dealerOnly = { f.scan, f.push, f.add, f.sw, f.sr, f.srBox }
+    f.warn:HookScript("OnEnter", function(self)
+        if self.locked then return end
+        ns.TipOwner(self) GameTooltip:SetText(self.tipText, 1, 1, 1, 1, true) GameTooltip:Show()
+    end)
+    f.warn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    f.dealerOnly = { f.scan, f.push, f.warn, f.add, f.sw, f.sr, f.srBox }
     for _, b in ipairs(f.dealerOnly) do
         b:HookScript("OnEnter", function(self)
             if not self.locked then return end
@@ -1676,6 +1719,12 @@ local function createWindow()
     f.gear = ns.IconBox(top, MEDIA .. "gear", "Settings")
     f.gear:SetPoint("RIGHT", close, "LEFT", -10, 0)
     f.gear:SetScript("OnClick", function() ns:LootSettings() end)
+    -- « Version : X » : clic = joueurs du groupe et leur version de l'addon
+    f.ver = ns.Button(top, "", 110, 24)
+    f.ver:SetPoint("RIGHT", f.gear, "LEFT", -8, 0)
+    f.ver:SetScript("OnClick", function(self) X.versionList(self) end)
+    f.ver:HookScript("OnEnter", function(self) ns.SetBorderColor(self, C.hl) end)
+    f.ver:HookScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) end)
 
     -- en-têtes : une fois en haut, couleur de chaque réponse ; triangle = replier les réactions de tous les objets
     local hd = CreateFrame("Frame", nil, f)
@@ -2186,6 +2235,9 @@ function ns:LootRefresh()
     f.title:SetText((ns.db.guildTitle or "TWO") .. " Loot Council")
     ns.SetFont(f.scan.label, 11.5, 600) f.scan.label:SetText(L("Scan"))
     ns.SetFont(f.push.label, 11.5, 700) f.push.label:SetText(lc.pushSending and L("Sending…") or "PUSH")
+    ns.SetFont(f.warn.label, 11.5, 700) f.warn.label:SetText(L("Warning")) f.warn.label:SetTextColor(1, 0.7, 0.3)
+    ns.SetFont(f.ver.label, 11, 600) f.ver.label:SetText(L("Version: {0}", X.myVersion()))
+    f.ver:SetWidth(math.ceil(f.ver.label:GetStringWidth()) + 20)
     local ap = lootAp()
     local sc, tone = ap.itemScale, self:LootItemColor()
     local list = sortedItems()
@@ -2821,7 +2873,7 @@ function ns:LootSoftResBar()
     f.srBox.ph:SetText(src and L("{0} reserves", #src.list) or L("Paste CSV"))
     f.srBox.ph:SetShown(f.srBox:GetText() == "")
     -- texte d'info (barre du titre) coupé avant le bouton Settings
-    f.info:SetPoint("RIGHT", f.gear, "LEFT", -10, 0)
+    f.info:SetPoint("RIGHT", f.ver, "LEFT", -10, 0)
     f.info:SetJustifyH("LEFT")
 end
 
@@ -3352,7 +3404,7 @@ function ns:LootReceivedBy(anchor, key, id)
 end
 
 -- PUSH reçu : popup « Loot Council has been pushed » (See / croix / Échap), comme la liste de Raid Comps
-function ns:LootPushPopup(from)
+function ns:LootPushPopup(from, title, btn)
     local p = lc.pushPop
     if not p then
         p = CreateFrame("Frame", "GuildToolLootPush", UIParent)
@@ -3378,6 +3430,8 @@ function ns:LootPushPopup(from)
         p.see = ns.Button(p, L("See"), 120, 26, true)
         p.see:SetPoint("BOTTOM", 0, 12)
         p.see:SetScript("OnClick", function() p:Hide() if not (lc.win and lc.win:IsShown()) then ns:ToggleLoot() end end)
+        -- clic n'importe où sur le cadre : même effet que le bouton
+        p:SetScript("OnMouseUp", function(_, b) if b == "LeftButton" then p.see:GetScript("OnClick")(p.see) end end)
         lc.pushPop = p
     end
     -- apparence de la liste de Raid Comps : List/Tab Blurred et opacité
@@ -3387,7 +3441,7 @@ function ns:LootPushPopup(from)
     p.blur:SetAlpha((ap.bgAlpha or 0.6) * (ap.listGlass or 0))
     p.fill:SetAlpha(math.max(0.35, ap.tabsAlpha or 1))
     ns.SetFont(p.title, 13, 700)
-    p.title:SetText(L("Loot Council has been pushed"))
+    p.title:SetText(title or L("Loot Council has been pushed"))
     if PixelUtil then
         PixelUtil.SetSize(p, 300, 104)
         PixelUtil.SetPoint(p, "TOP", UIParent, "TOP", 0, -150)
@@ -3396,7 +3450,7 @@ function ns:LootPushPopup(from)
     ns.SetFont(p.from, 11, 500)
     p.from:SetText(from or "")
     ns.SetFont(p.see.label, 11.5, 600)
-    p.see.label:SetText(L("See"))
+    p.see.label:SetText(btn or L("See"))
     p:Show()
 end
 -- bouton Scan : mes sacs ; Loot Dealer : demande aussi à chaque joueur du raid de relever les siens
@@ -3427,6 +3481,123 @@ function ns:LootPush()
                    dealer = d.dealer, dealerT = d.dealerT }, nil, function() lc.pushSending = nil label() end)
     self:LootSendState(nil, src)
 end
+-- Warning (Loot Dealer, hors combat) : popup « ouvrir /tlc » chez les joueurs qui ne l'ont pas ouvert ; 1 fois / 5 s
+function ns:LootWarn()
+    if not channel() or not X.iAmDealer() or X.combatBlock() then return end
+    if time() - (lc.warnT or 0) < 5 then return end
+    lc.warnT = time()
+    send("WN", { v = X.myVersion() })
+    print("|cff6f7cffGuildTool LC|r " .. L("Warning sent to the group."))
+end
+-- liste des versions : joueurs du groupe (moi compris), version connue ; demande (VQ) au groupe à l'ouverture
+local VER_N, VER_H = 16, 18
+function X.versionList(anchor)
+    local w = lc.verWin
+    if w and w:IsShown() then w:Hide() return end
+    if not w then
+        w = CreateFrame("Frame", nil, lc.win)
+        w:SetFrameStrata("DIALOG")
+        w:SetClampedToScreen(true)
+        w:EnableMouse(true)
+        w:SetWidth(230)
+        ns.Fill(w, { 0.09, 0.094, 0.11 }, 0.98)
+        ns.Border(w, C.hl)
+        w.title = ns.Text(w, 11.5, 700, C.white)
+        w.title:SetPoint("TOPLEFT", 8, -7)
+        w.rows, w.list, w.off = {}, {}, 0
+        for i = 1, VER_N do
+            local r = CreateFrame("Frame", nil, w)
+            r:SetSize(220, VER_H)
+            r:SetPoint("TOPLEFT", 5, -24 - (i - 1) * VER_H)
+            r.name = ns.Text(r, 11, 600)
+            r.name:SetPoint("LEFT", 3, 0)
+            r.v = ns.Text(r, 11, 700)
+            r.v:SetPoint("RIGHT", -6, 0)
+            w.rows[i] = r
+        end
+        w.bar = w:CreateTexture(nil, "OVERLAY")
+        w.bar:SetWidth(3)
+        w.bar:SetColorTexture(C.mute[1], C.mute[2], C.mute[3], 0.8)
+        w:EnableMouseWheel(true)
+        w:SetScript("OnMouseWheel", function(_, delta)
+            w.off = math.max(0, math.min(#w.list - VER_N, w.off - delta))
+            w.draw()
+        end)
+        -- comparaison numérique (2.37.10 > 2.37.9)
+        local function older(a, b)
+            local x, y = {}, {}
+            for n in tostring(a):gmatch("%d+") do x[#x + 1] = tonumber(n) end
+            for n in tostring(b):gmatch("%d+") do y[#y + 1] = tonumber(n) end
+            for i = 1, math.max(#x, #y) do
+                if (x[i] or 0) ~= (y[i] or 0) then return (x[i] or 0) < (y[i] or 0) end
+            end
+            return false
+        end
+        function w.draw()
+            local mine = X.myVersion()
+            for i, r in ipairs(w.rows) do
+                local x = w.list[w.off + i]
+                r:SetShown(x ~= nil)
+                if x then
+                    local cc = ns.ClassColor(x.c)
+                    ns.SetFont(r.name, 11, 600)
+                    ns.SetName(r.name, x.n, 150, true)
+                    r.name:SetTextColor(cc[1], cc[2], cc[3])
+                    ns.SetFont(r.v, 11, 700)
+                    if x.v then
+                        local old = older(x.v, mine)
+                        r.v:SetText(x.v)
+                        if old then r.v:SetTextColor(1, 0.55, 0.25) else r.v:SetTextColor(0.3, 0.85, 0.45) end
+                    else
+                        r.v:SetText(L("no answer"))
+                        r.v:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
+                    end
+                end
+            end
+            local n = #w.list
+            w:SetHeight(30 + math.max(1, math.min(VER_N, n)) * VER_H)
+            w.bar:SetShown(n > VER_N)
+            if n > VER_N then
+                local h = VER_N * VER_H
+                local bh = math.max(12, h * VER_N / n)
+                w.bar:SetHeight(bh)
+                w.bar:ClearAllPoints()
+                w.bar:SetPoint("TOPRIGHT", -2, -24 - (h - bh) * w.off / (n - VER_N))
+            end
+        end
+        function w.fill()
+            local list, vers = {}, lc.vers or {}
+            for i = 1, math.max(1, GetNumGroupMembers()) do
+                local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
+                local n = UnitName(unit)
+                if n then
+                    local v = first(n) == first(me()) and X.myVersion() or (vers[first(n)] and vers[first(n)].v)
+                    list[#list + 1] = { n = n, c = select(2, UnitClass(unit)), v = v }
+                end
+            end
+            -- sans version d'abord (à mettre à jour), puis par nom
+            table.sort(list, function(a, b)
+                if (a.v == nil) ~= (b.v == nil) then return a.v == nil end
+                return a.n < b.n
+            end)
+            w.list = list
+            w.off = math.max(0, math.min(#list - VER_N, w.off))
+            ns.SetFont(w.title, 11.5, 700)
+            w.title:SetText(L("Addon versions"))
+            w.draw()
+        end
+        lc.verWin = w
+        X.closeOnClickAway()
+    end
+    -- demande au groupe (une fois par 10 s) ; les réponses remplissent la liste au fil de l'eau
+    if channel() and time() - (lc.vqT or 0) >= 10 then lc.vqT = time() send("VQ", { v = X.myVersion() }) end
+    w.anchor, w.off = anchor, 0
+    w:SetFrameLevel(lc.win:GetFrameLevel() + 50)
+    w:ClearAllPoints()
+    w:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+    w:Show()
+    w.fill()
+end
 -- survol de PUSH : joueurs du groupe qui n'ont pas répondu au dernier envoi
 local function pushTooltip(b)
     local a = lc.pushAck
@@ -3448,7 +3619,12 @@ local function pushTooltip(b)
         GameTooltip:AddLine(L("Everyone received it."), 0.3, 0.85, 0.45)
     else
         GameTooltip:AddLine(L("{0} player(s) did not receive it:", #missing), 1, 0.42, 0.42)
-        for _, p in ipairs(missing) do GameTooltip:AddLine(p, 0.85, 0.85, 0.85) end
+        -- jamais entendu depuis le /reload et sans version connue : /tlc pas installé (ou pas chargé) chez lui
+        for _, p in ipairs(missing) do
+            local f = first(p)
+            local known = (lc.heard and lc.heard[f]) or (lc.vers and lc.vers[f])
+            GameTooltip:AddLine(p .. (known and "" or ("  |cff9a9ea9(" .. L("no TLC answer") .. ")|r")), 0.85, 0.85, 0.85)
+        end
     end
     GameTooltip:Show()
 end
@@ -3654,6 +3830,8 @@ function X.closeOnClickAway()
         if rw and rw:IsShown() and not rw:IsMouseOver() and not (nw and nw:IsShown() and nw:IsMouseOver()) then rw:Hide() end
         if nw and nw:IsShown() and not nw:IsMouseOver() and not (nw.anchor and nw.anchor:IsMouseOver())
            and not (rw and rw:IsShown() and rw:IsMouseOver()) then nw:Hide() end
+        local vw = lc.verWin
+        if vw and vw:IsShown() and not vw:IsMouseOver() and not (vw.anchor and vw.anchor:IsMouseOver()) then vw:Hide() end
     end
     -- GLOBAL_MOUSE_DOWN (client récent) ; sinon : boutons de la souris surveillés tant qu'une liste est ouverte
     if not pcall(f.RegisterEvent, f, "GLOBAL_MOUSE_DOWN") then
