@@ -18,8 +18,15 @@ local KINDS = { { "bis", "Bis" }, { "upp", "Up+" }, { "up", "Up" }, { "os", "Off
 local KIND_COLOR = { bis = { 1, 0.62, 0.2 }, upp = { 0.3, 0.85, 0.45 }, up = { 0.35, 0.65, 1 }, os = { 0.72, 0.5, 1 },
                      pvp = { 1, 0.38, 0.38 }, mog = { 1, 0.5, 0.8 } }
 local OS_W, KIND_W, HEAD_H = 84, 50, 22
+-- Pass (rouge) : bouton de réaction sans colonne (le joueur a vu l'objet et n'en veut pas ; il n'est plus compté
+-- dans « X no react »)
+KIND_COLOR.pass = { 0.95, 0.22, 0.22 }
+local BTN_KINDS = { { "pass", "Pass" } }
+for i = #KINDS, 1, -1 do table.insert(BTN_KINDS, 1, KINDS[i]) end
 local KIND_LABEL = { de = "Disenchant", vendor = "Vendor" }
-for _, k in ipairs(KINDS) do KIND_LABEL[k[1]] = k[2] end
+for _, k in ipairs(BTN_KINDS) do KIND_LABEL[k[1]] = k[2] end
+-- listes de noms sous un objet : 8 lignes au plus, molette au-delà
+local COL_MAX = 8
 -- colonne SR (réservations softres.it) devant BIS quand l'interrupteur SoftRes est allumé ; colonnes plus étroites
 KIND_COLOR.sr = { 0.3, 0.85, 0.85 }
 local SR_COLS = { { "sr", "SR" } }
@@ -1925,6 +1932,13 @@ function ns:LootPlayersMenu(anchor, key, sel, player)
     player = player or (#sel == 1 and sel[1])
     if player then
         items[#items + 1] = { text = L("Attrib") .. " · " .. player, atlas = "plunderstorm-icon-trophy", iconSize = 24, icon = MEDIA .. "menu_trophy", func = function() ns:LootAttrib(key, player) end }
+        -- changer la réaction du joueur : même liste que « X no react », à droite de son nom
+        if X.iAmDealer() or iAmOfficer() then
+            items[#items + 1] = { text = L("Change") .. " · " .. player, func = function()
+                if lc.nrWin then lc.nrWin:Hide() end
+                X.reactList("TOPLEFT", anchor, "TOPRIGHT", 2, 0, key, player)
+            end }
+        end
     end
     items[#items + 1] = { text = L("Roll") .. n, atlas = "lootroll-rollicon-yourolled-need", iconSize = 24, icon = MEDIA .. "menu_dice", func = function() ns:LootRoll(key, sel) done() end }
     items[#items + 1] = { text = L("Add rolls") .. n, icon = MEDIA .. "menu_dice", func = function() ns:LootAddRolls(key, sel) done() end }
@@ -2017,8 +2031,8 @@ local function lootRow(parent)
     r.note:SetScript("OnEditFocusLost", function(self) ns:LootSetNote(r.key, self:GetText()) end)
     r.kinds = {}
     local x = -172
-    for i = #KINDS, 1, -1 do
-        local k = KINDS[i]
+    for i = #BTN_KINDS, 1, -1 do
+        local k = BTN_KINDS[i]
         local bw = k[1] == "os" and OS_W or KIND_W
         local b = flatButton(r.head, bw, 22)
         b:SetPoint("RIGHT", x, 0)
@@ -2030,6 +2044,15 @@ local function lootRow(parent)
         end)
         r.kinds[k[1]] = b
     end
+    -- (Loot Dealer / officiers) « X no react » à gauche de Bis : liste des joueurs du groupe qui n'ont pas réagi
+    r.noReact = flatButton(r.head, 96, 22)
+    r.noReact:SetPoint("RIGHT", r.kinds.bis, "LEFT", -8, 0)
+    r.noReact.label:ClearAllPoints()
+    r.noReact.label:SetPoint("CENTER", -6, 0)
+    r.noReact.tri = ns.Triangle(r.noReact, "down", 8)
+    r.noReact.tri:SetPoint("RIGHT", -5, 0)
+    r.noReact.tipText = L("Players of the group who haven't reacted yet: click one to set his reaction.")
+    r.noReact:SetScript("OnClick", function(self) X.noReactList(self, r.key) end)
     r.hist:ClearAllPoints()
     r.hist:SetPoint("RIGHT", r.kinds.bis, "LEFT", -8, 0)
     r.boss = ns.Text(r.head, 10.5, 600, C.mute)
@@ -2086,6 +2109,20 @@ local function lootRow(parent)
     for ci in ipairs(SR_COLS) do
         local a = CreateFrame("Frame", nil, r)
         r.area[ci] = a
+        -- plus de 8 noms : molette sur la colonne (en butée : la liste entière défile) ; barre fine à droite
+        a.bar = r:CreateTexture(nil, "OVERLAY")
+        a.bar:SetWidth(3)
+        a.bar:SetColorTexture(C.mute[1], C.mute[2], C.mute[3], 0.8)
+        a.bar:Hide()
+        a:SetScript("OnMouseWheel", function(self, delta)
+            local ck = r.key .. ":" .. (self.kind or "")
+            lc.colOff = lc.colOff or {}
+            local cur = lc.colOff[ck] or 0
+            local nv = math.max(0, math.min((self.n or 0) - COL_MAX, cur - delta))
+            if nv ~= cur then lc.colOff[ck] = nv ns:LootRefresh() return end
+            local sf = lc.win.scroll
+            sf:GetScript("OnMouseWheel")(sf, delta)
+        end)
         local b = flatButton(r, COL_W - 6, NAME_H - 2)
         b.label:SetText("+")
         b.tipText = L("Add a player")
@@ -2223,8 +2260,8 @@ function ns:LootRefresh()
         r.icon:SetSize(28 * sc, 28 * sc)
         local x = -34 - (130 * sc + 8)
         r.note:SetSize(130 * sc, 22 * sc)
-        for ki = #KINDS, 1, -1 do
-            local k = KINDS[ki][1]
+        for ki = #BTN_KINDS, 1, -1 do
+            local k = BTN_KINDS[ki][1]
             local bw = (k == "os" and OS_W or KIND_W) * sc
             local b = r.kinds[k]
             b:SetSize(bw, 22 * sc)
@@ -2269,6 +2306,7 @@ function ns:LootRefresh()
         if attributed and lc.histWin and lc.histWin:IsShown() and lc.histKey == it.key then lc.histWin:Hide() end
         r.drop:SetShown(it.owner == me() or officer)
         r.tri:SetShown(true)
+        X.noReactButton(r, it.key, not attributed and (X.iAmDealer() or officer), sc, fight)
         for _, b in pairs(r.kinds) do b:SetShown(not attributed) end
         r.note:SetShown(not attributed)
         for _, b in ipairs(r.specs) do b:Hide() end
@@ -2351,21 +2389,30 @@ function ns:LootRefresh()
                 end
             end
             local col = r.cols[k[1]]
-            local occ = {}
-            for j, p in ipairs(names) do
-                local b = col[j] or nameButton(r)
-                col[j] = b
+            -- SR réservé plusieurs fois : rang de chaque ligne (1er jet, 2e jet…), compté sur toute la liste
+            local occ, occAt = {}, {}
+            for j, p in ipairs(names) do occ[p] = (occ[p] or 0) + 1 occAt[j] = occ[p] end
+            -- 8 lignes au plus, décalage de la molette
+            local ck = it.key .. ":" .. k[1]
+            lc.colOff = lc.colOff or {}
+            local off = math.max(0, math.min(#names - COL_MAX, lc.colOff[ck] or 0))
+            lc.colOff[ck] = off > 0 and off or nil
+            local shown = math.min(#names, COL_MAX)
+            for vj = 1, shown do
+                local j = vj + off
+                local p = names[j]
+                local b = col[vj] or nameButton(r)
+                col[vj] = b
                 b:SetSize(CW - 6, math.max(NAME_H, ap.nameSize * FK + 7) - 2)
                 local rx = (d.reactions[it.key] or {})[p] or {}
                 if isSR then rx = { c = rx.c } end
                 b.key, b.player, b.fullNote = it.key, p, rx.note
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 14 - (j - 1) * math.max(NAME_H, ap.nameSize * FK + 7))
+                b:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 14 - (vj - 1) * math.max(NAME_H, ap.nameSize * FK + 7))
                 local cc = ns.ClassColor(rx.c or classOf(p))
                 -- SR réservé plusieurs fois : chaque ligne montre son jet (1er jet, 2e jet…)
-                occ[p] = (occ[p] or 0) + 1
                 local rv = rolls[p]
-                if isSR and rollAll[p] then rv = rollAll[p][occ[p]] or (rv == -1 and -1 or nil) end
+                if isSR and rollAll[p] then rv = rollAll[p][occAt[j]] or (rv == -1 and -1 or nil) end
                 ns.SetFont(b.roll, 10.5 * FK, 700)
                 b.roll:SetText(rv and rv > 0 and tostring(rv) or "")
                 -- jet, spé du joueur pour ce raid, nom ; à droite : spé Off Spec choisie, note à sa gauche
@@ -2443,8 +2490,8 @@ function ns:LootRefresh()
                 end
                 b:Show()
             end
-            for j = #names + 1, #col do col[j]:Hide() end
-            if #names > maxN then maxN = #names end
+            for j = shown + 1, #col do col[j]:Hide() end
+            if shown > maxN then maxN = shown end
             local tri = r.colTri[ci]
             tri.names = names
             tri:SetSize(CW - 6, 13)
@@ -2457,7 +2504,7 @@ function ns:LootRefresh()
             pb.kind, pb.ok = k[1], canAdd and not isSR and not fight
             pb:SetSize(CW - 6, lineH - 2)
             pb:ClearAllPoints()
-            pb:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 14 - #names * lineH)
+            pb:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh - 14 - shown * lineH)
             ns.SetFont(pb.label, 12 * FK, 700)
             pb:Hide()
             local ar = r.area[ci]
@@ -2465,7 +2512,19 @@ function ns:LootRefresh()
             ar:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW, -rh)
             ar:SetPoint("BOTTOM", r, "BOTTOM")
             ar:SetWidth(CW - 6)
+            ar.kind, ar.n = k[1], #names
+            ar:EnableMouseWheel(#names > COL_MAX)
+            ar.bar:SetShown(#names > COL_MAX)
+            if #names > COL_MAX then
+                -- barre : hauteur et position selon la partie visible
+                local h = COL_MAX * lineH
+                local bh = math.max(10, h * COL_MAX / #names)
+                ar.bar:SetHeight(bh)
+                ar.bar:ClearAllPoints()
+                ar.bar:SetPoint("TOPLEFT", L0 - 6 + (ci - 1) * CW + CW - 5, -rh - 14 - (h - bh) * off / (#names - COL_MAX))
+            end
         end
+        for ci = #COLS + 1, #r.area do r.area[ci]:EnableMouseWheel(false) r.area[ci].bar:Hide() end
         for ci = #COLS + 1, #r.plus do r.plus[ci].ok = false r.plus[ci]:Hide() end
         -- SoftRes éteint : colonne SR cachée
         for ci = #COLS + 1, #r.colTri do r.colTri[ci]:Hide() end
@@ -3398,7 +3457,7 @@ ns.LootPushTooltip = pushTooltip
 
 -- listes ouvertes (objets des sacs, couleurs, réglages) : refermées par un clic ailleurs dans la fenêtre
 function ns:LootCloseLists()
-    for _, w in ipairs({ lc.bagList, lc.colWin, lc.setWin, lc.histWin, lc.picker }) do if w then w:Hide() end end
+    for _, w in ipairs({ lc.bagList, lc.colWin, lc.setWin, lc.histWin, lc.picker, lc.nrWin, lc.rxWin }) do if w then w:Hide() end end
     if lc.win then lc.win.catcher:Hide() end
     if lc.out then lc.out:Hide() end
 end
@@ -3422,7 +3481,7 @@ local function watchList(w)
     w:HookScript("OnShow", function() lc.win.catcher:Show() outCatcher():Show() end)
     w:HookScript("OnHide", function()
         local open = false
-        for _, x in ipairs({ lc.bagList, lc.colWin, lc.setWin, lc.histWin, lc.picker }) do if x and x:IsShown() then open = true end end
+        for _, x in ipairs({ lc.bagList, lc.colWin, lc.setWin, lc.histWin, lc.picker, lc.nrWin, lc.rxWin }) do if x and x:IsShown() then open = true end end
         if not open then lc.win.catcher:Hide() outCatcher():Hide() end
     end)
 end
@@ -3551,6 +3610,183 @@ function ns:LootPlayerPicker(anchor, key, kind)
     w.edit:SetFocus()
 end
 
+-- joueurs du groupe sans réaction pour cet objet (aucune, ou retirée) : { n = prénom du jeu, c = classe } ;
+-- Pass compte comme une réaction
+function X.noReactPlayers(key)
+    local have, out = {}, {}
+    for p, rx in pairs(db().reactions[key] or {}) do if rx.k and rx.k ~= "none" then have[first(p)] = true end end
+    for i = 1, math.max(1, GetNumGroupMembers()) do
+        local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
+        local n = UnitName(unit)
+        if n and not have[first(n)] then out[#out + 1] = { n = n, c = select(2, UnitClass(unit)) } end
+    end
+    table.sort(out, function(a, b) return a.n < b.n end)
+    return out
+end
+-- bouton « X no react » de la barre d'un objet (montré au Loot Dealer et aux officiers, objet pas attribué) ;
+-- Bis / historique placés à sa gauche
+function X.noReactButton(r, key, show, sc, fight)
+    local b = r.noReact
+    local n = show and #X.noReactPlayers(key) or 0
+    b:SetShown(show)
+    r.hist:ClearAllPoints()
+    r.hist:SetPoint("RIGHT", show and b or r.kinds.bis, "LEFT", -8, 0)
+    if not show then return end
+    b:SetSize(96 * sc, 22 * sc)
+    ns.SetFont(b.label, 11, 600)
+    b.label:SetText(L("{0} no react", n))
+    local c = n > 0 and C.text or C.mute
+    b.label:SetTextColor(c[1], c[2], c[3])
+    b:SetEnabled(n > 0 and not fight)
+    b:SetAlpha((n > 0 and not fight) and 1 or 0.45)
+    -- liste ouverte sur cet objet : tenue à jour (réactions reçues entre-temps)
+    local w = lc.nrWin
+    if w and w:IsShown() and w.key == key then w.fill() end
+end
+-- liste verticale des réactions (Bis … Mog, Pass) pour un joueur ; clic = réaction posée pour lui (envoyée au raid) ;
+-- la liste « X no react » reste ouverte (le joueur en disparaît) pour enchaîner
+function X.reactList(pt, rel, relPt, x, y, key, player, class)
+    local w = lc.rxWin
+    if not w then
+        w = CreateFrame("Frame", nil, lc.win)
+        w:SetFrameStrata("DIALOG")
+        w:SetClampedToScreen(true)
+        w:EnableMouse(true)
+        ns.Fill(w, { 0.09, 0.094, 0.11 }, 0.98)
+        ns.Border(w, C.hl)
+        w.rows = {}
+        for i, k in ipairs(BTN_KINDS) do
+            local b = CreateFrame("Button", nil, w)
+            b:SetSize(104, 20)
+            b:SetPoint("TOPLEFT", 3, -3 - (i - 1) * 20)
+            b.hl = ns.Fill(b, C.hl, 0)
+            b.text = ns.Text(b, 11.5, 700)
+            b.text:SetPoint("LEFT", 8, 0)
+            b.kind = k[1]
+            b:SetScript("OnEnter", function(self) self.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.25) end)
+            b:SetScript("OnLeave", function(self) self.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], self.on and 0.35 or 0) end)
+            b:SetScript("OnClick", function(self)
+                ns:LootAddReactionFor(w.key, self.kind, w.player, w.class)
+                w:Hide()
+            end)
+            w.rows[i] = b
+        end
+        w:SetSize(110, 6 + #BTN_KINDS * 20)
+        lc.rxWin = w
+        watchList(w)
+    end
+    if X.combatBlock() then return end
+    local cur = (db().reactions[key] or {})[player]
+    w.key, w.player = key, player
+    w.class = class or (cur and cur.c) or classOf(player)
+    for _, b in ipairs(w.rows) do
+        local c = KIND_COLOR[b.kind]
+        ns.SetFont(b.text, 11.5, 700)
+        b.text:SetText(L(KIND_LABEL[b.kind]))
+        b.text:SetTextColor(c[1], c[2], c[3])
+        b.on = cur ~= nil and cur.k == b.kind
+        b.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], b.on and 0.35 or 0)
+    end
+    w:SetFrameLevel((lc.nrWin and lc.nrWin:GetFrameLevel() or lc.win:GetFrameLevel()) + 10)
+    w:ClearAllPoints()
+    w:SetPoint(pt, rel, relPt, x, y)
+    w:Show()
+end
+-- liste déroulante des joueurs sans réaction (8 lignes, molette) sous le bouton « X no react » ; clic sur un joueur :
+-- liste des réactions à droite, sa 1re ligne au niveau du joueur cliqué
+local NR_H = 20
+function X.noReactList(anchor, key)
+    if X.combatBlock() then return end
+    local w = lc.nrWin
+    if w and w:IsShown() and w.key == key then w:Hide() return end
+    if not w then
+        w = CreateFrame("Frame", nil, lc.win)
+        w:SetFrameStrata("DIALOG")
+        w:SetClampedToScreen(true)
+        w:EnableMouse(true)
+        w:SetWidth(180)
+        ns.Fill(w, { 0.09, 0.094, 0.11 }, 0.98)
+        ns.Border(w, C.hl)
+        w.rows, w.list, w.off = {}, {}, 0
+        w.bar = w:CreateTexture(nil, "OVERLAY")
+        w.bar:SetWidth(3)
+        w.bar:SetColorTexture(C.mute[1], C.mute[2], C.mute[3], 0.8)
+        for i = 1, COL_MAX do
+            local b = CreateFrame("Button", nil, w)
+            b:SetSize(170, NR_H)
+            b:SetPoint("TOPLEFT", 3, -3 - (i - 1) * NR_H)
+            b.hl = ns.Fill(b, C.hl, 0)
+            b.text = ns.Text(b, 11.5, 600)
+            b.text:SetPoint("LEFT", 6, 0)
+            b.vi = i
+            b:SetScript("OnEnter", function(self) self.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.25) end)
+            b:SetScript("OnLeave", function(self) self.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], w.pick == self.idx and 0.35 or 0) end)
+            b:SetScript("OnClick", function(self)
+                local p = w.list[self.idx]
+                if not p then return end
+                w.pick = self.idx
+                w.draw()
+                X.reactList("TOPLEFT", w, "TOPRIGHT", 2, -3 - (self.vi - 1) * NR_H, w.key, X.fullName(p.n), p.c)
+            end)
+            w.rows[i] = b
+        end
+        w:EnableMouseWheel(true)
+        w:SetScript("OnMouseWheel", function(_, delta)
+            local nv = math.max(0, math.min(#w.list - COL_MAX, w.off - delta))
+            if nv == w.off then return end
+            w.off, w.pick = nv, nil
+            if lc.rxWin then lc.rxWin:Hide() end
+            w.draw()
+        end)
+        function w.draw()
+            local n = #w.list
+            for i, b in ipairs(w.rows) do
+                local idx = w.off + i
+                local x = w.list[idx]
+                b.idx = idx
+                b:SetShown(x ~= nil)
+                if x then
+                    local cc = ns.ClassColor(x.c)
+                    ns.SetFont(b.text, 11.5, 600)
+                    b.text:SetText(x.n)
+                    b.text:SetTextColor(cc[1], cc[2], cc[3])
+                    b.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], w.pick == idx and 0.35 or 0)
+                end
+            end
+            local vis = math.max(1, math.min(COL_MAX, n))
+            w:SetHeight(6 + vis * NR_H)
+            w.bar:SetShown(n > COL_MAX)
+            if n > COL_MAX then
+                local h = COL_MAX * NR_H
+                local bh = math.max(12, h * COL_MAX / n)
+                w.bar:SetHeight(bh)
+                w.bar:ClearAllPoints()
+                w.bar:SetPoint("TOPRIGHT", -2, -3 - (h - bh) * w.off / (n - COL_MAX))
+            end
+        end
+        -- joueurs encore sans réaction ; plus personne : liste refermée
+        function w.fill()
+            local before = w.pick and w.list[w.pick] and w.list[w.pick].n
+            w.list = X.noReactPlayers(w.key)
+            w.off = math.max(0, math.min(#w.list - COL_MAX, w.off))
+            w.pick = nil
+            for i, x in ipairs(w.list) do if x.n == before then w.pick = i end end
+            if #w.list == 0 then w:Hide() return end
+            if not w.pick and lc.rxWin then lc.rxWin:Hide() end
+            w.draw()
+        end
+        lc.nrWin = w
+        watchList(w)
+    end
+    if lc.rxWin then lc.rxWin:Hide() end
+    w.key, w.off, w.pick = key, 0, nil
+    w:SetFrameLevel(lc.win:GetFrameLevel() + 50)
+    w:ClearAllPoints()
+    w:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    w:Show()
+    w.fill()
+end
+
 function ns:ToggleLoot()
     if not ns.db then return end
     local f = lc.win or createWindow()
@@ -3635,7 +3871,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         wasGrouped = g
     elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
         -- combat : fenêtre grisée / rendue ; à la sortie, mon roll de wishlist retenu pendant le combat part
-        if lc.picker and event == "PLAYER_REGEN_DISABLED" then lc.picker:Hide() end
+        if event == "PLAYER_REGEN_DISABLED" then
+            for _, w in ipairs({ lc.picker, lc.nrWin, lc.rxWin }) do if w then w:Hide() end end
+        end
         if event == "PLAYER_REGEN_ENABLED" then C_Timer.After(0.5, function() if not X.inCombat() then X.autoWish() end end) end
         if lc.win and lc.win:IsShown() then ns:LootRefresh() end
     elseif event == "CHAT_MSG_ADDON" then

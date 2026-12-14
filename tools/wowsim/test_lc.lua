@@ -394,6 +394,74 @@ do
     end)
     check(okk, "texte secret ignoré" .. (okk and "" or (" : " .. tostring(err))))
 end
+-- Pass, « X no react » (liste des joueurs sans réaction -> liste des réactions), colonnes de 8 noms avec molette,
+-- « Change » dans le menu clic droit
+do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        local orig = C_ChatInfo.SendAddonMessage
+        local sent = {}
+        C_ChatInfo.SendAddonMessage = function(_, msg) sent[#sent + 1] = msg return 0 end
+        InCombatLockdown = function() return false end
+        IsControlKeyDown = IsControlKeyDown or function() return false end
+        d.dealer, d.dealerT, d.open, d.items, d.reactions = LC:MyName(), time(), true, {}, {}
+        d.items.p1 = { key = "p1", owner = LC:MyName(), link = LINK, id = 19019, t = time(), tradeEnd = time() + 3000 }
+        LC:LootRefresh()
+        local r = LC.lc.win.rows[1]
+        assert(r.kinds.pass and r.kinds.pass:IsShown(), "bouton Pass")
+        local pc = r.kinds.pass.label
+        assert(pc:GetText() == "Pass", "libellé Pass")
+        assert(r.noReact:IsShown() and r.noReact.label:GetText():match("^3 "), "3 no react : " .. tostring(r.noReact.label:GetText()))
+        -- je passe : plus que 2 sans réaction
+        LC:LootReact("p1", "pass")
+        assert(d.reactions.p1[LC:MyName()].k == "pass", "réaction Pass")
+        assert(LC.lc.win.rows[1].noReact.label:GetText():match("^2 "), "2 no react")
+        -- liste : clic sur le 1er joueur -> liste des réactions à droite, clic sur Up -> réaction posée pour lui
+        r.noReact:GetScript("OnClick")(r.noReact)
+        local nw = LC.lc.nrWin
+        assert(nw and nw:IsShown() and #nw.list == 2 and nw.list[1].n == "Other Guy", "liste des joueurs sans réaction")
+        nw.rows[1]:GetScript("OnClick")(nw.rows[1])
+        local rw = LC.lc.rxWin
+        assert(rw and rw:IsShown() and rw.player == "Other Guy", "liste des réactions ouverte")
+        local up
+        for _, b in ipairs(rw.rows) do if b.kind == "up" then up = b end end
+        up:GetScript("OnClick")(up)
+        assert(d.reactions.p1["Other Guy"] and d.reactions.p1["Other Guy"].k == "up", "Up posé pour Other Guy")
+        assert(nw:IsShown() and #nw.list == 1 and nw.list[1].n == "Third", "liste tenue à jour")
+        -- colonne Bis de 12 noms : 8 lignes, molette -> décalée
+        d.showAll = true
+        for i = 1, 12 do d.reactions.p1[("Raider%02d"):format(i)] = { k = "bis", t = time(), c = "WARRIOR" } end
+        LC:LootRefresh()
+        r = LC.lc.win.rows[1]
+        local vis = 0
+        for _, b in ipairs(r.cols.bis) do if b:IsShown() then vis = vis + 1 end end
+        assert(vis == 8, "8 noms visibles (" .. vis .. ")")
+        local ar
+        for _, a in ipairs(r.area) do if a.kind == "bis" then ar = a end end
+        assert(ar.bar:IsShown(), "barre de défilement")
+        ar:GetScript("OnMouseWheel")(ar, -1)
+        assert(LC.lc.win.rows[1].cols.bis[1].player == "Raider02", "molette : 1 ligne plus bas")
+        for _ = 1, 10 do ar:GetScript("OnMouseWheel")(ar, -1) end
+        assert(LC.lc.win.rows[1].cols.bis[8].player == "Raider12", "molette : bas de la liste")
+        -- clic droit : « Change » -> liste des réactions pour ce joueur
+        local b = LC.lc.win.rows[1].cols.bis[1]
+        local who = b.player
+        LC:LootPlayersMenu(b, "p1", { who }, who)
+        local change
+        for _, mb in ipairs(NS.GuildTool and NS.GuildTool.menu and NS.GuildTool.menu.buttons or LC.menu.buttons) do
+            if mb:IsShown() and mb.item and mb.item.text and mb.item.text:match("^Change") then change = mb.item end
+        end
+        assert(change, "ligne Change dans le menu")
+        change.func()
+        assert(LC.lc.rxWin:IsShown() and LC.lc.rxWin.player == who, "Change : liste des réactions")
+        local mog
+        for _, x in ipairs(LC.lc.rxWin.rows) do if x.kind == "mog" then mog = x end end
+        mog:GetScript("OnClick")(mog)
+        assert(d.reactions.p1[who].k == "mog", "réaction changée")
+        C_ChatInfo.SendAddonMessage = orig
+    end)
+    check(okk, "Pass, no react, colonnes 8 lignes, Change" .. (okk and "" or (" : " .. tostring(err))))
+end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
     local okk, err = pcall(function() NS.GuildTool:CreateMinimapButton() end)

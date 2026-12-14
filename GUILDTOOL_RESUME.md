@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-14 : RELEASE 2.37.10, /tlc : bouton de réaction « Pass » (rouge, sans colonne ; compte comme une réaction).
+  Bouton « X no react » à gauche de Bis (Loot Dealer / officiers, objet pas attribué) : liste des joueurs du groupe sans
+  réaction (8 lignes, molette, tenue à jour) ; clic sur un joueur = liste des réactions à droite, alignée sur sa ligne
+  (`X.noReactList`, `X.reactList`, `X.noReactPlayers`) ; la liste reste ouverte pour enchaîner. Colonnes de noms sous un
+  objet : 8 lignes au plus, molette sur la colonne (`lc.colOff`, barre fine ; en butée la liste entière défile).
+  Clic droit sur un nom : ligne « Change » (même liste des réactions, à droite du nom). Test wowsim (24 OK).
 - 2026-12-13 : RELEASE 2.37.9 : erreur Lua « attempt to index local 'msg' (a secret string value) » (LC Loot.lua,
   onSystem : jet lu dans CHAT_MSG_SYSTEM). Le jeu rend « secrets » certains textes du chat (instance / combat) :
   `X.readable` (canaccessvalue) avant toute lecture dans /tlc (onSystem, filtre « No player named », CHAT_MSG_ADDON) ;

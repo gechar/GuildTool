@@ -6,7 +6,7 @@ local FR = {
     ["Don't remind again"] = "Ne plus rappeler",
     ["Scan your bags for tradable loot (Loot Dealer only)."] = "Relève les objets échangeables de tes sacs (Loot Dealer seulement).", ["Pending"] = "En attente", ["Not confirmed by the Loot Dealer yet: sent again automatically."] = "Pas encore confirmée par le Loot Dealer : renvoyée automatiquement.", ["Add a player"] = "Ajouter un joueur",
     ["Shift + click an item (or IDs: id, id, … + Enter)"] = "Maj + clic sur un objet (ou des ID : id, id, … + Entrée)",
-    ["Not during combat."] = "Pas en combat.", ["Loot Dealer only."] = "Loot Dealer seulement.", ["Combat"] = "Combat", ["Detail"] = "Détail",
+    ["Not during combat."] = "Pas en combat.", ["Loot Dealer only."] = "Loot Dealer seulement.", ["Combat"] = "Combat", ["Detail"] = "Détail", ["{0} no react"] = "{0} sans réac.", ["Change"] = "Changer", ["Players of the group who haven't reacted yet: click one to set his reaction."] = "Joueurs du groupe qui n'ont pas encore réagi : clic sur l'un d'eux pour poser sa réaction.",
     ["Only the raid leader or the master looter can change it."] = "Seuls le chef du raid et le maître du butin peuvent le changer.",
     ["Not confirmed yet by: {0}"] = "Pas encore confirmé par : {0}", ["Confirmed by every player with the addon."] = "Confirmé par tous les joueurs ayant l'addon.",
     ["Click: choose the Discord account of this character"] ="Clic : choisir le compte Discord de ce perso", ["No Discord account"] = "Pas de compte Discord",
