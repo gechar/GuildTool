@@ -1575,6 +1575,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-15 : RELEASE 2.37.15, /tlc : une ligne (et ses réactions) par exemplaire (groupKey = clé de l'objet ;
+  `X.itemSig` compte les exemplaires du même objet : « (x2) » sur chaque ligne, lignes voisines). J'ai passé : réactions
+  repliées, dépliées seulement par le triangle (`lc.passOpen`, clic sur la barre sans effet). Objet attribué pas encore
+  échangé (barre dorée, mon objet) : bouton Cancel -> « Confirm » grisé 1 s (retour à Cancel après 6 s) ->
+  `ns:LootUnattrib` : objet libre, annonce au raid, message UA, `it.unT` (listes L / PUSH / ST : attribution effacée chez
+  les autres si unT plus récent ; A plus ancien qu'unT ignoré), `X.dropHistory` (retirée de lootHistory, lootEdits
+  g:clé deleted). Réattribution : lootEdits deleted = false (exe : `deleted` retiré). Addon : ns:OpenMenu défile au-delà
+  de 16 lignes (molette, barre fine ; m.buttons = lignes visibles) ; Loot History / outils : liste des persos complète
+  (plus de limite à 25). Test wowsim (26 OK).
 - 2026-12-14 : RELEASE 2.37.14, /tlc : barre des boutons resserrée (le menu Loot Dealer chevauchait SoftRes depuis
   l'ajout de Warning) : Scan 60, PUSH 60, Warning 70, Add item 92, Loot Dealer 150, écarts 6 ; à droite SoftRes 90,
   CSV 90, Reactions open 140, couleurs 70. Gauche ≈ 484 px, droite ≈ 418 px sur 1000.

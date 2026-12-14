@@ -494,7 +494,8 @@ local function newEditRow(parent)
         end
         table.sort(names)
         local items = {}
-        for i = 1, math.min(25, #names) do
+        -- tous les noms : le menu défile au-delà de 16 lignes
+        for i = 1, #names do
             local n = names[i]
             items[#items + 1] = { text = n, color = ns.ClassColor(ns.db.roster[n].c), func = function()
                 ns.lootNew.to = n

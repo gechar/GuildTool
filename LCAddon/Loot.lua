@@ -115,15 +115,11 @@ do
     f:SetScript("OnEvent", compareSync)
     GameTooltip:HookScript("OnHide", function() tipLink = nil end)
 end
--- exemplaire « fini » (échangé, fenêtre d'échange passée, ou vu il y a plus de 3 h) : seul sur sa ligne, jamais
--- regroupé avec un nouveau loot du même objet (ses réactions ne passent pas au nouveau)
-local function stale(it)
-    return it.traded or (it.tradeEnd and it.tradeEnd < time()) or (not it.tradeEnd and time() - (it.t or 0) > 4 * 3600)
-end
-local function groupKey(it)
-    if stale(it) then return "S" .. tostring(it.key) end
-    return (it.link and it.link:match("item:[%-%d:]+")) or ("id" .. tostring(it.id))
-end
+-- chaque exemplaire a sa ligne et ses réactions (avant : exemplaires d'un même objet regroupés sur une ligne « X2 ») ;
+-- « groupe » = l'exemplaire seul (groupOf / ownsGroup gardés)
+local function groupKey(it) return "S" .. tostring(it.key) end
+-- même objet (lien) : exemplaires comptés pour « (x2) » sur chaque ligne
+function X.itemSig(it) return (it.link and it.link:match("item:[%-%d:]+")) or ("id" .. tostring(it.id)) end
 -- temps restant réduit : « 1h », « 34m », secondes sous 2 min
 -- temps restant affiché : durée de la ligne bleue, sinon estimée (fenêtre d'échange de 4 h après le loot)
 local TRADE_WINDOW = 4 * 3600
@@ -502,7 +498,7 @@ function ns:LootScan(announce)
     for key, it in pairs(d.items) do
         if it.owner == owner then
             mine[key] = { link = it.link, id = it.id, t = it.t, attrib = it.attrib, traded = it.traded, zone = it.zone,
-                          boss = it.boss, left = it.tradeEnd and (it.tradeEnd - time()) or nil }
+                          boss = it.boss, left = it.tradeEnd and (it.tradeEnd - time()) or nil, unT = it.unT }
             sig[#sig + 1] = key .. tostring(it.attrib) .. tostring(it.traded)
         end
     end
@@ -762,7 +758,8 @@ onData = function(kind, from, data, sender)
             local it = d.items[key] or { key = key, owner = from, t = x.t }
             it.link, it.id, it.owner, it.zone, it.boss = x.link, x.id, from, x.zone or it.zone, x.boss or it.boss
             if x.left then it.tradeEnd = time() + x.left end
-            if x.attrib then it.attrib = x.attrib end
+            if x.attrib then it.attrib = x.attrib
+            elseif x.unT and x.unT >= (it.attribT or 0) then it.attrib, it.attribT = nil, nil end
             if x.traded then it.traded = true end
             local name, _, q, _, _, _, _, _, _, icon = GetItemInfo(x.link or "")
             it.name, it.q, it.icon = name or it.name, q or it.q, icon or it.icon
@@ -833,13 +830,25 @@ onData = function(kind, from, data, sender)
         end
     elseif kind == "A" then
         local it = d.items[data.key]
-        if it then it.attrib, it.attribT = data.player, data.t end
+        if it and (data.t or 0) >= (it.unT or 0) then it.attrib, it.attribT = data.player, data.t end
         -- les officiers rangent l'attribution dans leur base (l'exe enlève les doublons)
         if iAmOfficer() and data.record then
             local h, dup = ns.db.lootHistory, false
             -- déjà rangée : attribution changée (nouveau joueur)
             for _, r in ipairs(h) do if r.key == data.record.key then dup = true r.to, r.kind = data.record.to, data.record.kind break end end
             if not dup then h[#h + 1] = data.record end
+            -- attribuée de nouveau après un Cancel : plus « supprimée » pour l'exe
+            local ek = "g:" .. tostring(data.record.key)
+            if ns.db.lootEdits and ns.db.lootEdits[ek] and ns.db.lootEdits[ek].deleted then
+                ns.db.lootEdits[ek] = { to = data.record.to, kind = data.record.kind, spec = data.record.spec, deleted = false, t = time() }
+            end
+        end
+    elseif kind == "UA" then
+        -- attribution annulée par le porteur : objet libre ; officiers : retirée de leur base aussi
+        local it = d.items[data.key]
+        if it and it.owner and first(it.owner) == first(from) and (data.t or 0) >= (it.attribT or 0) then
+            it.attrib, it.attribT, it.unT = nil, nil, data.t
+            if iAmOfficer() then X.dropHistory(data.key) end
         end
     elseif kind == "X" then
         -- objet retiré de la liste par un officier (le porteur ne le remet plus)
@@ -953,7 +962,7 @@ function X.liveItems(owner)
            and (not owner or (it.owner and first(it.owner) == first(owner))) then
             -- name / q / icon : relus par GetItemInfo à la réception ; left : durée (horloges différentes)
             items[key] = { key = key, owner = it.owner, link = it.link, id = it.id, t = it.t, attrib = it.attrib, boss = it.boss,
-                           zone = it.zone, left = it.tradeEnd and (it.tradeEnd - now) or nil }
+                           zone = it.zone, left = it.tradeEnd and (it.tradeEnd - now) or nil, unT = it.unT }
         end
     end
     return items
@@ -969,7 +978,8 @@ function X.mergeItems(list)
             d.items[key] = it
         end
         if x.left then it.tradeEnd = time() + x.left elseif x.tradeEnd and not it.tradeEnd then it.tradeEnd = x.tradeEnd end
-        if x.attrib then it.attrib = x.attrib end
+        if x.attrib then it.attrib = x.attrib
+        elseif x.unT and x.unT >= (it.attribT or 0) then it.attrib, it.attribT = nil, nil end
         if x.traded then it.traded = true end
         local name, _, q, _, _, _, _, _, _, icon = GetItemInfo(it.link or "")
         it.name, it.q, it.icon = name or it.name, q or it.q, icon or it.icon
@@ -1287,6 +1297,9 @@ function ns:LootAttrib(key, player, kind)
         ns.db.lootEdits = ns.db.lootEdits or {}
         ns.db.lootEdits["g:" .. tostring(it.key)] = { to = player, t = time() }
         if lc.reopen then lc.reopen[key] = nil end
+    elseif ns.db.lootEdits and ns.db.lootEdits["g:" .. tostring(it.key)] then
+        -- attribuée de nouveau après un Cancel : plus « supprimée » dans la base de l'exe
+        ns.db.lootEdits["g:" .. tostring(it.key)] = { to = player, kind = record.kind, spec = record.spec, deleted = false, t = time() }
     end
     send("A", { key = it.key, player = player, t = record.t, record = record })
     local ch = channel()
@@ -1294,6 +1307,57 @@ function ns:LootAttrib(key, player, kind)
     lastSig = nil
     self:LootScan()
     if not it.vendor then self:LootTrade(it.key) self:LootTradeShow() end
+end
+-- attribution retirée de la base (lootHistory) et marquée supprimée pour l'exe (lootEdits)
+function X.dropHistory(key)
+    local h = ns.db.lootHistory or {}
+    for i = #h, 1, -1 do if h[i].key == key then table.remove(h, i) end end
+    ns.db.lootEdits = ns.db.lootEdits or {}
+    ns.db.lootEdits["g:" .. tostring(key)] = { deleted = true, t = time() }
+end
+-- attribution annulée (mon objet, pas encore échangé) : l'objet redevient libre, annoncé au raid
+function ns:LootUnattrib(key)
+    if X.combatBlock() then return end
+    local it = db().items[key]
+    lc.cancelArm = nil
+    if not (it and it.owner == me() and it.attrib and not it.traded) then return end
+    local was = it.attrib
+    it.attrib, it.attribT, it.vendor, it.unT = nil, nil, nil, time()
+    X.dropHistory(key)
+    if lc.reopen then lc.reopen[key] = nil end
+    send("UA", { key = key, t = it.unT })
+    local ch = channel()
+    if ch then SendChatMessage(("%s -> %s: cancelled"):format(it.link or it.name or "?", was), ch) end
+    lastSig = nil
+    self:LootScan()
+    self:LootRefresh()
+end
+function X.cancelClick(key)
+    local a = lc.cancelArm
+    if a and a.key == key then
+        if GetTime() - a.at >= 1 then ns:LootUnattrib(key) end
+        return
+    end
+    if X.combatBlock() then return end
+    local at = GetTime()
+    lc.cancelArm = { key = key, at = at }
+    ns:LootRefresh()
+    C_Timer.After(1.05, function() if lc.cancelArm and lc.cancelArm.at == at then ns:LootRefresh() end end)
+    C_Timer.After(6, function() if lc.cancelArm and lc.cancelArm.at == at then lc.cancelArm = nil ns:LootRefresh() end end)
+end
+function X.cancelButton(r, key, show)
+    local b = r.cancel
+    b:SetShown(show and true or false)
+    if not show then return end
+    local a = lc.cancelArm
+    local armed = a ~= nil and a.key == key
+    local ready = not armed or GetTime() - a.at >= 1
+    ns.SetFont(b.label, 11, 700)
+    b.label:SetText(L(armed and "Confirm" or "Cancel"))
+    local c = armed and { 1, 0.42, 0.42 } or C.text
+    b.label:SetTextColor(c[1], c[2], c[3])
+    b:SetEnabled(ready and not X.inCombat())
+    b:SetAlpha((ready and not X.inCombat()) and 1 or 0.4)
 end
 -- échange : ouvre la fenêtre de trade avec le joueur ; l'objet y est déposé dès qu'elle s'ouvre
 function ns:LootTrade(key)
@@ -2024,6 +2088,9 @@ local function lootRow(parent)
         if r.attributed then
             lc.reopen = lc.reopen or {}
             lc.reopen[r.key] = not lc.reopen[r.key] or nil
+        elseif r.passed then
+            lc.passOpen = lc.passOpen or {}
+            lc.passOpen[r.key] = not lc.passOpen[r.key] or nil
         else
             lc.collapsed = lc.collapsed or {}
             lc.collapsed[r.key] = not lc.collapsed[r.key] or nil
@@ -2119,6 +2186,12 @@ local function lootRow(parent)
     r.winner:SetPoint("RIGHT", -34, 0)
     r.state = ns.Text(r.head, 10.5, 500, C.mute)
     r.state:SetPoint("RIGHT", r.winner, "LEFT", -10, 0)
+    -- Cancel (attribué, pas encore échangé, mon objet) : 1er clic = « Confirm », grisé 1 s ; 2e clic = attribution
+    -- annulée ; sans 2e clic, revient à « Cancel » au bout de 6 s
+    r.cancel = flatButton(r.head, 70, 22)
+    r.cancel:SetPoint("RIGHT", r.state, "LEFT", -10, 0)
+    r.cancel:SetScript("OnClick", function() X.cancelClick(r.key) end)
+    r.cancel:Hide()
     -- colonnes (en-têtes une seule fois en haut de la liste) ; triangle au-dessus de chacune (maître du butin) :
     -- clic = toute la colonne sélectionnée (comme Ctrl + clic), sans défaire la sélection des autres colonnes ;
     -- clic droit = menu Attrib / Roll / Add rolls / Remove pour toute la colonne
@@ -2183,7 +2256,7 @@ local function lootRow(parent)
     r:SetScript("OnClick", function(self, btn)
         if btn == "RightButton" then ns:LootItemMenu(r.name, r.key)
         elseif r.attributed then ns:LootTrade(r.key)
-        elseif r.head:IsMouseOver() then
+        elseif r.head:IsMouseOver() and not r.passed then
             lc.collapsed = lc.collapsed or {}
             lc.collapsed[r.key] = not lc.collapsed[r.key] or nil
             ns:LootRefresh()
@@ -2214,13 +2287,27 @@ local function sortedItems()
         -- objets du Loot Dealer seulement (ses sacs + ajoutés à la main par lui)
         if e.live and X.isPublic(rep.owner) then out[#out + 1] = e end
     end
+    -- exemplaires du même objet : nombre (« (x2) ») et fin d'échange la plus proche (lignes voisines)
+    local cnt, gEnd = {}, {}
+    for _, e in ipairs(out) do
+        local sg = X.itemSig(e.rep)
+        e.sig = sg
+        cnt[sg] = (cnt[sg] or 0) + 1
+        local t = e.tradeEnd or math.huge
+        if not gEnd[sg] or t < gEnd[sg] then gEnd[sg] = t end
+    end
+    for _, e in ipairs(out) do e.dups = cnt[e.sig] end
     table.sort(out, function(a, b)
         -- objets de ma wishlist (perso joué) en haut de la liste
         local wa, wb = myWish(a.rep.id) and 0 or 1, myWish(b.rep.id) and 0 or 1
         if wa ~= wb then return wa < wb end
-        local x, y = a.tradeEnd or math.huge, b.tradeEnd or math.huge
+        local x, y = gEnd[a.sig], gEnd[b.sig]
         if x ~= y then return x < y end
-        return (a.rep.t or 0) < (b.rep.t or 0)
+        if a.sig ~= b.sig then return a.sig < b.sig end
+        x, y = a.tradeEnd or math.huge, b.tradeEnd or math.huge
+        if x ~= y then return x < y end
+        if (a.rep.t or 0) ~= (b.rep.t or 0) then return (a.rep.t or 0) < (b.rep.t or 0) end
+        return a.rep.key < b.rep.key
     end)
     return out
 end
@@ -2323,6 +2410,10 @@ function ns:LootRefresh()
         -- attribué : replié, sauf re-déplié avec le triangle (changer l'attribution)
         local collapsed
         if e.free == 0 then collapsed = not (lc.reopen or {})[it.key] else collapsed = (lc.collapsed or {})[it.key] end
+        -- j'ai passé : réactions repliées, dépliées seulement par le triangle (lc.passOpen)
+        local myRx = d.reactions[it.key] and d.reactions[it.key][me()]
+        r.passed = e.free > 0 and myRx ~= nil and myRx.k == "pass"
+        if r.passed then collapsed = not (lc.passOpen or {})[it.key] end
         r.tri.t:SetRotation(collapsed and math.pi / 2 or 0)
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 6, -y)
@@ -2337,7 +2428,7 @@ function ns:LootRefresh()
         r.name:SetTextColor(qc.r, qc.g, qc.b)
         -- exemplaires (« X2 ») et attributions précédentes (×N, à gauche de l'icône)
         ns.SetFont(r.count, 12.5 * sc * 1.25, 700)
-        r.count:SetText(#e.items > 1 and ("X" .. #e.items) or "")
+        r.count:SetText(e.dups > 1 and ("(x" .. e.dups .. ")") or "")
         local n = it.id and countDropped(it.id) or 0
         ns.SetFont(r.hist.text, 11 * math.max(0.8, sc), 700)
         r.hist.text:SetText(n > 0 and ("×" .. n) or "")
@@ -2368,8 +2459,10 @@ function ns:LootRefresh()
             r.winner:SetText(table.concat(wn, ", "))
             r.winner:SetTextColor(wc[1], wc[2], wc[3])
             r.state:SetText(L(not e.pending and "traded" or (ownsGroup(it.key) and "click to trade" or "not traded yet")))
+            X.cancelButton(r, it.key, e.pending and ownsGroup(it.key))
         else
             r.winner:SetText("") r.state:SetText("")
+            r.cancel:Hide()
             local mine = d.reactions[it.key] and d.reactions[it.key][me()]
             -- couleur de leur colonne ; un choix fait : lui seul reste coloré (les autres grisés)
             local anySel = mine ~= nil and mine.k ~= nil and KIND_COLOR[mine.k] ~= nil

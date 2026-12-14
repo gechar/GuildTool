@@ -404,6 +404,7 @@ function ns.TipOwner(owner)
     else GameTooltip:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -12, 12) end
 end
 
+local MENU_MAX = 16
 function ns:OpenMenu(anchor, items, width)
     local m = self.menu
     if not m then
@@ -438,76 +439,108 @@ function ns:OpenMenu(anchor, items, width)
     local fit = width == "fit"
     width = (not fit and width) or math.max(anchor:GetWidth(), 160)
     m:SetScale((self.frame or anchor):GetScale() * ((self.frame and 1) or (anchor:GetEffectiveScale() / anchor:GetScale() / UIParent:GetEffectiveScale())))
-    for i, item in ipairs(items) do
-        local b = m.buttons[i]
-        if not b then
-            b = CreateFrame("Button", nil, m)
-            b:SetHeight(22)
-            b.hl = ns.Fill(b, C.hover)
-            b.hl:Hide()
-            b.label = ns.Text(b, 12, 400)
-            b.label:SetPoint("RIGHT", -8, 0)
-            b.icon = b:CreateTexture(nil, "ARTWORK")
-            b.icon:SetSize(14, 14)
-            b.icon:SetPoint("LEFT", 9, 0)
-            -- item.hover = couleur au survol (texte en gras)
-            b:SetScript("OnEnter", function(self)
-                self.hl:Show()
-                local h = self.item and self.item.hover
-                if h then
-                    ns.SetFont(self.label, 12, 700)
-                    self.label:SetTextColor(h[1], h[2], h[3])
-                    self.icon:SetVertexColor(h[1], h[2], h[3])
-                end
-            end)
-            b:SetScript("OnLeave", function(self)
-                self.hl:Hide()
-                if self.item and self.item.hover then
-                    ns.SetFont(self.label, 12, 400)
-                    self.label:SetTextColor(self.c[1], self.c[2], self.c[3])
-                    self.icon:SetVertexColor(self.c[1], self.c[2], self.c[3])
-                end
-            end)
-            m.buttons[i] = b
-        end
-        b.item = item
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 22)
-        b:SetPoint("TOPRIGHT", -1, -1 - (i - 1) * 22)
-        ns.SetFont(b.label, 12, 400)
-        b.label:SetText(item.text)
-        -- item.icon : petite icône devant le texte, teintée comme lui
-        b.label:ClearAllPoints()
-        -- item.atlas : icône du jeu en couleur (pas teintée) ; repli sur item.icon si l'atlas n'existe pas dans ce client
-        local atlas = item.atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(item.atlas) and item.atlas
-        local hasIcon = atlas or item.icon
-        b.label:SetPoint("LEFT", hasIcon and (atlas and 30 or 28) or 10, 0)
-        b.label:SetPoint("RIGHT", -8, 0)
-        b.icon:SetShown(hasIcon ~= nil)
-        b.icon:SetTexCoord(0, 1, 0, 1)
-        local isz = item.iconSize or (atlas and 18 or 14)
-        if atlas then b.icon:SetAtlas(atlas) elseif item.icon then b.icon:SetTexture(item.icon) end
-        b.icon:SetSize(isz, isz)
-        local c = item.checked and C.accent or (item.color or C.text)
-        b.c = c
-        b.label:SetTextColor(c[1], c[2], c[3])
-        -- item.noTint : icône d'objet en couleurs d'origine (pas teintée comme le texte)
-        if atlas or item.noTint then b.icon:SetVertexColor(1, 1, 1) else b.icon:SetVertexColor(c[1], c[2], c[3]) end
-        -- item.keep : le menu reste ouvert (la fonction le remplit à nouveau)
-        b:SetScript("OnClick", function()
-            if item.keep then if item.func then item.func() end return end
-            m:Hide() if item.func then item.func() end ns:Refresh()
+    -- plus de MENU_MAX lignes : molette (barre fine à droite) ; m.buttons[i] = i-ème ligne visible
+    m.items, m.off = items, 0
+    if not m.draw then
+        m.bar = m:CreateTexture(nil, "OVERLAY")
+        m.bar:SetWidth(3)
+        m.bar:SetColorTexture(C.mute[1], C.mute[2], C.mute[3], 0.8)
+        m.measure = ns.Text(m, 12, 400)
+        m.measure:Hide()
+        m:EnableMouseWheel(true)
+        m:SetScript("OnMouseWheel", function(self, delta)
+            local nv = math.max(0, math.min(#self.items - MENU_MAX, self.off - delta))
+            if nv ~= self.off then self.off = nv self.draw() end
         end)
-        b:Show()
+        function m.draw()
+            local list = m.items
+            local shown = math.min(#list, MENU_MAX)
+            for i = 1, shown do
+                local item = list[m.off + i]
+                local b = m.buttons[i]
+                if not b then
+                    b = CreateFrame("Button", nil, m)
+                    b:SetHeight(22)
+                    b.hl = ns.Fill(b, C.hover)
+                    b.hl:Hide()
+                    b.label = ns.Text(b, 12, 400)
+                    b.label:SetPoint("RIGHT", -8, 0)
+                    b.icon = b:CreateTexture(nil, "ARTWORK")
+                    b.icon:SetSize(14, 14)
+                    b.icon:SetPoint("LEFT", 9, 0)
+                    -- item.hover = couleur au survol (texte en gras)
+                    b:SetScript("OnEnter", function(self)
+                        self.hl:Show()
+                        local h = self.item and self.item.hover
+                        if h then
+                            ns.SetFont(self.label, 12, 700)
+                            self.label:SetTextColor(h[1], h[2], h[3])
+                            self.icon:SetVertexColor(h[1], h[2], h[3])
+                        end
+                    end)
+                    b:SetScript("OnLeave", function(self)
+                        self.hl:Hide()
+                        if self.item and self.item.hover then
+                            ns.SetFont(self.label, 12, 400)
+                            self.label:SetTextColor(self.c[1], self.c[2], self.c[3])
+                            self.icon:SetVertexColor(self.c[1], self.c[2], self.c[3])
+                        end
+                    end)
+                    m.buttons[i] = b
+                end
+                b.item = item
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 22)
+                b:SetPoint("TOPRIGHT", -4, -1 - (i - 1) * 22)
+                ns.SetFont(b.label, 12, 400)
+                b.label:SetText(item.text)
+                -- item.icon : petite icône devant le texte, teintée comme lui
+                b.label:ClearAllPoints()
+                -- item.atlas : icône du jeu en couleur (pas teintée) ; repli sur item.icon si l'atlas n'existe pas dans ce client
+                local atlas = item.atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(item.atlas) and item.atlas
+                local hasIcon = atlas or item.icon
+                b.label:SetPoint("LEFT", hasIcon and (atlas and 30 or 28) or 10, 0)
+                b.label:SetPoint("RIGHT", -8, 0)
+                b.icon:SetShown(hasIcon ~= nil)
+                b.icon:SetTexCoord(0, 1, 0, 1)
+                local isz = item.iconSize or (atlas and 18 or 14)
+                if atlas then b.icon:SetAtlas(atlas) elseif item.icon then b.icon:SetTexture(item.icon) end
+                b.icon:SetSize(isz, isz)
+                local c = item.checked and C.accent or (item.color or C.text)
+                b.c = c
+                b.label:SetTextColor(c[1], c[2], c[3])
+                -- item.noTint : icône d'objet en couleurs d'origine (pas teintée comme le texte)
+                if atlas or item.noTint then b.icon:SetVertexColor(1, 1, 1) else b.icon:SetVertexColor(c[1], c[2], c[3]) end
+                -- item.keep : le menu reste ouvert (la fonction le remplit à nouveau)
+                b:SetScript("OnClick", function()
+                    if item.keep then if item.func then item.func() end return end
+                    m:Hide() if item.func then item.func() end ns:Refresh()
+                end)
+                b:Show()
+            end
+            for i = shown + 1, #m.buttons do m.buttons[i]:Hide() end
+            m.bar:SetShown(#list > MENU_MAX)
+            if #list > MENU_MAX then
+                local h = MENU_MAX * 22
+                local bh = math.max(14, h * MENU_MAX / #list)
+                m.bar:SetHeight(bh)
+                m.bar:ClearAllPoints()
+                m.bar:SetPoint("TOPRIGHT", -1, -1 - (h - bh) * m.off / (#list - MENU_MAX))
+            end
+        end
     end
-    for i = #items + 1, #m.buttons do m.buttons[i]:Hide() end
-    -- largeur « fit » : juste assez pour la ligne la plus longue
+    -- largeur « fit » : juste assez pour la ligne la plus longue (toutes les lignes, visibles ou non)
     if fit then
         local wmax = 0
-        for i = 1, #items do wmax = math.max(wmax, m.buttons[i].label:GetStringWidth() + (items[i].icon and 18 or 0)) end
+        for _, item in ipairs(items) do
+            ns.SetFont(m.measure, 12, 400)
+            m.measure:SetText(item.text or "")
+            wmax = math.max(wmax, m.measure:GetStringWidth() + (item.icon and 18 or 0))
+        end
         width = math.max(120, math.ceil(wmax) + 24)
     end
-    m:SetSize(width, #items * 22 + 2)
+    m.draw()
+    m:SetSize(width, math.min(#items, MENU_MAX) * 22 + 2)
     m:ClearAllPoints()
     m:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
     m.catcher:Show()

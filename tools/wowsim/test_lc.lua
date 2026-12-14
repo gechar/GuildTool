@@ -416,7 +416,13 @@ do
         LC:LootReact("p1", "pass")
         assert(d.reactions.p1[LC:MyName()].k == "pass", "réaction Pass")
         assert(LC.lc.win.rows[1].noReact.label:GetText():match("^2 "), "2 no react")
+        -- passé : réactions repliées ; clic sur la barre ne déplie pas, le triangle oui
         local pcol = LC.lc.win.rows[1].cols.pass
+        assert(not (pcol[1] and pcol[1]:IsShown()), "passé : liste repliée")
+        r = LC.lc.win.rows[1]
+        r:GetScript("OnClick")(r, "LeftButton")
+        assert(not (pcol[1] and pcol[1]:IsShown()), "passé : clic sur la barre ne déplie pas")
+        r.tri:GetScript("OnClick")(r.tri)
         assert(pcol and pcol[1] and pcol[1]:IsShown() and pcol[1].player == LC:MyName(), "colonne Pass")
         local hd = LC.lc.win.heads
         local last
@@ -535,6 +541,75 @@ do
         C_ChatInfo.SendAddonMessage = orig
     end)
     check(okk, "Warning, versions, accusé du PUSH" .. (okk and "" or (" : " .. tostring(err))))
+end
+-- doublons : une ligne par exemplaire « (x2) » ; Cancel -> Confirm (grisé 1 s) -> attribution annulée (UA) ;
+-- menu de plus de 16 lignes : molette
+do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        local orig = C_ChatInfo.SendAddonMessage
+        local sent = {}
+        C_ChatInfo.SendAddonMessage = function(_, msg, _, target) local v = LC.Deserialize(msg:match("^%d+\t%d+/%d+\t(.*)$") or "") if v then v.to = target sent[#sent + 1] = v end return 0 end
+        InCombatLockdown = function() return false end
+        SendChatMessage = SendChatMessage or function() end
+        local scan = LC.LootScan
+        LC.LootScan = function() end   -- sacs vides dans le simulateur : les objets seraient retirés
+        CheckInteractDistance = CheckInteractDistance or function() return false end
+        d.dealer, d.dealerT, d.open, d.items, d.reactions = LC:MyName(), time() + 2000, true, {}, {}
+        LC.db.lootHistory = {}
+        for i = 1, 2 do
+            local k = "dup" .. i
+            d.items[k] = { key = k, owner = LC:MyName(), link = LINK, id = 19019, t = time() + i, tradeEnd = time() + 3000 }
+        end
+        LC.lc.win:Show()
+        LC:LootRefresh()
+        local rows = LC.lc.win.rows
+        assert(rows[1]:IsShown() and rows[2]:IsShown() and rows[1].key ~= rows[2].key, "une ligne par exemplaire")
+        assert(rows[1].count:GetText() == "(x2)" and rows[2].count:GetText() == "(x2)", "(x2) : " .. tostring(rows[1].count:GetText()))
+        -- attribution puis Cancel
+        LC:LootAttrib("dup1", "Other Guy")
+        assert(d.items.dup1.attrib == "Other Guy" and #LC.db.lootHistory == 1, "attribué")
+        LC:LootRefresh()
+        local r
+        for _, x in ipairs(LC.lc.win.rows) do if x:IsShown() and x.key == "dup1" then r = x end end
+        assert(r and r.cancel:IsShown() and r.cancel.label:GetText():match("^Cancel") or r.cancel.label:GetText() == "Annuler", "bouton Cancel")
+        r.cancel:GetScript("OnClick")(r.cancel)
+        assert(r.cancel.label:GetText() == "Confirm" or r.cancel.label:GetText() == "Valider", "Confirm")
+        r.cancel:GetScript("OnClick")(r.cancel)
+        assert(d.items.dup1.attrib == "Other Guy", "clic trop tôt : rien")
+        SIM.run(1.2)
+        sent = {}
+        r.cancel:GetScript("OnClick")(r.cancel)
+        assert(d.items.dup1.attrib == nil, "attribution annulée")
+        assert(#LC.db.lootHistory == 0 and LC.db.lootEdits["g:dup1"].deleted == true, "base : retirée / supprimée")
+        local ua
+        for _, v in ipairs(sent) do if v.k == "UA" and v.d.key == "dup1" then ua = true end end
+        assert(ua, "UA envoyé")
+        -- réattribuée : plus supprimée pour l'exe
+        LC:LootAttrib("dup1", "Third")
+        assert(LC.db.lootEdits["g:dup1"].deleted == false and LC.db.lootEdits["g:dup1"].to == "Third", "réattribuée")
+        -- UA reçu d'un autre porteur
+        d.items.o1 = { key = "o1", owner = "Third", link = LINK, id = 19019, t = time(), tradeEnd = time() + 3000, attrib = "Badboi", attribT = time() - 5 }
+        local text = LC.Serialize({ k = "UA", n = "Third", d = { key = "o1", t = time() } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "70\t1/1\t" .. text, "RAID", "Third-Realm")
+        assert(d.items.o1.attrib == nil, "UA reçu : attribution effacée")
+        -- menu de 30 lignes : 16 visibles, molette
+        local items = {}
+        for i = 1, 30 do items[i] = { text = "Name" .. i } end
+        local ns = NS.GuildTool
+        ns:OpenMenu(LC.lc.win.ver, items, 200)
+        local vis = 0
+        for _, b in ipairs(ns.menu.buttons) do if b:IsShown() then vis = vis + 1 end end
+        assert(vis == 16 and ns.menu.bar:IsShown(), "menu : 16 lignes visibles (" .. vis .. ")")
+        ns.menu:GetScript("OnMouseWheel")(ns.menu, -1)
+        assert(ns.menu.buttons[1].item.text == "Name2", "menu : molette")
+        for _ = 1, 40 do ns.menu:GetScript("OnMouseWheel")(ns.menu, -1) end
+        assert(ns.menu.buttons[16].item.text == "Name30", "menu : bas de la liste")
+        ns.menu:Hide()
+        LC.LootScan = scan
+        C_ChatInfo.SendAddonMessage = orig
+    end)
+    check(okk, "doublons, Cancel / Confirm, menu défilant" .. (okk and "" or (" : " .. tostring(err))))
 end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
