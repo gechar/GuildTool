@@ -175,9 +175,12 @@ const RH_DEFAULTS = { rhTemplate: "wowforever", rhMainChannel: "1481727247223226
 const LABEL_RE = /^\s*\[(Main|Commu)\]\s*/i;
 // description avec l'étiquette du type d'event en tête (« [Main] » / « [Commu] »), l'ancienne étiquette remplacée
 const labeled = (label: string, desc: string) => `[${label}] ${String(desc || "").replace(LABEL_RE, "")}`.trim().slice(0, 1500);
+// salons Main Raid : 20 joueurs (rhMainChannel), 10 et 40 (vides : pas utilisés)
+const mainLive = (s: Record<string, string>, chan: string) =>
+  !!chan && [s.rhMainChannel, s.rhMain10Channel, s.rhMain40Channel].some(c => c && String(c) === chan);
 // type d'un salon : main / commu (salon d'archive compris), sinon null
 function chanKind(s: Record<string, string>, chan: string) {
-  if (chan === String(s.rhMainChannel) || chan === String(s.rhMainArchive)) return "Main";
+  if (mainLive(s, chan) || chan === String(s.rhMainArchive)) return "Main";
   if (chan === String(s.rhCommuChannel) || chan === String(s.rhCommuArchive)) return "Commu";
   return null;
 }
@@ -302,7 +305,7 @@ async function housekeep(guildId: string, key: string, events: any[]) {
     if (!kind) continue;
     const body: Record<string, unknown> = {};
     const archive = kind === "Main" ? String(s.rhMainArchive || "") : String(s.rhCommuArchive || "");
-    const live = chan === String(kind === "Main" ? s.rhMainChannel : s.rhCommuChannel);
+    const live = kind === "Main" ? mainLive(s, chan) : chan === String(s.rhCommuChannel);
     if (live && Number(ev.startTime || 0) < ws && /^\d+$/.test(archive) && archive !== chan) body.channelId = archive;
     const desc = String(ev.description || "");
     if (!desc.trimStart().startsWith(`[${kind}]`)) body.description = labeled(kind, desc);

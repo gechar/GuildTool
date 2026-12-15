@@ -107,7 +107,11 @@ function renderEventWin() {
   // salon des events communautaires imposé (création d'un raid commu, officier compris ; membre : toujours)
   const lockChan = !s.off || (s.mode === "create" && s.kind === "commu");
   if (s.mode === "create" && s.kind === "commu") s.channel = commuChan();
-  const body = `${s.mode === "create" ? kindBtns : ""}
+  // Main Raid : salon 10 / 20 / 40 joueurs (ceux réglés dans Admin) ; le bouton du salon choisi allumé
+  const sizes = s.off && s.kind === "main" ? mainChans() : [];
+  const sizeBtns = sizes.length > 1 ? `${lbl("Raid size")}<div class="efrow center">${sizes.map(([n, c]) =>
+      `<button class="efbtn${s.channel === c ? " on" : ""}" data-nav data-size="${c}">${n}</button>`).join("")}</div>` : "";
+  const body = `${s.mode === "create" ? kindBtns : ""}${sizeBtns}
     ${lbl("Channel")}<div class="efcombo"><input class="ef" data-nav data-f="channel" value="${esc(chanName(s.channel))}" data-id="${esc(s.channel)}"${lockChan ? " disabled" : ""} autocomplete="off"><div class="eflist" hidden></div></div>
     ${lbl("Title")}<input class="ef" data-nav data-f="title" value="${esc(s.title)}" autocomplete="off">
     ${lbl("Description")}<textarea class="ef" data-nav data-f="desc" rows="2">${esc(s.desc)}</textarea>
@@ -359,6 +363,14 @@ document.addEventListener("click", async e => {
     // ensuite : le titre (même déjà rempli), curseur à la fin
     const ti = $('#evWin [data-f="title"]');
     if (ti) { ti.focus(); ti.setSelectionRange(ti.value.length, ti.value.length); }
+    return;
+  }
+  if ((el = t.closest("[data-size]"))) {
+    // champs déjà tapés gardés (titre, description, ping) avant de redessiner
+    const get = f => { const x = w.querySelector(`[data-f="${f}"]`); return x ? x.value : null; };
+    evw.title = get("title") ?? evw.title; evw.desc = get("desc") ?? evw.desc; if (evw.off) evw.ping = get("ping") ?? evw.ping;
+    evw.channel = el.dataset.size;
+    renderEventWin();
     return;
   }
   if ((el = t.closest("[data-pickchan]"))) {

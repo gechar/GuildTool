@@ -98,7 +98,9 @@ const commuChan = () => (ST.rhSettings || {}).rhCommuChannel || "155849209458105
 const mainArchive = () => (ST.rhSettings || {}).rhMainArchive || "1559968092774342706";
 const commuArchive = () => (ST.rhSettings || {}).rhCommuArchive || "1559968122457563166";
 const isCommuEvent = ev => !!(ev && ev.chId && (ev.chId === commuChan() || ev.chId === commuArchive()));
-const isMainEvent = ev => !!(ev && ev.chId && (ev.chId === mainChan() || ev.chId === mainArchive()));
+// salons Main Raid : 10, 20 (rhMainChannel, celui d'origine) et 40 joueurs (réglages Admin ; 10 / 40 vides = absents)
+const mainChans = () => { const s = ST.rhSettings || {}; return [["10", s.rhMain10Channel], ["20", mainChan()], ["40", s.rhMain40Channel]].filter(([, c]) => /^\d+$/.test(c || "")); };
+const isMainEvent = ev => !!(ev && ev.chId && (mainChans().some(([, c]) => c === ev.chId) || ev.chId === mainArchive()));
 const ccompList = () => Object.values(ST.ccomps || {}).filter(c => c && c.id && !c.deleted);
 const weekOfComp = c => { const ev = eventById(c.event); return ev ? weekStart(ev.start) : null; };
 // compos d'une semaine : celles des officiers, puis les communautaires de ses events

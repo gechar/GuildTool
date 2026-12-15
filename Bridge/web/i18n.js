@@ -264,7 +264,7 @@ const FR = {
   "Role (or member) names mentioned when a Main Raid is created, separated by commas.": "Rôles (ou membres) mentionnés à la création d'un Main Raid, séparés par des virgules.",
   "The sign-ups of this event are copied into each new Main Raid.": "Les inscriptions de cet event sont copiées dans chaque nouveau Main Raid.",
   "Event where each player signed up their characters once: the 👍 reaction copies them into the chosen event.": "Event où chaque joueur a inscrit ses persos une fois : la réaction 👍 les copie dans l'event choisi.",
-  "Main raid channel": "Salon Main raid", "Raid commu channel": "Salon raid commu", "Main raid archive": "Archive Main raid",
+  "Main raid channel": "Salon Main raid", "Main raid 10 channel": "Salon Main raid 10", "Main raid 20 channel": "Salon Main raid 20", "Main raid 40 channel": "Salon Main raid 40", "Raid size": "Taille du raid", "Raid commu channel": "Salon raid commu", "Main raid archive": "Archive Main raid",
   "Raid commu archive": "Archive raid commu", "Discord channel of the Main Raid events.": "Salon Discord des events Main Raid.",
   "Discord channel of the community raids: every community raid created in Guild Tool goes there.": "Salon Discord des raids communautaires : chaque raid commu créé dans Guild Tool y va.",
   "When a new lockout starts, the Main Raid events of the previous lockouts are moved to this channel.": "Au changement de lockout, les events Main Raid des lockouts précédents sont déplacés dans ce salon.",

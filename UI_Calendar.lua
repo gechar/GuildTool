@@ -389,8 +389,7 @@ function ns:RefreshCalendar()
     end
     -- events du salon Main Raid d'abord, puis à l'heure
     -- (salon d'archive des Main Raid compris : events des lockouts passés)
-    local main, arch = self.db.mainChannel, self.db.mainArchive
-    local function isMain(ev) return (main and ev.chId == main) or (arch and ev.chId == arch) or false end
+    local function isMain(ev) return ns:IsMainChan(ev.chId) end
     for _, list in pairs(byDay) do
         table.sort(list, function(a, b)
             local ma, mb = isMain(a), isMain(b)

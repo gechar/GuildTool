@@ -21,9 +21,9 @@ local function bare(n) return ((n or ""):gsub("%-.*$", "")) end
 
 -- events Main à venir dans l'heure qui suit (salon Main Raid)
 local function mainEventsSoon()
-    local out, now, main = {}, time(), ns.db and ns.db.mainChannel
+    local out, now = {}, time()
     for _, ev in ipairs((ns.db and ns.db.events) or {}) do
-        if ev.start and ev.start > now and ev.start - now <= 3600 and main and ev.chId == main then out[#out + 1] = ev end
+        if ev.start and ev.start > now and ev.start - now <= 3600 and ns:IsMainChan(ev.chId, true) then out[#out + 1] = ev end
     end
     table.sort(out, function(a, b) return a.start < b.start end)
     return out

@@ -165,7 +165,9 @@ function ns:MergeImport()
     db.slash = imp.slash
     -- calendrier : notes de la guilde, salon Main Raid (ses events en premier), icônes des réactions (media de l'exe)
     db.notes = type(imp.notes) == "table" and imp.notes or {}
-    db.mainChannel, db.mainArchive, db.commuArchive = imp.mainChannel, imp.mainArchive, imp.commuArchive    db.myDiscord = imp.myDiscord
+    db.mainChannel, db.mainArchive, db.commuArchive = imp.mainChannel, imp.mainArchive, imp.commuArchive
+    db.mainChannels = type(imp.mainChannels) == "table" and imp.mainChannels or {}
+    db.myDiscord = imp.myDiscord
     -- loot (/tlc) : attributions connues de la guilde par objet (les miennes plus récentes sont ajoutées en jeu)
     db.lootCounts, db.lootT = type(imp.lootCounts) == "table" and imp.lootCounts or {}, imp.lootT or 0
     -- loots vus sur chaque boss, base de la guilde (ceux relevés ici : db.bossLoot, lus par l'exe)
@@ -997,9 +999,16 @@ function ns:SortedComps(list)
 end
 -- Rangées (= appli) : compos du même raid liées à un event du salon Main Raid (ou de son archive), quel que soit le
 -- jour, côte à côte ; les autres (communautaires, sans event, autres salons) seules
+-- salon Main Raid : 20 joueurs (mainChannel), 10 / 40 (mainChannels) ; live : sans le salon d'archive
+function ns:IsMainChan(ch, live)
+    local db = self.db
+    if not (db and ch and ch ~= "") then return false end
+    if ch == db.mainChannel then return true end
+    for _, c in ipairs(db.mainChannels or {}) do if c == ch then return true end end
+    return not live and db.mainArchive ~= nil and db.mainArchive ~= "" and ch == db.mainArchive or false
+end
 function ns:IsMainEvent(ev)
-    local main, arch = self.db.mainChannel, self.db.mainArchive
-    return ev ~= nil and ev.chId ~= nil and ((main and main ~= "" and ev.chId == main) or (arch and arch ~= "" and ev.chId == arch)) and true or false
+    return ev ~= nil and self:IsMainChan(ev.chId)
 end
 function ns:CompRows(list)
     local rows, byKey = {}, {}

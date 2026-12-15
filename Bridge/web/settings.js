@@ -248,9 +248,11 @@ function renderGuildAdmin() {
         <select data-rh="rhTemplate">${[["wowforever", "WoW: Forever"], ["wowclassic", "WoW Classic"], ["wowtbc", "WoW TBC"], ["wowwotlk", "WoW WotLK"], ["standard", "Standard"]]
           .concat([["wowforever", "wowclassic", "wowtbc", "wowwotlk", "standard"].includes(s.rhTemplate || "wowforever") ? [] : [[s.rhTemplate, s.rhTemplate]]])
           .map(([id, n]) => `<option value="${esc(id)}"${id === (s.rhTemplate || "wowforever") ? " selected" : ""}>${esc(n)} · ${esc(id)}</option>`).join("")}</select></label>
-      ${chanField("rhMainChannel", "Main raid channel", "Discord channel of the Main Raid events.", "1481727247223226449")}
+      ${chanField("rhMain10Channel", "Main raid 10 channel", "Discord channel of the 10-player Main Raid events (empty: not used).", "")}
+      ${chanField("rhMainChannel", "Main raid 20 channel", "Discord channel of the 20-player Main Raid events.", "1481727247223226449")}
+      ${chanField("rhMain40Channel", "Main raid 40 channel", "Discord channel of the 40-player Main Raid events (empty: not used).", "")}
       ${chanField("rhCommuChannel", "Raid commu channel", "Discord channel of the community raids: every community raid created in Guild Tool goes there.", "1558492094581051514")}
-      ${chanField("rhMainArchive", "Main raid archive", "When a new lockout starts, the Main Raid events of the previous lockouts are moved to this channel.", "1559968092774342706")}
+      ${chanField("rhMainArchive", "Main raid archive", "When a new lockout starts, the Main Raid events (10, 20 and 40) of the previous lockouts are moved to this channel.", "1559968092774342706")}
       ${chanField("rhCommuArchive", "Raid commu archive", "When a new lockout starts, the community raids of the previous lockouts are moved to this channel.", "1559968122457563166")}
       ${evSelect("rhCopyFrom", "Copy sign-ups from", "The sign-ups of this event are copied into each new Main Raid.")}
       ${evSelect("rhClassEvent", "Event Class", "Event where each player signed up their characters once: the 👍 reaction copies them into the chosen event.")}

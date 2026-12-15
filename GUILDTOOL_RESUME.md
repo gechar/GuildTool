@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-15 : RELEASE 2.37.16, salons Main Raid 10 / 20 / 40 : Settings > Admin, « Main raid 10 channel »
+  (rhMain10Channel), « Main raid 20 channel » (rhMainChannel, l'ancien), « Main raid 40 channel » (rhMain40Channel) ;
+  10 / 40 vides = pas utilisés ; une seule archive Main. Création / modification d'un event Main : boutons « Raid size »
+  10 / 20 / 40 (salons réglés) au-dessus du champ Channel. Appli : `mainChans()`, isMainEvent sur les trois. Exe :
+  RH_FIELDS, `_chan_label`, Import `mainChannels`. Addon : `ns:IsMainChan(ch, live)` (calendrier, rangées des compos,
+  rappels de grouping). Fonction Edge : `mainLive` (étiquette [Main], archivage au changement de lockout) -> à
+  redéployer. Test wowsim remind (5 OK).
 - 2026-12-15 : RELEASE 2.37.15, /tlc : une ligne (et ses réactions) par exemplaire (groupKey = clé de l'objet ;
   `X.itemSig` compte les exemplaires du même objet : « (x2) » sur chaque ligne, lignes voisines). J'ai passé : réactions
   repliées, dépliées seulement par le triangle (`lc.passOpen`, clic sur la barre sans effet). Objet attribué pas encore

@@ -30,7 +30,7 @@ import luaio
 import ed25519
 import remote
 
-APP_VERSION = "2.37.15"
+APP_VERSION = "2.37.16"
 # clé publique Ed25519 des versions (sign_release.py, clé privée hors du dépôt) : l'exe et l'addon téléchargés ne
 # sont installés que si leur signature est valide
 RELEASE_PUBKEY = "6349a8d9c536c7959818fc6837dd64cfe8b1bdb53dce491cccce34be95d56909"
@@ -1580,6 +1580,8 @@ class Bridge:
                    # calendrier : notes de la guilde, salon Main Raid (ses events en premier), icônes des réactions
                    "notes": {d: n.get("text") for d, n in (self._data.get("notes") or {}).items() if n.get("text")},
                    "mainChannel": self._rh_settings().get("rhMainChannel") or "",
+                   # salons Main Raid 10 / 40 (en plus du 20 : mainChannel)
+                   "mainChannels": [c for c in (self._rh_settings().get("rhMain10Channel"), self._rh_settings().get("rhMain40Channel")) if c],
                    "mainArchive": self._rh_settings().get("rhMainArchive") or "",
                    "commuArchive": self._rh_settings().get("rhCommuArchive") or "",
                    # compte Discord connecté : l'addon montre ton inscription sur chaque event
@@ -2201,7 +2203,7 @@ class Bridge:
         return False
 
     # ------------------------------------------------------------ calendrier : notes, events Raid-Helper, inscriptions
-    RH_FIELDS = ("rhMainChannel", "rhCommuChannel", "rhTemplate", "rhCopyFrom", "rhClassEvent", "rhOfficerChannel",
+    RH_FIELDS = ("rhMainChannel", "rhMain10Channel", "rhMain40Channel", "rhCommuChannel", "rhTemplate", "rhCopyFrom", "rhClassEvent", "rhOfficerChannel",
                  "rhMainArchive", "rhCommuArchive", "wclUrl")
     RH_DEFAULTS = {"wclUrl": "https://sod.warcraftlogs.com/guild/reports-list/733861",
                    "rhTemplate": "wowforever", "rhMainChannel": "1481727247223226449", "rhCommuChannel": "1558492094581051514",
@@ -2377,7 +2379,8 @@ class Bridge:
     def _chan_label(self, channel):
         """Étiquette d'un salon : Main (salon Main raid ou son archive), Commu (raid commu ou son archive), sinon None."""
         s, c = self._rh_settings(), str(channel or "")
-        if c and c in (str(s.get("rhMainChannel")), str(s.get("rhMainArchive"))):
+        if c and c in (str(s.get("rhMainChannel")), str(s.get("rhMain10Channel")), str(s.get("rhMain40Channel")),
+                       str(s.get("rhMainArchive"))):
             return "Main"
         if c and c in (str(s.get("rhCommuChannel")), str(s.get("rhCommuArchive"))):
             return "Commu"
