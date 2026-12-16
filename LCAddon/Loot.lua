@@ -3509,12 +3509,15 @@ function ns:LootPushPopup(from, title, btn)
         p:SetFrameStrata("DIALOG")
         p:EnableMouse(true)
         tinsert(UISpecialFrames, "GuildToolLootPush")
-        local ap = ns.db.appearance or {}
-        p.blur = p:CreateTexture(nil, "BACKGROUND", nil, -7)
-        p.blur:SetAllPoints()
-        -- fond de fenêtre flouté écrit par l'appli dans le dossier de Guild Tool (absent sans lui : rien)
-        p.blur:SetTexture("Interface\\AddOns\\GuildTool" .. "\\media\\bg_window_blur")
-        p.fill = ns.Fill(p, C.side)
+        -- fond de la fenêtre /tlc (media de GuildTool_LC : présent même sans Guild Tool) : couleur de fond, image
+        -- par-dessus (opacité réglée dans Settings de /tlc), découpée aux proportions du popup, bas gardé
+        p.fill = ns.Fill(p, C.bg)
+        p.blur = p:CreateTexture(nil, "BACKGROUND", nil, 1)
+        p.blur:SetPoint("TOPLEFT", 1, -1)
+        p.blur:SetPoint("BOTTOMRIGHT", -1, 1)
+        p.blur:SetTexture(MEDIA .. "bg_tlc")
+        local src, win = 1643 / 957, 298 / 102
+        p.blur:SetTexCoord(0, 1, 1 - src / win, 1)
         ns.Border(p, C.hl)
         p.title = ns.Text(p, 13, 700, C.white)
         p.title:SetPoint("TOP", 0, -18)
@@ -3530,12 +3533,10 @@ function ns:LootPushPopup(from, title, btn)
         p:SetScript("OnMouseUp", function(_, b) if b == "LeftButton" then p.see:GetScript("OnClick")(p.see) end end)
         lc.pushPop = p
     end
-    -- apparence de la liste de Raid Comps : List/Tab Blurred et opacité
-    local ap = ns.db.appearance or {}
-    -- image écrite dans le dossier de Guild Tool : sans lui chargé, pas d'image (sinon texture manquante = vert)
-    p.blur:SetShown(ns.base ~= nil and ap.bg and (ap.listGlass or 0) > 0)
-    p.blur:SetAlpha((ap.bgAlpha or 0.6) * (ap.listGlass or 0))
-    p.fill:SetAlpha(math.max(0.35, ap.tabsAlpha or 1))
+    -- image de fond : comme la fenêtre /tlc (affichée ou non, opacité)
+    local ap = lootAp()
+    p.blur:SetShown(ap.bg)
+    p.blur:SetAlpha(ap.bgAlpha)
     ns.SetFont(p.title, 13, 700)
     p.title:SetText(title or L("Loot Council has been pushed"))
     if PixelUtil then

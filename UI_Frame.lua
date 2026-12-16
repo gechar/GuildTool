@@ -424,7 +424,7 @@ function ns:CreateFrame()
     self.levelDD:SetPoint("LEFT", prev, "RIGHT", 14, 0)
 
     local close = ns.IconButton(top, "×", 24, nil)
-    close.label:SetFont(ns.FONT[600], 14, "")
+    close.label:SetFont(ns.FONT[600], 17.5, "")   -- croix 25 % plus grande
     close:SetPoint("RIGHT", -10, 0)
     close:SetScript("OnClick", function() f:Hide() end)
 

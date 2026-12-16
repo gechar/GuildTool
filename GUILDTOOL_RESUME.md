@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-16 : RELEASE 2.37.18, croix de fermeture 25 % plus grandes (ns.IconButton « × » 15 au lieu de 12, fenêtre
+  principale 17,5, carte 17,5, Settings 19). Popup Warning de /tlc : fond de la fenêtre /tlc (C.bg + media/bg_tlc de
+  GuildTool_LC, découpée aux proportions du popup, image / opacité des Settings de /tlc) au lieu du fond flouté de
+  Guild Tool (absent sans lui).
 - 2026-12-16 : RELEASE 2.37.17, /tlc : chuchotements jetés depuis 2.37.6 (`X.whisperOk` comparait le nom complet de
   l'expéditeur « Badboi Axxx-Royaume » à UnitName, qui ne rend que le prénom) -> plus d'accusé des réactions (sablier
   resté), du PUSH (« did not receive it »), de réponse aux versions, ni d'état envoyé aux arrivants (UP -> ST). Comparé

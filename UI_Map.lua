@@ -100,7 +100,7 @@ function ns:CreateMapWindow()
     f.phBtn:SetScript("OnClick", function(b) self:MapMenu(b, "phase") end)
 
     local close = ns.IconButton(bar, "×", 22)
-    close.label:SetFont(ns.FONT[600], 14, "")
+    close.label:SetFont(ns.FONT[600], 17.5, "")   -- croix 25 % plus grande
     close:SetPoint("RIGHT", -3, 0)
     close:SetScript("OnClick", function() f:Hide() end)
     local mini = ns.IconButton(bar, "-", 22)

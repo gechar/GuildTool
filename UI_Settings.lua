@@ -444,7 +444,7 @@ function ns:CreateSettings(f)
     title:SetPoint("LEFT", 10, 0)
     title:SetText(L("Settings"))
     local close = ns.IconButton(bar, "×", 22, L("Close (Esc)"))
-    close.label:SetFont(ns.FONT[600], 15, "")
+    close.label:SetFont(ns.FONT[600], 19, "")   -- croix 25 % plus grande
     close:SetPoint("RIGHT", -3, 0)
     close:SetScript("OnClick", function() w:Hide() end)
     bar:SetScript("OnMouseDown", function()
