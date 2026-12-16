@@ -611,6 +611,23 @@ do
     end)
     check(okk, "doublons, Cancel / Confirm, menu défilant" .. (okk and "" or (" : " .. tostring(err))))
 end
+-- chuchotement à un joueur au nom complet (« Other Guy-Realm ») alors que le jeu ne donne que le prénom (UnitName
+-- « Other ») : envoyé (avant : jeté, plus aucun accusé RK / PA / V ne partait)
+do
+    local okk, err = pcall(function()
+        local orig, un = C_ChatInfo.SendAddonMessage, UnitName
+        local to = {}
+        C_ChatInfo.SendAddonMessage = function(_, msg, ch, target) if target then to[#to + 1] = target end return 0 end
+        UnitName = function(u) local n = un(u) return n and (n:match("^(%S+)") or n) end
+        local text = LC.Serialize({ k = "VQ", n = "Other Guy", d = { v = "2.37.9" } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "80\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        SIM.run(2)
+        assert(#to == 1 and to[1] == "Other Guy-Realm", "réponse chuchotée au nom complet (" .. #to .. ")")
+        UnitName = un
+        C_ChatInfo.SendAddonMessage = orig
+    end)
+    check(okk, "chuchotement : prénom seul dans le groupe" .. (okk and "" or (" : " .. tostring(err))))
+end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc
     local okk, err = pcall(function() NS.GuildTool:CreateMinimapButton() end)

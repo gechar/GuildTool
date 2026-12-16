@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-16 : RELEASE 2.37.17, /tlc : chuchotements jetés depuis 2.37.6 (`X.whisperOk` comparait le nom complet de
+  l'expéditeur « Badboi Axxx-Royaume » à UnitName, qui ne rend que le prénom) -> plus d'accusé des réactions (sablier
+  resté), du PUSH (« did not receive it »), de réponse aux versions, ni d'état envoyé aux arrivants (UP -> ST). Comparé
+  au prénom maintenant. En-tête des colonnes plus haut (HEAD_H 30 : « Detail » plus collé à la barre). Libellé Scan vidé
+  puis remis (restait invisible). Test wowsim (27 OK).
 - 2026-12-15 : RELEASE 2.37.16, salons Main Raid 10 / 20 / 40 : Settings > Admin, « Main raid 10 channel »
   (rhMain10Channel), « Main raid 20 channel » (rhMainChannel, l'ancien), « Main raid 40 channel » (rhMain40Channel) ;
   10 / 40 vides = pas utilisés ; une seule archive Main. Création / modification d'un event Main : boutons « Raid size »

@@ -17,7 +17,7 @@ local KINDS = { { "bis", "Bis" }, { "upp", "Up+" }, { "up", "Up" }, { "os", "Off
 -- couleur de chaque réponse : en-tête et bande de sa colonne
 local KIND_COLOR = { bis = { 1, 0.62, 0.2 }, upp = { 0.3, 0.85, 0.45 }, up = { 0.35, 0.65, 1 }, os = { 0.72, 0.5, 1 },
                      pvp = { 1, 0.38, 0.38 }, mog = { 1, 0.5, 0.8 } }
-local OS_W, KIND_W, HEAD_H = 84, 50, 22
+local OS_W, KIND_W, HEAD_H = 84, 50, 30
 -- Pass (rouge) : le joueur a vu l'objet et n'en veut pas ; sa colonne tout à droite, il n'est plus compté dans
 -- « X no react »
 KIND_COLOR.pass = { 0.95, 0.22, 0.22 }
@@ -264,13 +264,15 @@ local function pump()
 end
 -- chuchotements : nom sans royaume (« Kazza One-Realm » -> « Kazza One »)
 function X.bareName(n) return (tostring(n or ""):gsub("%-[^%s%-]*$", "")) end
--- destinataire d'un chuchotement encore là : dans mon groupe et connecté (nom complet : deux persos d'un même joueur
--- partagent le prénom)
+-- destinataire d'un chuchotement encore là : dans mon groupe et connecté. Comparé au prénom : le jeu ne donne que le
+-- prénom (UnitName « Badboi ») alors que l'expéditeur d'un message porte le nom complet (« Badboi Axxx-Royaume ») ;
+-- comparer les noms complets jetait tous les chuchotements (accusés des réactions, du PUSH, versions, état) depuis 2.37.6
 function X.whisperOk(target)
-    local n = X.bareName(target)
+    local n = first(X.bareName(target))
     for i = 1, GetNumGroupMembers() do
         local unit = IsInRaid() and ("raid" .. i) or ("party" .. i)
-        if UnitName(unit) == n then return UnitIsConnected == nil or UnitIsConnected(unit) and true or false end
+        local un = UnitName(unit)
+        if un and first(un) == n then return UnitIsConnected == nil or UnitIsConnected(unit) and true or false end
     end
     return false
 end
@@ -2320,7 +2322,8 @@ function ns:LootRefresh()
     local officer = iAmOfficer()
     ns.SetFont(f.title, 15, 700)
     f.title:SetText((ns.db.guildTitle or "TWO") .. " Loot Council")
-    ns.SetFont(f.scan.label, 11.5, 600) f.scan.label:SetText(L("Scan"))
+    -- texte vidé puis remis : posé avant que la police soit prête, il restait invisible (même texte = pas redessiné)
+    ns.SetFont(f.scan.label, 11.5, 600) f.scan.label:SetText("") f.scan.label:SetText(L("Scan"))
     ns.SetFont(f.push.label, 11.5, 700) f.push.label:SetText(lc.pushSending and L("Sending…") or "PUSH")
     ns.SetFont(f.warn.label, 11.5, 700) f.warn.label:SetText(L("Warning")) f.warn.label:SetTextColor(1, 0.7, 0.3)
     ns.SetFont(f.ver.label, 11, 600) f.ver.label:SetText(L("Version: {0}", X.myVersion()))
