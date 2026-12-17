@@ -216,12 +216,23 @@ function buildUnits() {
   }
   // « Rest » : spé par défaut = celle de l'inscription à l'Event Class (réglage Admin), sinon spé choisie / relevée
   const cls = classEventEntries();
+  const restUnit = (name, r) => {
+    const raw = charSpec(name), spec = baseSpec(raw);
+    return { name, display: name, class: r.c, spec, sk: raw === "Shockadin", role: roleOf(r.c, spec), tag: r.tag || null,
+             pres: away[name] || (r.tag && awayTag[r.tag]) || null };
+  };
+  // inscrits à un event de la semaine : version « Rest » pour les rangées dont ils ne sont pas inscrits aux events
+  // (sinon absents de ces rangées : ni colonne de rôle, ni réserve)
+  const restOf = {};
+  for (const u of signed) {
+    const r = roster[u.name];
+    restOf[u.name] = u.unlinked || !r || !r.c ? { ...u, signed: false, status: null, events: undefined, pres: (u.tag && awayTag[u.tag]) || null }
+      : restUnit(u.name, r);
+  }
   for (const [name, r] of Object.entries(roster)) {
     // perso inscrit à l'Event Class : montré même sous le niveau minimum
     if (byName[name] || !r || !r.c || charGone(name) || ((r.l || 0) < ST.minLevel && !cls.byChar[name])) continue;
-    const raw = charSpec(name), spec = baseSpec(raw);
-    const u = { name, display: name, class: r.c, spec, sk: raw === "Shockadin", role: roleOf(r.c, spec), tag: r.tag || null,
-                pres: away[name] || (r.tag && awayTag[r.tag]) || null };
+    const u = restUnit(name, r);
     rest.push(u); byName[name] = u;
   }
   // inscriptions à l'Event Class sans perso connu (joueur absent de la base, ou classe sans perso du roster) :
@@ -233,7 +244,7 @@ function buildUnits() {
                 unlinked: true, classEvent: true, rhName: s.n };
     rest.push(u); byName[name] = u;
   }
-  return { signed, rest, byName };
+  return { signed, rest, byName, restOf };
 }
 // Inscriptions de l'Event Class : spé par perso lié, et inscriptions sans perso du roster
 //   (un joueur qui a déjà un perso de cette classe, même sous le niveau mini, n'a pas de perso « Nom Discord Classe »)
@@ -1293,8 +1304,11 @@ function renderList() {
       v.alreadyShort = a ? L("already in {0}", compLabel(a.comp)) : null;
       return v;
     };
-    const signed = U.signed.filter(u => [...u.events].some(e => evs.has(e))).map(mark);
-    const reserve = signed.filter(u => !ROLE_ORDER.includes(u.role)).concat(U.rest.map(mark));
+    const inRow = u => [...u.events].some(e => evs.has(e));
+    const signed = U.signed.filter(inRow).map(mark);
+    // inscrits seulement à d'autres events de la semaine : dans la réserve de cette rangée, comme le reste de la guilde
+    const others = U.signed.filter(u => !inRow(u) && U.restOf[u.name]).map(u => mark(U.restOf[u.name]));
+    const reserve = signed.filter(u => !ROLE_ORDER.includes(u.role)).concat(others, U.rest.map(mark));
     let html = "";
     for (const [role, label] of LIST_COLS) {
       const list = signed.filter(u => u.role === role);

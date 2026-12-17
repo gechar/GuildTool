@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-17 : 2.37.19, outil de comp : un perso inscrit à un event de la semaine n'apparaissait que dans les rangées
+  de ses events (ex. inscrit dimanche → absent de la rangée de mercredi, ni rôle ni réserve). `buildUnits` donne
+  `U.restOf` (version « Rest » de chaque inscrit) ; `renderList` met dans la réserve de chaque rangée les inscrits
+  d'autres events de la semaine.
 - 2026-12-16 : RELEASE 2.37.18, croix de fermeture 25 % plus grandes (ns.IconButton « × » 15 au lieu de 12, fenêtre
   principale 17,5, carte 17,5, Settings 19). Popup Warning de /tlc : fond de la fenêtre /tlc (C.bg + media/bg_tlc de
   GuildTool_LC, découpée aux proportions du popup, image / opacité des Settings de /tlc) au lieu du fond flouté de
