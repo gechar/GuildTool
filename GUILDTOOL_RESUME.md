@@ -1575,6 +1575,10 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-17 : 2.37.20, liaison inscription → joueur (`_tag_for`) : utilise aussi la liste des membres Discord
+  (`discordMembers.players`, id → pseudo) avant le cache `usernames`, et compare les noms sans accents (`_fold`,
+  « Nithaël » ~ « Nithael ») ; `_char_for` aussi. Avant : un perso relié à la main dans Members n'était pas raccordé
+  aux inscriptions d'un joueur au nom accentué (doublon « Unlinked » dans l'outil de comp).
 - 2026-12-17 : 2.37.19, outil de comp : un perso inscrit à un event de la semaine n'apparaissait que dans les rangées
   de ses events (ex. inscrit dimanche → absent de la rangée de mercredi, ni rôle ni réserve). `buildUnits` donne
   `U.restOf` (version « Rest » de chaque inscrit) ; `renderList` met dans la réserve de chaque rangée les inscrits

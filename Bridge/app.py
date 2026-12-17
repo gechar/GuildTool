@@ -30,7 +30,7 @@ import luaio
 import ed25519
 import remote
 
-APP_VERSION = "2.37.19"
+APP_VERSION = "2.37.20"
 # clé publique Ed25519 des versions (sign_release.py, clé privée hors du dépôt) : l'exe et l'addon téléchargés ne
 # sont installés que si leur signature est valide
 RELEASE_PUBKEY = "6349a8d9c536c7959818fc6837dd64cfe8b1bdb53dce491cccce34be95d56909"
@@ -244,6 +244,11 @@ def _norm(s):
 def _squash(s):
     """Forme compacte (miroir de ns.Squash) : minuscules, sans ponctuation ni espaces."""
     return re.sub(r"[\W_]+", "", (s or "").lower())
+
+
+def _fold(s):
+    """Sans accents ("Nithaël" -> "Nithael"), pour rapprocher un nom Discord d'un nom de perso."""
+    return "".join(c for c in unicodedata.normalize("NFKD", s or "") if not unicodedata.combining(c))
 
 
 def _comp_from_lua(comp):
@@ -1428,12 +1433,18 @@ class Bridge:
         for m in self._data.get("cloudMembers") or []:
             if m.get("discord_id") == uid and m.get("username"):
                 return m["username"].lower()
+        # membres du serveur Discord (liste relevée par le bot / le cloud) : pseudo du même compte
+        for m in (self._data.get("discordMembers") or {}).get("players") or []:
+            if isinstance(m, dict) and uid and m.get("id") == uid and m.get("username"):
+                return m["username"].lower()
         cached = self._data["usernames"].get(uid)
         if cached and cached[0]:
             return cached[0].lower()
-        # nom affiché proche d'un tag ("Badboi" ~ "badboi.") ou du nom d'un perso taggé de la guilde
+        # nom affiché proche d'un tag ("Badboi" ~ "badboi.") ou du nom d'un perso taggé de la guilde ; accents
+        # retirés en plus ("Nithaël" ~ "Nithael")
         display = s.get("n") or ""
         tokens = [_squash(display)] + [_squash(t) for t in re.split(r"[\W_]+", display) if t]
+        tokens += [f for f in (_fold(t) for t in tokens) if f not in tokens]
         for t in tokens:
             if t in tags:
                 return tags[t]
@@ -1449,10 +1460,10 @@ class Bridge:
 
     def _char_for(self, s, roster):
         best, best_level = None, -1
-        hint = _squash(s.get("n"))
+        hint = _fold(_squash(s.get("n")))
         for name, r in sorted(roster.items()):
             if isinstance(r, dict) and r.get("tag") == s["tag"] and r.get("c") == s.get("c") and (r.get("l") or 0) >= self.min_level():
-                first = _squash(name.split(" ")[0])
+                first = _fold(_squash(name.split(" ")[0]))
                 if first and first in hint:
                     return name
                 if (r.get("l") or 0) > best_level:
