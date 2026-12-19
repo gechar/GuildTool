@@ -488,7 +488,7 @@ function renderLootBoss() {
   const q = lootQ().toLowerCase(), types = lootTypesOn(), searching = !!(q || types.length);
   const match = id => (!q || String(itemInfo(id).name || "").toLowerCase().includes(q)) && (!types.length || types.includes(lootItemType(id)));
   const isOpen = key => searching ? !UI.lootSClosed[key] : UI.lootOpen[key];
-  const ids = [];
+  const ids = [], vis = [];
   let html = "";
   lootRaidBosses = {};
   // objets d'un boss : les plus reçus d'abord ; à droite les receveurs (Discord + date au-dessus)
@@ -542,6 +542,7 @@ function renderLootBoss() {
     html += `<div class="lbcats">`;
     for (const { b, items } of shown) {
       const key = raid.key + "|" + b.name, bo = isOpen(key);
+      if (bo) vis.push(...items);
       const ban = b.banner && imgUrl(b.banner), ico = !ban && b.img && imgUrl(b.img);
       html += `<div class="lbblock${bo ? "" : " shut"}"><div class="lbgut"><button class="lbbtn${ban ? " ban" : ""}" data-lopen="${esc(key)}"${ban ? ` data-cimg="${esc(ban)}" data-crop="${cropAttr(b.bcrop)}"` : ""} data-help="${esc(L(b.name))} · ${items.length}"><span class="cimgbg"></span>`
         + `${ico ? `<span class="lbimg" style="background-image:url('${ico}')"></span>` : ""}<b>${esc(L(b.name))}</b><small>${items.length}</small></button>`
@@ -551,7 +552,9 @@ function renderLootBoss() {
     html += `</div>`;
   }
   // types : l'infobulle Wowhead de chaque objet connu est nécessaire
-  ensureItems(searching ? ids : ids.slice(0, 40));
+  // objets des boss dépliés d'abord, puis tous les autres, par lots de 40 (chaque lot reçu relance le suivant) ;
+  // avant : toujours les 40 mêmes premiers, les autres restaient « Item 123 » sans icône ni infobulle
+  ensureItems([...vis, ...ids]);
   // défilement gardé quand un raid / boss est déplié ou replié ; hauteur des barres de raid d'avant (animation)
   const old = box.querySelector(".lbosses"), scroll = old ? old.scrollTop : 0, oldH = {}, oldB = {};
   if (old) old.querySelectorAll(".lraidb").forEach(b => { oldH[b.dataset.lraid] = { h: b.offsetHeight, w: b.offsetWidth }; });

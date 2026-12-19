@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-19 : 2.37.23 :
+  - Objets inconnus (« Item 123 » sans icône ni infobulle, ex. les tables de loot ajoutées en 2.37.22) : l'onglet
+    Loots ne demandait à Wowhead que les 40 mêmes premiers objets (`ids.slice(0, 40)`) ; il passe maintenant tous
+    les objets (ceux des boss dépliés d'abord) et `ensureWowhead` enchaîne les lots de 40. Idem recettes (Members).
+    `_wowhead_cache` fait ses requêtes en parallèle (8 à la fois). Échec de la requête : plus de blocage.
 - 2026-12-19 : 2.37.22 :
   - Loots : le sélecteur de lockout revient à « All lockouts » à chaque retour sur l'onglet Loots et à chaque
     ouverture de l'appli (un lockout resté choisi cachait tout l'historique).

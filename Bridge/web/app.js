@@ -1889,7 +1889,8 @@ function ensureWowhead(kind, ids, fetch) {
   if (!missing.length || whLoading[kind]) return;
   whLoading[kind] = true;
   missing.slice(0, 40).forEach(k => whTried.add(kind + k));
-  fetch(missing.slice(0, 40)).then(res => { Object.assign(store, res); whLoading[kind] = false; render(); });
+  fetch(missing.slice(0, 40)).then(res => { Object.assign(store, res || {}); whLoading[kind] = false; render(); },
+    () => { whLoading[kind] = false; });
 }
 const ensureItems = ids => ensureWowhead("items", ids, x => api().item_info(x));
 // talents : nom, icône et description de chaque rang tirés du calculateur Wowhead Forever (talentref.js, à jour
@@ -1981,7 +1982,7 @@ function recipesHtml(u) {
       return `<span class="rcp"${r.id ? ` data-item="${r.id}" style="color:${QUALITY_COLOR[it.q] || "#fff"}"` : ""}>${it.icon ? `<img src="https://wow.zamimg.com/images/wow/icons/small/${it.icon}.jpg" alt="">` : ""}${esc(r.n)}</span>`;
     }).join("")}</div></div>`;
   }).join("");
-  ensureItems(ids.slice(0, 40));
+  ensureItems(ids);
   return `<div class="mrecs">${html}</div>`;
 }
 let memberSpec = null;   // spé affichée dans le détail (null = l'active)

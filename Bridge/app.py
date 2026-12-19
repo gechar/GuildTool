@@ -12,6 +12,7 @@ import datetime
 import json
 import os
 import re
+import concurrent.futures
 import difflib
 import shutil
 import socket
@@ -32,7 +33,7 @@ import boss_seed
 import ed25519
 import remote
 
-APP_VERSION = "2.37.22"
+APP_VERSION = "2.37.23"
 # clé publique Ed25519 des versions (sign_release.py, clé privée hors du dépôt) : l'exe et l'addon téléchargés ne
 # sont installés que si leur signature est valide
 RELEASE_PUBKEY = "6349a8d9c536c7959818fc6837dd64cfe8b1bdb53dce491cccce34be95d56909"
@@ -3577,17 +3578,21 @@ class Bridge:
 
     def _wowhead_cache(self, kind, ids, fetch):
         cache = self._data.setdefault(kind, {})
-        out, changed = {}, False
-        for i in ids[:40]:
-            key = str(i)
-            cur = cache.get(key)
-            if not cur or "tt" not in cur:
-                try:
-                    cache[key] = fetch(i)
-                except Exception:
-                    cache[key] = None
-                changed = True
-            out[key] = cache[key]
+        keys = [str(i) for i in ids[:40]]
+        todo = [k for k in keys if not cache.get(k) or "tt" not in cache[k]]
+
+        def one(k):
+            try:
+                return k, fetch(int(k))
+            except Exception:
+                return k, None
+        # requêtes Wowhead en parallèle (un lot de 40 objets en ~1 s au lieu de ~15 s)
+        if todo:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+                for k, v in ex.map(one, todo):
+                    cache[k] = v
+        changed = bool(todo)
+        out = {k: cache.get(k) for k in keys}
         if changed:
             with self._lock:
                 _save(DATA_PATH, self._data)
