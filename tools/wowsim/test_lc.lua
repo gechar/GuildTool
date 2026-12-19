@@ -16,6 +16,10 @@ SIM.fire("ADDON_LOADED", "GuildTool_LC")
 SIM.fire("PLAYER_LOGIN")
 SIM.fire("GUILD_ROSTER_UPDATE")
 SIM.run(20)
+IsShiftKeyDown = IsShiftKeyDown or function() return false end
+IsControlKeyDown = IsControlKeyDown or function() return false end
+-- détail déplié (replié par défaut à la 1re ouverture de la session) : les tests lisent les listes de noms
+LC.lc.detailOpen = true
 check(_G.GuildToolLC == LC, "GuildToolLC exporté")
 if withBase then
     check(LC.db == NS.GuildTool.db and LC.db == GuildToolDB, "avec Guild Tool : sa base (GuildToolDB)")
@@ -627,6 +631,91 @@ do
         C_ChatInfo.SendAddonMessage = orig
     end)
     check(okk, "chuchotement : prénom seul dans le groupe" .. (okk and "" or (" : " .. tostring(err))))
+end
+-- 2.37.21 : Detail replié par défaut, gagnant (coupe + fond doré), Maj + clic = lien, clic droit = fenêtre + enchanteurs,
+-- attribués gardés (échangés compris) jusqu'à Save & Clean
+do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        local sent = {}
+        local orig, scan = C_ChatInfo.SendAddonMessage, LC.LootScan
+        C_ChatInfo.SendAddonMessage = function(_, msg) local v = LC.Deserialize(msg:match("^%d+\t%d+/%d+\t(.*)$") or "") if v then sent[#sent + 1] = v end return 0 end
+        LC.LootScan = function() end
+        local me = LC:MyName()
+        d.items, d.reactions, d.dealer, d.dealerT, d.open = {}, {}, me, time(), true
+        local t0 = time()
+        -- 2 exemplaires : un attribué à Third (pas échangé), un libre ; un objet attribué échangé ; un libre seul
+        d.items.a1 = { key = "a1", owner = me, link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000, attrib = "Third", attribT = t0 }
+        d.items.a2 = { key = "a2", owner = me, link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000 }
+        d.items.tr = { key = "tr", owner = me, link = LINK, id = 19019, t = t0 - 100, attrib = "Fourth", traded = true, tradedT = t0 }
+        d.items.fr = { key = "fr", owner = me, link = LINK, id = 19019, t = t0, tradeEnd = t0 + 3000 }
+        d.reactions.a1 = { Third = { k = "bis", t = t0, c = "ROGUE" }, Fifth = { k = "bis", t = t0, c = "MAGE" } }
+        d.reactions.fr = { Fifth = { k = "bis", t = t0, c = "MAGE" } }
+        -- Detail : replié à la 1re ouverture de la session
+        LC.lc.detailOpen, LC.lc.collapsed = nil, {}
+        LC:LootRefresh()
+        local function row(key) for _, r in ipairs(LC.lc.win.rows) do if r:IsShown() and r.key == key then return r end end end
+        assert(row("tr"), "attribué échangé : gardé dans la liste")
+        local rf = row("fr")
+        local function namesShown(r) for _, b in ipairs(r.cols.bis) do if b:IsShown() then return true end end return false end
+        assert(not namesShown(rf), "replié par défaut")
+        LC.lc.win.allTri:GetScript("OnClick")(LC.lc.win.allTri)
+        assert(LC.lc.detailOpen == true, "Detail : déplié, état gardé")
+        rf = row("fr")
+        assert(namesShown(rf), "déplié par Detail")
+        -- gagnant (objet attribué rouvert par son triangle) : coupe + fond doré
+        LC.lc.reopen = { a1 = true }
+        LC:LootRefresh()
+        local r2 = row("a1")
+        local cupThird, cupFifth
+        for _, b in ipairs(r2.cols.bis) do
+            if b:IsShown() and b.player == "Third" then cupThird = b.cup:IsShown() end
+            if b:IsShown() and b.player == "Fifth" then cupFifth = b.cup:IsShown() end
+        end
+        assert(cupThird == true and cupFifth == false, "coupe devant le gagnant seulement")
+        -- Maj + clic sur l'icône : lien dans le chat
+        local linked
+        local ins, shift = ChatEdit_InsertLink, IsShiftKeyDown
+        ChatEdit_InsertLink = function(l) linked = l return true end
+        IsShiftKeyDown = function() return true end
+        r2.iconBtn:GetScript("OnMouseUp")(r2.iconBtn, "LeftButton")
+        IsShiftKeyDown, ChatEdit_InsertLink = shift, ins
+        assert(linked == LINK, "Maj + clic : lien de l'objet")
+        -- clic droit : fenêtre (Disenchant ›, Vendor) ; Disenchant : enchanteurs à droite, au niveau de la ligne
+        LC:LootItemMenu(rf.name, "fr")
+        local iw = LC.lc.imWin
+        assert(iw and iw:IsShown() and iw.rows[1]:IsShown() and iw.rows[2]:IsShown(), "fenêtre du clic droit")
+        iw.rows[1]:GetScript("OnClick")(iw.rows[1])
+        assert(LC.lc.deWin and LC.lc.deWin:IsShown(), "liste des enchanteurs ouverte")
+        iw:Hide()
+        assert(not LC.lc.deWin:IsShown(), "fermée avec la fenêtre")
+        -- Save & Clean : échangé supprimé, attribué pas échangé caché (gardé pour l'échange), libres gardés
+        sent = {}
+        LC.db.lootHistory = {}
+        LC:LootSaveClean()
+        assert(not d.items.tr, "échangé : supprimé")
+        assert(d.items.a1 and d.items.a1.hidden, "attribué pas échangé : caché, gardé pour l'échange")
+        assert(d.items.a2 and not d.items.a2.hidden and d.items.fr, "non attribués gardés")
+        assert(#LC.db.lootHistory == 2, "attributions sauvegardées (" .. #LC.db.lootHistory .. ")")
+        local cl
+        for _, v in ipairs(sent) do if v.k == "CL" then cl = v end end
+        assert(cl and #cl.d.keys == 2, "CL envoyé au raid")
+        LC:LootRefresh()
+        assert(not row("a1") and not row("tr") and row("a2") and row("fr"), "liste nettoyée")
+        -- chez un autre joueur : CL et liste L du Loot Dealer retirent les attribués (plus de suppression toute seule)
+        d.dealer = "Other Guy"
+        d.items = { o1 = { key = "o1", owner = "Other Guy", link = LINK, t = t0, attrib = "Third", traded = true },
+                    o2 = { key = "o2", owner = "Other Guy", link = LINK, t = t0, attrib = "Fifth" } }
+        local text = LC.Serialize({ k = "CL", n = "Other Guy", d = { keys = { "o1" } } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "90\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        assert(not d.items.o1 and d.items.o2, "CL : objet retiré")
+        text = LC.Serialize({ k = "L", n = "Other Guy", d = { items = {} } })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "91\t1/1\t" .. text, "RAID", "Other Guy-Realm")
+        assert(not d.items.o2, "L : attribué absent de la liste du Loot Dealer retiré")
+        LC.LootScan = scan
+        C_ChatInfo.SendAddonMessage = orig
+    end)
+    check(okk, "Detail, gagnant, lien, clic droit, Save & Clean" .. (okk and "" or (" : " .. tostring(err))))
 end
 if withBase then
     -- bouton de la mini-carte de Guild Tool : ouvre /tlc

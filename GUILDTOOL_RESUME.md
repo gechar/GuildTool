@@ -1575,6 +1575,20 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-19 : 2.37.21, /tlc :
+  - Gagnant(s) d'un objet dans ses listes de réactions (objet attribué rouvert par son triangle) : fond doré et coupe
+    (`media/loot_cup.tga`, dorée contour noir, aussi dans GuildTool_LC/media) devant le nom.
+  - Maj + clic sur l'objet (icône ou barre) : lien dans le chat (`X.linkItem`, ChatEdit_InsertLink).
+  - Detail : replié par défaut à la 1re ouverture de la session, puis état de la dernière utilisation (`lc.detailOpen`,
+    choix par objet `lc.collapsed[key]` = true/false, `X.collapsed` / `X.toggleCollapsed`).
+  - Clic droit sur l'objet : fenêtre au look des listes de réactions (`X.listWin`, `lc.imWin`) ; Disenchant › ouvre
+    la liste des enchanteurs à droite, au niveau de la ligne (`lc.deWin`) ; fermées au clic ailleurs / en combat.
+  - Objets attribués gardés dans la liste (échangés compris) : plus de retrait automatique. `liveItems` / PUSH / ST
+    envoient les attribués échangés (`traded`), la liste L du Loot Dealer fait foi (attribués absents retirés chez
+    les autres) ; nettoyage à la connexion : attribués gardés (copies d'un autre : 7 jours au plus).
+  - Bouton « Save & Clean » (Loot Dealer, à droite du Loot Dealer) : attributions assurées dans lootHistory, objets
+    attribués retirés (échangés supprimés, pas encore échangés cachés `hidden` mais gardés pour l'échange), message
+    `CL` {keys} au raid ; non attribués gardés.
 - 2026-12-17 : 2.37.20, liaison inscription → joueur (`_tag_for`) : utilise aussi la liste des membres Discord
   (`discordMembers.players`, id → pseudo) avant le cache `usernames`, et compare les noms sans accents (`_fold`,
   « Nithaël » ~ « Nithael ») ; `_char_for` aussi. Avant : un perso relié à la main dans Members n'était pas raccordé

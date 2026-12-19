@@ -13,7 +13,7 @@ OUT = os.path.join(ADDON, "Cloud", "public", "GuildTool.zip")
 
 # images fournies avec l'addon (référencées par le code), tout le reste de media/ vient de l'exe
 MEDIA = {
-    "assign_icon.tga", "disc.tga", "fade_right.tga", "tri.tga", "history.tga", "eye.tga", "eye_off.tga", "palette.tga", "helmet.tga", "gear.tga", "broom.tga", "bench.tga", "sync.tga", "bg_tlc.tga", "bg_tlc_blur.tga", "checkall.tga", "menu_dice.tga", "menu_noentry.tga", "menu_trophy.tga", "menu_disenchant.tga", "menu_coin.tga", "menu_swap.tga", "menu_scale.tga", "fullscreen_in.tga", "fullscreen_out.tga", "tab_calendar.tga", "tab_comps.tga", "tab_members.tga", "tab_craft.tga", "minimap.tga",
+    "assign_icon.tga", "disc.tga", "fade_right.tga", "tri.tga", "history.tga", "eye.tga", "eye_off.tga", "palette.tga", "helmet.tga", "gear.tga", "broom.tga", "bench.tga", "sync.tga", "bg_tlc.tga", "bg_tlc_blur.tga", "checkall.tga", "menu_dice.tga", "menu_noentry.tga", "menu_trophy.tga", "menu_disenchant.tga", "menu_coin.tga", "menu_swap.tga", "menu_scale.tga", "loot_cup.tga", "fullscreen_in.tga", "fullscreen_out.tga", "tab_calendar.tga", "tab_comps.tga", "tab_members.tga", "tab_craft.tga", "minimap.tga",
     "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga", "transfer.tga", "hourglass.tga",
     "Figtree-Regular.ttf", "Figtree-SemiBold.ttf", "Figtree-Bold.ttf",
     "bg_barrow.tga", "bg_barrow_blur.tga", "bg_hyjal.tga", "bg_hyjal_blur.tga", "bg_hyjal_fade.tga",
@@ -67,7 +67,7 @@ LC_SRC = os.path.join(ADDON, "LCAddon")              # /tlc : Loot.lua, SoftRes.
 LC_SHARED = ("Data.lua", "Locale.lua", "UI.lua")     # copiés de l'addon complet
 LC_MEDIA = ("Figtree-Regular.ttf", "Figtree-SemiBold.ttf", "Figtree-Bold.ttf", "tri.tga", "history.tga", "bg_tlc.tga",
             "bg_tlc_blur.tga", "gear.tga", "palette.tga", "menu_coin.tga", "menu_dice.tga", "menu_disenchant.tga",
-            "menu_noentry.tga", "menu_trophy.tga", "menu_swap.tga", "menu_scale.tga", "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga", "hourglass.tga")
+            "menu_noentry.tga", "menu_trophy.tga", "menu_swap.tga", "menu_scale.tga", "loot_cup.tga", "role_tank.tga", "role_healer.tga", "role_melee.tga", "role_ranged.tga", "hourglass.tga")
 LC_EMPTY_IMPORT = "-- Written by Guild Tool (.exe) on each Sync. Do not edit.\nGuildToolLCImport = nil\n"
 
 

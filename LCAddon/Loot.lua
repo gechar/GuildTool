@@ -26,6 +26,7 @@ local KIND_LABEL = { de = "Disenchant", vendor = "Vendor" }
 for _, k in ipairs(BTN_KINDS) do KIND_LABEL[k[1]] = k[2] end
 -- listes de noms sous un objet : 8 lignes au plus, molette au-delà
 local COL_MAX = 8
+local NR_H = 20     -- hauteur d'une ligne des listes (X no react, réactions, clic droit sur l'objet)
 -- colonne SR (réservations softres.it) devant BIS quand l'interrupteur SoftRes est allumé ; colonnes plus étroites
 KIND_COLOR.sr = { 0.3, 0.85, 0.85 }
 local SR_COLS = { { "sr", "SR" } }
@@ -498,7 +499,7 @@ function ns:LootScan(announce)
     -- liste envoyée au raid quand elle change (ou sur demande)
     local mine, sig = {}, {}
     for key, it in pairs(d.items) do
-        if it.owner == owner then
+        if it.owner == owner and not it.hidden then
             mine[key] = { link = it.link, id = it.id, t = it.t, attrib = it.attrib, traded = it.traded, zone = it.zone,
                           boss = it.boss, left = it.tradeEnd and (it.tradeEnd - time()) or nil, unT = it.unT }
             sig[#sig + 1] = key .. tostring(it.attrib) .. tostring(it.traded)
@@ -753,7 +754,7 @@ onData = function(kind, from, data, sender)
         -- liste d'objets : seulement celle du Loot Dealer (il fait foi pour ses sacs) ; les autres sont ignorées
         if not X.isPublic(from) then return end
         for key, it in pairs(d.items) do
-            if it.owner == from and not data.items[key] and not it.attrib then d.items[key] = nil end
+            if it.owner == from and not data.items[key] then d.items[key] = nil end
         end
         for key, x in pairs(data.items or {}) do
             if not d.items[key] then d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil end
@@ -859,6 +860,13 @@ onData = function(kind, from, data, sender)
             if it and it.owner == me() then d.removed = d.removed or {} d.removed[data.key] = true end
             d.items[data.key] = nil
         end
+    elseif kind == "CL" then
+        if X.isPublic(from) then
+            for _, key in ipairs(data.keys or {}) do
+                local it = d.items[key]
+                if it and it.owner ~= me() then d.items[key], d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil, nil end
+            end
+        end
     elseif kind == "T" then
         local it = d.items[data.key]
         if it then it.traded, it.tradedT = true, time() end
@@ -895,7 +903,7 @@ onData = function(kind, from, data, sender)
             if data.src then
                 -- liste complète de ses sacs : ses objets partis (non attribués) retirés, comme pour « L »
                 for key, it in pairs(d.items) do
-                    if it.owner and first(it.owner) == first(src) and not list[key] and not it.attrib then d.items[key] = nil end
+                    if it.owner and first(it.owner) == first(src) and not list[key] then d.items[key] = nil end
                 end
             end
             X.mergeItems(list)
@@ -960,11 +968,11 @@ end
 function X.liveItems(owner)
     local d, now, items = db(), time(), {}
     for key, it in pairs(d.items) do
-        if not it.traded and (it.attrib or not it.tradeEnd or it.tradeEnd > now)
+        if not it.hidden and (not it.traded or it.attrib) and (it.attrib or not it.tradeEnd or it.tradeEnd > now)
            and (not owner or (it.owner and first(it.owner) == first(owner))) then
             -- name / q / icon : relus par GetItemInfo à la réception ; left : durée (horloges différentes)
             items[key] = { key = key, owner = it.owner, link = it.link, id = it.id, t = it.t, attrib = it.attrib, boss = it.boss,
-                           zone = it.zone, left = it.tradeEnd and (it.tradeEnd - now) or nil, unT = it.unT }
+                           zone = it.zone, left = it.tradeEnd and (it.tradeEnd - now) or nil, unT = it.unT, traded = it.traded }
         end
     end
     return items
@@ -1622,6 +1630,16 @@ local function createWindow()
     f.dealerPend:SetVertexColor(1, 0.78, 0.25)
     f.dealerPend:Hide()
     f.dealer:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Save & Clean (Loot Dealer) : attributions gardées, objets attribués retirés de la liste
+    f.clean = ns.Button(sub, "Save & Clean", 88, 24)
+    f.clean:SetPoint("LEFT", f.dealer, "RIGHT", 20, 0)
+    f.clean:SetScript("OnClick", function(self) if not self.locked then ns:LootSaveClean() end end)
+    f.clean.tipText = L("Save the attributions and remove every attributed item from the list (unattributed items stay).")
+    f.clean:HookScript("OnEnter", function(self)
+        if self.locked then return end
+        ns.TipOwner(self) GameTooltip:SetText(self.tipText, 1, 1, 1, 1, true) GameTooltip:Show()
+    end)
+    f.clean:HookScript("OnLeave", function() GameTooltip:Hide() end)
     -- nombre d'objets : dans la barre du titre, à droite du titre (la barre d'indicateur est pleine)
     f.info = ns.Text(top, 11, 500, C.mute)
     f.info:SetPoint("LEFT", f.title, "RIGHT", 14, 0)
@@ -1736,7 +1754,7 @@ local function createWindow()
         ns.TipOwner(self) GameTooltip:SetText(self.tipText, 1, 1, 1, 1, true) GameTooltip:Show()
     end)
     f.warn:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    f.dealerOnly = { f.scan, f.push, f.warn, f.add, f.sw, f.sr, f.srBox }
+    f.dealerOnly = { f.scan, f.push, f.warn, f.clean, f.add, f.sw, f.sr, f.srBox }
     for _, b in ipairs(f.dealerOnly) do
         b:HookScript("OnEnter", function(self)
             if not self.locked then return end
@@ -1812,10 +1830,9 @@ local function createWindow()
     f.allTri:HookScript("OnEnter", function(self) ns.SetBorderColor(self, C.hl) end)
     f.allTri:HookScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) end)
     f.allTri:SetScript("OnClick", function()
-        lc.collapsed = lc.collapsed or {}
         local any = false
-        for _, it in pairs(db().items) do if not lc.collapsed[it.key] then any = true break end end
-        for _, it in pairs(db().items) do lc.collapsed[it.key] = any or nil end
+        for _, it in pairs(db().items) do if not X.collapsed(it.key) then any = true break end end
+        lc.detailOpen, lc.collapsed = not any, {}
         ns:LootRefresh()
     end)
     -- (placées à chaque rafraîchissement : colonne SR en plus selon l'interrupteur SoftRes)
@@ -1952,6 +1969,9 @@ local function nameButton(parent)
     b.roll:SetPoint("LEFT", 3, 0)
     b.spec = b:CreateTexture(nil, "ARTWORK")
     b.spec:SetSize(13, 13)
+    b.cup = b:CreateTexture(nil, "ARTWORK")
+    b.cup:SetTexture(MEDIA .. "loot_cup")
+    b.cup:Hide()
     b.ospec = b:CreateTexture(nil, "ARTWORK")
     b.ospec:SetSize(13, 13)
     b.ospec:SetPoint("RIGHT", -3, 0)
@@ -2094,8 +2114,7 @@ local function lootRow(parent)
             lc.passOpen = lc.passOpen or {}
             lc.passOpen[r.key] = not lc.passOpen[r.key] or nil
         else
-            lc.collapsed = lc.collapsed or {}
-            lc.collapsed[r.key] = not lc.collapsed[r.key] or nil
+            X.toggleCollapsed(r.key)
         end
         ns:LootRefresh()
     end)
@@ -2120,6 +2139,10 @@ local function lootRow(parent)
         if r.link then ns.TipOwner(self) itemTip(r.link) GameTooltip:Show() end
     end)
     r.iconBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.iconBtn:SetScript("OnMouseUp", function(_, btn)
+        if btn == "LeftButton" and IsShiftKeyDown() then X.linkItem(r.link)
+        elseif btn == "RightButton" then ns:LootItemMenu(r.name, r.key) end
+    end)
     r.name = ns.Text(r.head, 12.5, 700)
     r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
     -- exemplaires du même objet : « X2 » en blanc, 25 % plus grand que le nom
@@ -2256,11 +2279,11 @@ local function lootRow(parent)
     -- clic : échange (objet attribué) ; clic droit sur l'objet : Désenchanter / Vendre (maître du butin)
     -- clic sur la barre : replier / déplier (objet attribué : échange) ; clic droit : Désenchanter / Vendre
     r:SetScript("OnClick", function(self, btn)
+        if btn == "LeftButton" and IsShiftKeyDown() and r.head:IsMouseOver() then X.linkItem(r.link) return end
         if btn == "RightButton" then ns:LootItemMenu(r.name, r.key)
         elseif r.attributed then ns:LootTrade(r.key)
         elseif r.head:IsMouseOver() and not r.passed then
-            lc.collapsed = lc.collapsed or {}
-            lc.collapsed[r.key] = not lc.collapsed[r.key] or nil
+            X.toggleCollapsed(r.key)
             ns:LootRefresh()
         end
     end)
@@ -2281,9 +2304,9 @@ local function sortedItems()
         for _, x in ipairs(g) do
             if x.attrib then e.winners[#e.winners + 1] = x.attrib if not x.traded then e.pending = true end
             else e.free = e.free + 1 end
-            if not x.traded and not x.hidden then
+            if not x.hidden and (not x.traded or x.attrib) then
                 e.live = true
-                if x.tradeEnd and (not e.tradeEnd or x.tradeEnd < e.tradeEnd) then e.tradeEnd = x.tradeEnd end
+                if not x.traded and x.tradeEnd and (not e.tradeEnd or x.tradeEnd < e.tradeEnd) then e.tradeEnd = x.tradeEnd end
             end
         end
         -- objets du Loot Dealer seulement (ses sacs + ajoutés à la main par lui)
@@ -2326,6 +2349,7 @@ function ns:LootRefresh()
     ns.SetFont(f.scan.label, 11.5, 600) f.scan.label:SetText("") f.scan.label:SetText(L("Scan"))
     ns.SetFont(f.push.label, 11.5, 700) f.push.label:SetText(lc.pushSending and L("Sending…") or "PUSH")
     ns.SetFont(f.warn.label, 11.5, 700) f.warn.label:SetText(L("Warning")) f.warn.label:SetTextColor(1, 0.7, 0.3)
+    ns.SetFont(f.clean.label, 11, 700) f.clean.label:SetText(L("Save & Clean"))
     ns.SetFont(f.ver.label, 11, 600) f.ver.label:SetText(L("Version: {0}", X.myVersion()))
     f.ver:SetWidth(math.ceil(f.ver.label:GetStringWidth()) + 20)
     local ap = lootAp()
@@ -2412,7 +2436,7 @@ function ns:LootRefresh()
         end
         -- attribué : replié, sauf re-déplié avec le triangle (changer l'attribution)
         local collapsed
-        if e.free == 0 then collapsed = not (lc.reopen or {})[it.key] else collapsed = (lc.collapsed or {})[it.key] end
+        if e.free == 0 then collapsed = not (lc.reopen or {})[it.key] else collapsed = X.collapsed(it.key) end
         -- j'ai passé : réactions repliées, dépliées seulement par le triangle (lc.passOpen)
         local myRx = d.reactions[it.key] and d.reactions[it.key][me()]
         r.passed = e.free > 0 and myRx ~= nil and myRx.k == "pass"
@@ -2520,6 +2544,8 @@ function ns:LootRefresh()
         local best = 0
         for _, v in pairs(rolls) do if v > best then best = v end end
         local rollAll = (d.rollAll or {})[it.key] or {}
+        local won = {}
+        for _, w in ipairs(e.winners) do won[first(w)] = true end
         for ci, k in ipairs(COLS) do
             local names = {}
             local isSR = k[1] == "sr"
@@ -2590,6 +2616,14 @@ function ns:LootRefresh()
                         x0 = x0 + math.floor(15 * FK)
                     end
                 end
+                local winner = won[first(p)] == true
+                b.cup:SetShown(winner)
+                if winner then
+                    b.cup:SetSize(14 * FK, 14 * FK)
+                    b.cup:ClearAllPoints()
+                    b.cup:SetPoint("LEFT", x0, 0)
+                    x0 = x0 + math.floor(16 * FK)
+                end
                 b.spec:ClearAllPoints()
                 b.spec:SetPoint("LEFT", x0, 0)
                 b.spec:SetShown(ricon ~= nil)
@@ -2623,6 +2657,7 @@ function ns:LootRefresh()
                 if rv and rv > 0 and rv == best then bgc, a = GOLD, 0.35
                 elseif rv == -1 then bgc, a = REDDISH, 0.3 end
                 if sel[p] then bgc, a = C.hl, 0.4 end
+                if winner then bgc, a = GOLD, 0.45 end
                 b.bg:SetColorTexture(bgc[1], bgc[2], bgc[3], a)
                 -- suggestions des officiers : cadre de la couleur du 1er, points pour les autres
                 local offs = {}
@@ -2935,19 +2970,39 @@ end
 function ns:LootItemMenu(anchor, key)
     local free = false
     for _, x in ipairs(groupOf(key) or {}) do if x.owner == me() and not x.attrib then free = true end end
-    if not free then return end
-    local function main()
-        ns:OpenMenu(anchor, {
-            { text = L("Disenchant") .. "  ›", atlas = "lootroll-toast-icon-disenchant-up", icon = MEDIA .. "menu_disenchant", func = function() C_Timer.After(0, function()
-                local items = { { text = "‹ " .. L("Back"), func = function() C_Timer.After(0, main) end } }
-                for _, n in ipairs(enchanters()) do items[#items + 1] = { text = n, func = function() ns:LootAttrib(key, n, "de") end } end
-                if #items == 1 then items[2] = { text = L("No enchanter in the raid"), func = function() end } end
-                ns:OpenMenu(anchor, items, 200)
-            end) end },
-            { text = L("Vendor"), atlas = "lootroll-toast-icon-greed-up", icon = MEDIA .. "menu_coin", func = function() ns:LootAttrib(key, L("Vendor"), "vendor") end },
-        }, 200)
+    if not free or X.combatBlock() then return end
+    local w = X.listWin("imWin", 170)
+    if w:IsShown() and w.key == key then w:Hide() return end
+    -- fenêtre fermée : liste des enchanteurs aussi
+    w.child = "deWin"
+    w:SetScript("OnHide", function() if lc.deWin then lc.deWin:Hide() end end)
+    w.key, w.anchor = key, anchor
+    local de = { text = L("Disenchant"), icon = MEDIA .. "menu_disenchant", sub = true }
+    de.func = function(row)
+        local d2 = X.listWin("deWin", 170)
+        local list = {}
+        for _, n in ipairs(enchanters()) do
+            list[#list + 1] = { text = n, color = ns.ClassColor((classOf(n))), func = function()
+                w:Hide() ns:LootAttrib(key, n, "de")
+            end }
+        end
+        if #list == 0 then list[1] = { text = L("No enchanter in the raid"), color = C.mute } end
+        d2.key, d2.anchor, d2.parentWin = key, nil, w
+        d2.set(list)
+        d2:SetFrameLevel(w:GetFrameLevel() + 10)
+        d2:ClearAllPoints()
+        d2:SetPoint("TOPLEFT", w, "TOPRIGHT", 2, -3 - (row.vi - 1) * NR_H)
+        d2:Show()
+        w.pick = row.idx
+        w.draw()
     end
-    main()
+    w.set({ de, { text = L("Vendor"), icon = MEDIA .. "menu_coin", func = function() w:Hide() ns:LootAttrib(key, L("Vendor"), "vendor") end } })
+    w.pick = nil
+    w.draw()
+    w:SetFrameLevel(lc.win:GetFrameLevel() + 50)
+    w:ClearAllPoints()
+    w:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+    w:Show()
 end
 
 -- SoftRes : interrupteur, case du CSV (texte d'aide), heure d'export de la source utilisée (en gris au-dessus)
@@ -3022,7 +3077,7 @@ function ns:LootApplyAppearance()
     self:LootPlaceStripes()
     -- triangle du haut : tout replié ?
     local all = next(db().items) ~= nil
-    for _, it in pairs(db().items) do if not (lc.collapsed or {})[it.key] then all = false break end end
+    for _, it in pairs(db().items) do if not X.collapsed(it.key) then all = false break end end
     f.allTri.t:SetRotation(all and math.pi / 2 or 0)
 end
 -- couleur des barres d'objets : sombre (0) … claire (1), 0,5 = couleur des panneaux
@@ -3918,6 +3973,139 @@ end
 -- « X no react » et liste des réactions : pas de capteur de clics (la fenêtre reste utilisable) ; un clic ailleurs
 -- (n'importe quel bouton de la souris) les referme et fait son effet normal. Le bouton qui a ouvert la liste des
 -- joueurs est laissé à son OnClick (ouvrir / fermer)
+-- réactions d'un objet repliées ? Choix fait pour lui (triangle, clic sur la barre), sinon état du bouton Detail
+-- (replié à la 1re ouverture de la session, puis comme à sa dernière utilisation)
+function X.collapsed(key)
+    local v = (lc.collapsed or {})[key]
+    if v == nil then return not lc.detailOpen end
+    return v
+end
+function X.toggleCollapsed(key)
+    lc.collapsed = lc.collapsed or {}
+    lc.collapsed[key] = not X.collapsed(key)
+end
+-- Maj + clic sur un objet : son lien dans la ligne de saisie du chat (ouverte au besoin)
+function X.linkItem(link)
+    if not link then return end
+    if ChatEdit_InsertLink and ChatEdit_InsertLink(link) then return end
+    if ChatFrame_OpenChat then ChatFrame_OpenChat(link) end
+end
+-- petite fenêtre de liste (même look que « X no react » / réactions) : lignes icône + texte (› = sous-liste),
+-- 8 lignes au plus (molette) ; set(liste) puis draw() ; clic = entry.func(ligne)
+function X.listWin(name, width)
+    local w = lc[name]
+    if w then return w end
+    w = CreateFrame("Frame", nil, lc.win)
+    w:SetFrameStrata("DIALOG")
+    w:SetClampedToScreen(true)
+    w:EnableMouse(true)
+    w:SetWidth(width)
+    ns.Fill(w, { 0.09, 0.094, 0.11 }, 0.98)
+    ns.Border(w, C.hl)
+    w.rows, w.list, w.off = {}, {}, 0
+    w.bar = w:CreateTexture(nil, "OVERLAY")
+    w.bar:SetWidth(3)
+    w.bar:SetColorTexture(C.mute[1], C.mute[2], C.mute[3], 0.8)
+    for i = 1, COL_MAX do
+        local b = CreateFrame("Button", nil, w)
+        b:SetSize(width - 6, NR_H)
+        b:SetPoint("TOPLEFT", 3, -3 - (i - 1) * NR_H)
+        b.hl = ns.Fill(b, C.hl, 0)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(16, 16)
+        b.icon:SetPoint("LEFT", 5, 0)
+        b.text = ns.Text(b, 11.5, 600)
+        b.arrow = ns.Text(b, 12, 700, C.mute)
+        b.arrow:SetPoint("RIGHT", -6, 0)
+        b.vi = i
+        b:SetScript("OnEnter", function(self) self.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], 0.25) end)
+        b:SetScript("OnLeave", function(self) self.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], w.pick == self.idx and 0.35 or 0) end)
+        b:SetScript("OnClick", function(self)
+            local e = w.list[self.idx]
+            if e and e.func then e.func(self) end
+        end)
+        w.rows[i] = b
+    end
+    w:EnableMouseWheel(true)
+    w:SetScript("OnMouseWheel", function(_, delta)
+        local nv = math.max(0, math.min(#w.list - COL_MAX, w.off - delta))
+        if nv == w.off then return end
+        w.off, w.pick = nv, nil
+        if w.child and lc[w.child] then lc[w.child]:Hide() end
+        w.draw()
+    end)
+    function w.set(list) w.list, w.off, w.pick = list or {}, 0, nil w.draw() end
+    function w.draw()
+        local n = #w.list
+        for i, b in ipairs(w.rows) do
+            local idx = w.off + i
+            local e = w.list[idx]
+            b.idx = idx
+            b:SetShown(e ~= nil)
+            if e then
+                b.icon:SetShown(e.icon ~= nil)
+                if e.icon then b.icon:SetTexture(e.icon) end
+                b.text:ClearAllPoints()
+                b.text:SetPoint("LEFT", e.icon and 26 or 7, 0)
+                ns.SetFont(b.text, 11.5, 600)
+                b.text:SetText(e.text)
+                local c = e.color or C.text
+                b.text:SetTextColor(c[1], c[2], c[3])
+                ns.SetFont(b.arrow, 12, 700)
+                b.arrow:SetText(e.sub and "›" or "")
+                b.hl:SetColorTexture(C.hl[1], C.hl[2], C.hl[3], w.pick == idx and 0.35 or 0)
+                b:SetEnabled(e.func ~= nil)
+            end
+        end
+        local vis = math.max(1, math.min(COL_MAX, n))
+        w:SetHeight(6 + vis * NR_H)
+        w.bar:SetShown(n > COL_MAX)
+        if n > COL_MAX then
+            local h = COL_MAX * NR_H
+            local bh = math.max(12, h * COL_MAX / n)
+            w.bar:SetHeight(bh)
+            w.bar:ClearAllPoints()
+            w.bar:SetPoint("TOPRIGHT", -2, -3 - (h - bh) * w.off / (n - COL_MAX))
+        end
+    end
+    lc[name] = w
+    X.closeOnClickAway()
+    return w
+end
+-- Save & Clean (Loot Dealer) : attributions gardées dans la base (lootHistory), objets attribués retirés de la liste
+-- (chez tout le monde) ; ceux pas encore échangés restent cachés chez moi pour l'échange ; non attribués gardés
+function ns:LootSaveClean()
+    if X.combatBlock() or not X.iAmDealer() then return end
+    local d, h, keys = db(), ns.db.lootHistory, {}
+    local inHist = {}
+    for _, x in ipairs(h) do if x.key then inHist[x.key] = true end end
+    for key, it in pairs(d.items) do
+        if it.owner == me() and it.attrib and not it.hidden then
+            if not inHist[key] then
+                local r = d.reactions[key] and d.reactions[key][it.attrib]
+                local kind = it.vendor and "vendor" or (r and r.k)
+                h[#h + 1] = { key = key, id = it.id, name = it.name, link = it.link, tt = it.tt, t = it.attribT or time(), to = it.attrib,
+                              by = me(), kind = kind, spec = r and r.k == "os" and r.spec or nil, zone = it.zone, boss = it.boss, raid = it.raid }
+            end
+            keys[#keys + 1] = key
+            if it.traded then
+                d.items[key], d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil, nil
+            else
+                it.hidden = true
+            end
+            if lc.reopen then lc.reopen[key] = nil end
+        end
+    end
+    if #keys == 0 then
+        print("|cff6f7cffGuildTool|r: " .. L("No attributed item to clean."))
+        return
+    end
+    send("CL", { keys = keys })
+    lastSig = nil
+    print("|cff6f7cffGuildTool|r: " .. L("{0} attributed item(s) saved and removed from the list.", #keys))
+    self:LootScan(true)
+    self:LootRefresh()
+end
 function X.closeOnClickAway()
     if lc.awayFrame then return end
     local f = CreateFrame("Frame")
@@ -3929,6 +4117,9 @@ function X.closeOnClickAway()
            and not (rw and rw:IsShown() and rw:IsMouseOver()) then nw:Hide() end
         local vw = lc.verWin
         if vw and vw:IsShown() and not vw:IsMouseOver() and not (vw.anchor and vw.anchor:IsMouseOver()) then vw:Hide() end
+        local iw, dw = lc.imWin, lc.deWin
+        if dw and dw:IsShown() and not dw:IsMouseOver() and not (iw and iw:IsShown() and iw:IsMouseOver()) then dw:Hide() end
+        if iw and iw:IsShown() and not iw:IsMouseOver() and not (dw and dw:IsShown() and dw:IsMouseOver()) then iw:Hide() end
     end
     -- GLOBAL_MOUSE_DOWN (client récent) ; sinon : boutons de la souris surveillés tant qu'une liste est ouverte
     if not pcall(f.RegisterEvent, f, "GLOBAL_MOUSE_DOWN") then
@@ -3992,7 +4183,6 @@ function X.reactList(pt, rel, relPt, x, y, key, player, class)
 end
 -- liste déroulante des joueurs sans réaction (8 lignes, molette) sous le bouton « X no react » ; clic sur un joueur :
 -- liste des réactions à droite, sa 1re ligne au niveau du joueur cliqué
-local NR_H = 20
 function X.noReactList(anchor, key)
     if X.combatBlock() then return end
     local w = lc.nrWin
@@ -4149,7 +4339,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         local d, now = db(), time()
         for key, it in pairs(d.items) do
             -- attribués pas encore échangés (les miens) : gardés jusqu'à l'échange (ou oubliés dans /tlc trade)
-            local keep = it.owner == me() and it.attrib and not it.traded and not it.vendor
+            -- attribués : gardés jusqu'à Save & Clean (copies des objets d'un autre : 7 jours au plus, sa liste fait foi)
+            local keep = (it.owner == me() and it.attrib and not it.traded)
+                or (it.attrib and not it.hidden and (it.owner == me() or now - (it.t or 0) < 7 * 86400))
             if not keep and ((it.traded and now - (it.tradedT or it.t or 0) > 6 * 3600) or now - (it.t or 0) > 12 * 3600) then
                 d.items[key], d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil, nil
             end
@@ -4172,7 +4364,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
         -- combat : fenêtre grisée / rendue ; à la sortie, mon roll de wishlist retenu pendant le combat part
         if event == "PLAYER_REGEN_DISABLED" then
-            for _, w in ipairs({ lc.picker, lc.nrWin, lc.rxWin }) do if w then w:Hide() end end
+            for _, w in ipairs({ lc.picker, lc.nrWin, lc.rxWin, lc.imWin, lc.deWin }) do if w then w:Hide() end end
         end
         if event == "PLAYER_REGEN_ENABLED" then C_Timer.After(0.5, function() if not X.inCombat() then X.autoWish() end end) end
         if lc.win and lc.win:IsShown() then ns:LootRefresh() end
