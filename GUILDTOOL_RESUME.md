@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-19 : 2.37.24 :
+  - Loots > tables : un objet lâché par un boss du raid n'est plus montré en double dans « Trash » (loots enregistrés
+    sans boss) ; filtre d'affichage seulement (`bossLootData`), rien de supprimé dans les données.
 - 2026-12-19 : 2.37.23 :
   - Objets inconnus (« Item 123 » sans icône ni infobulle, ex. les tables de loot ajoutées en 2.37.22) : l'onglet
     Loots ne demandait à Wowhead que les 40 mêmes premiers objets (`ids.slice(0, 40)`) ; il passe maintenant tous

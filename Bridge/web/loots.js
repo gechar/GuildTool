@@ -441,6 +441,11 @@ function bossLootData(list) {
     if (e.op === "del") { if (out[raid] && out[raid][boss]) out[raid][boss].delete(+id); }
     else add(raid, boss, id);
   }
+  // Trash : sans les objets qu'un boss du même raid lâche (loots enregistrés sans boss, rangés en Trash en plus du bon boss)
+  for (const bosses of Object.values(out)) {
+    const trash = bosses.Trash;
+    if (trash) for (const [b, set] of Object.entries(bosses)) if (b !== "Trash") for (const id of set) trash.delete(id);
+  }
   return out;
 }
 function lootZoneRaid(zone) {
