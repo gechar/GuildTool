@@ -12,6 +12,7 @@ import datetime
 import json
 import os
 import re
+import difflib
 import shutil
 import socket
 import sys
@@ -27,10 +28,11 @@ import webview
 
 import cloud
 import luaio
+import boss_seed
 import ed25519
 import remote
 
-APP_VERSION = "2.37.21"
+APP_VERSION = "2.37.22"
 # clé publique Ed25519 des versions (sign_release.py, clé privée hors du dépôt) : l'exe et l'addon téléchargés ne
 # sont installés que si leur signature est valide
 RELEASE_PUBKEY = "6349a8d9c536c7959818fc6837dd64cfe8b1bdb53dce491cccce34be95d56909"
@@ -697,6 +699,7 @@ class Bridge:
         self._merge_loot([r for _, d in dbs for r in _as_list(d.get("lootHistory")) if isinstance(r, dict)], edits)
         self._merge_boss_ed([d.get("bossLootEdits") for _, d in dbs])
         self._merge_boss_loot([d.get("bossLoot") for _, d in dbs])
+        self._seed_boss_loot()
         self._merge_game_picks()
         self._merge_recipe_cats()
         self._game_publish(dbs)
@@ -1161,6 +1164,49 @@ class Bridge:
             self._data["bossLootT"] = max(int(t or 0), remote.now()) if t is None else int(t)
             _save(DATA_PATH, self._data)
         return changed
+
+    def _seed_boss_loot(self):
+        """Tables de loot des raids actuels (boss_seed, relevées dans FojjiCore / AtlasLoot) ajoutées une fois : raids et
+        boss retrouvés par leur nom dans les phases de la guilde ; ajouts datés SEED_T (une suppression d'officier plus
+        récente l'emporte, un objet déjà modifié n'est pas touché). Partagées avec la guilde par la synchro (officiers)."""
+        if int(self._data.get("bossSeedV") or 0) >= boss_seed.SEED_V:
+            return
+        raids = [r for p in self._data.get("phases") or [] for r in (p.get("raids") or []) if isinstance(r, dict) and r.get("key")]
+        if not raids:
+            return                      # phases pas encore reçues : à la prochaine lecture
+        def raid_key(name):
+            n = _squash(name)
+            for r in raids:
+                if n in (_squash(r.get("name")), _squash(r.get("short"))) or (n == "mounthyjal" and "hyjal" in _squash(r.get("name"))):
+                    return r
+            for r in raids:
+                rn = _squash(r.get("name"))
+                if rn and (rn in n or n in rn):
+                    return r
+            return None
+        ed = self._data.get("bossLootEd") or {}
+        edits = {}
+        for rname, bosses in boss_seed.BOSS_SEED.items():
+            r = raid_key(rname)
+            if not r:
+                continue
+            known = [b.get("name") for b in r.get("bosses") or [] if isinstance(b, dict) and b.get("name")]
+            for boss, ids in bosses.items():
+                name = boss_seed.BOSS_ALIAS.get(boss, boss)
+                if name not in known:
+                    # même boss écrit autrement dans les phases (faute de frappe) : le plus proche
+                    best = difflib.get_close_matches(name.lower(), [k.lower() for k in known], 1, 0.85)
+                    if best:
+                        name = next(k for k in known if k.lower() == best[0])
+                for iid in ids:
+                    key = "%s|%s|%s" % (r["key"], name[:60], iid)
+                    if key not in ed:
+                        edits[key] = {"op": "add", "t": boss_seed.SEED_T}
+        self._data["bossSeedV"] = boss_seed.SEED_V
+        if edits:
+            self._merge_boss_ed([edits])
+        host_log("boss loot seed v%d: %d items added" % (boss_seed.SEED_V, len(edits)))
+        _save(DATA_PATH, self._data)
 
     def _merge_boss_ed(self, sources, t=None):
         """Modifications des tables de loot (officiers, en jeu : ajout / suppression, transfert = les deux) :

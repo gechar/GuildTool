@@ -1575,6 +1575,15 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-19 : 2.37.22 :
+  - Loots : le sélecteur de lockout revient à « All lockouts » à chaque retour sur l'onglet Loots et à chaque
+    ouverture de l'appli (un lockout resté choisi cachait tout l'historique).
+  - Tables de loot des raids actuels ajoutées une fois (`Bridge/boss_seed.py`, généré depuis FojjiCore
+    `FojjiCore_DungeonJournal/Data/Raids.lua`, Onyxia d'après AtlasLoot ; sans les « Corrupted … Shard » ni les
+    recettes des trashs) : `_seed_boss_loot` (lecture des SV) les ajoute comme des ajouts d'officier datés `SEED_T`
+    (clés déjà modifiées pas touchées, `bossSeedV` = 1) ; raids / boss retrouvés par nom dans les phases (Chillhowl =
+    Deepscar Matriarch, faute « Nythus the Dreadmbound » rattrapée par proximité), Umbrinoth (boss secret) en plus.
+    Pour une nouvelle version des tables : regénérer boss_seed.py et monter SEED_V / SEED_T.
 - 2026-12-19 : 2.37.21, /tlc :
   - Gagnant(s) d'un objet dans ses listes de réactions (objet attribué rouvert par son triangle) : fond doré et coupe
     (`media/loot_cup.tga`, dorée contour noir, aussi dans GuildTool_LC/media) devant le nom.

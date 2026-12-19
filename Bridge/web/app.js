@@ -43,6 +43,8 @@ function loadUI() {
               aComp: null, aTab: 0, aPhase: 0, setWin: null };
   let ui = d;
   try { ui = Object.assign(d, JSON.parse(localStorage.getItem("rp-ui2") || "{}")); } catch (e) { /* stockage indisponible */ }
+  // Loots : « All lockouts » à chaque ouverture de l'appli
+  ui.lootWeek = null;
   // nouveaux critères de tri ajoutés en fin de liste
   if (!ui.membersOrder.includes("level")) ui.membersOrder.push("level");
   if (!ui.membersOrder.includes("discord")) ui.membersOrder.push("discord");
@@ -2543,7 +2545,11 @@ document.addEventListener("click", async e => {
   if ((t.closest("[data-addraid],[data-addev]") && !canAddComp())
       || (t.closest(".crow-list .row,#autofillBtn,#afBuffBtn,#clearBtn") && !weekComps().some(canEditComp))) { denyEdit(); return; }
   if ((el = t.closest("[data-lock]"))) { goToLock(LOCKS[+el.dataset.lock]); return; }
-  if ((el = t.closest(".ptab"))) { UI.page = el.dataset.page; render(); return; }
+  if ((el = t.closest(".ptab"))) {
+    // retour sur Loots : toujours « All lockouts » (un lockout resté choisi cachait tout l'historique)
+    if (el.dataset.page === "loots" && UI.page !== "loots") UI.lootWeek = null;
+    UI.page = el.dataset.page; render(); return;
+  }
   if ((el = t.closest("[data-phase]"))) { setPhase(+el.dataset.phase); return; }
   if ((el = t.closest("[data-assign]"))) { openAssigns(el.dataset.assign); return; }
   if (t.closest("#navPrev") || t.closest("#navNext") || t.closest("#navToday")) {
