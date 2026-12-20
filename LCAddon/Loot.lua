@@ -174,6 +174,41 @@ local function shortName(n)
     if not a then return tostring(n or "") end
     return a .. " " .. (rest:match("^[\1-\127\194-\244][\128-\191]*") or rest:sub(1, 1)) .. "."
 end
+X.shortName = shortName
+-- même joueur ? Noms complets des deux côtés : comparés en entier (deux « Badboi » du raid ne sont plus confondus) ;
+-- sinon (prénom seul : joueur sans l'addon pas trouvé dans la guilde, jet de dés…) : par le prénom
+function X.same(a, b)
+    if not a or not b then return false end
+    a, b = X.bareName(a), X.bareName(b)
+    if a == b then return true end
+    if a:find(" ", 1, true) and b:find(" ", 1, true) then return false end
+    return first(a) == first(b)
+end
+-- nom complet d'un membre du groupe : le jeu ne donne que son prénom (UnitName « Badboi »). Annoncé par son addon
+-- (GUID joint à chaque message, lc.guidName), sinon le seul membre connecté de la guilde avec ce prénom et cette
+-- classe, sinon le prénom
+local gCache, gCacheT = {}, 0
+function X.unitName(unit)
+    local n = UnitName(unit)
+    if not n or not X.readable(n) or n == UNKNOWNOBJECT then return nil end
+    if UnitIsUnit and UnitIsUnit(unit, "player") then return me() end
+    local ok, g = pcall(UnitGUID, unit)
+    local full = ok and g and X.readable(g) and lc.guidName and lc.guidName[g]
+    if full and first(full) == n then return full end
+    if GetTime() - gCacheT > 30 then
+        gCache, gCacheT = {}, GetTime()
+        for i = 1, (IsInGuild() and GetNumGuildMembers() or 0) do
+            local name, _, _, _, _, _, _, _, online, _, cls = GetGuildRosterInfo(i)
+            name = name and (name:match("^([^%-]+)") or name)
+            if name and online and cls then
+                local k = first(name) .. "|" .. cls
+                if gCache[k] == nil then gCache[k] = name else gCache[k] = false end
+            end
+        end
+    end
+    local _, cls = UnitClass(unit)
+    return (cls and gCache[n .. "|" .. cls]) or n
+end
 -- officier / GM : liste de l'exe (officiers et droits temporaires) ; sans liste, rang de guilde (0 = GM, 1 = officier)
 local function iAmOfficer()
     if ns:IsOfficer(me()) or (IsGuildLeader and IsGuildLeader()) then return true end
@@ -185,12 +220,12 @@ local function isOfficer(name) return ns:IsOfficer(name) or (name == me() and iA
 
 -- classe d'un joueur du raid (par son prénom)
 local function classOf(name)
-    local f = first(name)
+    if not name then return nil end
     for i = 1, GetNumGroupMembers() do
         local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
-        if first(UnitName(unit)) == f then return select(2, UnitClass(unit)), unit end
+        if X.same(X.unitName(unit), name) then return select(2, UnitClass(unit)), unit end
     end
-    if f == first(me()) then return select(2, UnitClass("player")), "player" end
+    if X.same(name, me()) then return select(2, UnitClass("player")), "player" end
 end
 
 -- icône de la spé principale d'un joueur (inscription à l'Event Class Raid-Helper, envoyée par l'exe)
@@ -198,18 +233,16 @@ local function mainSpecIcon(name, class)
     local ms = ns.db.mainSpecs or {}
     local spec = ms[name]
     if not spec then
-        local f = first(name)
-        for n, s in pairs(ms) do if first(n) == f then spec = s break end end
+        for n, s in pairs(ms) do if X.same(n, name) then spec = s break end end
     end
     return spec and ns:SpecIcon({ class = class, spec = spec }) or nil
 end
 -- icône de la spé d'un joueur pour ce raid : sa place dans une compo de la semaine, sinon sa spé connue
 local function raidSpecIcon(name, class)
     local week = ns.db.weeks and ns.db.weeks[tostring(ns:WeekStart(time()))]
-    local f = first(name)
     for _, comp in ipairs(week and week.comps or {}) do
         for _, n in pairs(comp.c or {}) do
-            if type(n) == "string" and first(n) == f then
+            if type(n) == "string" and X.same(n, name) then
                 local u = ns:CompUnit(comp, n)
                 return ns:SpecIcon({ class = u.class or class, spec = u.spec })
             end
@@ -217,7 +250,7 @@ local function raidSpecIcon(name, class)
     end
     local spec = ns.db.specs and ns.db.specs[name]
     if not spec then
-        for n, s in pairs(ns.db.specs or {}) do if first(n) == f then spec = s break end end
+        for n, s in pairs(ns.db.specs or {}) do if X.same(n, name) then spec = s break end end
     end
     return spec and ns:SpecIcon({ class = class, spec = spec }) or nil
 end
@@ -269,11 +302,11 @@ function X.bareName(n) return (tostring(n or ""):gsub("%-[^%s%-]*$", "")) end
 -- prénom (UnitName « Badboi ») alors que l'expéditeur d'un message porte le nom complet (« Badboi Axxx-Royaume ») ;
 -- comparer les noms complets jetait tous les chuchotements (accusés des réactions, du PUSH, versions, état) depuis 2.37.6
 function X.whisperOk(target)
-    local n = first(X.bareName(target))
+    local n = X.bareName(target)
     for i = 1, GetNumGroupMembers() do
         local unit = IsInRaid() and ("raid" .. i) or ("party" .. i)
-        local un = UnitName(unit)
-        if un and first(un) == n then return UnitIsConnected == nil or UnitIsConnected(unit) and true or false end
+        local un = X.unitName(unit)
+        if un and X.same(un, n) then return UnitIsConnected == nil or UnitIsConnected(unit) and true or false end
     end
     return false
 end
@@ -299,7 +332,9 @@ end
 local function send(kind, data, target, done)
     local ch = target and "WHISPER" or channel()
     if not ch then return end
-    local text = ns.Serialize({ k = kind, n = me(), d = data })
+    -- g : mon GUID, pour que les autres relient mon unité du groupe (prénom seul) à mon nom complet
+    local ok, g = pcall(UnitGUID, "player")
+    local text = ns.Serialize({ k = kind, n = me(), d = data, g = ok and X.readable(g) and g or nil })
     msgId = msgId + 1
     local total = math.max(1, math.ceil(#text / 230))
     local q = kind == "ST" and SQ.lo or SQ.hi
@@ -327,6 +362,7 @@ local function onChunk(msg, sender)
     lc.heard = lc.heard or {}
     if type(data) == "table" and data.k and data.n and first(data.n) == short(sender) then
         lc.heard[short(sender)] = { t = time(), k = data.k }
+        if type(data.g) == "string" and data.n:find(" ", 1, true) then lc.guidName = lc.guidName or {} lc.guidName[data.g] = data.n end
         onData(data.k, data.n, data.d or {}, sender)
     else
         lc.rejected = ("%s (%s)"):format(tostring(sender), type(data) == "table" and tostring(data.n) or "unreadable")
@@ -526,16 +562,15 @@ function X.gameML()
     if not ok then return nil end
     local ml = Enum and Enum.LootMethod and (Enum.LootMethod.Masterlooter or Enum.LootMethod.MasterLooter)
     if not (method == "master" or (type(method) == "number" and ml and method == ml)) then return nil end
-    if raidID then return (UnitName("raid" .. raidID)) end
-    if partyID then return (UnitName(partyID == 0 and "player" or ("party" .. partyID))) end
+    if raidID then return X.unitName("raid" .. raidID) end
+    if partyID then return X.unitName(partyID == 0 and "player" or ("party" .. partyID)) end
 end
 -- joueur présent dans mon groupe (par son prénom)
 function X.inGroup(name)
-    local f = first(name)
-    if f == first(UnitName("player")) then return true end
+    if X.same(name, me()) then return true end
     for i = 1, GetNumGroupMembers() do
-        local n = UnitName(IsInRaid() and ("raid" .. i) or ("party" .. i))
-        if n and first(n) == f then return true end
+        local n = X.unitName(IsInRaid() and ("raid" .. i) or ("party" .. i))
+        if n and X.same(n, name) then return true end
     end
     return false
 end
@@ -552,10 +587,10 @@ end
 function X.dealerName() local d = ns.db.loot return (d and d.dealer) or X.gameML() end
 function X.isPublic(owner)
     local dl = X.dealerName()
-    return dl ~= nil and owner ~= nil and first(dl) == first(owner)
+    return dl ~= nil and owner ~= nil and X.same(dl, owner)
 end
 -- je suis le Loot Dealer : seul à relever ses sacs et à ajouter des objets
-function X.iAmDealer() local dl = X.dealerName() return dl ~= nil and first(dl) == first(me()) end
+function X.iAmDealer() local dl = X.dealerName() return dl ~= nil and X.same(dl, me()) end
 -- en combat : aucune action (réaction, note, PUSH, scan, jets…) ; « Combat » en rouge en haut de la fenêtre
 function X.inCombat()
     return ((InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player"))) and true or false
@@ -569,7 +604,7 @@ end
 function X.canSetDealer(name)
     if not (name and IsInGroup()) then return false end
     local ml = X.gameML()
-    if ml and first(ml) == first(name) then return true end
+    if ml and X.same(ml, name) then return true end
     local _, unit = classOf(name)
     return unit ~= nil and UnitIsGroupLeader ~= nil and UnitIsGroupLeader(unit) and true or false
 end
@@ -577,7 +612,7 @@ end
 function X.dealerFrom(from, data)
     local d = db()
     if (data.dealerT or 0) <= (d.dealerT or 0) then return end
-    if X.canSetDealer(from) or (data.dealer and first(data.dealer) == first(from)) or (d.dealer and first(d.dealer) == first(from)) then
+    if X.canSetDealer(from) or (data.dealer and X.same(data.dealer, from)) or (d.dealer and X.same(d.dealer, from)) then
         d.dealer, d.dealerT = data.dealer, data.dealerT
     end
 end
@@ -586,9 +621,11 @@ function X.ldMissing()
     local p, out = lc.ldPend, {}
     if not p then return out end
     for i = 1, GetNumGroupMembers() do
-        local n = UnitName(IsInRaid() and ("raid" .. i) or ("party" .. i))
+        local n = X.unitName(IsInRaid() and ("raid" .. i) or ("party" .. i))
         local f = n and first(n)
-        if f and f ~= first(me()) and lc.heard and lc.heard[f] and not p.got[f] then out[#out + 1] = n end
+        local got = false
+        for g in pairs(p.got) do if X.same(g, n) then got = true break end end
+        if f and not X.same(n, me()) and lc.heard and lc.heard[f] and not got then out[#out + 1] = n end
     end
     return out
 end
@@ -701,18 +738,17 @@ end
 -- spé d'un joueur pour ce raid (place dans une compo de la semaine), sinon principale, sinon connue ; sans chiffre
 -- final de Raid-Helper (« Protection1 »)
 function X.specName(name)
-    local f = first(name)
     local week = ns.db.weeks and ns.db.weeks[tostring(ns:WeekStart(time()))]
     local s
     for _, comp in ipairs(week and week.comps or {}) do
         for _, n in pairs(comp.c or {}) do
-            if not s and type(n) == "string" and first(n) == f then s = ns:CompUnit(comp, n).spec end
+            if not s and type(n) == "string" and X.same(n, name) then s = ns:CompUnit(comp, n).spec end
         end
     end
     for _, t in ipairs({ ns.db.mainSpecs or {}, ns.db.specs or {} }) do
         if not s then
             s = t[name]
-            if not s then for n, x in pairs(t) do if first(n) == f then s = x break end end end
+            if not s then for n, x in pairs(t) do if X.same(n, name) then s = x break end end end
         end
     end
     return s and (tostring(s):gsub("%d+$", "")) or nil
@@ -787,7 +823,7 @@ onData = function(kind, from, data, sender)
         end
     elseif kind == "WR" then
         -- réaction tirée de la wishlist d'un joueur par le Loot Dealer (ou un officier) ; le joueur la corrige ensuite
-        if (isOfficer(from) or (d.dealer and first(d.dealer) == first(from))) and data.key and data.player and data.r then
+        if (isOfficer(from) or (d.dealer and X.same(d.dealer, from))) and data.key and data.player and data.r then
             setReaction(data.key, data.player, data.r)
         end
     elseif kind == "S" then
@@ -849,7 +885,7 @@ onData = function(kind, from, data, sender)
     elseif kind == "UA" then
         -- attribution annulée par le porteur : objet libre ; officiers : retirée de leur base aussi
         local it = d.items[data.key]
-        if it and it.owner and first(it.owner) == first(from) and (data.t or 0) >= (it.attribT or 0) then
+        if it and it.owner and X.same(it.owner, from) and (data.t or 0) >= (it.attribT or 0) then
             it.attrib, it.attribT, it.unT = nil, nil, data.t
             if iAmOfficer() then X.dropHistory(data.key) end
         end
@@ -881,11 +917,11 @@ onData = function(kind, from, data, sender)
         end
     elseif kind == "LDK" then
         local p = lc.ldPend
-        if p and data.t == p.t then p.got[first(from)] = true end
+        if p and data.t == p.t then p.got[from] = true end
     elseif kind == "G" then
         -- le Loot Dealer demande un de mes objets : à lui donner (/tlc trade, déposé tout seul à l'échange)
         local it = d.items[data.key]
-        if it and it.owner == me() and not it.attrib and not it.traded and d.dealer and first(d.dealer) == first(from) then
+        if it and it.owner == me() and not it.attrib and not it.traded and d.dealer and X.same(d.dealer, from) then
             it.give = from
             print("|cff6f7cffGuildTool|r: " .. L("{0} (Loot Dealer) asks for {1}: trade it to them (/tlc trade).", from, it.link or it.name or "?"))
             ns:LootTradeShow()
@@ -899,11 +935,11 @@ onData = function(kind, from, data, sender)
             X.dealerFrom(from, data)
             local src = data.src or from
             local list = {}
-            for key, x in pairs(data.items or {}) do if x.owner and first(x.owner) == first(src) then list[key] = x end end
+            for key, x in pairs(data.items or {}) do if x.owner and X.same(x.owner, src) then list[key] = x end end
             if data.src then
                 -- liste complète de ses sacs : ses objets partis (non attribués) retirés, comme pour « L »
                 for key, it in pairs(d.items) do
-                    if it.owner and first(it.owner) == first(src) and not list[key] then d.items[key] = nil end
+                    if it.owner and X.same(it.owner, src) and not list[key] then d.items[key] = nil end
                 end
             end
             X.mergeItems(list)
@@ -969,7 +1005,7 @@ function X.liveItems(owner)
     local d, now, items = db(), time(), {}
     for key, it in pairs(d.items) do
         if not it.hidden and (not it.traded or it.attrib) and (it.attrib or not it.tradeEnd or it.tradeEnd > now)
-           and (not owner or (it.owner and first(it.owner) == first(owner))) then
+           and (not owner or (it.owner and X.same(it.owner, owner))) then
             -- name / q / icon : relus par GetItemInfo à la réception ; left : durée (horloges différentes)
             items[key] = { key = key, owner = it.owner, link = it.link, id = it.id, t = it.t, attrib = it.attrib, boss = it.boss,
                            zone = it.zone, left = it.tradeEnd and (it.tradeEnd - now) or nil, unT = it.unT, traded = it.traded }
@@ -1091,12 +1127,13 @@ function X.dealerWishFill()
     local inGroup = {}
     for i = 1, GetNumGroupMembers() do
         local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
-        local n = UnitName(unit)
-        if n then inGroup[first(n)] = select(2, UnitClass(unit)) end
+        local n = X.unitName(unit)
+        if n then inGroup[#inGroup + 1] = { n = n, c = select(2, UnitClass(unit)) } end
     end
     for name in pairs(ns.db.wishlistsImp or {}) do
-        local cls = inGroup[first(name)]
-        if cls and first(name) ~= first(me()) then
+        local cls
+        for _, g in ipairs(inGroup) do if X.same(g.n, name) then cls = g.c break end end
+        if cls and not X.same(name, me()) then
             for key, it in pairs(d.items) do
                 if not it.attrib and not it.traded and not dealerWish[key .. "|" .. name] and not (d.reactions[key] and d.reactions[key][name]) then
                     for _, x in ipairs(ns:WishOf(name)) do
@@ -1195,13 +1232,14 @@ function ns:LootDealerItems()
     items[1] = { text = L("None"), checked = cur == nil, func = function() ns:LootSetDealer(nil) end }
     for i = 1, GetNumGroupMembers() do
         local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
-        local n = UnitName(unit)
+        local n = X.unitName(unit)
         if n then names[#names + 1] = { n = n, c = select(2, UnitClass(unit)) } end
     end
-    if #names == 0 then names[1] = { n = UnitName("player"), c = select(2, UnitClass("player")) } end
+    if #names == 0 then names[1] = { n = me(), c = select(2, UnitClass("player")) } end
     table.sort(names, function(a, b) return a.n < b.n end)
+    -- nom complet (prénom + initiale) : deux joueurs au même prénom restent distincts
     for _, x in ipairs(names) do
-        items[#items + 1] = { text = x.n, checked = cur ~= nil and first(cur) == first(x.n), color = ns.ClassColor(x.c),
+        items[#items + 1] = { text = shortName(x.n), checked = cur ~= nil and X.same(cur, x.n), color = ns.ClassColor(x.c),
                               func = function() ns:LootSetDealer(x.n) end }
     end
     return items
@@ -1381,12 +1419,12 @@ function ns:LootTrade(key)
     elseif unit then UIErrorsFrame:AddMessage(L("{0} is too far to trade.", it.attrib), 1, 0.42, 0.42) end
 end
 local function fillTrade()
-    local target = first(UnitName("NPC"))
+    local target = UnitExists("NPC") and X.unitName("NPC")
     if not target then return end
     local d, n = db(), 0
     for key, it in pairs(d.items) do
         local to = it.attrib or it.give
-        if it.owner == me() and to and not it.traded and first(to) == target then
+        if it.owner == me() and to and not it.traded and X.same(to, target) then
             for bag = 0, NUM_BAG_SLOTS or 4 do
                 for slot = 1, bagSlots(bag) do
                     local link = bagLink(bag, slot)
@@ -2407,7 +2445,7 @@ function ns:LootRefresh()
     ns.SetFont(f.dealer.value, 12, 600)
     local dl = X.dealer()
     local dc = dl and ns.ClassColor((classOf(dl))) or C.mute
-    f.dealer.value:SetText(dl and first(dl) or L("None"))
+    f.dealer.value:SetText(dl and shortName(dl) or L("None"))
     f.dealer.value:SetTextColor(dc[1], dc[2], dc[3])
     for i, e in ipairs(list) do
         local it = e.rep
@@ -2547,7 +2585,7 @@ function ns:LootRefresh()
         for _, v in pairs(rolls) do if v > best then best = v end end
         local rollAll = (d.rollAll or {})[it.key] or {}
         local won = {}
-        for _, w in ipairs(e.winners) do won[first(w)] = true end
+        for _, w in ipairs(e.winners) do won[#won + 1] = w end
         for ci, k in ipairs(COLS) do
             local names = {}
             local isSR = k[1] == "sr"
@@ -2618,7 +2656,7 @@ function ns:LootRefresh()
                         x0 = x0 + math.floor(15 * FK)
                     end
                 end
-                local winner = won[first(p)] == true
+                local winner = X.inList(won, p)
                 b.cup:SetShown(winner)
                 if winner then
                     b.cup:SetSize(14 * FK, 14 * FK)
@@ -2959,9 +2997,9 @@ local function enchanters()
     local out = {}
     for i = 1, GetNumGroupMembers() do
         local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
-        local short = first(UnitName(unit))
+        local un = X.unitName(unit)
         for name, c in pairs(ns.db.chars or {}) do
-            if first(name) == short then
+            if un and X.same(name, un) then
                 for _, p in ipairs(c.profs or {}) do
                     if p.n == "Enchanting" or p.n == "Enchantement" then out[#out + 1] = name break end
                 end
@@ -3761,10 +3799,10 @@ local function pushTooltip(b)
     local missing = {}
     for i = 1, GetNumGroupMembers() do
         local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
-        local name = UnitName(unit)
-        if name and first(name) ~= first(me()) then
+        local name = X.unitName(unit)
+        if name and not X.same(name, me()) then
             local ok = false
-            for p in pairs(a.got) do if first(p) == first(name) then ok = true break end end
+            for p in pairs(a.got) do if X.same(p, name) then ok = true break end end
             if not ok then missing[#missing + 1] = name end
         end
     end
@@ -3819,7 +3857,9 @@ end
 ns.LootWatchList = watchList
 
 -- nom complet d'un joueur du groupe (« Pexing Two ») : celui de la guilde, sinon le nom du jeu
+function X.inList(list, n) for _, p in ipairs(list) do if X.same(p, n) then return true end end return false end
 function X.fullName(n)
+    if tostring(n or ""):find(" ", 1, true) then return n end
     local f = first(n)
     for i = 1, (IsInGuild() and GetNumGuildMembers() or 0) do
         local name = GetGuildRosterInfo(i)
@@ -3926,11 +3966,11 @@ function ns:LootPlayerPicker(anchor, key, kind)
     end
     -- joueurs du groupe, sauf ceux déjà dans cette colonne
     local d, have, all = db(), {}, {}
-    for p, rx in pairs(d.reactions[key] or {}) do if rx.k == kind then have[first(p)] = true end end
+    for p, rx in pairs(d.reactions[key] or {}) do if rx.k == kind then have[#have + 1] = p end end
     for i = 1, math.max(1, GetNumGroupMembers()) do
         local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
-        local n = UnitName(unit)
-        if n and not have[first(n)] then all[#all + 1] = { n = X.fullName(n), c = select(2, UnitClass(unit)) } end
+        local n = X.unitName(unit)
+        if n and not X.inList(have, n) then all[#all + 1] = { n = n, c = select(2, UnitClass(unit)) } end
     end
     w.key, w.kind, w.all = key, kind, all
     w:ClearAllPoints()
@@ -3945,11 +3985,11 @@ end
 -- Pass compte comme une réaction
 function X.noReactPlayers(key)
     local have, out = {}, {}
-    for p, rx in pairs(db().reactions[key] or {}) do if rx.k and rx.k ~= "none" then have[first(p)] = true end end
+    for p, rx in pairs(db().reactions[key] or {}) do if rx.k and rx.k ~= "none" then have[#have + 1] = p end end
     for i = 1, math.max(1, GetNumGroupMembers()) do
         local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
-        local n = UnitName(unit)
-        if n and not have[first(n)] then out[#out + 1] = { n = n, c = select(2, UnitClass(unit)) } end
+        local n = X.unitName(unit)
+        if n and not X.inList(have, n) then out[#out + 1] = { n = n, c = select(2, UnitClass(unit)) } end
     end
     table.sort(out, function(a, b) return a.n < b.n end)
     return out

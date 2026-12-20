@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-20 : 2.37.26 :
+  - /tlc : deux joueurs au même prénom (« Badboi ») ne sont plus confondus (Loot Dealer, attribution, couleur de
+    classe, échange, spé). `X.unitName(unit)` = nom complet d'un membre du groupe : GUID joint à chaque message
+    (`g`, `lc.guidName`), sinon seul membre connecté de la guilde avec ce prénom et cette classe (cache 30 s), sinon
+    le prénom. `X.same(a, b)` : noms complets comparés en entier, prénom seulement si l'un des deux est un prénom
+    seul. Menu du Loot Dealer et valeur affichée en « Prénom I. ». Jets de dés : toujours par prénom (message système).
 - 2026-12-20 : 2.37.25 :
   - /tlc : réactions d'un ancien passage revenues sur un objet remis à la main (même objet du sac = même clé, son
     GUID) : `LootAddPicked` repart de zéro comme un loot détecté ; la croix (`LootDrop`) et « X » effacent aussi

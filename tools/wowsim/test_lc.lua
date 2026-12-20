@@ -632,6 +632,37 @@ do
     end)
     check(okk, "chuchotement : prénom seul dans le groupe" .. (okk and "" or (" : " .. tostring(err))))
 end
+-- deux joueurs au même prénom (« Badboi Axe » annoncé par son addon avec son GUID, « Badboi Bow » trouvé dans la
+-- guilde par prénom + classe) : distincts dans le menu du Loot Dealer
+do
+    local okk, err = pcall(function()
+        local o = { UnitName = UnitName, UnitClass = UnitClass, UnitGUID = UnitGUID, IsInRaid = IsInRaid, GetNumGroupMembers = GetNumGroupMembers }
+        local roster = SIM.roster
+        local grp = { raid1 = { "Badboi", "MAGE", "G-1" }, raid2 = { "Badboi", "WARRIOR", "G-2" } }
+        UnitName = function(u) if grp[u] then return grp[u][1] end return o.UnitName(u) end
+        UnitClass = function(u) if grp[u] then return grp[u][2], grp[u][2] end return o.UnitClass(u) end
+        UnitGUID = function(u) return grp[u] and grp[u][3] or "G-me" end
+        IsInRaid = function() return true end
+        GetNumGroupMembers = function() return 2 end
+        SIM.roster = { { "Badboi Bow", "WARRIOR", 60, true }, { "Badboi Old", "WARRIOR", 60, false } }
+        SIM.run(31)
+        local text = LC.Serialize({ k = "VQ", n = "Badboi Axe", d = { v = "2.37.26" }, g = "G-1" })
+        SIM.fire("CHAT_MSG_ADDON", "GuildToolLC", "81\t1/1\t" .. text, "RAID", "Badboi Axe-Realm")
+        local dd = LC.db.loot
+        dd.dealer, dd.dealerT = "Badboi Bow", time()
+        local items = LC:LootDealerItems()
+        local txt, on = {}, {}
+        for i = 2, #items do txt[#txt + 1] = items[i].text if items[i].checked then on[#on + 1] = items[i].text end end
+        table.sort(txt)
+        assert(txt[1] == "Badboi A." and txt[2] == "Badboi B.", "menu : " .. table.concat(txt, ", "))
+        assert(#on == 1 and on[1] == "Badboi B.", "un seul coché : " .. table.concat(on, ", "))
+        dd.dealer = nil
+        SIM.roster = roster
+        for k, v in pairs(o) do _G[k] = v end
+        SIM.run(31)
+    end)
+    check(okk, "même prénom : noms complets distincts" .. (okk and "" or (" : " .. tostring(err))))
+end
 -- 2.37.21 : Detail replié par défaut, gagnant (coupe + fond doré), Maj + clic = lien, clic droit = fenêtre + enchanteurs,
 -- attribués gardés (échangés compris) jusqu'à Save & Clean
 do
