@@ -1,10 +1,10 @@
 {
- "version": "2.37.24",
- "date": "2026-12-19",
+ "version": "2.37.25",
+ "date": "2026-12-20",
  "file": "GuildTool.exe",
  "sig": {
-  "GuildTool.exe": "mJiEVpJ6M/c/xe5NMVPULCism+9Xqut+hCK8FmXYn1Ls8YQ45xitDu2ouTBQRMmXHA/FYG2PNrekTzMBVBrNCw==",
-  "GuildToolSync.exe": "W9o4DhQW8lu2Rp5+NtTqmg7FJ/Gq+NGVOMn8mm1OhC/dQk9EsTCR8zIL46Y/nGF9YKJpB+ypNZ2ZB85YhCKaBw==",
-  "GuildTool_ADDON.zip": "7qufhUoFjjyjWGIeMaZ+Ke22LEBM0aupAVa0NaxaqaxzMAaIoUe9kRKYvMQxCXJ/PX1ZuLurx8BXsUWcm5Q2Dw=="
+  "GuildTool.exe": "51gonCcbhhVC6hJPgSeQP0s7zI8UCniCC7vA0jP+uvFX4cjO8epnIWRjWIhQs7SGayX/X5un92i7QYqPkIcDAg==",
+  "GuildToolSync.exe": "P5F3VpeYVr8pJQRjqsE2iAtntb3lCGzhBZ7RwJlB5U8wMmSKiRvInw+fwcWs6cPmKfm+fpM9frw/q9eLizmcAw==",
+  "GuildTool_ADDON.zip": "tjKH76OA0qbVq0FWaLK8LfIMeNqVyCwxS5EMj+UIA/owa+5S0BWmonUyhY7wvr5ff/93VhxQaYnQFhpiq8dZAA=="
  }
 }

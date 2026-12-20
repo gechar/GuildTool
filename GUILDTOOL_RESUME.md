@@ -1575,6 +1575,11 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-20 : 2.37.25 :
+  - /tlc : réactions d'un ancien passage revenues sur un objet remis à la main (même objet du sac = même clé, son
+    GUID) : `LootAddPicked` repart de zéro comme un loot détecté ; la croix (`LootDrop`) et « X » effacent aussi
+    réactions / suggestions / jets ; à la connexion, ceux des objets qui ne sont plus dans la liste sont oubliés.
+  - /tlc : le bouton Detail déplie / replie aussi les objets attribués (`lc.reopen`).
 - 2026-12-19 : 2.37.24 :
   - Loots > tables : un objet lâché par un boss du raid n'est plus montré en double dans « Trash » (loots enregistrés
     sans boss) ; filtre d'affichage seulement (`bossLootData`), rien de supprimé dans les données.

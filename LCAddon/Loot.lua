@@ -858,7 +858,7 @@ onData = function(kind, from, data, sender)
         if isOfficer(from) then
             local it = d.items[data.key]
             if it and it.owner == me() then d.removed = d.removed or {} d.removed[data.key] = true end
-            d.items[data.key] = nil
+            d.items[data.key], d.reactions[data.key], d.sugg[data.key], d.rolls[data.key] = nil, nil, nil, nil
         end
     elseif kind == "CL" then
         if X.isPublic(from) then
@@ -1830,9 +1830,11 @@ local function createWindow()
     f.allTri:HookScript("OnEnter", function(self) ns.SetBorderColor(self, C.hl) end)
     f.allTri:HookScript("OnLeave", function(self) ns.SetBorderColor(self, C.border) end)
     f.allTri:SetScript("OnClick", function()
-        local any = false
+        -- agit aussi sur les objets attribués (dépliés / repliés avec lc.reopen)
+        local any = next(lc.reopen or {}) ~= nil
         for _, it in pairs(db().items) do if not X.collapsed(it.key) then any = true break end end
-        lc.detailOpen, lc.collapsed = not any, {}
+        lc.detailOpen, lc.collapsed, lc.reopen = not any, {}, {}
+        if not any then for key, it in pairs(db().items) do if it.attrib then lc.reopen[key] = true end end end
         ns:LootRefresh()
     end)
     -- (placées à chaque rafraîchissement : colonne SR en plus selon l'interrupteur SoftRes)
@@ -2919,6 +2921,8 @@ function ns:LootAddPicked()
     if not X.iAmDealer() or X.combatBlock() then return end
     local d = db()
     for key, it in pairs(lc.pick or {}) do
+        -- comme un loot détecté : jamais les réactions d'un ancien passage du même objet (même clé = GUID de l'objet)
+        if not d.items[key] then d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil end
         d.items[key] = { key = key, owner = me(), link = it.link, id = tonumber(it.link:match("item:(%d+)")), t = time(),
                          name = it.name, q = it.q, icon = it.icon, bag = it.bag, slot = it.slot, manual = true, zone = (GetInstanceInfo()) }
         d.removed = d.removed or {}
@@ -2940,10 +2944,10 @@ function ns:LootDrop(key)
         elseif it.owner == me() then
             d.removed = d.removed or {}
             d.removed[it.key] = true
-            d.items[it.key] = nil
+            d.items[it.key], d.reactions[it.key], d.sugg[it.key], d.rolls[it.key] = nil, nil, nil, nil
             mine = true
         elseif iAmOfficer() then
-            d.items[it.key] = nil
+            d.items[it.key], d.reactions[it.key], d.sugg[it.key], d.rolls[it.key] = nil, nil, nil, nil
             send("X", { key = it.key })
         end
     end
@@ -3076,7 +3080,7 @@ function ns:LootApplyAppearance()
     f.subFill:SetAlpha(a.barAlpha)
     self:LootPlaceStripes()
     -- triangle du haut : tout replié ?
-    local all = next(db().items) ~= nil
+    local all = next(db().items) ~= nil and next(lc.reopen or {}) == nil
     for _, it in pairs(db().items) do if not X.collapsed(it.key) then all = false break end end
     f.allTri.t:SetRotation(all and math.pi / 2 or 0)
 end
@@ -4351,6 +4355,10 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
             for key, it in pairs(d.items) do
                 if not X.isPublic(it.owner) then d.items[key], d.reactions[key], d.sugg[key], d.rolls[key] = nil, nil, nil, nil end
             end
+        end
+        -- réactions / suggestions / jets d'objets qui ne sont plus dans la liste (anciennes versions) : oubliés
+        for _, t in ipairs({ d.reactions, d.sugg, d.rolls }) do
+            for key in pairs(t) do if not d.items[key] then t[key] = nil end end
         end
         -- temps d'échange des objets (ligne bleue) relu au prochain scan : il s'écoule aussi hors ligne
         lc.rescanTrade = true

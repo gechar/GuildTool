@@ -663,6 +663,11 @@ do
         assert(LC.lc.detailOpen == true, "Detail : déplié, état gardé")
         rf = row("fr")
         assert(namesShown(rf), "déplié par Detail")
+        -- Detail agit aussi sur les attribués (lc.reopen)
+        assert(LC.lc.reopen and LC.lc.reopen.a1 and namesShown(row("a1")), "Detail : attribué déplié aussi")
+        LC.lc.win.allTri:GetScript("OnClick")(LC.lc.win.allTri)
+        assert(not LC.lc.detailOpen and not next(LC.lc.reopen) and not namesShown(row("a1")) and not namesShown(row("fr")), "Detail : tout replié")
+        LC.lc.win.allTri:GetScript("OnClick")(LC.lc.win.allTri)
         -- gagnant (objet attribué rouvert par son triangle) : coupe + fond doré
         LC.lc.reopen = { a1 = true }
         LC:LootRefresh()
