@@ -1481,6 +1481,7 @@ body.afull .amain { padding: 4px 6px 6px; }
 /* pastille Main (dorée) / Main² (argentée) entre l'icône de spé et le nom */
 .mdot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 0 1px; vertical-align: middle; background: radial-gradient(circle at 35% 30%, #fff3b0, #e0b030 55%, #8a6410); box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
 .mdot.m2 { background: radial-gradient(circle at 35% 30%, #ffffff, #c4c9d2 55%, #6d7380); }
+.mdot.none { background: none; box-shadow: none; }
 .rc.empty { display: flex; background: rgba(0,0,0,.35); color: var(--mute); padding-left: 8px; font-size: 10.5px; }
 /* choix d'un nom */
 .namepick { position: fixed; z-index: 66; width: 220px; background: #17181c; border: 1px solid var(--accent); box-shadow: 0 8px 24px rgba(0,0,0,.6); display: flex; flex-direction: column; }

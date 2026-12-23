@@ -1575,6 +1575,9 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-23 : 2.37.28 :
+  - Compos : pastille transparente (`.mdot.none`) pour les persos ni Main ni Main² (noms alignés) ; pastilles retirées
+    de l'image postée sur Discord (`mdot` dans `POST_HIDE`).
 - 2026-12-23 : 2.37.27 :
   - Compos : tous les persos 60 d'un joueur inscrit (même tag Discord, ou perso partagé par son compte) sont dans les
     colonnes de rôle avec lui (`alt`, events de tous ses persos inscrits) ; compo sélectionnée = seulement les inscrits

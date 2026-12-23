@@ -1852,9 +1852,10 @@ const mainOf = name => +specPick(name).mn || 0;
 // rang pour trier / l'autofill : Main, Main², puis les autres
 const mainRank = name => ({ 1: 0, 2: 1 })[mainOf(name)] ?? 2;
 const MAIN_LABEL = { 1: "Main", 2: "Main²" };
-// pastille devant le nom (listes et compos) : dorée = Main, argentée = Main²
+// pastille devant le nom (listes et compos) : dorée = Main, argentée = Main², transparente sinon (noms alignés) ;
+// absente de l'image postée sur Discord (POST_HIDE)
 const mainDot = name => { const v = name && !String(name).startsWith("~") ? mainOf(name) : 0;
-  return v ? `<span class="mdot${v === 2 ? " m2" : ""}" title="${MAIN_LABEL[v]}"></span>` : ""; };
+  return v ? `<span class="mdot${v === 2 ? " m2" : ""}" title="${MAIN_LABEL[v]}"></span>` : `<span class="mdot none"></span>`; };
 function memberMainHtml(u) {
   const v = mainOf(u.name), edit = !u.notLinked && !String(u.name).startsWith("~") && canEditSpecs(u.name);
   const badge = v ? `<b class="mnb m${v}">${L(MAIN_LABEL[v])}</b>` : "";
@@ -2955,7 +2956,7 @@ function postClone(doc) {
 // chaque changement des cases (la dernière demande gagne)
 let postCanvas = null, postShotN = 0;
 // image du post : sans boutons ni icônes d'avertissement (pas inscrit, doublon, cadenas, absent / incertain / en retard)
-const POST_HIDE = ["ib", "csoc", "warnsig", "warndup", "lockbtn", "pres"];
+const POST_HIDE = ["ib", "csoc", "warnsig", "warndup", "lockbtn", "pres", "mdot"];
 async function postShot() {
   const n = ++postShotN, box = $("#postPreview");
   postCanvas = null;
