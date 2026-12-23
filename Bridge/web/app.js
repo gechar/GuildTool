@@ -225,6 +225,26 @@ function buildUnits() {
   };
   // inscrits à un event de la semaine : version « Rest » pour les rangées dont ils ne sont pas inscrits aux events
   // (sinon absents de ces rangées : ni colonne de rôle, ni réserve)
+  // autres persos 60 des joueurs inscrits (même tag Discord, ou perso partagé par le même compte) : inscrits avec eux
+  // (events de tous les persos inscrits du joueur), dans les colonnes de leur rôle
+  const owners = ST.charOwners || {}, players = {};
+  const pkey = (tag, uid) => tag ? "t:" + String(tag).toLowerCase() : uid ? "u:" + uid : null;
+  for (const u of signed) {
+    for (const k of [pkey(u.tag), pkey(null, u.uid)]) {
+      if (!k) continue;
+      const p = players[k] = players[k] || { events: new Set(), u };
+      u.events.forEach(e => p.events.add(e));
+      if (u.pres === "late") p.u = u;
+    }
+  }
+  for (const [name, r] of Object.entries(roster)) {
+    if (byName[name] || !r || !r.c || charGone(name) || (r.l || 0) < 60) continue;
+    const o = owners[name], p = players[pkey(r.tag)] || (o && o.id && players[pkey(null, o.id)]);
+    if (!p) continue;
+    const a = { ...restUnit(name, r), signed: true, alt: true, uid: p.u.uid, status: p.u.status, events: p.events,
+                pres: away[name] || (p.u.pres === "late" ? "late" : null) };
+    signed.push(a); byName[name] = a;
+  }
   const restOf = {};
   for (const u of signed) {
     const r = roster[u.name];
@@ -955,7 +975,7 @@ function compHtml(comp) {
       const dup = dupOf(name, comp);
       const dupW = dup ? `<span class="warndup" data-dup="${esc(compLabel(dup))}">${WARN_SVG}</span>` : "";
       const pres = comp.event ? presOf(comp.event, name, u.tag) : null;
-      slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}<span class="nm">${nameHtml(u.display, true)}</span>${pres ? presIcon(pres) : ""}${warn}${dupW}${lockBtn}</div>`;
+      slots += `<div class="slot${u.missing ? " missing" : ""}${flash === comp.id + ":" + s ? " flash" : ""}" data-slot="${comp.id}:${s}" data-name="${esc(name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}"><span class="bar"></span>${specImg(u)}${mainDot(name)}<span class="nm">${nameHtml(u.display, true)}</span>${pres ? presIcon(pres) : ""}${warn}${dupW}${lockBtn}</div>`;
     }
     const gb = groupBuffs(members, wfG === g + 1);
     // titre à gauche, buffs du groupe à droite sur la même ligne (plus de « x/5 »)
@@ -1268,7 +1288,7 @@ function listRowHtml(u) {
   if (u.pres) rt = presIcon(u.pres) + rt;
   else if (!u.signed && !u.spec) rt = `<span class="rt nospec">${L("no spec")}</span>`;
   const i = LISTU.push(u) - 1;
-  return `<div class="row${u.picked ? " picked" : ""}" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${esc(discordName(u))}</span>${rt}</div>`;
+  return `<div class="row${u.picked ? " picked" : ""}" data-row="${i}" data-name="${esc(u.name)}" style="--c:${CLASS_COLOR[u.class] || "#9a9ea9"}">${specImg(u, '<span class="ci"></span>')}${mainDot(u.name)}<span class="nm">${nameHtml(u.display, true)}</span><span class="dt">${esc(discordName(u))}</span>${rt}</div>`;
 }
 // tableau des inscrits de chaque rangée = sa partie visible (rangée plus haute que l'écran : en-têtes et noms toujours
 // en vue en faisant défiler ses compos), 140 px au moins
@@ -1293,7 +1313,9 @@ function renderList() {
   ROWS.forEach((row, ri) => {
     const box = document.querySelector(`.crow-list[data-crow="${ri}"] .clgrid`);
     if (!box) return;
-    const evs = new Set(row.comps.map(c => c.event).filter(Boolean));
+    // compo sélectionnée dans cette rangée : seulement les inscrits à son event
+    const sel = selected(), only = sel && row.comps.includes(sel) && sel.event ? [sel] : row.comps;
+    const evs = new Set(only.map(c => c.event).filter(Boolean));
     // persos placés : restent dans la liste (doublons permis), marqués « picked »
     const placed = n => row.comps.find(c => findInComp(c, n));
     const mark = u => {
@@ -1830,6 +1852,9 @@ const mainOf = name => +specPick(name).mn || 0;
 // rang pour trier / l'autofill : Main, Main², puis les autres
 const mainRank = name => ({ 1: 0, 2: 1 })[mainOf(name)] ?? 2;
 const MAIN_LABEL = { 1: "Main", 2: "Main²" };
+// pastille devant le nom (listes et compos) : dorée = Main, argentée = Main²
+const mainDot = name => { const v = name && !String(name).startsWith("~") ? mainOf(name) : 0;
+  return v ? `<span class="mdot${v === 2 ? " m2" : ""}" title="${MAIN_LABEL[v]}"></span>` : ""; };
 function memberMainHtml(u) {
   const v = mainOf(u.name), edit = !u.notLinked && !String(u.name).startsWith("~") && canEditSpecs(u.name);
   const badge = v ? `<b class="mnb m${v}">${L(MAIN_LABEL[v])}</b>` : "";
@@ -1867,10 +1892,13 @@ function memberSpecMenu(el, u, slot) {
 }
 // Nom Forever « Prénom Nom » : le nom de famille plus discret (gris, normal, plus petit)
 // short (compos, liste) : seulement l'initiale du nom de famille (« Sundance P. »)
+// prénom de moins de 4 lettres (« Mr ») : 5 premières lettres du nom de famille (+ « . » s'il est plus long), même
+// police que le prénom (pas grisé)
 function nameHtml(display, short) {
   const s = String(display || ""), k = s.indexOf(" ");
   if (k < 0) return esc(s);
-  const sur = s.slice(k + 1);
+  const sur = s.slice(k + 1), fn = [...s.slice(0, k)], sc = [...sur];
+  if (short && fn.length < 4) return esc(s.slice(0, k) + " " + sc.slice(0, 5).join("") + (sc.length > 5 ? "." : ""));
   return `${esc(s.slice(0, k))} <span class="sur">${esc(short ? [...sur][0] + "." : sur)}</span>`;
 }
 function itemInfo(id) {

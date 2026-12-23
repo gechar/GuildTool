@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-23 : 2.37.27 :
+  - Compos : tous les persos 60 d'un joueur inscrit (même tag Discord, ou perso partagé par son compte) sont dans les
+    colonnes de rôle avec lui (`alt`, events de tous ses persos inscrits) ; compo sélectionnée = seulement les inscrits
+    à son event dans la liste de sa rangée (les autres en réserve).
+  - Pastille dorée (Main) / argentée (Main²) entre l'icône de spé et le nom, dans les listes et les compos (`mainDot`).
+  - Noms courts : prénom de moins de 4 lettres = 5 premières lettres du nom de famille (+ « . »), pas grisé.
 - 2026-12-20 : 2.37.26 :
   - /tlc : deux joueurs au même prénom (« Badboi ») ne sont plus confondus (Loot Dealer, attribution, couleur de
     classe, échange, spé). `X.unitName(unit)` = nom complet d'un membre du groupe : GUID joint à chaque message
