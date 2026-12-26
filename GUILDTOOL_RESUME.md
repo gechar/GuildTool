@@ -1575,6 +1575,12 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-26 : 2.37.29 :
+  - Grouping (jeu) : invitations automatiques (« inv » en guilde, connexion) et passage en raid du builder arrêtés
+    (`autoOn`, `grouping[ev].autoOff`) 1 h après le lancement, 10 min après l'heure de l'event, ou raid complet
+    (taille du raid). Et seulement dans le raid du grouping : le builder (seul tant que personne ne l'a rejoint), ou
+    un officier chef / assistant d'un raid où est le builder. Avant : 6 h, tout groupe dont l'officier était chef
+    (spam d'invitations après le raid). Inv Raid / Sort / Stop (manuels) inchangés.
 - 2026-12-23 : 2.37.28 :
   - Compos : pastille transparente (`.mdot.none`) pour les persos ni Main ni Main² (noms alignés) ; pastilles retirées
     de l'image postée sur Discord (`mdot` dans `POST_HIDE`).

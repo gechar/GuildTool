@@ -246,7 +246,7 @@ local FR = {
     ["Click to see the comps of this event."] = "Clic : voir les compos de cet event.",
     ["Sort"] = "Trier", ["Stop"] = "Stop", ["You must be in a raid."] = "Il faut être en raid.",
     ["You must be the raid leader or an assistant to sort the groups."] = "Il faut être chef de raid ou assistant pour trier les groupes.",
-    ["Raid groups sorted as in the comp."] = "Groupes du raid triés comme dans la compo.", ["Grouping stopped."] = "Grouping arrêté.",
+    ["Raid groups sorted as in the comp."] = "Groupes du raid triés comme dans la compo.", ["Grouping stopped."] = "Grouping arrêté.", ["Automatic invitations ended."] = "Invitations automatiques terminées.",
     ["No raid grouping in progress."] = "Aucun grouping de raid en cours.", ["You must be the raid leader or an assistant to invite."] = "Il faut être chef de raid ou assistant pour inviter.",
     ["{0} invitation(s) sent."] = "{0} invitation(s) envoyée(s).", ["Grouping started: {0} invitation(s) sent."] = "Grouping lancé : {0} invitation(s) envoyée(s).",
     ["Start Grouping"] = "Lancer le grouping", ["No comp linked to this raid yet."] = "Aucune compo liée à ce raid.", ["Raid in {0} min"] = "Raid dans {0} min",

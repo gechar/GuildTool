@@ -93,6 +93,47 @@ local function canInvite()
     if not IsInGroup() then return true end
     return UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
 end
+-- joueur dans mon groupe (comparé au prénom : le jeu ne donne que le prénom des membres)
+local function inMyGroup(name)
+    local f = first(bare(name))
+    for i = 1, GetNumGroupMembers() do
+        local unit = IsInRaid() and ("raid" .. i) or (i == 1 and "player" or "party" .. (i - 1))
+        local n = UnitName(unit)
+        if n and (not canaccessvalue or canaccessvalue(n)) and first(n) == f then return true end
+    end
+    return false
+end
+local function eventById(id)
+    for _, ev in ipairs((ns.db and ns.db.events) or {}) do if ev.id == id then return ev end end
+end
+-- Invitations automatiques (« inv » en guilde, connexion) et passage en raid : arrêtées dès que
+--   1 h après le lancement du grouping, 10 min après l'heure de l'event, ou raid complet (taille du raid, prévus ou non)
+-- et seulement dans le raid du grouping : le raid builder (seul tant que personne ne l'a rejoint), ou un officier chef /
+-- assistant d'un raid où est le raid builder (avant : n'importe quel groupe dont l'officier était chef, même après le raid)
+local AUTO_FOR, AUTO_AFTER_START = 3600, 600
+local function autoOn(comp)
+    local g = ns.groupingActive
+    local x = comp and ns.db.grouping and ns.db.grouping[comp.event]
+    if not (g and x) or x.autoOff then return false end
+    local now, ev = time(), eventById(comp.event)
+    local why
+    if now - (x.t or 0) > AUTO_FOR then why = "1 h"
+    elseif ev and ev.start and now > ev.start + AUTO_AFTER_START then why = "start + 10 min"
+    else
+        local raid = ns:RaidByKey(comp.raid)
+        if raid and raid.size and IsInRaid() and GetNumGroupMembers() >= raid.size then why = "full" end
+    end
+    if why then
+        x.autoOff = why
+        if g.builder then print(("|cff6f7cffGuildTool|r: %s"):format(L("Automatic invitations ended."))) end
+        return false
+    end
+    if g.builder then
+        if IsInGroup() then g.formed = true return canInvite() end
+        return not g.formed
+    end
+    return IsInRaid() and canInvite() and g.by ~= nil and inMyGroup(g.by)
+end
 -- invite les persos prévus en ligne pas encore groupés ; renvoie le nombre d'invitations
 function ns:InvitePlanned()
     local comp = self:GroupingComp()
@@ -479,13 +520,13 @@ ev:SetScript("OnEvent", function(_, event, msg, author)
     if not comp then return end
     if event == "GROUP_ROSTER_UPDATE" then
         -- raid builder : le groupe devient un raid dès qu'il a un 2e membre
-        if ns.groupingActive and ns.groupingActive.builder and IsInGroup() and not IsInRaid() and UnitIsGroupLeader("player") and GetNumGroupMembers() > 1 then
+        if ns.groupingActive and ns.groupingActive.builder and autoOn(comp) and IsInGroup() and not IsInRaid() and UnitIsGroupLeader("player") and GetNumGroupMembers() > 1 then
             if C_PartyInfo and C_PartyInfo.ConvertToRaid then C_PartyInfo.ConvertToRaid() elseif ConvertToRaid then ConvertToRaid() end
         end
         return
     end
     -- officiers du groupe (chef ou assistant) : invitent les persos prévus qui écrivent « inv » ou qui se connectent
-    if not (ns:IsOfficerOrGM() and IsInGroup() and canInvite()) then return end
+    if not (ns:IsOfficerOrGM() and autoOn(comp)) then return end
     if event == "CHAT_MSG_GUILD" then
         if strlower(strtrim(msg or "")) == "inv" then
             local n = isPlanned(comp, author)
