@@ -264,13 +264,17 @@ local msgId = 0
 -- morceau partait à 0,25 s d'écart et était abandonné après 6 essais : un gros envoi (PUSH = tout l'état) perdait des
 -- morceaux et n'arrivait jamais. Ici : seau de jetons calqué sur la limite du jeu, petits messages d'abord (hi),
 -- état complet (ST) ensuite (lo), morceau refusé remis en tête et réessayé (jusqu'à 40 fois)
-local SQ = { hi = {}, lo = {}, tokens = 9, last = 0, wait = 0 }
+-- 3 étages : urgent (jets, attributions, ouverture, Loot Dealer… : jamais derrière les accusés ni les PUSH), hi (le
+-- reste), lo (état complet ST). Format des messages inchangé (compris par les anciennes versions)
+local SQ = { ur = {}, hi = {}, lo = {}, tokens = 9, last = 0, wait = 0 }
+local URGENT = { RQ = true, RR = true, RY = true, RM = true, A = true, UA = true, O = true, LD = true, X = true, CL = true,
+                 T = true, G = true, WN = true, R = true }
 local function pump()
     local now = GetTime()
     SQ.tokens = math.min(9, SQ.tokens + (now - SQ.last) / 1.05)
     SQ.last = now
     while SQ.tokens >= 1 and now >= SQ.wait do
-        local q = SQ.hi[1] and SQ.hi or SQ.lo
+        local q = SQ.ur[1] and SQ.ur or SQ.hi[1] and SQ.hi or SQ.lo
         local m = table.remove(q, 1)
         if not m then break end
         if m.target and not X.whisperOk(m.target) then
@@ -294,7 +298,7 @@ local function pump()
             end
         end
     end
-    if not SQ.hi[1] and not SQ.lo[1] and SQ.ticker then SQ.ticker:Cancel() SQ.ticker = nil end
+    if not SQ.ur[1] and not SQ.hi[1] and not SQ.lo[1] and SQ.ticker then SQ.ticker:Cancel() SQ.ticker = nil end
 end
 -- chuchotements : nom sans royaume (« Kazza One-Realm » -> « Kazza One »)
 function X.bareName(n) return (tostring(n or ""):gsub("%-[^%s%-]*$", "")) end
@@ -313,7 +317,7 @@ end
 -- morceaux en attente pour ce destinataire : retirés
 function X.dropTarget(target)
     local n = X.bareName(target)
-    for _, q in ipairs({ SQ.hi, SQ.lo }) do
+    for _, q in ipairs({ SQ.ur, SQ.hi, SQ.lo }) do
         for i = #q, 1, -1 do if q[i].target and X.bareName(q[i].target) == n then table.remove(q, i) end end
     end
 end
@@ -337,13 +341,13 @@ local function send(kind, data, target, done)
     local text = ns.Serialize({ k = kind, n = me(), d = data, g = ok and X.readable(g) and g or nil })
     msgId = msgId + 1
     local total = math.max(1, math.ceil(#text / 230))
-    local q = kind == "ST" and SQ.lo or SQ.hi
+    local q = kind == "ST" and SQ.lo or URGENT[kind] and SQ.ur or SQ.hi
     for i = 1, total do
         q[#q + 1] = { part = ("%d\t%d/%d\t%s"):format(msgId, i, total, text:sub((i - 1) * 230 + 1, i * 230)), ch = ch, target = target,
                       done = i == total and done or nil }
     end
     pump()
-    if (SQ.hi[1] or SQ.lo[1]) and not SQ.ticker then SQ.ticker = C_Timer.NewTicker(0.2, pump) end
+    if (SQ.ur[1] or SQ.hi[1] or SQ.lo[1]) and not SQ.ticker then SQ.ticker = C_Timer.NewTicker(0.2, pump) end
 end
 local onData
 local pendingParts = {}

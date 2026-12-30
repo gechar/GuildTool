@@ -1575,6 +1575,13 @@ Le scan force « Show offline » du roster de guilde. Inscription non liée : cl
   - Rôles Discord : clé « DPS » retirée ; « DPS Range » / « Range » = Ranged ; chasseur Survie = Melee (BM / MM =
     Ranged), Loots garde tous les chasseurs en Melee.
   - Infobulles (`.tip`) : lueur néon de la couleur de surbrillance derrière le cadre (box-shadow en couches).
+- 2026-12-30 : 2.37.30 :
+  - /tlc, file d'envoi (partie 1 du correctif des popups de jet reçues avec des heures de retard en raid 20) : 3
+    étages `SQ.ur` / `SQ.hi` / `SQ.lo`. Urgent (`URGENT`) : RQ, RR, RY, RM, A, UA, O, LD, X, CL, T, G, WN, R ; jamais
+    derrière les accusés RK, PUSH, L, PA, V… (hi) ni l'état ST (lo). Format des messages inchangé (anciennes versions
+    compatibles). Cause probable du retard : accusés RK sans dédoublonnage + renvois des réactions toutes les 6 s
+    (8 fois) tant que l'accusé n'arrive pas → file du Loot Dealer qui s'emballe. Partie 2 (à faire, sur demande) :
+    accusés dédoublonnés / groupés, renvois espacés, file nettoyée, ST allégé, tailles des files dans /tlc status.
 - 2026-12-26 : 2.37.29 :
   - Grouping (jeu) : invitations automatiques (« inv » en guilde, connexion) et passage en raid du builder arrêtés
     (`autoOn`, `grouping[ev].autoOff`) 1 h après le lancement, 10 min après l'heure de l'event, ou raid complet

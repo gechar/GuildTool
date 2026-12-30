@@ -632,6 +632,41 @@ do
     end)
     check(okk, "chuchotement : prénom seul dans le groupe" .. (okk and "" or (" : " .. tostring(err))))
 end
+-- file d'envoi : une demande de jet (RQ, urgent) passe avant un PUSH déjà en file (morceaux restants)
+do
+    local okk, err = pcall(function()
+        local d = LC.db.loot
+        local orig, inRaid, num = C_ChatInfo.SendAddonMessage, IsInRaid, GetNumGroupMembers
+        IsInRaid, GetNumGroupMembers = function() return true end, function() return 3 end
+        local order = {}
+        C_ChatInfo.SendAddonMessage = function(_, msg)
+            local id, i, n = msg:match("^(%d+)\t(%d+)/(%d+)\t")
+            order[#order + 1] = { id = id, i = tonumber(i), n = tonumber(n), v = n == "1" and LC.Deserialize(msg:match("^%d+\t%d+/%d+\t(.*)$") or "") }
+            return 0
+        end
+        local me, t0 = LC:MyName(), time()
+        d.dealer, d.dealerT, d.items = me, t0, {}
+        for i = 1, 30 do
+            d.items["q" .. i] = { key = "q" .. i, owner = me, link = "|cffa335ee|Hitem:19019::::::::60:::::::|h[Thunderfury, Blessed Blade of the Windseeker " .. i .. "]|h|r", id = 19019, t = t0, tradeEnd = t0 + 3000 }
+        end
+        local scan = LC.LootScan LC.LootScan = function() end
+        SIM.run(15)
+        LC:LootPush()
+        SIM.run(2)
+        LC:LootRoll("q1", { "Third" })
+        SIM.run(120)
+        local rqAt, pushLast, pushId
+        for k, m in ipairs(order) do
+            if m.v and m.v.k == "RQ" then rqAt = k end
+            if m.i == 1 and m.n > 5 and not pushId then pushId = m.id end
+            if m.id == pushId then pushLast = k end
+        end
+        assert(rqAt and pushLast and rqAt < pushLast, ("RQ avant la fin du PUSH (RQ %s, fin PUSH %s)"):format(tostring(rqAt), tostring(pushLast)))
+        C_ChatInfo.SendAddonMessage, IsInRaid, GetNumGroupMembers = orig, inRaid, num LC.LootScan = scan
+        d.items, d.dealer = {}, nil
+    end)
+    check(okk, "file d'envoi : jets urgents avant les PUSH" .. (okk and "" or (" : " .. tostring(err))))
+end
 -- deux joueurs au même prénom (« Badboi Axe » annoncé par son addon avec son GUID, « Badboi Bow » trouvé dans la
 -- guilde par prénom + classe) : distincts dans le menu du Loot Dealer
 do
